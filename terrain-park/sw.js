@@ -1,5 +1,5 @@
-/* terrain-park-1ca1427 — network-first; clears older terrain-park-* tip caches */
-const C='terrain-park-1ca1427';
+/* terrain-park-259b6ce — network-first; clears older terrain-park-* tip caches */
+const C='terrain-park-259b6ce';
 const ASSETS=['./','./index.html','./sw.js'];
 const OWN=k=>k.indexOf('terrain-park-')===0;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));});
