@@ -1,5 +1,5 @@
 /* Haven's Garden — Grok Build port improved to Ted's spec
- * Version: v0.1.12-grokbuild-improved
+ * Version: v0.1.13-grokbuild-improved
  * Standalone canvas engine (no login / app wrapper).
  * Art: Franz-style picture-book assets in ../art/
  * No copied IP, no real photos.
@@ -7,7 +7,7 @@
 (function (global) {
   'use strict';
 
-  const VER = 'v0.1.12-grokbuild-improved';
+  const VER = 'v0.1.13-grokbuild-improved';
   const KEY = 'havensGarden.grokbuild.improved.v1';
   const BASKET_MAX = 8;
   const WIN_FLOWERS = 20;
@@ -49,14 +49,15 @@
   // Dropped so top pot badges clear the supplies/toast HUD at 390×844
   const GH_SHELF = { top: 348, mid: 498, bot: 658, plank: 20 };
   // 13 slots seated on each plank (centers inset by half pot width).
+  // Top centers spaced 50px; rightmost stays clear of zoom HUD (x≥340).
   const GH_SLOTS = [
     // TOP — 6 small on narrow upper plank
-    { size: 'S', x: 88, y: GH_SHELF.top },
-    { size: 'S', x: 130, y: GH_SHELF.top },
-    { size: 'S', x: 172, y: GH_SHELF.top },
-    { size: 'S', x: 214, y: GH_SHELF.top },
-    { size: 'S', x: 256, y: GH_SHELF.top },
-    { size: 'S', x: 298, y: GH_SHELF.top },
+    { size: 'S', x: 70, y: GH_SHELF.top },
+    { size: 'S', x: 120, y: GH_SHELF.top },
+    { size: 'S', x: 170, y: GH_SHELF.top },
+    { size: 'S', x: 220, y: GH_SHELF.top },
+    { size: 'S', x: 270, y: GH_SHELF.top },
+    { size: 'S', x: 320, y: GH_SHELF.top },
     // MIDDLE — 4 medium
     { size: 'M', x: 78, y: GH_SHELF.mid },
     { size: 'M', x: 156, y: GH_SHELF.mid },
@@ -450,6 +451,7 @@
     let cascadeLock = false; // block double-cascade while anim plays
     let potBadgeRects = []; // screen-space pot badges / ↓ tags (for HUD collision tests)
     let ghHudRects = []; // screen-space greenhouse HUD chrome
+    let ghPotRects = []; // screen-space pot bodies (for badge clearance tests)
     let pressed = null;
     let time = 0;
     let last = performance.now();
@@ -1167,6 +1169,20 @@
       ctx.strokeStyle = INK;
       ctx.stroke();
       label(text, 0, 1, Math.min(22, h * 0.38));
+      ctx.restore();
+    }
+
+    // Greyed non-hit control — no buttons[] entry, so no press anim / tap / sound
+    function disabledButton(x, y, w, h, text) {
+      ctx.save();
+      ctx.translate(x + w / 2, y + h / 2);
+      round(-w / 2, -h / 2, w, h, 16);
+      ctx.fillStyle = '#D8D0C4';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#A89F92';
+      ctx.stroke();
+      label(text, 0, 1, Math.min(22, h * 0.38), '#8a8074');
       ctx.restore();
     }
 
@@ -2353,31 +2369,53 @@
       });
     }
 
-    function drawGateBadge(wx, wy, gate, have) {
+    // Gate badge size: top-row pot centers are 50px apart — keep chips ≤44 wide
+    // with no drop-shadow so neighbors never visually merge.
+    function gateBadgeSize(size) {
+      if (size === 'S') return { bw: 40, bh: 26, icon: 16, font: 11 };
+      if (size === 'L') return { bw: 56, bh: 34, icon: 24, font: 15 };
+      return { bw: 48, bh: 32, icon: 22, font: 14 };
+    }
+
+    function flatChip(x, y, w, h, fill) {
+      // No shadow — shadows made top-row badges look overlapped even when AABBs cleared
+      ctx.save();
+      round(x, y, w, h, Math.min(12, h * 0.45));
+      ctx.fillStyle = fill || CREAM;
+      ctx.fill();
+      ctx.lineWidth = 2.4;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawGateBadge(wx, wy, gate, have, size) {
       if (!gate) return;
       const need = Math.max(1, gate.n | 0);
       const ok = have >= need;
-      const bw = 72;
-      const bh = 40;
+      const sz = gateBadgeSize(size || 'M');
+      const bw = sz.bw;
+      const bh = sz.bh;
       recordWorldBadgeRect(wx, wy, bw, bh, 'gate-' + gate.kind);
-      panel(wx - bw / 2, wy, bw, bh, ok ? '#A8E6A1' : '#FFE3A3');
+      flatChip(wx - bw / 2, wy, bw, bh, ok ? '#A8E6A1' : '#FFE3A3');
+      const cy = wy + bh / 2;
       if (gate.icon === 'honey' || gate.kind === 'honey') {
-        drawHoneyJarIcon(wx - 16, wy + 20, 26);
+        drawHoneyJarIcon(wx - bw * 0.22, cy, sz.icon);
       } else if (gate.icon === 'bug' || gate.kind === 'bug') {
         const img = art['butterfly-pink'] || art.butterfly;
-        if (img) ctx.drawImage(img, wx - 34, wy + 4, 36, 28);
+        if (img) ctx.drawImage(img, wx - bw * 0.42, wy + 2, sz.icon * 1.35, sz.icon);
         else {
           ctx.fillStyle = '#E89AD8';
           ctx.beginPath();
-          ctx.ellipse(wx - 16, wy + 20, 14, 10, 0, 0, Math.PI * 2);
+          ctx.ellipse(wx - bw * 0.2, cy, sz.icon * 0.45, sz.icon * 0.35, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = INK;
           ctx.stroke();
         }
       } else {
-        drawBloomHead('daisy', wx - 14, wy + 34, 28);
+        drawBloomHead('daisy', wx - bw * 0.18, wy + bh - 2, sz.icon * 1.2);
       }
-      label('×' + need, wx + 18, wy + 22, 16, ok ? '#2d5a1e' : INK);
+      label('×' + need, wx + bw * 0.28, cy, sz.font, ok ? '#2d5a1e' : INK);
     }
 
     function drawLushBouquet(cx, soilY, potW, fh, kinds) {
@@ -2551,7 +2589,7 @@
       const plank = Math.max(22, GH_SHELF.plank);
       const bot = { x0: 16, x1: 374, y: GH_SHELF.bot, front: 34 };
       const mid = { x0: 42, x1: 348, y: GH_SHELF.mid, front: 28 };
-      const top = { x0: 68, x1: 322, y: GH_SHELF.top, front: 22 };
+      const top = { x0: 48, x1: 342, y: GH_SHELF.top, front: 22 };
       const postW = 24;
       const floorY = bot.y + plank + bot.front + 14;
 
@@ -2873,17 +2911,25 @@
         ctx.lineWidth = 1.4;
         ctx.stroke();
       } else if (needsFuel) {
-        drawGateBadge(wb.cx, soilY - Math.max(fh, 16) - 44, growGateFor(bed), supplyOf(growGateFor(bed).kind));
+        // Stagger odd top-row pots up so even compact neighbors never kiss
+        const stagger = wb.size === 'S' && (wb.i % 2) ? 34 : 0;
+        const badgeH = gateBadgeSize(wb.size).bh;
+        const by = soilY - Math.max(fh, 16) - badgeH - 12 - stagger;
+        drawGateBadge(wb.cx, by, growGateFor(bed), supplyOf(growGateFor(bed).kind), wb.size);
       } else if (ready) {
-        const cw = wb.size === 'S' ? 40 : wb.size === 'M' ? 48 : 56;
+        const sz = gateBadgeSize(wb.size);
+        const cw = wb.size === 'S' ? 32 : wb.size === 'M' ? 44 : 52;
         const tag = wb.size === 'L' ? 'Sell' : '↓';
-        const tagY = soilY - fh - 24;
-        recordWorldBadgeRect(wb.cx, tagY, cw, 18, 'tag-' + tag);
-        panel(wb.cx - cw / 2, tagY, cw, 18, '#FFD15C');
-        label(tag, wb.cx, tagY + 10, 11);
+        const stagger = wb.size === 'S' && (wb.i % 2) ? 34 : 0;
+        const tagY = soilY - fh - 20 - stagger;
+        recordWorldBadgeRect(wb.cx, tagY, cw, 15, 'tag-' + tag);
+        flatChip(wb.cx - cw / 2, tagY, cw, 15, '#FFD15C');
+        label(tag, wb.cx, tagY + 8, 11);
         const cg = cascadeGateFor(bed);
         if (cg && wb.size !== 'L') {
-          drawGateBadge(wb.cx, soilY - fh - 70, cg, supplyOf(cg.kind));
+          // Gate chip sits above the ↓ tag with a clear gap
+          const by = tagY - sz.bh - 8;
+          drawGateBadge(wb.cx, by, cg, supplyOf(cg.kind), wb.size);
         }
       }
     }
@@ -2907,6 +2953,7 @@
       const lh = logicalH();
       potBadgeRects = [];
       ghHudRects = [];
+      ghPotRects = [];
       clampGhCam();
       ctx.save();
       ctx.beginPath();
@@ -2931,6 +2978,8 @@
         if (!hopping) {
           drawIllustratedPot(wb.cx, wb.footY, wb.w, wb.h, wb.size);
           drawBedPlant(bed, wb);
+          const pb = potBounds(i);
+          ghPotRects.push({ id: 'pot-' + i, x: pb.x, y: pb.y, w: pb.w, h: pb.h });
         }
       }
       drawCascadeAnims();
@@ -2982,10 +3031,10 @@
         button('go-market', 268, stripY, 110, 50, 'Market', '#FFD15C');
         pushHudRect('go-market', 268, stripY, 110, 50);
       }
-      button('gh-zoom-out', 334, 168, 46, 40, '−', CREAM);
-      button('gh-zoom-in', 334, 216, 46, 40, '+', CREAM);
-      pushHudRect('zoom-out', 334, 168, 46, 40);
-      pushHudRect('zoom-in', 334, 216, 46, 40);
+      button('gh-zoom-out', 342, 168, 42, 40, '−', CREAM);
+      button('gh-zoom-in', 342, 216, 42, 40, '+', CREAM);
+      pushHudRect('zoom-out', 342, 168, 42, 40);
+      pushHudRect('zoom-in', 342, 216, 42, 40);
       hud();
       // Top HUD chrome (Back / stars / coins / mute / menu)
       pushHudRect('back', 10, 10, 78, 46);
@@ -3986,9 +4035,7 @@
       if (bq.length) {
         button('sell-bouquet', 200, top + 128, 128, 52, 'Sell bouquet', '#FFD15C');
       } else {
-        // Greyed out — not tappable
-        panel(200, top + 128, 128, 52, '#D8D0C4');
-        label('Sell bouquet', 264, top + 154, 15, '#8a8074');
+        disabledButton(200, top + 128, 128, 52, 'Sell bouquet');
       }
       round(50, top + 232, 130, 88, 14);
       ctx.fillStyle = CREAM;
@@ -3997,7 +4044,11 @@
       label('Honey jars', 115, top + 250, 14);
       label(String(save.hiveShelf) + ' ready', 115, top + 270, 15);
       label('◉' + jarPrice + ' each', 115, top + 288, 13, '#6d6256');
-      button('sell-jar', 60, top + 298, 110, 34, 'Sell jar', '#FFD15C');
+      if ((save.hiveShelf | 0) > 0) {
+        button('sell-jar', 60, top + 298, 110, 34, 'Sell jar', '#FFD15C');
+      } else {
+        disabledButton(60, top + 298, 110, 34, 'Sell jar');
+      }
       round(210, top + 232, 130, 88, 14);
       ctx.fillStyle = CREAM;
       ctx.fill();
@@ -4006,7 +4057,11 @@
       const flowerStock = save.bouquet.length + save.basket.length;
       label(String(flowerStock) + ' ready', 275, top + 270, 15);
       label('◉' + flowerPrice + ' each', 275, top + 288, 13, '#6d6256');
-      button('sell-flower', 220, top + 298, 110, 34, 'Sell flower', '#A8E6A1');
+      if (flowerStock > 0) {
+        button('sell-flower', 220, top + 298, 110, 34, 'Sell flower', '#A8E6A1');
+      } else {
+        disabledButton(220, top + 298, 110, 34, 'Sell flower');
+      }
       panel(120, lh * 0.82, 150, 54, '#FFE08A');
       label('Purse ◉ ' + save.coins, 195, lh * 0.82 + 28, 18);
       drawHaven(70, lh - 8, Math.min(havenH(), 110), 1);
@@ -4033,7 +4088,7 @@
 
     function sellJar() {
       if (save.hiveShelf <= 0) {
-        say('No jars to sell!');
+        // Disabled at 0 — no toast spam, no sound, no coins
         return false;
       }
       save.hiveShelf -= 1;
@@ -4054,7 +4109,7 @@
       if (save.bouquet.length) kind = save.bouquet.pop();
       else if (save.basket.length) kind = save.basket.pop();
       if (!kind) {
-        say('No flowers to sell!');
+        // Disabled at 0 — no toast spam, no sound, no coins
         return false;
       }
       save.stats.sales = (save.stats.sales | 0) + 1;
@@ -4825,6 +4880,47 @@
         });
         return { ok: overlaps.length === 0, overlaps, badges: potBadgeRects.length, hud: ghHudRects.length };
       },
+      getGhPotRects: () => ghPotRects.map((r) => Object.assign({}, r)),
+      potBadgesLayoutOk: () => {
+        const pad = 1;
+        function hits(a, b) {
+          return !(
+            a.x + a.w <= b.x + pad ||
+            b.x + b.w <= a.x + pad ||
+            a.y + a.h <= b.y + pad ||
+            b.y + b.h <= a.y + pad
+          );
+        }
+        const badgeBadge = [];
+        for (let i = 0; i < potBadgeRects.length; i++) {
+          for (let j = i + 1; j < potBadgeRects.length; j++) {
+            if (hits(potBadgeRects[i], potBadgeRects[j])) {
+              badgeBadge.push({ a: potBadgeRects[i].id, b: potBadgeRects[j].id });
+            }
+          }
+        }
+        const badgePot = [];
+        potBadgeRects.forEach((b) => {
+          ghPotRects.forEach((p) => {
+            if (hits(b, p)) badgePot.push({ badge: b.id, pot: p.id });
+          });
+        });
+        const badgeHud = [];
+        potBadgeRects.forEach((b) => {
+          ghHudRects.forEach((h) => {
+            if (hits(b, h)) badgeHud.push({ badge: b.id, hud: h.id });
+          });
+        });
+        return {
+          ok: badgeBadge.length === 0 && badgePot.length === 0 && badgeHud.length === 0,
+          badgeBadge,
+          badgePot,
+          badgeHud,
+          badges: potBadgeRects.length,
+          pots: ghPotRects.length,
+          hud: ghHudRects.length,
+        };
+      },
       getBedVisual: (i) => {
         const bed = save.beds[i | 0];
         if (!bed) return null;
@@ -5221,8 +5317,13 @@
         sellBouquetEnabled: !!(save.marketBouquets && save.marketBouquets.length),
         hasSellBouquetBtn: buttons.some((b) => b.id === 'sell-bouquet'),
         bouquetReady: (save.marketBouquets || []).length,
+        jarReady: save.hiveShelf | 0,
+        flowerReady: (save.bouquet.length | 0) + (save.basket.length | 0),
+        sellJarEnabled: (save.hiveShelf | 0) > 0,
+        sellFlowerEnabled: ((save.bouquet.length | 0) + (save.basket.length | 0)) > 0,
         hasSellJar: buttons.some((b) => b.id === 'sell-jar'),
         hasSellFlower: buttons.some((b) => b.id === 'sell-flower'),
+        pressed: pressed,
       }),
 
       isRunDockHidden: () => scene === 'meadow',

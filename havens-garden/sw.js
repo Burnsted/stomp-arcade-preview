@@ -1,5 +1,5 @@
-/* Haven's Garden 1bbb40a — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-1bbb40a';
+/* Haven's Garden 5b06716 — cache bust + skipWaiting/clients.claim */
+const CACHE = 'havens-garden-5b06716';
 const PRECACHE = [
   './',
   './index.html',
