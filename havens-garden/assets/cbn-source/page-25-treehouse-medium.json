@@ -1,0 +1,429 @@
+{
+  "page": 25,
+  "subject": "treehouse",
+  "difficulty": "medium",
+  "width": 585,
+  "height": 1266,
+  "target_count": 32,
+  "palette": {
+    "1": {
+      "name": "Sunshine",
+      "hex": "#FFD63C"
+    },
+    "2": {
+      "name": "Sky blue",
+      "hex": "#96D9F5"
+    },
+    "3": {
+      "name": "Leaf green",
+      "hex": "#83C363"
+    },
+    "4": {
+      "name": "Petal pink",
+      "hex": "#F69CBD"
+    },
+    "5": {
+      "name": "Poppy red",
+      "hex": "#EF6060"
+    },
+    "6": {
+      "name": "Clay / gold",
+      "hex": "#D49A5C"
+    },
+    "7": {
+      "name": "Lavender",
+      "hex": "#B59BDF"
+    },
+    "8": {
+      "name": "Deep brown",
+      "hex": "#795542"
+    }
+  },
+  "regions": [
+    {
+      "id": 2,
+      "x": 280,
+      "y": 186,
+      "r": 56.36,
+      "area": 70773,
+      "cx": 288.5285772822969,
+      "cy": 283.8515111695138,
+      "color_number": 4,
+      "color_hex": "#F69CBD",
+      "target_id": 1
+    },
+    {
+      "id": 3,
+      "x": 328,
+      "y": 274,
+      "r": 19.21,
+      "area": 3681,
+      "cx": 300.6769899483836,
+      "cy": 271.8603640315132,
+      "color_number": 7,
+      "color_hex": "#B59BDF",
+      "target_id": 2
+    },
+    {
+      "id": 4,
+      "x": 353,
+      "y": 308,
+      "r": 10.3,
+      "area": 1407,
+      "cx": 362.45557924662404,
+      "cy": 301.27647476901205,
+      "color_number": 1,
+      "color_hex": "#FFD63C",
+      "target_id": 3
+    },
+    {
+      "id": 5,
+      "x": 233,
+      "y": 300,
+      "r": 14.21,
+      "area": 1746,
+      "cx": 223.5589919816724,
+      "cy": 299.3631156930126,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 4
+    },
+    {
+      "id": 6,
+      "x": 292,
+      "y": 281,
+      "r": 7.0,
+      "area": 2636,
+      "cx": 290.698406676783,
+      "cy": 317.63960546282243,
+      "color_number": 5,
+      "color_hex": "#EF6060",
+      "target_id": 5
+    },
+    {
+      "id": 7,
+      "x": 256,
+      "y": 411,
+      "r": 24.0,
+      "area": 9057,
+      "cx": 293.6276912885061,
+      "cy": 369.33222921497185,
+      "color_number": 1,
+      "color_hex": "#FFD63C",
+      "target_id": 6
+    },
+    {
+      "id": 8,
+      "x": 194,
+      "y": 334,
+      "r": 14.32,
+      "area": 1587,
+      "cx": 198.36672967863893,
+      "cy": 344.68241965973533,
+      "color_number": 7,
+      "color_hex": "#B59BDF",
+      "target_id": 7
+    },
+    {
+      "id": 9,
+      "x": 382,
+      "y": 331,
+      "r": 9.9,
+      "area": 1144,
+      "cx": 375.82954545454544,
+      "cy": 358.6442307692308,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 8
+    },
+    {
+      "id": 10,
+      "x": 302,
+      "y": 611,
+      "r": 25.81,
+      "area": 26581,
+      "cx": 307.42729769384147,
+      "cy": 531.8074188330011,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 9
+    },
+    {
+      "id": 11,
+      "x": 190,
+      "y": 387,
+      "r": 13.6,
+      "area": 2027,
+      "cx": 190.53823384311792,
+      "cy": 383.89886531820423,
+      "color_number": 7,
+      "color_hex": "#B59BDF",
+      "target_id": 10
+    },
+    {
+      "id": 12,
+      "x": 412,
+      "y": 346,
+      "r": 6.71,
+      "area": 220,
+      "cx": 410.47727272727275,
+      "cy": 347.5272727272727,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 11
+    },
+    {
+      "id": 13,
+      "x": 251,
+      "y": 345,
+      "r": 3.0,
+      "area": 393,
+      "cx": 265.29007633587787,
+      "cy": 353.2849872773537,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 12
+    },
+    {
+      "id": 14,
+      "x": 226,
+      "y": 353,
+      "r": 4.0,
+      "area": 691,
+      "cx": 225.55571635311142,
+      "cy": 391.2865412445731,
+      "color_number": 2,
+      "color_hex": "#96D9F5",
+      "target_id": 13
+    },
+    {
+      "id": 15,
+      "x": 263,
+      "y": 364,
+      "r": 15.0,
+      "area": 955,
+      "cx": 264.96649214659686,
+      "cy": 364.0,
+      "color_number": 1,
+      "color_hex": "#FFD63C",
+      "target_id": 14
+    },
+    {
+      "id": 16,
+      "x": 432,
+      "y": 361,
+      "r": 5.0,
+      "area": 451,
+      "cx": 421.0820399113082,
+      "cy": 374.5809312638581,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 15
+    },
+    {
+      "id": 17,
+      "x": 331,
+      "y": 368,
+      "r": 3.16,
+      "area": 596,
+      "cx": 321.5536912751678,
+      "cy": 390.6979865771812,
+      "color_number": 2,
+      "color_hex": "#96D9F5",
+      "target_id": 16
+    },
+    {
+      "id": 18,
+      "x": 431,
+      "y": 391,
+      "r": 10.63,
+      "area": 1214,
+      "cx": 421.1952224052718,
+      "cy": 400.23970345963755,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 17
+    },
+    {
+      "id": 19,
+      "x": 321,
+      "y": 418,
+      "r": 17.0,
+      "area": 1936,
+      "cx": 320.62964876033055,
+      "cy": 404.3672520661157,
+      "color_number": 2,
+      "color_hex": "#96D9F5",
+      "target_id": 18
+    },
+    {
+      "id": 20,
+      "x": 167,
+      "y": 393,
+      "r": 6.71,
+      "area": 375,
+      "cx": 168.91733333333335,
+      "cy": 392.72,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 19
+    },
+    {
+      "id": 21,
+      "x": 244,
+      "y": 383,
+      "r": 3.0,
+      "area": 238,
+      "cx": 264.69747899159665,
+      "cy": 383.0,
+      "color_number": 8,
+      "color_hex": "#795542",
+      "target_id": 20
+    },
+    {
+      "id": 22,
+      "x": 439,
+      "y": 412,
+      "r": 7.07,
+      "area": 440,
+      "cx": 435.2318181818182,
+      "cy": 412.98636363636365,
+      "color_number": 3,
+      "color_hex": "#83C363",
+      "target_id": 21
+    },
+    {
+      "id": 24,
+      "x": 229,
+      "y": 442,
+      "r": 6.0,
+      "area": 559,
+      "cx": 246.28085867620752,
+      "cy": 442.9463327370304,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 22
+    },
+    {
+      "id": 25,
+      "x": 297,
+      "y": 442,
+      "r": 6.0,
+      "area": 475,
+      "cx": 302.0315789473684,
+      "cy": 442.7473684210526,
+      "color_number": 5,
+      "color_hex": "#EF6060",
+      "target_id": 23
+    },
+    {
+      "id": 27,
+      "x": 351,
+      "y": 443,
+      "r": 7.0,
+      "area": 433,
+      "cx": 348.16397228637413,
+      "cy": 442.7528868360277,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 24
+    },
+    {
+      "id": 29,
+      "x": 291,
+      "y": 461,
+      "r": 10.0,
+      "area": 782,
+      "cx": 302.02685421994886,
+      "cy": 461.0383631713555,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 25
+    },
+    {
+      "id": 30,
+      "x": 273,
+      "y": 477,
+      "r": 4.0,
+      "area": 436,
+      "cx": 300.51146788990826,
+      "cy": 476.9655963302752,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 26
+    },
+    {
+      "id": 32,
+      "x": 292,
+      "y": 493,
+      "r": 11.0,
+      "area": 902,
+      "cx": 302.0,
+      "cy": 493.5,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 27
+    },
+    {
+      "id": 34,
+      "x": 272,
+      "y": 509,
+      "r": 3.0,
+      "area": 376,
+      "cx": 300.8351063829787,
+      "cy": 509.5,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 28
+    },
+    {
+      "id": 36,
+      "x": 292,
+      "y": 526,
+      "r": 11.0,
+      "area": 861,
+      "cx": 302.0,
+      "cy": 526.0,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 29
+    },
+    {
+      "id": 38,
+      "x": 312,
+      "y": 542,
+      "r": 4.0,
+      "area": 389,
+      "cx": 301.5064267352185,
+      "cy": 542.3856041131105,
+      "color_number": 5,
+      "color_hex": "#EF6060",
+      "target_id": 30
+    },
+    {
+      "id": 40,
+      "x": 294,
+      "y": 560,
+      "r": 13.0,
+      "area": 1024,
+      "cx": 302.01953125,
+      "cy": 560.01171875,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 31
+    },
+    {
+      "id": 42,
+      "x": 272,
+      "y": 577,
+      "r": 3.0,
+      "area": 377,
+      "cx": 300.9177718832891,
+      "cy": 577.5066312997347,
+      "color_number": 6,
+      "color_hex": "#D49A5C",
+      "target_id": 32
+    }
+  ],
+  "note": "Mask is 16-bit grayscale target id. Zero is non-target. Read without 8-bit conversion. Unnumbered micro-detail is decorative white."
+}

@@ -1,0 +1,693 @@
+/* Haven's Garden — Franz production art v1 + CBN v2 (24 pages)
+   Plates: 585×1266 .webp | Character/props: RGBA PNG
+   CBN masks: RGB-packed 16-bit target IDs (R=hi, G=lo)
+*/
+'use strict';
+
+const ASSET_VER = 'cbn-fit-m6';
+
+/** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
+ *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
+const HAVEN_KIT = 'assets/haven-kit/';
+const KIT_BFLY_COLORS = ['pink', 'yellow', 'blue', 'orange'];
+const KIT_BFLY_HINGE = { x: 256, y: 246, canvas: 512 };
+const HAVEN_KIT_FALLBACKS = {
+  plateGreenhouse: 'assets/plates/greenhouse-color-rows.webp',
+  plateShop: 'assets/plates/shop-stand.webp',
+  kitMarketComposite: null,
+  kitMarketStandBack: null,
+  kitMarketAwning: null,
+  kitMarketShopkeeper: null,
+  kitMarketBouquetDaisy: null,
+  kitMarketBouquetPurple: null,
+  kitMarketBouquetSunflower: null,
+  kitMarketCoinJar: null,
+  kitMarketCoinJarEmpty: null,
+  kitPotEmpty: null,
+  kitPotSeed: null,
+  kitPotSprout: null,
+  kitPotLeafy: null,
+  kitPotBloom: null,
+  // Layered butterflies: no legacy flat-prop fallback for FX
+  kitBflyPinkLeft: null,
+  kitBflyPinkRight: null,
+  kitBflyPinkBody: null,
+  kitBflyPinkComposite: null,
+  butterfly01: 'assets/props/butterfly-01.png',
+  butterfly02: 'assets/props/butterfly-02.png',
+  butterfly03: 'assets/bugs/butterfly.png',
+  butterfly04: 'assets/props/butterfly-01.png',
+  bugButterfly: 'assets/bugs/butterfly.png',
+  sbBarnRed: null,
+  sbBarnHoney: null,
+  sbCottage: null,
+  sbBeehive: null,
+  sbCow: null,
+  sbHorse: null,
+  sbSheep: null,
+  sbBunny: null,
+  sbChicken: null,
+  sbLostChick: null,
+  sbMommyHen: null,
+  sbMarketCart: null,
+  sbMarketLadybug: null
+};
+
+/** Franz HAVENS-GARDEN-RUNNER-V1 finals under assets/runner/.
+ *  Placeholders/ remain as load fallback only. Phone reference plates are NOT listed. */
+const RUNNER_FILES = [
+  // Haven — shared 256×320 anchors
+  'haven-run-01.png', 'haven-run-02.png', 'haven-run-03.png',
+  'haven-run-04.png', 'haven-run-05.png', 'haven-run-06.png',
+  'haven-jump.png', 'haven-duck.png',
+  'haven-lean-left.png', 'haven-lean-right.png',
+  'haven-stumble.png', 'haven-pick.png',
+  // Collectibles (independent objects)
+  'flower-daisy.png', 'flower-tulip.png', 'flower-sunflower.png', 'flower-bluebell.png',
+  // Obstacles + sprinkler water
+  'obs-hay.png', 'obs-puddle.png', 'obs-fence.png', 'obs-rock.png',
+  'obs-wheelbarrow.png', 'obs-sprinkler.png', 'obs-sprinkler-water.png', 'obs-log.png',
+  // Skies + horizons (crossfade day → sunset → dusk)
+  'sky-day.png', 'sky-sunset.png', 'sky-dusk.png',
+  'horizon-day.png', 'horizon-sunset.png', 'horizon-dusk.png',
+  // Flat world textures (project in perspective — never scroll a baked plate)
+  'tex-dirt.png', 'tex-grass.png', 'tex-hedgerow.png', 'tex-roadside.png'
+];
+
+function runnerAssetKey(file) {
+  return 'runner_' + file.replace(/\.png$/i, '').replace(/-/g, '_');
+}
+
+function buildRunnerPaths() {
+  const out = {};
+  RUNNER_FILES.forEach((file) => {
+    // Manifest primary = Franz drop-in path; loader falls back to placeholders/
+    out[runnerAssetKey(file)] = 'assets/runner/' + file;
+  });
+  return out;
+}
+
+const CBN_PAGE_STEMS = [
+  'page-13-one-daisy',
+  'page-14-one-honey-jar',
+  'page-15-simple-bee',
+  'page-16-simple-butterfly',
+  'page-17-simple-ladybug',
+  'page-18-watering-can',
+  'page-19-small-hive',
+  'page-20-one-tulip',
+  'page-01-bee-close-easy',
+  'page-02-bees-and-flowers-easy',
+  'page-03-ladybug-daisy-easy',
+  'page-04-butterfly-sunflower-easy',
+  'page-05-grasshopper-grass-easy',
+  'page-06-hive-close-easy',
+  'page-07-honey-jars-easy',
+  'page-08-flower-basket-easy',
+  'page-09-watering-can-tulips-easy',
+  'page-10-greenhouse-rows-easy',
+  'page-11-meadow-path-easy',
+  'page-12-bug-net-flowers-easy',
+  'page-01-bee-close-hard',
+  'page-02-bees-and-flowers-hard',
+  'page-03-ladybug-daisy-hard',
+  'page-04-butterfly-sunflower-hard',
+  'page-05-grasshopper-grass-hard',
+  'page-06-hive-close-hard',
+  'page-07-honey-jars-hard',
+  'page-08-flower-basket-hard',
+  'page-09-watering-can-tulips-hard',
+  'page-10-greenhouse-rows-hard',
+  'page-11-meadow-path-hard',
+  'page-12-bug-net-flowers-hard',
+  'page-21-snail-medium',
+  'page-22-collection-jars-medium',
+  'page-23-ant-medium',
+  'page-24-garden-gate-medium',
+  'page-25-treehouse-medium',
+  'page-26-picnic-medium',
+  'page-27-garden-worm-medium',
+  'page-28-turtle-medium',
+  'page-29-owl-medium',
+  'page-30-flower-cart-medium',
+  'page-31-cow-medium',
+  'page-32-red-barn-medium',
+  'page-33-horse-medium',
+  'page-34-baby-chick-medium'
+];
+
+function cbnAssetKey(stem, kind) {
+  // kind: page | ink | mask
+  const safe = stem.replace(/-/g, '_');
+  if (kind === 'page') return 'cbn_' + safe;
+  if (kind === 'ink') return 'cbnInk_' + safe;
+  return 'cbnMask_' + safe;
+}
+
+function buildCbnPaths() {
+  const out = {};
+  CBN_PAGE_STEMS.forEach((stem) => {
+    out[cbnAssetKey(stem, 'page')] = 'assets/cbn/' + stem + '.webp';
+    out[cbnAssetKey(stem, 'ink')] = 'assets/cbn-source/' + stem + '-ink.png';
+    out[cbnAssetKey(stem, 'mask')] = 'assets/cbn-source/' + stem + '-regions.png';
+  });
+  out.cbnLadder = 'assets/cbn/contact-12-subjects.jpg';
+  return out;
+}
+
+/** Build layered butterfly keys for Franz kit colors. */
+function buildButterflyKitPaths() {
+  const out = {};
+  KIT_BFLY_COLORS.forEach((color) => {
+    const cap = color.charAt(0).toUpperCase() + color.slice(1);
+    const folder = HAVEN_KIT + 'butterflies/' + color + '/';
+    out['kitBfly' + cap + 'Left'] = folder + 'left_wing.png';
+    out['kitBfly' + cap + 'Right'] = folder + 'right_wing.png';
+    out['kitBfly' + cap + 'Body'] = folder + 'body.png';
+    out['kitBfly' + cap + 'Composite'] = folder + 'composite.png';
+  });
+  return out;
+}
+
+/** Production v1 drop-ins + haven-kit (kit-first) for greenhouse / market match. */
+const AssetPaths = Object.assign({
+  // production plates (empty — no Haven, no 2/20 UI)
+  plateMeadow: 'assets/plates/meadow-day.webp',
+  // Franz kit v1 greenhouse (390×844) — beds.json planting spots
+  plateGreenhouse: HAVEN_KIT + 'greenhouse/greenhouse-bg.png',
+  plateGreenhouse2x: HAVEN_KIT + 'greenhouse/greenhouse-bg@2x.png',
+  // Clean plate: meadow + hive prop + empty shelf — no baked jars or bees
+  plateHive: 'assets/plates/hive-blossom-tree-nook.webp',
+  plateHiveLegacy: 'assets/plates/hive-yard-clean.webp',
+  plateHiveYard: 'assets/plates/hive-yard.webp',
+  // Market: composite is visual target; layers overlay for interactivity
+  plateShop: HAVEN_KIT + 'market/market-composite.png',
+  kitMarketComposite: HAVEN_KIT + 'market/market-composite.png',
+  kitMarketStandBack: HAVEN_KIT + 'market/stand.png',
+  kitMarketAwning: HAVEN_KIT + 'market/awning.png',
+  kitMarketShopkeeper: HAVEN_KIT + 'market/shopkeeper-ladybug.png',
+  kitMarketBouquetDaisy: HAVEN_KIT + 'market/bouquet-daisy.png',
+  kitMarketBouquetPurple: HAVEN_KIT + 'market/bouquet-purple.png',
+  kitMarketBouquetSunflower: HAVEN_KIT + 'market/bouquet-sunflower.png',
+  kitMarketCoinJar: HAVEN_KIT + 'market/coin-jar.png',
+  kitMarketCoinJarEmpty: HAVEN_KIT + 'market/coin-jar-empty.png',
+  // Pot growth stages (512×512, anchor 256,460) — empty normalized smaller until v1.1
+  kitPotEmpty: HAVEN_KIT + 'pots/pot-empty.png',
+  kitPotSeed: HAVEN_KIT + 'pots/pot-seed.png',
+  kitPotSprout: HAVEN_KIT + 'pots/pot-sprout.png',
+  kitPotLeafy: HAVEN_KIT + 'pots/pot-leafy.png',
+  kitPotBloom: HAVEN_KIT + 'pots/pot-bloom.png',
+  // Aliases for seedling tray
+  kitPotSeedling: HAVEN_KIT + 'pots/pot-sprout.png',
+  // production character key poses
+  havenRun: 'assets/character/haven-run.png',
+  havenJump: 'assets/character/haven-jump.png',
+  havenPick: 'assets/character/haven-pick.png',
+  havenChase: 'assets/character/haven-chase.png',
+  havenSkip: 'assets/character/haven-skip.png',
+  havenPlant: 'assets/character/haven-plant.png',
+  // legacy Franz poses (fallback only)
+  havenFront: 'assets/character/haven-front.png',
+  havenThreeQuarter: 'assets/character/haven-three-quarter.png',
+  havenWalk01: 'assets/character/haven-walk-01.png',
+  havenWalk02: 'assets/character/haven-walk-02.png',
+  havenWalk03: 'assets/character/haven-walk-03.png',
+  havenWalk04: 'assets/character/haven-walk-04.png',
+  havenWater: 'assets/character/haven-water.png',
+  // bouquet stages (Franz)
+  bouquet0: 'assets/bouquet/bouquet-0.png',
+  bouquet1: 'assets/bouquet/bouquet-1.png',
+  bouquet2: 'assets/bouquet/bouquet-2.png',
+  bouquet3: 'assets/bouquet/bouquet-3.png',
+  bouquetFull: 'assets/bouquet/bouquet-full.png',
+  // legacy meadow TOD (fallback under plate)
+  meadowDay: 'assets/meadow/meadow-day.webp',
+  meadowSunset: 'assets/meadow/meadow-sunset.webp',
+  meadowNight: 'assets/meadow/meadow-night.webp',
+  meadowSunrise: 'assets/meadow/meadow-sunrise.webp',
+  // flowers
+  flowerDaisy: 'assets/flowers/flower-daisy.png',
+  flowerTulip: 'assets/flowers/flower-tulip.png',
+  flowerSunflower: 'assets/flowers/flower-sunflower.png',
+  flowerBluebell: 'assets/flowers/flower-bluebell.png',
+  flowerPop: 'assets/flowers/flower-pop.png',
+  // production props
+  wateringCan: 'assets/props/watering-can.png',
+  basket: 'assets/props/basket.png',
+  bugNet: 'assets/props/bug-net.png',
+  shovelBig: 'assets/props/shovel-big.png',
+  multiPickBasket: 'assets/props/multi-pick-basket.png',
+  // production bugs — storybook PNGs (Bug Book + chase)
+  bugLadybug: 'assets/bugs/ladybug.png',
+  bugGrasshopper: 'assets/bugs/grasshopper.png',
+  bugBee: 'assets/bugs/bee.png',
+  bugButterfly: 'assets/bugs/butterfly.png',
+  // flap bees / butterflies — storybook props (runner celebrations + meadow)
+  bee01: 'assets/props/bee-01.png',
+  bee02: 'assets/props/bee-02.png',
+  butterfly01: 'assets/props/butterfly-01.png',
+  butterfly02: 'assets/props/butterfly-02.png',
+  butterfly03: 'assets/bugs/butterfly.png',
+  butterfly04: 'assets/props/butterfly-01.png',
+  // M3 hand-painted storybook sidelines + market
+  sbBarnRed: 'assets/storybook/barn-red.png',
+  sbBarnHoney: 'assets/storybook/barn-honey.png',
+  sbCottage: 'assets/storybook/cottage-garden.png',
+  sbBeehive: 'assets/storybook/beehive-storybook.png',
+  sbCow: 'assets/storybook/animal-cow.png',
+  sbHorse: 'assets/storybook/animal-horse.png',
+  sbSheep: 'assets/storybook/animal-sheep.png',
+  sbBunny: 'assets/storybook/animal-bunny.png',
+  sbChicken: 'assets/storybook/animal-chicken-chick.png',
+  sbLostChick: 'assets/storybook/lost-chick.png',
+  sbMommyHen: 'assets/storybook/mommy-hen-nest.png',
+  sbMarketCart: 'assets/storybook/market-cart-clean.png',
+  sbMarketLadybug: 'assets/storybook/market-ladybug-keeper.png',
+  // hive
+  hive: 'assets/hive/hive.png',
+  jarFull: 'assets/hive/jar-full.png',
+  jarEmpty: 'assets/hive/jar-empty.png',
+  // concept comps (optional reference / fallback)
+  conceptMeadow: 'assets/concept/01b-meadow-wider.jpg',
+  conceptHive: 'assets/concept/11-hive-and-jars.jpg',
+  conceptShop: 'assets/concept/13-shop-upgrades.jpg',
+  conceptRows: 'assets/concept/12-greenhouse-color-rows.jpg',
+  // icon
+  appIcon: 'assets/icon/app-icon.png'
+}, buildCbnPaths(), buildButterflyKitPaths());
+
+const GH_SIZES_KEYS = ['small', 'medium', 'large'];
+const GH_DOORS = ['closed', 'open'];
+const GH_TIMES = ['day', 'sunset', 'night', 'sunrise'];
+const INT_STATES = ['empty', 'grown'];
+
+function buildGreenhousePaths() {
+  const out = {};
+  for (const size of GH_SIZES_KEYS) {
+    for (const door of GH_DOORS) {
+      for (const time of GH_TIMES) {
+        out[`gh_${size}_${door}_${time}`] = `assets/greenhouse/gh-${size}-${door}-${time}.webp`;
+      }
+    }
+  }
+  return out;
+}
+
+function buildInteriorPaths() {
+  const out = {};
+  for (const size of GH_SIZES_KEYS) {
+    for (const st of INT_STATES) {
+      out[`int_${size}_${st}`] = `assets/interior/int-${size}-${st}.webp`;
+    }
+  }
+  return out;
+}
+
+const AssetManifest = Object.assign({}, AssetPaths, buildGreenhousePaths(), buildInteriorPaths(), buildRunnerPaths());
+
+/** First-scene (meadow/menu) — keep cold load small. No CBN/concept/all GH sizes. */
+const CORE_KEYS = [
+  'plateMeadow', 'meadowDay',
+  'havenRun', 'havenJump', 'havenPick', 'havenChase', 'havenSkip', 'havenPlant', 'havenFront',
+  'havenThreeQuarter', // nursery calm standing idle (not skip)
+  'havenWalk01', 'havenWalk02', 'havenWalk03', 'havenWalk04',
+  'bouquet0', 'bouquet1', 'bouquet2', 'bouquet3', 'bouquetFull',
+  'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'flowerPop',
+  'wateringCan', 'basket', 'bugNet', 'multiPickBasket',
+  'bugLadybug', 'bugGrasshopper', 'bugBee', 'bugButterfly',
+  'bee01', 'bee02', 'butterfly01', 'butterfly02',
+  // Storybook barns/animals stay on runner/shop scenes — keep cold boot <12MB
+  'appIcon'
+];
+const SCENE_KEYS = {
+  meadow: CORE_KEYS.slice(),
+  greenhouse: [
+    'plateGreenhouse',
+    'havenPlant', 'havenThreeQuarter', 'havenFront', 'havenWalk01',
+    'wateringCan', 'basket', 'shovelBig',
+    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
+    // Prefer current size empty interiors; Franz may drop distinct S/L/outdoor later
+    'gh_small_closed_day', 'gh_small_open_day',
+    'gh_medium_closed_day', 'gh_medium_open_day',
+    'gh_large_closed_day', 'gh_large_open_day',
+    'int_small_empty', 'int_medium_empty', 'int_large_empty',
+    'int_small_grown', 'int_medium_grown', 'int_large_grown'
+  ],
+  hive: ['plateHive', 'hive', 'jarFull', 'jarEmpty', 'bugBee', 'bee01', 'bee02'],
+  shop: [
+    'sbMarketCart', 'sbMarketLadybug', 'bugLadybug',
+    'plateShop', 'kitMarketComposite', 'shovelBig', 'multiPickBasket', 'basket',
+    'kitMarketStandBack', 'kitMarketAwning',
+    'kitMarketShopkeeper', 'kitMarketBouquetDaisy', 'kitMarketBouquetPurple',
+    'kitMarketBouquetSunflower', 'kitMarketCoinJar', 'kitMarketCoinJarEmpty',
+    'bouquet2', 'bouquet3', 'jarFull',
+    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
+  ],
+  cbn: ['cbnLadder'],
+  runner: RUNNER_FILES.map(runnerAssetKey).concat([
+    // Storybook sidelines + pollinators
+    'sbBarnRed', 'sbBarnHoney', 'sbCottage', 'sbBeehive',
+    'sbCow', 'sbHorse', 'sbSheep', 'sbBunny', 'sbChicken',
+    'sbLostChick', 'sbMommyHen',
+    'hive', 'jarFull', 'jarEmpty', 'basket', 'multiPickBasket',
+    'kitPotEmpty', 'kitPotBloom', 'kitPotLeafy',
+    'butterfly01', 'butterfly02', 'bugButterfly', 'bee01', 'bee02', 'bugBee',
+    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'bouquetFull'
+  ])
+};
+
+// Greenhouse scene also pulls kit pots + layered butterflies (cascade / tray)
+const KIT_BFLY_KEYS = [];
+KIT_BFLY_COLORS.forEach((color) => {
+  const cap = color.charAt(0).toUpperCase() + color.slice(1);
+  KIT_BFLY_KEYS.push(
+    'kitBfly' + cap + 'Left',
+    'kitBfly' + cap + 'Right',
+    'kitBfly' + cap + 'Body',
+    'kitBfly' + cap + 'Composite'
+  );
+});
+SCENE_KEYS.greenhouse.push(
+  'kitPotEmpty', 'kitPotSeed', 'kitPotSprout', 'kitPotLeafy', 'kitPotBloom', 'kitPotSeedling',
+  'butterfly01', 'butterfly02', 'butterfly03', 'butterfly04', 'bugButterfly',
+  ...KIT_BFLY_KEYS
+);
+SCENE_KEYS.shop.push(...KIT_BFLY_KEYS.slice(0, 8));
+CORE_KEYS.push(
+  'butterfly01', 'butterfly02', 'butterfly03', 'butterfly04',
+  ...KIT_BFLY_KEYS
+);
+
+const Assets = {
+  ready: false,
+  map: Object.create(null),
+  missing: [],
+  layout: null,
+  _loading: Object.create(null),
+  _sceneLoaded: Object.create(null),
+  _bytesHint: 0,
+
+  loadImage(src, key) {
+    return new Promise((resolve) => {
+      const tryLoad = (url, fallback) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => resolve({ ok: true, img, src: url });
+        img.onerror = () => {
+          if (fallback) tryLoad(fallback, null);
+          else resolve({ ok: false, img: null, src });
+        };
+        img.src = url + (url.includes('?') ? '&' : '?') + 'v=' + ASSET_VER;
+      };
+      // Runner: Franz final path first, then labeled placeholders/ (file-swap drop-in).
+      if (/^assets\/runner\/(?!placeholders\/)/.test(src)) {
+        const ph = src.replace('assets/runner/', 'assets/runner/placeholders/');
+        tryLoad(src, ph);
+        return;
+      }
+      // Haven kit: kit path first, then legacy plate/prop (Franz one-commit swap).
+      if (/^assets\/haven-kit\//.test(src)) {
+        const legacy = (key && HAVEN_KIT_FALLBACKS[key]) || null;
+        const kitWebp = /\.png$/i.test(src) ? src.replace(/\.png$/i, '.webp') : src;
+        const kitPng = /\.webp$/i.test(src) ? src.replace(/\.webp$/i, '.png') : src;
+        const chain = [];
+        // Prefer listed kit url, then sibling ext, then legacy
+        chain.push(src);
+        if (kitWebp !== src) chain.push(kitWebp);
+        if (kitPng !== src && kitPng !== kitWebp) chain.push(kitPng);
+        if (legacy) chain.push(legacy);
+        const run = (i) => {
+          if (i >= chain.length) {
+            resolve({ ok: false, img: null, src });
+            return;
+          }
+          const img = new Image();
+          img.decoding = 'async';
+          img.onload = () => resolve({ ok: true, img, src: chain[i] });
+          img.onerror = () => run(i + 1);
+          img.src = chain[i] + (chain[i].includes('?') ? '&' : '?') + 'v=' + ASSET_VER;
+        };
+        run(0);
+        return;
+      }
+      // Prefer sibling .webp when listed path is PNG (lossless-looking drop-ins).
+      if (/\.png$/i.test(src)) tryLoad(src.replace(/\.png$/i, '.webp'), src);
+      else tryLoad(src, null);
+    });
+  },
+
+  async loadKeys(keys, onProgress) {
+    const uniq = [];
+    const seen = Object.create(null);
+    keys.forEach((k) => {
+      if (!k || seen[k] || this.map[k] || !AssetManifest[k]) return;
+      seen[k] = 1;
+      uniq.push(k);
+    });
+    let done = 0;
+    const batch = 6;
+    for (let i = 0; i < uniq.length; i += batch) {
+      const slice = uniq.slice(i, i + batch);
+      const results = await Promise.all(slice.map((k) => this.loadImage(AssetManifest[k], k)));
+      results.forEach((res, j) => {
+        const key = slice[j];
+        if (res.ok) this.map[key] = res.img;
+        else if (!(key && /^kit(Market|Pot|Bfly|Butterfly)/.test(key))) {
+          // Optional haven-kit layers stay quiet until Franz drops them
+          this.missing.push(res.src);
+        }
+      });
+      done += slice.length;
+      if (onProgress) onProgress(uniq.length ? done / uniq.length : 1, slice[slice.length - 1]);
+    }
+    return this;
+  },
+
+  /** Boot: meadow/menu only. */
+  async loadCore(onProgress) {
+    await this.loadKeys(CORE_KEYS, onProgress);
+    try {
+      const r = await fetch('assets/asset-layout.json?v=' + ASSET_VER);
+      if (r.ok) this.layout = await r.json();
+    } catch (e) {}
+    try {
+      const br = await fetch(HAVEN_KIT + 'greenhouse/beds.json?v=' + ASSET_VER);
+      if (br.ok) this.bedsLayout = await br.json();
+    } catch (e) {}
+    this.ready = true;
+    this._sceneLoaded.meadow = 1;
+    return this;
+  },
+
+  /** Lazy load a scene pack once. */
+  async ensureScene(scene, onProgress) {
+    const name = scene || 'meadow';
+    if (this._sceneLoaded[name]) return this;
+    if (this._loading[name]) return this._loading[name];
+    const keys = SCENE_KEYS[name] || CORE_KEYS;
+    this._loading[name] = this.loadKeys(keys, onProgress).then(() => {
+      this._sceneLoaded[name] = 1;
+      delete this._loading[name];
+      return this;
+    });
+    return this._loading[name];
+  },
+
+  async ensureCbnPage(stem) {
+    if (!stem) return this;
+    const keys = [
+      cbnAssetKey(stem, 'page'),
+      cbnAssetKey(stem, 'ink'),
+      cbnAssetKey(stem, 'mask')
+    ];
+    return this.loadKeys(keys);
+  },
+
+  /** Backward-compatible: core first (not full 21MB). */
+  async loadAll(onProgress) {
+    return this.loadCore(onProgress);
+  },
+
+  get(key) {
+    return this.map[key] || null;
+  },
+
+  flowerKey(id) {
+    const alias = {
+      daisy: 'flowerDaisy', tulip: 'flowerTulip', sunflower: 'flowerSunflower', bluebell: 'flowerBluebell',
+      round: 'flowerDaisy', bell: 'flowerBluebell', butter: 'flowerSunflower', blush: 'flowerTulip',
+      poppy: 'flowerTulip', minty: 'flowerDaisy', sky: 'flowerBluebell', coral: 'flowerTulip',
+      lilac: 'flowerBluebell', rainbow: 'flowerSunflower'
+    };
+    return alias[id] || 'flowerDaisy';
+  },
+
+  flower(id) { return this.get(this.flowerKey(id)); },
+  flowerPop() { return this.get('flowerPop'); },
+
+  bouquet(n) {
+    if (n === 'full' || (typeof n === 'number' && n >= 20)) {
+      return this.get('bouquetFull') || this.get('bouquet3');
+    }
+    return this.get('bouquet' + Math.max(0, Math.min(3, n | 0)));
+  },
+  bouquetFull() { return this.get('bouquetFull') || this.get('bouquet3'); },
+
+  greenhouse(size, open, time) {
+    const sizeKey = typeof size === 'number'
+      ? GH_SIZES_KEYS[Math.max(0, Math.min(2, size))]
+      : ({ S: 'small', M: 'medium', L: 'large', small: 'small', medium: 'medium', large: 'large' }[size] || 'small');
+    return this.get(`gh_${sizeKey}_${open ? 'open' : 'closed'}_${time || 'day'}`);
+  },
+
+  bedsLayout: null,
+
+  /** Haven-kit market layers (Franz v1). */
+  kitMarket(layer) {
+    const map = {
+      composite: 'kitMarketComposite', back: 'kitMarketStandBack',
+      awning: 'kitMarketAwning', shopkeeper: 'kitMarketShopkeeper',
+      bouquetDaisy: 'kitMarketBouquetDaisy', bouquetPurple: 'kitMarketBouquetPurple',
+      bouquetSunflower: 'kitMarketBouquetSunflower',
+      coinJar: 'kitMarketCoinJar', coinJarEmpty: 'kitMarketCoinJarEmpty',
+      plate: 'plateShop'
+    };
+    return this.get(map[layer] || layer) || null;
+  },
+  /** Haven-kit pot stages — empty / seed / sprout / leafy / bloom. */
+  kitPot(kind) {
+    const map = {
+      empty: 'kitPotEmpty', seed: 'kitPotSeed', seedling: 'kitPotSeedling',
+      sprout: 'kitPotSprout', leafy: 'kitPotLeafy', bloom: 'kitPotBloom'
+    };
+    return this.get(map[kind] || kind) || null;
+  },
+  /** Franz 4 butterfly composites — kit only (null → procedural / layered parts). */
+  kitButterfly(i) {
+    const color = KIT_BFLY_COLORS[((i | 0) % 4 + 4) % 4];
+    const cap = color.charAt(0).toUpperCase() + color.slice(1);
+    return this.get('kitBfly' + cap + 'Composite') || null;
+  },
+  /** Layered wing parts for hinged scaleX flap. hinge = (256,246) on 512 canvas. */
+  kitButterflyParts(i) {
+    const color = KIT_BFLY_COLORS[((i | 0) % 4 + 4) % 4];
+    const cap = color.charAt(0).toUpperCase() + color.slice(1);
+    const left = this.get('kitBfly' + cap + 'Left');
+    const right = this.get('kitBfly' + cap + 'Right');
+    const body = this.get('kitBfly' + cap + 'Body');
+    if (!(left && right && body)) return null;
+    return { color, left, right, body, hinge: KIT_BFLY_HINGE };
+  },
+  kitButterflyColors() { return KIT_BFLY_COLORS.slice(); },
+  kitButterflyHinge() { return KIT_BFLY_HINGE; },
+
+  interior(size, grown) {
+    const sizeKey = typeof size === 'number'
+      ? GH_SIZES_KEYS[Math.max(0, Math.min(2, size))]
+      : ({ S: 'small', M: 'medium', L: 'large', small: 'small', medium: 'medium', large: 'large' }[size] || 'small');
+    return this.get(`int_${sizeKey}_${grown ? 'grown' : 'empty'}`);
+  },
+
+  meadow(time) {
+    // Prefer empty production plate (no baked Haven)
+    return this.get('plateMeadow') || this.get(({ day: 'meadowDay', sunset: 'meadowSunset', night: 'meadowNight', sunrise: 'meadowSunrise' }[time] || 'meadowDay'));
+  },
+
+  /** Matched Franz walk cycle (widened canvases, equal visible height). */
+  walkFrame(i) {
+    const keys = ['havenWalk01', 'havenWalk02', 'havenWalk03', 'havenWalk04'];
+    const img = this.get(keys[((i % 4) + 4) % 4]);
+    return img || this.get('havenRun') || this.get('havenSkip');
+  },
+
+  pose(name) {
+    // Franz matched set — same hair/outfit/proportions everywhere.
+    const map = {
+      idle: 'havenSkip', stand: 'havenThreeQuarter', run: 'havenRun', jump: 'havenJump',
+      pick: 'havenPick', chase: 'havenChase', skip: 'havenSkip', plant: 'havenPlant',
+      water: 'havenWater', front: 'havenFront', walk: 'havenWalk01'
+    };
+    const k = map[name] || 'havenSkip';
+    if (name === 'stand' || name === 'idleStand') {
+      return this.get('havenThreeQuarter') || this.get('havenFront') || this.get('havenSkip');
+    }
+    return this.get(k) || this.get('havenSkip') || this.get('havenRun');
+  },
+
+  /** Calm standing sprite for nursery — matched three-quarter. */
+  standPose() {
+    return this.pose('stand');
+  },
+
+  /** Visible alpha bounds for height-based draw (feet at bottom of content). */
+  contentBounds(img) {
+    if (!img || !img.width) return null;
+    if (img.__havenBounds) return img.__havenBounds;
+    try {
+      const c = document.createElement('canvas');
+      c.width = img.width; c.height = img.height;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const d = x.getImageData(0, 0, img.width, img.height).data;
+      let x0 = img.width, y0 = img.height, x1 = 0, y1 = 0, found = 0;
+      for (let y = 0; y < img.height; y++) {
+        for (let xcol = 0; xcol < img.width; xcol++) {
+          if (d[(y * img.width + xcol) * 4 + 3] > 8) {
+            found = 1;
+            if (xcol < x0) x0 = xcol;
+            if (xcol > x1) x1 = xcol;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+        }
+      }
+      const b = found
+        ? { x0, y0, x1: x1 + 1, y1: y1 + 1, vw: x1 - x0 + 1, vh: y1 - y0 + 1, canvasW: img.width, canvasH: img.height }
+        : { x0: 0, y0: 0, x1: img.width, y1: img.height, vw: img.width, vh: img.height, canvasW: img.width, canvasH: img.height };
+      img.__havenBounds = b;
+      return b;
+    } catch (e) {
+      const b = { x0: 0, y0: 0, x1: img.width, y1: img.height, vw: img.width, vh: img.height, canvasW: img.width, canvasH: img.height };
+      img.__havenBounds = b;
+      return b;
+    }
+  },
+
+  /** Runner sprites — basename without .png (e.g. 'haven-run-01', 'flower-daisy'). */
+  runner(basename) {
+    if (!basename) return null;
+    const key = runnerAssetKey(basename.endsWith('.png') ? basename : basename + '.png');
+    return this.get(key);
+  },
+  runnerPlate() { return null; }, // Franz: no scrolling phone plate — projected textures only
+  runnerHaven(pose) {
+    if (pose === 'jump') return this.runner('haven-jump');
+    if (pose === 'duck' || pose === 'plant') return this.runner('haven-duck');
+    if (pose === 'lean_left' || pose === 'lean-left') return this.runner('haven-lean-left');
+    if (pose === 'lean_right' || pose === 'lean-right') return this.runner('haven-lean-right');
+    if (pose === 'stumble') return this.runner('haven-stumble');
+    if (pose === 'pick') return this.runner('haven-pick');
+    return this.runner('haven-run-01');
+  },
+  runnerRunFrame(i) {
+    const n = ((i | 0) % 6) + 1;
+    return this.runner('haven-run-0' + n);
+  },
+  runnerFlower(id) { return this.runner('flower-' + (id || 'daisy')); },
+  runnerObs(kind) { return this.runner('obs-' + (kind || 'hay')); },
+
+  cbnPage(stem) { return this.get(cbnAssetKey(stem, 'page')); },
+  cbnInk(stem) { return this.get(cbnAssetKey(stem, 'ink')); },
+  cbnMask(stem) { return this.get(cbnAssetKey(stem, 'mask')); }
+};
+
+window.RUNNER_FILES = RUNNER_FILES;
+window.runnerAssetKey = runnerAssetKey;
+window.HAVEN_KIT = HAVEN_KIT;
+window.KIT_BFLY_COLORS = KIT_BFLY_COLORS;
+window.KIT_BFLY_HINGE = KIT_BFLY_HINGE;
+
+window.Assets = Assets;
+window.AssetManifest = AssetManifest;
+window.AssetPaths = AssetPaths;
+window.CBN_PAGE_STEMS = CBN_PAGE_STEMS;

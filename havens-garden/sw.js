@@ -1,52 +1,61 @@
-/* Haven's Garden 5b06716 — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-5b06716';
+/* Haven's Garden fd19e8f4 (v0.1.40-consolidated-cbn-fit-m6) — cache bust */
+const CACHE = 'havens-garden-fd19e8f4';
 const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
   './sw.js',
-  './js/garden.js',
-  './art/meadow.jpg',
-  './art/field.jpg',
-  './art/greenhouse.jpg',
-  './art/pot.png',
-  './art/shelf-wood.png',
-  './art/hive.jpg',
-  './art/franz/haven-front.png',
-  './art/franz/haven-walk-01.png',
-  './art/franz/haven-walk-02.png',
-  './art/franz/haven-pick.png',
-  './art/franz/haven-water.png',
-  './art/franz/haven-plant.png',
-  './art/runner/haven-run-01.png',
-  './art/runner/haven-run-02.png',
-  './art/runner/haven-jump.png',
-  './art/runner/haven-duck.png',
-  './art/runner/haven-stumble.png',
-  './art/runner/obs-log.png',
-  './art/runner/obs-rock.png',
-  './art/runner/obs-fence.png',
-  './art/runner/flower-daisy.png',
-  './art/runner/flower-tulip.png',
-  './art/runner/flower-sunflower.png',
-  './art/daisy.png',
-  './art/tulip.png',
-  './art/sunflower.png',
-  './art/bee.png',
-  './art/butterfly.png',
-  './art/butterfly-pink.png',
-  './art/butterfly-blue.png',
-  './art/butterfly-orange.png',
-  './art/butterfly-lilac.png',
-  './art/color-daisy.png',
-  './art/color-bee.png',
-  './art/color-tulip.png'
+  './js/assets.js',
+  './js/audio.js',
+  './js/systems.js',
+  './js/nursery.js',
+  './js/haven-anim.js',
+  './js/save-store.js',
+  './js/runner.js',
+  './js/cbn.js',
+  './js/loop.js',
+  './js/game.js',
+  './assets/cbn-vec/library.json',
+  './assets/cbn-vec/index.json',
+  './assets/greenhouse-v2/maps/small.json',
+  './assets/greenhouse-v2/maps/medium.json',
+  './assets/greenhouse-v2/maps/large.json',
+  './assets/greenhouse-v2/maps/outdoor.json',
+  './assets/greenhouse-v2/maps/growth.json',
+  './assets/greenhouse-v2/plates/small-empty.webp',
+  './assets/greenhouse-v2/plates/medium-empty.webp',
+  './assets/greenhouse-v2/plates/large-empty.webp',
+  './assets/greenhouse-v2/plates/outdoor-empty.webp',
+  './assets/greenhouse-v2/growth/daisy-0-seedling.webp',
+  './assets/greenhouse-v2/growth/daisy-3-bloom.webp',
+  './assets/icon/app-icon.png',
+  './assets/icon/app-icon-192.png',
+  './assets/icon/app-icon-512.png',
+  './assets/runner/haven-run-01.png',
+  './assets/runner/haven-jump.png',
+  './assets/runner/sky-day.png',
+  './assets/runner/tex-dirt.png',
+  './assets/runner/tex-grass.png',
+  './assets/runner/tex-hedgerow.png',
+  './assets/runner/flower-daisy.png',
+  './assets/runner/obs-hay.png',
+  './assets/character/haven-run.png',
+  './assets/character/haven-front.png',
+  './assets/character/haven-walk-01.png',
+  './assets/character/haven-walk-02.png',
+  './assets/character/haven-pick.png',
+  './assets/props/basket.png',
+  './assets/props/watering-can.png',
+  './assets/bugs/bee.png',
+  './assets/cbn/page-13-one-daisy.webp'
 ];
 
 const OWN = (k) => k.indexOf('havens-garden-') === 0;
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
@@ -60,6 +69,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (u.origin !== location.origin) return;
+
   const isHTML =
     e.request.mode === 'navigate' ||
     (e.request.headers.get('accept') || '').includes('text/html') ||
@@ -68,7 +78,7 @@ self.addEventListener('fetch', (e) => {
   const isSW = u.pathname.endsWith('/sw.js') || u.pathname.endsWith('sw.js');
   const isJS = u.pathname.endsWith('.js');
 
-  if (isHTML || isSW || isJS) {
+  if (isHTML || isSW) {
     e.respondWith(
       fetch(e.request)
         .then((res) => {
@@ -81,14 +91,27 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  if (isJS) {
+    e.respondWith(
+      fetch(e.request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          return res;
+        })
+        .catch(() => caches.match(e.request))
+    );
+    return;
+  }
+
   e.respondWith(
-    caches.match(e.request).then((cached) =>
-      cached ||
-      fetch(e.request).then((res) => {
+    caches.match(e.request).then((cached) => {
+      if (cached) return cached;
+      return fetch(e.request).then((res) => {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
         return res;
-      })
-    )
+      });
+    })
   );
 });

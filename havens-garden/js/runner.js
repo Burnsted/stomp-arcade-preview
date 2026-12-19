@@ -1,0 +1,2950 @@
+'use strict';
+/* Haven's Garden — original 3-lane flower-field run.
+   Subway Surfers FEEL only (lanes / hop / duck / collect). No copied IP.
+   Franz HAVENS-GARDEN-RUNNER-V1 art: projected flat textures, independent
+   obstacles/flowers, 6-frame rear gait. Phone reference plate is LOOK ONLY —
+   never scrolled or drawn as the world. */
+
+const HGRunner = (() => {
+  const LANES = 3;
+  /** ~60–90s toddler run — dusk ends the outing; flower win gated until mid-run. */
+  const RUN_SEC = 80;
+  /** Scraped-knee cry hold — short so toddlers keep moving. */
+  const SCRAPE_DUR = 0.55;
+  /** Long blink after bump so a 5yo can recover. */
+  const INVULN_DUR = 3.3;
+  const STUMBLE_LOCK = SCRAPE_DUR;
+  /** Slightly floaty jump — readable arc for little fingers. */
+  const JUMP_DUR = 0.62;
+  const DUCK_DUR = 0.48;
+  /** Late-jump grace after landing (coyote) — still clears jump obstacles. */
+  const JUMP_COYOTE = 0.16;
+  /** Landing squash juice (seconds). */
+  const LAND_SQUASH_DUR = 0.2;
+  /** Snappy lane settle — Subway Surfers-like latch onto lane center. */
+  const LANE_LERP = 32;
+  /** Toddler swipe: commit early (px), slightly favor axis once past min. */
+  const SWIPE_MIN = 12;
+  const SWIPE_RATIO = 0.8;
+  /** Extra commit distance so a continuing drag can fire a 2nd lane hop. */
+  const SWIPE_CHAIN = 44;
+  /** Spaced beats — dodgeable logs/fences, not mid-run packing. */
+  const SPAWN_EVERY = 1.45;
+  const FLOWER_CHANCE = 0.78; // kept for debug/tests; pattern spawn prefers flowers
+  const OBS_CHANCE = 0.22;
+  /** Chance a clear-lane pickup is a bug/seed instead of a flower. */
+  const BUG_SEED_CHANCE = 0.22;
+  /** Toddler pace — reactable scroll with gentle speed ramp. */
+  const SCROLL0 = 82;
+  const SCROLL_MAX = 112;
+  const SCROLL_RAMP = 0.32;
+  const MAX_LIVES = 5;
+  /** Soft-fail: bump drops this many flowers before touching a life. */
+  const BUMP_DROP = 2;
+  /** Flower target scales with a real outing — can't win in the first seconds. */
+  const WIN_FLOWERS = 36;
+  /** Earliest duskT (sec) before a flower-count win is allowed. */
+  const WIN_MIN_SEC = 55;
+  /** Combo window (seconds) between picks. */
+  const COMBO_WINDOW = 1.6;
+  /**
+   * Sideline farm props — sparse on purpose (Ted: ZERO overlap).
+   * Fence is drawn continuously separately; these are buildings/animals only.
+   */
+  const CLUMP_MAX = 6;
+  /** Generous min |Δz| on the SAME side — props never stack/overlap on screen. */
+  const SIDE_Z_SEP = 1.35;
+  /** Raised bank width as fraction of track — Franz hedgerow ridges. */
+  const HEDGE_FRAC = 0.11;
+
+  /** Haven body ≈ 230px on 1266px-tall Franz reference screen. */
+  const HAVEN_H_RATIO = 230 / 1266;
+  /** Shared Franz frame 256×320; draw by content body height, keep aspect. */
+  const FRAME_W = 256;
+  const FRAME_H = 320;
+  const BODY_IN_FRAME = 230 / 320; // content fills most of the frame height
+
+  /** Run cadence — Franz strides are subtle; slightly snappy + bob so it reads. */
+  const RUN_FRAME_DT = 0.078; // ~12.8 fps across 6 frames ≈ 2.1 strides/sec
+  const RUN_BOB_PX = 5.5;
+
+  const SPECIES = ['daisy', 'tulip', 'sunflower', 'bluebell'];
+  const BUG_KINDS = ['ladybug', 'bee', 'butterfly'];
+  const OB_KINDS = ['hay', 'puddle', 'fence', 'rock', 'wheelbarrow', 'sprinkler', 'log'];
+
+  const ART = {
+    sky: (p) => 'sky-' + p,
+    horizon: (p) => 'horizon-' + p,
+    dirt: 'tex-dirt',
+    grass: 'tex-grass',
+    hedge: 'tex-hedgerow',
+    roadside: 'tex-roadside',
+    run: (i) => 'haven-run-0' + (((i | 0) % 6) + 1),
+    jump: 'haven-jump',
+    duck: 'haven-duck',
+    leanL: 'haven-lean-left',
+    leanR: 'haven-lean-right',
+    stumble: 'haven-stumble',
+    pick: 'haven-pick',
+    flower: (sp) => 'flower-' + sp,
+    bug: (k) => 'bug' + (k === 'ladybug' ? 'Ladybug' : (k === 'bee' ? 'Bee' : 'Butterfly')),
+    seed: 'flower-daisy',
+    obs: (k) => 'obs-' + k,
+    water: 'obs-sprinkler-water'
+  };
+
+  let active = false;
+  let t = 0;
+  let duskT = 0;
+  let scroll = SCROLL0;
+  let dist = 0;
+  let lane = 1;
+  let laneX = 0;
+  let laneAnim = 0; // -1 left lean, +1 right lean residual
+  let jumpT = 0;
+  let duckT = 0;
+  let jumpCoyoteT = 0;
+  let jumpBufferT = 0;
+  let landSquashT = 0;
+  let stumbleT = 0;
+  let scrapeKneeT = 0;
+  let invulnT = 0;
+  let pickFlash = 0;
+  let runPhase = 0;
+  let spawnAcc = 0;
+  let seed = 1;
+  let entities = [];
+  let collected = {};
+  let totalPicked = 0;
+  let stumbles = 0;
+  let lives = MAX_LIVES;
+  let ended = false;
+  let results = null;
+  let ptr = null;
+  let W = 390, H = 844;
+  let playTop = 80, playBot = 760;
+  let continueHit = null;
+  let tryAgainHit = null;
+  let goNurseryHit = null;
+  let lastHitType = null;
+  let onHitCb = null;
+  let onPickCb = null;
+  let combo = 0;
+  let comboT = 0;
+  let comboFlash = 0;
+  let sparks = [];
+  let runBestCombo = 0;
+  let patterns = { dirt: null, grass: null, dirtKey: null, grassKey: null };
+  /** Decorative off-lane fence / flower clumps (not collectible). */
+  let scenery = [];
+  /** Min |Δz| between any two props in the same lane (blocks flower-on-rock). */
+  const LANE_Z_SEP = 0.72;
+  /** Collectible / obstacle height scale vs prior tiny props (~2× reads as ~1.5× vs Haven). */
+  const PROP_SCALE = 2.0;
+
+  /** Active runner world theme id. */
+  let worldId = 'market';
+  let magnetT = 0;
+  let flightT = 0;
+  let powersGrabbed = 0;
+  let logsCleared = 0;
+  let flowerTrails = [];
+  let celeButterflies = [];
+  /** Lost-chick rescue — carry up to 3; reunite at Mommy Hen nest. */
+  const CHICK_CARRY_MAX = 3;
+  let chicksCarried = 0;
+  let chickFollowers = [];
+  let mommyHen = null; // { side, z, reunited }
+  let chicksRescuedRun = 0;
+
+  const WORLD_THEMES = {
+    market: {
+      name: 'Flower Market',
+      accent: 'classic',
+      banner: 'pennants',
+      // Storybook: red barn + cow LEFT, horse + cottage RIGHT
+      farm: [
+        { kind: 'barn', side: -1 }, { kind: 'cow', side: -1 }, { kind: 'cottage', side: -1 },
+        { kind: 'horse', side: 1 }, { kind: 'cottage', side: 1 }, { kind: 'horse', side: 1 }
+      ],
+      skyTop: '#FFD4A8',
+      skyBot: '#FFF1DC',
+      grass: '#7BC45A',
+      grassDark: '#5AA040',
+      hill: '#6FB84A',
+      hillDark: '#4F9A38',
+      dirt: '#D4A574',
+      horizon: 'market'
+    },
+    meadow: {
+      name: 'Butterfly Meadow',
+      accent: 'butterfly',
+      banner: 'garland',
+      // Storybook: cottage + sheep/bunnies both sides
+      farm: [
+        { kind: 'cottage', side: -1 }, { kind: 'sheep', side: -1 }, { kind: 'bunny', side: -1 },
+        { kind: 'cottage', side: 1 }, { kind: 'sheep', side: 1 }, { kind: 'bunny', side: 1 }
+      ],
+      skyTop: '#7EC8F8',
+      skyBot: '#D6F0FF',
+      grass: '#6ED05A',
+      grassDark: '#48B040',
+      hill: '#7EC85A',
+      hillDark: '#52A838',
+      dirt: '#C8B080',
+      horizon: 'meadow'
+    },
+    bee: {
+      name: 'Bee Garden',
+      accent: 'bee',
+      banner: 'honey',
+      // Storybook: honey barn + beehives + horses
+      farm: [
+        { kind: 'honeybarn', side: -1 }, { kind: 'beehive', side: -1 }, { kind: 'horse', side: -1 },
+        { kind: 'horse', side: 1 }, { kind: 'beehive', side: 1 }, { kind: 'honeybarn', side: 1 }
+      ],
+      skyTop: '#FFB04A',
+      skyBot: '#FFE8A0',
+      grass: '#A8C048',
+      grassDark: '#889838',
+      hill: '#C0A038',
+      hillDark: '#8A7828',
+      dirt: '#D4B068',
+      horizon: 'bee'
+    },
+    greenhouse: {
+      name: 'Greenhouse',
+      accent: 'daisy',
+      banner: 'glass',
+      // Storybook: chicks + tidy potted plants outside glasshouse
+      farm: [
+        { kind: 'chicken', side: -1 }, { kind: 'pot', side: -1 }, { kind: 'raised', side: -1 },
+        { kind: 'chicken', side: 1 }, { kind: 'pot', side: 1 }, { kind: 'raised', side: 1 }
+      ],
+      skyTop: '#B8E0F0',
+      skyBot: '#E8F6FA',
+      grass: '#5FAA70',
+      grassDark: '#3F8A50',
+      hill: '#6AB080',
+      hillDark: '#4A8860',
+      dirt: '#B89868',
+      horizon: 'glass'
+    }
+  };
+
+  function theme() {
+    return WORLD_THEMES[worldId] || WORLD_THEMES.market;
+  }
+
+  function rng() {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return (seed & 0xffff) / 0xffff;
+  }
+
+  /** Sideline-only RNG — never steals rolls from flower/obstacle spawn (bot-play seed stability). */
+  let scenerySeed = 1;
+  function sceneryRng() {
+    scenerySeed = (scenerySeed * 1664525 + 1013904223) >>> 0;
+    return (scenerySeed & 0xffff) / 0xffff;
+  }
+
+  function laneXs() {
+    // Haven's lane centers at her feet (near field)
+    return laneCentersAt(havenFootY());
+  }
+
+  /** Dirt-lane centers at a given screen Y — use this for entities at that depth. */
+  function laneCentersAt(y) {
+    const lay = layoutAt(y);
+    return lay.dirt.map((d) => (d[0] + d[1]) * 0.5);
+  }
+
+  /**
+   * Franz map_lanes_585x1266.json — 3 lanes fill ~81% at the field bottom
+   * (boundaries [55,200,385,530] / 585) with only a slim grass strip each side.
+   */
+  function trackBoundsAt(y) {
+    const horizon = horizonY();
+    const foot = footY();
+    const u = Math.max(0, Math.min(1, (y - horizon) / Math.max(1, foot - horizon)));
+    // Franz map ~81%; nudge outer edges slightly wider so the bottom reads ~84%
+    // with only a slim grass strip each side (Ted mid-run / dusk review).
+    const bot = [0.08, 0.335, 0.665, 0.92]; // ~84% span
+    const hor = [0.4359, 0.4786, 0.5214, 0.5641];
+    const out = [];
+    for (let i = 0; i < 4; i++) out.push(W * (hor[i] + (bot[i] - hor[i]) * u));
+    return out;
+  }
+
+  /** Hedge thickness at depth y — continuous raised bank, never a square stamp. */
+  function hedgeWidthAt(y) {
+    const horizon = horizonY();
+    const foot = footY();
+    const u = Math.max(0, Math.min(1, (y - horizon) / Math.max(1, foot - horizon)));
+    const track = trackBoundsAt(y);
+    const trackW = Math.max(8, track[3] - track[0]);
+    return Math.max(4, trackW * HEDGE_FRAC * (0.35 + 0.65 * u));
+  }
+
+  /**
+   * Three dirt lanes + two continuous hedge banks between them.
+   * dirt[i] = [left,right], hedges[j] = [left,right] for banks between lanes.
+   */
+  function layoutAt(y) {
+    const t = trackBoundsAt(y);
+    const hw = hedgeWidthAt(y);
+    const mid1 = t[1], mid2 = t[2];
+    return {
+      track: t,
+      dirt: [
+        [t[0], mid1 - hw * 0.5],
+        [mid1 + hw * 0.5, mid2 - hw * 0.5],
+        [mid2 + hw * 0.5, t[3]]
+      ],
+      hedges: [
+        [mid1 - hw * 0.5, mid1 + hw * 0.5],
+        [mid2 - hw * 0.5, mid2 + hw * 0.5]
+      ]
+    };
+  }
+
+  function horizonY() {
+    // Franz horizon_y 340/1266 ≈ 0.269 of full screen
+    return Math.max(playTop + 8, H * 0.268);
+  }
+  /**
+   * Haven's feet — raised so whole body + a little ground show above the
+   * bottom chrome. Franz composite feet_y=1080/1266≈0.853; sit a touch
+   * higher so shoes clear the dock while lanes still read wide at her depth.
+   */
+  function havenFootY() {
+    return H * 0.83;
+  }
+  /**
+   * Track foot near the bottom of the screen (Franz bottom_y≈0.948) so the
+   * 3 lanes read ~75–85% wide at the bottom edge — not pinched above a
+   * full-width meadow apron.
+   */
+  function footY() {
+    return Math.min(H - 2, Math.max(havenFootY() + 36, H * 0.96));
+  }
+
+  function reset(opts) {
+    opts = opts || {};
+    active = true;
+    ended = false;
+    results = null;
+    continueHit = null;
+    tryAgainHit = null;
+    goNurseryHit = null;
+    t = 0;
+    duskT = 0;
+    scroll = SCROLL0;
+    dist = 0;
+    lane = 1;
+    laneAnim = 0;
+    jumpT = 0;
+    duckT = 0;
+    jumpCoyoteT = 0;
+    jumpBufferT = 0;
+    landSquashT = 0;
+    stumbleT = 0;
+    scrapeKneeT = 0;
+    invulnT = 0;
+    pickFlash = 0;
+    runPhase = 0;
+    spawnAcc = 0.2;
+    seed = (opts.seed != null ? opts.seed : ((Date.now() & 0xffff) ^ 0x9e37)) >>> 0;
+    // Sideline decor RNG is independent so farm props never skew flower/obstacle rolls
+    scenerySeed = (seed ^ 0xa5a5a5a5) >>> 0;
+    entities = [];
+    scenery = [];
+    collected = { daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 };
+    totalPicked = 0;
+    stumbles = 0;
+    lives = opts.lives != null ? (opts.lives | 0) : MAX_LIVES;
+    combo = 0;
+    comboT = 0;
+    comboFlash = 0;
+    sparks = [];
+    runBestCombo = 0;
+    magnetT = 0;
+    flightT = 0;
+    powersGrabbed = 0;
+    logsCleared = 0;
+    flowerTrails = [];
+    celeButterflies = [];
+    chicksCarried = 0;
+    chickFollowers = [];
+    mommyHen = null;
+    chicksRescuedRun = 0;
+    worldId = (opts.worldId && WORLD_THEMES[opts.worldId]) ? opts.worldId : 'market';
+    ptr = null;
+    const xs = laneXs();
+    laneX = xs[1];
+    patternStep = 0;
+    for (let i = 0; i < 5; i++) spawnPatternBeat(0.85 + i * 0.85);
+    seedScenery();
+  }
+
+  function burstSparks(x, y, n, color) {
+    for (let i = 0; i < (n || 10); i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 40 + Math.random() * 120;
+      sparks.push({
+        x: x, y: y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 40,
+        life: 0.35 + Math.random() * 0.35,
+        max: 0.7,
+        r: 2 + Math.random() * 3.5,
+        color: color || '#ffe066'
+      });
+    }
+  }
+
+  /** Celebration butterflies (never confetti). */
+  function spawnCeleButterflies(x, y, n) {
+    for (let i = 0; i < (n || 4); i++) {
+      celeButterflies.push({
+        x: x + (rng() - 0.5) * 40,
+        y: y + (rng() - 0.5) * 20,
+        phase: rng() * 6,
+        t: 0,
+        life: 0.9 + rng() * 0.6,
+        color: ['#FF6BA8', '#FFD400', '#4DB7FF', '#A56BFF'][(rng() * 4) | 0]
+      });
+    }
+  }
+
+  function dropFlowers(n) {
+    let left = Math.min(n | 0, totalPicked);
+    if (left <= 0) return 0;
+    const order = SPECIES.slice().sort((a, b) => (collected[b] | 0) - (collected[a] | 0));
+    let dropped = 0;
+    for (let i = 0; i < order.length && left > 0; i++) {
+      const id = order[i];
+      const have = collected[id] | 0;
+      if (!have) continue;
+      const take = Math.min(have, left);
+      collected[id] = have - take;
+      left -= take;
+      dropped += take;
+    }
+    totalPicked = Math.max(0, totalPicked - dropped);
+    return dropped;
+  }
+
+  function notePick(type, worldX, worldY) {
+    if (comboT > 0) combo++;
+    else combo = 1;
+    comboT = COMBO_WINDOW;
+    comboFlash = 0.55;
+    if (combo > runBestCombo) runBestCombo = combo;
+    pickFlash = 0.32;
+    burstSparks(worldX != null ? worldX : laneX, worldY != null ? worldY : havenFootY() - H * 0.2, 8 + Math.min(10, combo), '#fff3a0');
+    if (typeof onPickCb === 'function') {
+      try { onPickCb({ type: type, total: totalPicked, combo: combo }); } catch (e) {}
+    }
+  }
+
+  /** True if another sideline prop already sits on this side near z. */
+  function sideBlocked(side, z, sep) {
+    const s = sep == null ? SIDE_Z_SEP : sep;
+    for (let i = 0; i < scenery.length; i++) {
+      const p = scenery[i];
+      if (p.side !== side) continue;
+      if (Math.abs(p.z - z) < s) return true;
+    }
+    if (mommyHen && mommyHen.side === side && !mommyHen.reunited) {
+      if (Math.abs(mommyHen.z - z) < s) return true;
+    }
+    return false;
+  }
+
+  /** Drop any same-side scenery within SIDE_Z_SEP of Mommy Hen (ZERO overlap). */
+  function clearSceneryNearMommy() {
+    if (!mommyHen || mommyHen.reunited) return;
+    scenery = scenery.filter((p) => {
+      if (p.side !== mommyHen.side) return true;
+      return Math.abs(p.z - mommyHen.z) >= SIDE_Z_SEP;
+    });
+  }
+
+  /** Find a clear z on `side` (optional preferred). Returns null if none. */
+  function findClearSideZ(side, preferredZ) {
+    const cands = [];
+    if (preferredZ != null) cands.push(preferredZ);
+    for (let t = 0; t < 18; t++) cands.push(0.85 + t * 0.15);
+    cands.push(nextSideZ(side));
+    for (let i = 0; i < cands.length; i++) {
+      const z = cands[i];
+      if (z < 0.75 || z > 3.15) continue;
+      if (!sideBlocked(side, z)) return z;
+    }
+    return null;
+  }
+
+  /** Place Mommy Hen nest beside the path with SIDE_Z_SEP clearance. */
+  function spawnMommyHen() {
+    if (mommyHen || chicksCarried < 1) return false;
+    const order = sceneryRng() < 0.5 ? [1, -1] : [-1, 1];
+    for (let i = 0; i < order.length; i++) {
+      const side = order[i];
+      const z = findClearSideZ(side, 2.2);
+      if (z == null) continue;
+      mommyHen = { side: side, z: z, reunited: 0 };
+      clearSceneryNearMommy();
+      return true;
+    }
+    // Last resort: park past the farthest prop on a side and clear neighbors
+    const side = order[0];
+    const z = Math.min(3.1, nextSideZ(side));
+    mommyHen = { side: side, z: z, reunited: 0 };
+    clearSceneryNearMommy();
+    return true;
+  }
+
+  /** Next clear z slot on a side, past the farthest existing prop (incl. Mommy). */
+  function nextSideZ(side) {
+    let far = 0.7;
+    for (let i = 0; i < scenery.length; i++) {
+      if (scenery[i].side === side && scenery[i].z > far) far = scenery[i].z;
+    }
+    if (mommyHen && mommyHen.side === side && !mommyHen.reunited && mommyHen.z > far) {
+      far = mommyHen.z;
+    }
+    return far + SIDE_Z_SEP + sceneryRng() * 0.25;
+  }
+
+  function seedScenery() {
+    scenery = [];
+    const th = theme();
+    const farm = th.farm || [];
+    // Fixed staggered z slots per side — never random-clustered
+    const slotsL = [0.85, 0.85 + SIDE_Z_SEP, 0.85 + SIDE_Z_SEP * 2];
+    const slotsR = [1.15, 1.15 + SIDE_Z_SEP, 1.15 + SIDE_Z_SEP * 2];
+    let li = 0, ri = 0;
+    farm.forEach((f) => {
+      const side = f.side < 0 ? -1 : 1;
+      let z;
+      if (side < 0) {
+        z = slotsL[Math.min(li, slotsL.length - 1)];
+        li++;
+      } else {
+        z = slotsR[Math.min(ri, slotsR.length - 1)];
+        ri++;
+      }
+      if (sideBlocked(side, z)) z = nextSideZ(side);
+      scenery.push({
+        kind: f.kind,
+        type: SPECIES[(sceneryRng() * SPECIES.length) | 0],
+        side: side,
+        z: z,
+        jitter: (sceneryRng() - 0.5) * 0.12,
+        scale: 1.0 + sceneryRng() * 0.2
+      });
+    });
+  }
+
+  function setViewport(w, h, top, bot) {
+    _havenRefScale = 0; _havenRefH = 0;
+    W = w; H = h;
+    playTop = top; playBot = bot;
+    if (!laneX) laneX = laneXs()[lane];
+  }
+
+  /** True if another live prop already sits in this lane near z. */
+  function laneBlocked(L, z, sep) {
+    const s = sep == null ? LANE_Z_SEP : sep;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.taken || e.hit) continue;
+      if (e.lane !== L) continue;
+      if (Math.abs(e.z - z) < s) return true;
+    }
+    return false;
+  }
+
+  /** Pick a lane that is clear at z; falls back to null if none. */
+  function pickClearLane(z) {
+    const order = [0, 1, 2];
+    // shuffle
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+    }
+    for (let i = 0; i < order.length; i++) {
+      if (!laneBlocked(order[i], z)) return order[i];
+    }
+    return null;
+  }
+
+  let patternStep = 0;
+
+  /**
+   * Toddler pattern: usually ONE obstacle + a LINE/ARC of flowers on the clear lane.
+   * Always ≥1 fair lane. Gradual ramp — early beats are flower-heavy.
+   */
+  function spawnPatternBeat(z0) {
+    patternStep++;
+    const clearLane = patternStep % 3;
+    const obsLanes = [0, 1, 2].filter((L) => L !== clearLane);
+    // Warm-up then steady: one dodgeable obstacle, never packed double-walls
+    const early = patternStep < 10;
+    const mid = patternStep < 22;
+    const nObs = early ? (patternStep % 5 === 0 ? 1 : 0) : (mid ? (patternStep % 2 === 0 ? 1 : 0) : 1);
+    for (let i = 0; i < nObs && i < obsLanes.length; i++) {
+      const L = obsLanes[i];
+      if (laneBlocked(L, z0, 0.55)) continue;
+      // Prefer jumpables (logs/fences) — ducks are rarer for little fingers
+      const ob = (rng() < 0.86) ? (rng() < 0.55 ? 'log' : 'fence')
+        : (rng() < 0.5 ? 'puddle' : 'sprinkler');
+      let mode = 'jump';
+      if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
+      entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z0, hit: 0 });
+    }
+    // Collectible LINE on clear lane — flowers plus occasional bugs/seeds
+    const lineLen = early ? 3 : (mid ? 2 : 2);
+    for (let i = 0; i < lineLen; i++) {
+      const zf = z0 + 0.28 + i * 0.22;
+      if (laneBlocked(clearLane, zf, 0.28)) continue;
+      pushPickup(clearLane, zf, patternStep + i);
+    }
+    // Arc: occasional side pickup (not every beat — reduces pack-up)
+    if (patternStep % 3 === 0) {
+      const side = (clearLane + 1) % 3;
+      const zf = z0 + 0.7;
+      if (!laneBlocked(side, zf, 0.3)) {
+        pushPickup(side, zf, patternStep + side);
+      }
+    }
+    // Lost chick on the clear lane — never on a log/puddle (clearLane has no obs)
+    if (patternStep > 5 && patternStep % 6 === 0 && chicksCarried < CHICK_CARRY_MAX) {
+      const zc = z0 + 0.52;
+      if (!laneBlocked(clearLane, zc, 0.45)) {
+        entities.push({ kind: 'chick', type: 'lost', lane: clearLane, z: zc, high: 0, taken: 0 });
+      }
+    }
+  }
+
+  function pushPickup(laneIdx, z, salt) {
+    const roll = rng();
+    // Kid-friendly power-ups: watering-can magnet + butterfly flight
+    if (roll < 0.07 && patternStep > 2) {
+      const ptype = (salt + patternStep) % 2 === 0 ? 'magnet' : 'flight';
+      entities.push({ kind: 'power', type: ptype, lane: laneIdx, z: z, high: 0, taken: 0 });
+      return;
+    }
+    if (roll < BUG_SEED_CHANCE * 0.55) {
+      const bk = BUG_KINDS[(salt + (rng() * 3) | 0) % BUG_KINDS.length];
+      entities.push({ kind: 'bug', type: bk, lane: laneIdx, z: z, high: 0, taken: 0 });
+    } else if (roll < BUG_SEED_CHANCE) {
+      entities.push({ kind: 'seed', type: 'seed', lane: laneIdx, z: z, high: 0, taken: 0 });
+    } else {
+      const sp = SPECIES[(salt) % SPECIES.length];
+      entities.push({ kind: 'flower', type: sp, lane: laneIdx, z: z, high: 0, taken: 0 });
+    }
+  }
+
+  function spawnOne(z) {
+    // Legacy single-roll spawn kept for tests; prefer pattern beat in update()
+    const L = pickClearLane(z);
+    if (L == null) return;
+    const roll = rng();
+    if (roll < FLOWER_CHANCE) {
+      const sp = SPECIES[(rng() * SPECIES.length) | 0];
+      entities.push({ kind: 'flower', type: sp, lane: L, z: z, high: 0, taken: 0 });
+    } else if (roll < FLOWER_CHANCE + OBS_CHANCE) {
+      const ob = (rng() < 0.65) ? (rng() < 0.5 ? 'log' : 'fence') : OB_KINDS[(rng() * OB_KINDS.length) | 0];
+      let mode = 'block';
+      if (ob === 'fence' || ob === 'log') mode = 'jump';
+      else if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
+      entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z, hit: 0 });
+    }
+  }
+
+  function changeLane(dir) {
+    if (stumbleT > 0.15) return false;
+    const next = Math.max(0, Math.min(LANES - 1, lane + dir));
+    if (next !== lane) {
+      lane = next;
+      laneAnim = dir < 0 ? -1.15 : 1.15;
+      // Juice: quick spark burst at feet when the lane latch fires
+      burstSparks(laneXs()[lane], havenFootY() - H * 0.08, 5, '#fff8d0');
+      return true;
+    }
+    return false;
+  }
+
+  function tryJump() {
+    if (stumbleT > 0.2) return;
+    if (jumpT > 0) { jumpBufferT = 0.18; return; }
+    if (duckT > 0.1) { jumpBufferT = 0.18; return; }
+    jumpT = JUMP_DUR;
+    jumpCoyoteT = 0;
+    duckT = 0;
+    laneX = laneXs()[lane]; // lock to lane center for the whole arc
+  }
+
+  function tryDuck() {
+    if (stumbleT > 0.2 || duckT > 0 || jumpT > 0.12) return;
+    duckT = DUCK_DUR;
+    jumpT = 0;
+    laneX = laneXs()[lane];
+  }
+
+  function commitSwipeFrom(ptrState, x, y, opts) {
+    // Mid-gesture commit (Subway Surfers feel): fire as soon as threshold clears.
+    const originX = ptrState.commitX != null ? ptrState.commitX : ptrState.x0;
+    const originY = ptrState.commitY != null ? ptrState.commitY : ptrState.y0;
+    const dx = x - originX;
+    const dy = y - originY;
+    const adx = Math.abs(dx), ady = Math.abs(dy);
+    if (adx < SWIPE_MIN && ady < SWIPE_MIN) return false;
+    if (adx > ady * SWIPE_RATIO && adx >= SWIPE_MIN) {
+      if (changeLane(dx < 0 ? -1 : 1)) {
+        ptrState.fired = 1;
+        ptrState.commitX = x;
+        ptrState.commitY = y;
+        return true;
+      }
+      return false;
+    }
+    if (ady >= SWIPE_MIN) {
+      if (ptrState.vertFired) return false;
+      if (dy < 0) tryJump();
+      else tryDuck();
+      ptrState.fired = 1;
+      ptrState.vertFired = 1;
+      ptrState.commitX = x;
+      ptrState.commitY = y;
+      return true;
+    }
+    return false;
+  }
+
+  function onPointerDown(x, y) {
+    if (ended) {
+      if (tryAgainHit
+          && x >= tryAgainHit.x && x <= tryAgainHit.x + tryAgainHit.w
+          && y >= tryAgainHit.y && y <= tryAgainHit.y + tryAgainHit.h) {
+        return 'tryagain';
+      }
+      if (goNurseryHit
+          && x >= goNurseryHit.x && x <= goNurseryHit.x + goNurseryHit.w
+          && y >= goNurseryHit.y && y <= goNurseryHit.y + goNurseryHit.h) {
+        return 'continue';
+      }
+      if (continueHit
+          && x >= continueHit.x && x <= continueHit.x + continueHit.w
+          && y >= continueHit.y && y <= continueHit.y + continueHit.h) {
+        return 'continue';
+      }
+      return null;
+    }
+    ptr = {
+      x0: x, y0: y, x: x, y: y, t0: performance.now(),
+      fired: 0, vertFired: 0, commitX: null, commitY: null
+    };
+    // Swipe wins for lanes — no edge-tap lane hop (avoids tap-vs-swipe fights).
+    return null;
+  }
+
+  function onPointerMove(x, y) {
+    if (!ptr || ended) return;
+    ptr.x = x; ptr.y = y;
+    // Commit as soon as the finger clears the swipe threshold (no wait for up).
+    commitSwipeFrom(ptr, x, y);
+    // Chain: after a lane hop, further drag past SWIPE_CHAIN can hop again.
+    if (ptr.fired && ptr.commitX != null) {
+      const cdx = x - ptr.commitX;
+      if (Math.abs(cdx) >= SWIPE_CHAIN) {
+        if (changeLane(cdx < 0 ? -1 : 1)) {
+          ptr.commitX = x;
+          ptr.commitY = y;
+        }
+      }
+    }
+  }
+
+  function onPointerUp(x, y) {
+    if (!ptr) return null;
+    if (!ended && !ptr.fired) {
+      const dx = x - ptr.x0;
+      const dy = y - ptr.y0;
+      const adx = Math.abs(dx), ady = Math.abs(dy);
+      if (adx < SWIPE_MIN && ady < SWIPE_MIN) {
+        // Pure tap (no swipe) → jump only
+        tryJump();
+      } else {
+        commitSwipeFrom(ptr, x, y);
+      }
+    }
+    ptr = null;
+    return null;
+  }
+
+  function stumble(hitType) {
+    if (stumbleT > 0 || scrapeKneeT > 0 || invulnT > 0 || ended) return false;
+    stumbleT = STUMBLE_LOCK;
+    scrapeKneeT = SCRAPE_DUR;
+    invulnT = INVULN_DUR;
+    jumpT = 0;
+    duckT = 0;
+    jumpCoyoteT = 0;
+    stumbles++;
+    combo = 0;
+    comboT = 0;
+    // Soft-fail: drop flowers first; only spend a life when basket is empty
+    const dropped = dropFlowers(BUMP_DROP);
+    if (dropped <= 0) lives = Math.max(0, lives - 1);
+    lastHitType = hitType || lastHitType || 'ob';
+    burstSparks(laneX, havenFootY() - H * 0.15, 6, '#ffb0c0');
+    if (typeof onHitCb === 'function') {
+      try { onHitCb({ type: lastHitType, lives: lives, stumbles: stumbles, dropped: dropped }); } catch (e) {}
+    }
+    return true;
+  }
+
+  function finish(opts) {
+    if (ended) return results;
+    ended = true;
+    active = false;
+    const gameOver = !!(opts && opts.gameOver);
+    const won = !!(opts && opts.won) || (!gameOver && totalPicked >= WIN_FLOWERS);
+    results = {
+      total: totalPicked,
+      byColor: Object.assign({}, collected),
+      stumbles: stumbles,
+      dist: Math.round(dist),
+      dusk: gameOver ? duskFactor() : 1,
+      gameOver: gameOver ? 1 : 0,
+      won: won ? 1 : 0,
+      lives: lives,
+      winFlowers: WIN_FLOWERS,
+      bestCombo: runBestCombo,
+      powers: powersGrabbed,
+      logsCleared: logsCleared,
+      worldId: worldId,
+      chicksRescued: chicksRescuedRun,
+      chicksCarried: chicksCarried
+    };
+    return results;
+  }
+
+  function update(dt) {
+    if (ended) return results;
+    if (!active) return null;
+    t += dt;
+
+    const jumpWas = jumpT;
+    if (jumpT > 0) jumpT = Math.max(0, jumpT - dt);
+    if (jumpWas > 0 && jumpT <= 0) {
+      jumpCoyoteT = JUMP_COYOTE;
+      landSquashT = LAND_SQUASH_DUR;
+      burstSparks(laneX, havenFootY() - 6, 4, '#fff8d0');
+    }
+    if (landSquashT > 0) landSquashT = Math.max(0, landSquashT - dt);
+    if (duckT > 0) duckT = Math.max(0, duckT - dt);
+    if (jumpCoyoteT > 0) jumpCoyoteT = Math.max(0, jumpCoyoteT - dt);
+    if (jumpBufferT > 0) jumpBufferT = Math.max(0, jumpBufferT - dt);
+    if (jumpBufferT > 0 && jumpT <= 0 && duckT <= 0.05 && stumbleT <= 0) {
+      jumpBufferT = 0;
+      tryJump();
+    }
+    if (stumbleT > 0) stumbleT = Math.max(0, stumbleT - dt);
+    if (scrapeKneeT > 0) scrapeKneeT = Math.max(0, scrapeKneeT - dt);
+    if (invulnT > 0) invulnT = Math.max(0, invulnT - dt);
+    if (pickFlash > 0) pickFlash = Math.max(0, pickFlash - dt);
+    if (comboT > 0) {
+      comboT = Math.max(0, comboT - dt);
+      if (comboT <= 0) combo = 0;
+    }
+    if (comboFlash > 0) comboFlash = Math.max(0, comboFlash - dt);
+    if (magnetT > 0) magnetT = Math.max(0, magnetT - dt);
+    if (flightT > 0) flightT = Math.max(0, flightT - dt);
+    if (sparks.length) {
+      sparks.forEach((s) => {
+        s.life -= dt;
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.vy += 220 * dt;
+      });
+      sparks = sparks.filter((s) => s.life > 0);
+    }
+    if (flowerTrails.length) {
+      flowerTrails.forEach((f) => {
+        f.life -= dt;
+        f.y += 18 * dt;
+        f.x += f.vx * dt;
+      });
+      flowerTrails = flowerTrails.filter((f) => f.life > 0);
+    }
+    if (celeButterflies.length) {
+      celeButterflies.forEach((b) => {
+        b.t += dt;
+        b.x += Math.cos(b.t * 3 + b.phase) * 28 * dt;
+        b.y -= 22 * dt;
+        b.life -= dt;
+      });
+      celeButterflies = celeButterflies.filter((b) => b.life > 0);
+    }
+    if (laneAnim !== 0) {
+      const s = Math.sign(laneAnim);
+      laneAnim -= s * dt * 4.8;
+      if (Math.sign(laneAnim) !== s) laneAnim = 0;
+    }
+
+    // Scraped-knee beat: freeze scroll; end run after cry if out of lives
+    if (scrapeKneeT > 0) {
+      if (lives <= 0 && scrapeKneeT <= 0.02) return finish({ gameOver: 1 });
+      return null;
+    }
+    if (lives <= 0) return finish({ gameOver: 1 });
+
+    duskT += dt;
+    scroll = SCROLL0 + Math.min(SCROLL_MAX - SCROLL0, duskT * SCROLL_RAMP);
+    dist += scroll * dt;
+
+    if (jumpT <= 0 && duckT <= 0 && stumbleT <= 0) {
+      runPhase += dt / RUN_FRAME_DT;
+    }
+
+    const xs = laneXs();
+    const target = xs[lane]; // exact dirt-lane center at Haven's feet
+    if (jumpT > 0 || duckT > 0 || scrapeKneeT > 0) {
+      // Hold X on lane center for the whole jump/duck/scrape arc — no lerp drift
+      laneX = target;
+    } else {
+      laneX += (target - laneX) * Math.min(1, LANE_LERP * dt);
+    }
+
+    const speed = scroll;
+    entities.forEach((e) => { e.z -= speed * dt * 0.01; });
+    scenery.forEach((s) => { s.z -= speed * dt * 0.01; });
+    if (mommyHen) {
+      mommyHen.z -= speed * dt * 0.01;
+      if (!mommyHen.reunited) clearSceneryNearMommy();
+      if (mommyHen.z < -1.1) mommyHen = null;
+    }
+    // Drop decor that scrolled past camera or drifted into the far/horizon band
+    scenery = scenery.filter((s) => s.z > -0.8 && s.z < 3.4);
+    // Respawn only into clear z slots — never crowd / overlap
+    while (scenery.length < CLUMP_MAX) {
+      const th = theme();
+      const farm = th.farm || [];
+      if (!farm.length) break;
+      const pick = farm[(sceneryRng() * farm.length) | 0];
+      const side = pick.side < 0 ? -1 : 1;
+      const z = nextSideZ(side);
+      if (z > 3.2 || sideBlocked(side, z)) break;
+      scenery.push({
+        kind: pick.kind,
+        type: SPECIES[(sceneryRng() * SPECIES.length) | 0],
+        side: side,
+        z: z,
+        jitter: (sceneryRng() - 0.5) * 0.12,
+        scale: 1.0 + sceneryRng() * 0.2
+      });
+    }
+
+    const jumping = jumpT > 0 || jumpCoyoteT > 0 || flightT > 0;
+    entities.forEach((e) => {
+      if ((e.kind === 'flower' || e.kind === 'bug' || e.kind === 'seed' || e.kind === 'power' || e.kind === 'chick') && !e.taken) {
+        // Extra-generous pickup window for 5–7yos
+        if (e.z > 0.92 || e.z < -0.55) return;
+        // Lane magnet: same lane, or visual X still sliding onto that lane
+        // Watering-can power pulls nearby-lane pickups
+        const xsNow = laneXs();
+        const magnetR = magnetT > 0 ? Math.max(70, W * 0.22) : Math.max(28, W * 0.09);
+        const nearLane = Math.abs(laneX - xsNow[e.lane]) < magnetR;
+        const magnetLane = magnetT > 0 && Math.abs(e.lane - lane) <= 1;
+        if (e.lane !== lane && !nearLane && !magnetLane) return;
+        const needJump = !!e.high;
+        if (needJump && !jumping) return;
+        if (!needJump && duckT > 0.28) return;
+        if (e.kind === 'chick') {
+          if (chicksCarried >= CHICK_CARRY_MAX) return;
+          e.taken = 1;
+          chicksCarried++;
+          chickFollowers.push({ phase: rng() * 6.28 });
+          pickFlash = Math.max(pickFlash, 0.4);
+          burstSparks(laneX, havenFootY() - H * 0.18, 9, '#FFD76A');
+          if (!mommyHen) spawnMommyHen();
+          if (typeof onPickCb === 'function') {
+            try {
+              onPickCb({
+                type: 'chick',
+                chicks: chicksCarried,
+                total: totalPicked,
+                combo: combo
+              });
+            } catch (err) {}
+          }
+          return;
+        }
+        e.taken = 1;
+        if (e.kind === 'power') {
+          powersGrabbed++;
+          if (e.type === 'magnet') magnetT = Math.max(magnetT, 6.5);
+          else flightT = Math.max(flightT, 5.5);
+          pickFlash = Math.max(pickFlash, 0.5);
+          burstSparks(laneX, havenFootY() - H * 0.2, 12, e.type === 'magnet' ? '#7ec8ff' : '#f078be');
+          spawnCeleButterflies(laneX, havenFootY() - H * 0.25, 5);
+          if (typeof onPickCb === 'function') {
+            try { onPickCb({ type: 'power', power: e.type, total: totalPicked, combo: combo }); } catch (err) {}
+          }
+        } else if (e.kind === 'flower') {
+          collected[e.type] = (collected[e.type] | 0) + 1;
+          totalPicked++;
+          notePick(e.type);
+          // Flower trail behind Haven
+          flowerTrails.push({
+            type: e.type,
+            x: laneX + (rng() - 0.5) * 18,
+            y: havenFootY() - 20,
+            vx: (rng() - 0.5) * 20,
+            life: 0.7 + rng() * 0.4
+          });
+        } else {
+          // Bugs & seeds: juice + outing count, never enter flower basket byColor
+          totalPicked++;
+          notePick(e.kind === 'bug' ? 'daisy' : 'sunflower');
+          pickFlash = Math.max(pickFlash, 0.45);
+          burstSparks(laneX, havenFootY() - H * 0.18, 7, e.kind === 'bug' ? '#FF6BA8' : '#FFD400');
+          if (e.kind === 'bug') spawnCeleButterflies(laneX, havenFootY() - H * 0.22, 3);
+        }
+      } else if (e.kind === 'ob' && !e.hit) {
+        // Tighter obstacle hit window (more forgiving)
+        if (e.z > 0.32 || e.z < -0.08) return;
+        if (e.lane !== lane) return;
+        if (invulnT > 0 || scrapeKneeT > 0) return;
+        let clear = false;
+        if (e.mode === 'jump' && jumping) clear = true;
+        if (e.mode === 'duck' && duckT > 0) clear = true;
+        if (flightT > 0) clear = true;
+        // Near-miss while sliding into another lane — forgive
+        if (!clear && Math.abs(laneX - laneXs()[e.lane]) > W * 0.06) clear = true;
+        if (clear && e.mode === 'jump' && (e.type === 'log' || e.type === 'fence')) {
+          logsCleared++;
+        }
+        if (!clear) {
+          e.hit = 1;
+          stumble(e.type);
+        }
+      }
+    });
+
+    entities = entities.filter((e) => e.z > -1.2 && !(e.taken || (e.hit && e.z < -0.2)));
+
+    // Mommy Hen reunion — all carried chicks hop home with butterfly burst
+    if (mommyHen && !mommyHen.reunited && chicksCarried > 0
+        && mommyHen.z < 0.58 && mommyHen.z > -0.22) {
+      const n = chicksCarried;
+      chicksCarried = 0;
+      chickFollowers = [];
+      mommyHen.reunited = 1;
+      chicksRescuedRun += n;
+      const hx = mommyHenScreenX();
+      const hy = zToY(Math.max(0.05, mommyHen.z));
+      spawnCeleButterflies(hx || laneX, hy - H * 0.12, 10 + n * 3);
+      burstSparks(hx || laneX, hy - 20, 14, '#FFD76A');
+      if (typeof onPickCb === 'function') {
+        try {
+          onPickCb({
+            type: 'chickHome',
+            chicks: n,
+            rescued: chicksRescuedRun,
+            total: totalPicked,
+            combo: combo
+          });
+        } catch (err) {}
+      }
+    }
+    if (mommyHen && mommyHen.reunited && mommyHen.z < -0.4) mommyHen = null;
+
+    spawnAcc -= dt;
+    if (spawnAcc <= 0) {
+      spawnAcc = SPAWN_EVERY;
+      spawnPatternBeat(3.1 + rng() * 0.35);
+    }
+
+    // Flower win only after a real outing (~55s+); otherwise dusk closes the run
+    if (totalPicked >= WIN_FLOWERS && duskT >= WIN_MIN_SEC) return finish({ won: 1 });
+    if (duskT >= RUN_SEC) return finish({ won: totalPicked >= Math.max(12, (WIN_FLOWERS * 0.4) | 0) });
+    return null;
+  }
+
+  function mommyHenScreenX() {
+    if (!mommyHen) return null;
+    const y = zToY(mommyHen.z);
+    const lay = layoutAt(y);
+    const sideW = mommyHen.side < 0 ? lay.track[0] : (W - lay.track[3]);
+    const fieldPad = Math.max(28, Math.min(sideW * 0.55, 52));
+    return mommyHen.side < 0
+      ? Math.max(14, lay.track[0] - fieldPad)
+      : Math.min(W - 14, lay.track[3] + fieldPad);
+  }
+
+  function duskFactor() {
+    return Math.max(0, Math.min(1, duskT / RUN_SEC));
+  }
+
+  /** Day (0–0.42) → sunset (0.42–0.72) → dusk (0.72–1). Returns blend weights. */
+  function phaseWeights() {
+    const d = duskFactor();
+    if (d < 0.42) {
+      const u = d / 0.42;
+      return { day: 1 - u * 0.35, sunset: u * 0.35, dusk: 0 };
+    }
+    if (d < 0.72) {
+      const u = (d - 0.42) / 0.3;
+      return { day: Math.max(0, 0.65 - u), sunset: 0.35 + u * 0.55, dusk: u * 0.45 };
+    }
+    const u = (d - 0.72) / 0.28;
+    return { day: 0, sunset: Math.max(0, 1 - u), dusk: Math.min(1, u) };
+  }
+
+  function zToY(z) {
+    const foot = footY();
+    const horizon = horizonY();
+    const u = Math.max(0, Math.min(1, (z + 0.4) / 4.2));
+    return foot + (horizon - foot) * u;
+  }
+
+  function zScale(z) {
+    return 0.42 + 0.58 * Math.max(0.15, 1 - Math.max(0, z) / 4.5);
+  }
+
+  /** Single depth formula for flowers/logs/fences — same at every z including pickup. */
+  function propHeight(kind, type, sc) {
+    if (kind === 'flower') return 52 * PROP_SCALE * sc;
+    if (type === 'puddle') return 34 * PROP_SCALE * sc;
+    if (type === 'sprinkler-water') return 44 * PROP_SCALE * sc;
+    return 56 * PROP_SCALE * sc;
+  }
+
+  function roundRect(cx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    cx.beginPath();
+    cx.moveTo(x + rr, y);
+    cx.arcTo(x + w, y, x + w, y + h, rr);
+    cx.arcTo(x + w, y + h, x, y + h, rr);
+    cx.arcTo(x, y + h, x, y, rr);
+    cx.arcTo(x, y, x + w, y, rr);
+    cx.closePath();
+  }
+
+  function imgFor(Assets, key) {
+    if (!Assets) return null;
+    if (Assets.runner) {
+      const im = Assets.runner(key);
+      if (im) return im;
+    }
+    return (Assets.get && (Assets.get('runner_' + key.replace(/-/g, '_')) || Assets.get(key))) || null;
+  }
+
+  function ensurePattern(cx, Assets, kind) {
+    const key = kind === 'dirt' ? ART.dirt : ART.grass;
+    const img = imgFor(Assets, key);
+    if (!img || !img.width) return null;
+    if (patterns[kind] && patterns[kind + 'Key'] === img) return patterns[kind];
+    try {
+      patterns[kind] = cx.createPattern(img, 'repeat');
+      patterns[kind + 'Key'] = img;
+    } catch (e) {
+      patterns[kind] = null;
+    }
+    return patterns[kind];
+  }
+
+  /** Draw sprite preserving native aspect; feet at (x,y); h = on-screen height. */
+  function drawSprite(cx, img, x, y, h) {
+    if (!img || !img.width) return false;
+    const fw = h * (img.width / img.height);
+    cx.drawImage(img, x - fw / 2, y - h, fw, h);
+    return true;
+  }
+
+  /** Visible alpha bounds (cached). */
+  function havenContentBounds(img) {
+    if (!img || !img.width) return { vh: img ? img.height * BODY_IN_FRAME : 1, y1: img ? img.height : 1, x0: 0, x1: img ? img.width : 0 };
+    try {
+      if (window.Assets && Assets.contentBounds) {
+        const b = Assets.contentBounds(img);
+        if (b && b.vh) return b;
+      }
+    } catch (e) {}
+    return { vh: img.height * BODY_IN_FRAME, y1: img.height, x0: 0, x1: img.width, y0: 0 };
+  }
+
+  /** Locked world scale from the run pose — every other pose uses this exact scale. */
+  let _havenRefScale = 0;
+  let _havenRefH = 0;
+  function havenWorldScale(havenH) {
+    if (_havenRefScale > 0 && Math.abs(_havenRefH - havenH) < 0.01) return _havenRefScale;
+    const ref = imgFor(Assets, ART.run(0));
+    const b = havenContentBounds(ref);
+    const vh = Math.max(1, (b && b.vh) || (ref ? ref.height * BODY_IN_FRAME : 1));
+    _havenRefScale = havenH / vh;
+    _havenRefH = havenH;
+    return _havenRefScale;
+  }
+
+  /**
+   * Same world scale for every pose (locked to run). Feet on bottom-center pivot.
+   * Never shrink pick/duck/stumble/jump — identical px scale as run.
+   */
+  function drawHavenFrame(cx, img, x, y, havenH) {
+    if (!img || !img.width) return false;
+    const b = havenContentBounds(img);
+    const scale = havenWorldScale(havenH);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    const y1 = b.y1 != null ? b.y1 : img.height;
+    cx.drawImage(img, x - dw / 2, y - y1 * scale, dw, dh);
+    return true;
+  }
+
+  /**
+   * Drawn on-screen content height for a pose.
+   * Fits visible content to havenH, then measures alpha bbox on an offscreen
+   * canvas so pick/jump/duck/slide/stumble/idle cannot silently shrink.
+   */
+  function measurePoseDrawnHeight(poseKey) {
+    const havenH = H * HAVEN_H_RATIO;
+    const key = poseKey || ART.run(0);
+    const img = imgFor(Assets, key);
+    if (!img || !img.width) return { havenH, drawnH: 0, ok: false, pose: key };
+    const b = havenContentBounds(img);
+    const vh = Math.max(1, b.vh || img.height);
+    // Locked to run-pose world scale (same as drawHavenFrame)
+    const scale = havenWorldScale(havenH);
+    const drawnHFormula = vh * scale; // ≈ havenH for run; within 5% for others
+    // Also rasterize and measure opaque bbox (catches draw-path regressions)
+    let bboxH = drawnHFormula;
+    let rasterOk = false;
+    try {
+      const pad = 8;
+      const cw = Math.ceil((b.vw || img.width) * scale) + pad * 2;
+      const ch = Math.ceil(vh * scale) + pad * 2;
+      const c = document.createElement('canvas');
+      c.width = Math.max(8, cw);
+      c.height = Math.max(8, ch);
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.clearRect(0, 0, c.width, c.height);
+      const footX = c.width / 2;
+      const footY = c.height - pad;
+      drawHavenFrame(x, img, footX, footY, havenH);
+      const data = x.getImageData(0, 0, c.width, c.height).data;
+      let top = c.height, bot = -1;
+      for (let y = 0; y < c.height; y++) {
+        for (let px = 0; px < c.width; px++) {
+          if (data[(y * c.width + px) * 4 + 3] > 8) {
+            if (y < top) top = y;
+            if (y > bot) bot = y;
+          }
+        }
+      }
+      if (bot >= top) {
+        bboxH = bot - top + 1;
+        rasterOk = true;
+      }
+    } catch (e) { /* keep formula */ }
+    // Prefer formula (exact world scale) when raster fails or is wildly off
+    // (e.g. empty alpha decode). Tests assert formulaH ≈ havenH across poses
+    // and that raster bbox stays within 5% when available.
+    const drawnH = rasterOk ? bboxH : drawnHFormula;
+    return {
+      havenH, drawnH, formulaH: drawnHFormula, bboxH, rasterOk,
+      vh: b.vh, scale, ok: true, pose: key
+    };
+  }
+
+  /** Prop drawn height at a given depth z (for depth-consistency tests). */
+  function measurePropDrawnHeight(kind, type, z) {
+    z = z != null ? z : 0.2;
+    const sc = zScale(z);
+    const h = propHeight(kind, type, sc);
+    return { h, sc, z, formula: 'propHeight*zScale' };
+  }
+
+  function drawObstacleFallback(cx, e, x, y, sc) {
+    cx.save();
+    cx.translate(x, y);
+    cx.scale(sc, sc);
+    const k = e.type;
+    if (k === 'hay') {
+      cx.fillStyle = '#d4a84b';
+      roundRect(cx, -28, -36, 56, 36, 8); cx.fill();
+    } else if (k === 'puddle' || k === 'sprinkler') {
+      cx.fillStyle = 'rgba(80,160,220,0.55)';
+      cx.beginPath(); cx.ellipse(0, -6, 34, 12, 0, 0, 7); cx.fill();
+    } else if (k === 'fence') {
+      cx.fillStyle = '#c4a07a';
+      cx.fillRect(-40, -44, 8, 44);
+      cx.fillRect(32, -44, 8, 44);
+      cx.fillRect(-40, -36, 80, 7);
+      cx.fillRect(-40, -18, 80, 7);
+    } else if (k === 'rock') {
+      cx.fillStyle = '#8a8e96';
+      cx.beginPath();
+      cx.moveTo(-22, -4); cx.lineTo(-10, -28); cx.lineTo(14, -30); cx.lineTo(26, -8); cx.lineTo(8, 0); cx.closePath();
+      cx.fill();
+    } else if (k === 'wheelbarrow') {
+      cx.fillStyle = '#c45a3a';
+      cx.beginPath(); cx.moveTo(-30, -8); cx.lineTo(18, -20); cx.lineTo(22, -6); cx.lineTo(-26, 4); cx.closePath(); cx.fill();
+    } else {
+      cx.fillStyle = '#8a5a32';
+      roundRect(cx, -36, -18, 72, 18, 9); cx.fill();
+    }
+    cx.restore();
+  }
+
+  function drawCrossfadeLayer(cx, Assets, kind, weights) {
+    const keys = ['day', 'sunset', 'dusk'];
+    const wts = [weights.day, weights.sunset, weights.dusk];
+    let sum = wts[0] + wts[1] + wts[2];
+    if (sum <= 0.001) { wts[0] = 1; sum = 1; }
+    const horizon = horizonY();
+    const hillTop = horizon - 18;
+    keys.forEach((p, i) => {
+      const a = wts[i] / sum;
+      if (a < 0.01) return;
+      const img = imgFor(Assets, kind === 'sky' ? ART.sky(p) : ART.horizon(p));
+      if (!img || !img.width) return;
+      cx.globalAlpha = a;
+      if (kind === 'sky') {
+        // Sky strictly ABOVE the hill crest. Sample only the upper sky plate
+        // (skip pale/white bottom) so no jagged white fringe appears.
+        const skyBot = hillTop;
+        const skyH = Math.max(8, skyBot - playTop);
+        cx.drawImage(img, 0, 0, img.width, img.height * 0.18, 0, playTop, W, skyH);
+      }
+      // Horizon plates bake hay/rock/fence/flowers — never drawn as scenery.
+      // Hills are painted procedurally in drawCleanHills().
+    });
+    cx.globalAlpha = 1;
+  }
+
+  /** Soft rolling hills — world-tinted, no baked props. */
+  function drawCleanHills(cx, weights) {
+    const th = theme();
+    const horizon = horizonY();
+    const hillTop = horizon - 18;
+    const hillBot = horizon + (playBot - playTop) * 0.14;
+    const base = th.hill || '#6db84a';
+    const dark = th.hillDark || '#4f9a38';
+    cx.fillStyle = base;
+    cx.fillRect(0, hillTop - 2, W, hillBot - hillTop + 4);
+    cx.beginPath();
+    cx.moveTo(0, hillBot);
+    cx.lineTo(0, hillTop + 10);
+    const bumps = [
+      [0.08, 18], [0.18, 5], [0.30, 16], [0.42, 3],
+      [0.55, 14], [0.68, 7], [0.80, 20], [0.92, 9], [1.0, 12]
+    ];
+    bumps.forEach((b) => cx.lineTo(W * b[0], hillTop + b[1]));
+    cx.lineTo(W, hillBot);
+    cx.closePath();
+    cx.fill();
+    cx.fillStyle = dark;
+    cx.beginPath();
+    cx.moveTo(0, hillBot);
+    cx.lineTo(0, hillTop + 22);
+    [[0.12, 10], [0.28, 22], [0.45, 8], [0.62, 18], [0.78, 6], [1.0, 16]].forEach((b) => {
+      cx.lineTo(W * b[0], hillTop + b[1]);
+    });
+    cx.lineTo(W, hillBot);
+    cx.closePath();
+    cx.fill();
+    // World-specific horizon props (large recognizable silhouettes)
+    drawHorizonProps(cx, Assets_ref, hillTop, hillBot);
+  }
+
+  // Stash Assets for hill helpers called without Assets arg
+  let Assets_ref = null;
+
+  function drawHorizonProps(cx, Assets, hillTop, hillBot) {
+    const th = theme();
+    const midY = (hillTop + hillBot) * 0.55;
+    if (th.horizon === 'market') {
+      // Market stalls silhouette on horizon
+      for (let i = 0; i < 5; i++) {
+        const x = W * (0.12 + i * 0.18);
+        cx.fillStyle = i % 2 ? '#E23A3A' : '#fffaf0';
+        cx.fillRect(x - 14, midY - 22, 28, 22);
+        cx.fillStyle = '#8B5A3C';
+        cx.fillRect(x - 16, midY - 26, 32, 6);
+      }
+    } else if (th.horizon === 'meadow') {
+      // Wildflower treeline
+      for (let i = 0; i < 10; i++) {
+        const x = W * (0.05 + i * 0.1);
+        cx.fillStyle = ['#FFD400', '#f078be', '#fffaf0', '#4DB7FF'][i % 4];
+        cx.beginPath();
+        cx.arc(x, midY - 8 - (i % 3) * 4, 5 + (i % 3), 0, 7);
+        cx.fill();
+      }
+    } else if (th.horizon === 'bee') {
+      // Distant hive mounds + sunflowers
+      [[0.2, 28], [0.5, 34], [0.78, 26]].forEach((p) => {
+        cx.fillStyle = '#f0b428';
+        cx.beginPath();
+        cx.ellipse(W * p[0], midY - 4, p[1] * 0.45, p[1] * 0.55, 0, 0, 7);
+        cx.fill();
+      });
+      for (let i = 0; i < 6; i++) {
+        const x = W * (0.1 + i * 0.15);
+        cx.fillStyle = '#FFD400';
+        cx.beginPath(); cx.arc(x, midY - 18, 7, 0, 7); cx.fill();
+        cx.fillStyle = '#8a5a18';
+        cx.beginPath(); cx.arc(x, midY - 18, 3, 0, 7); cx.fill();
+      }
+    } else if (th.horizon === 'glass') {
+      // Glasshouse ridge line
+      cx.strokeStyle = 'rgba(255,255,255,0.85)';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(W * 0.08, midY + 8);
+      cx.quadraticCurveTo(W * 0.5, hillTop - 8, W * 0.92, midY + 8);
+      cx.stroke();
+      cx.strokeStyle = 'rgba(80,110,130,0.5)';
+      cx.lineWidth = 1.5;
+      for (let i = 1; i < 6; i++) {
+        const t = i / 6;
+        const x = W * (0.08 + t * 0.84);
+        cx.beginPath();
+        cx.moveTo(x, midY + 8);
+        cx.lineTo(W * 0.5 + (x - W * 0.5) * 0.2, hillTop);
+        cx.stroke();
+      }
+    }
+  }
+
+  /**
+   * Project flat top-down dirt/grass into perspective strips.
+   * THREE dirt lanes separated by TWO continuous raised hedgerow banks.
+   * Never scrolls a baked phone plate; never stamps hedgerow as squares.
+   */
+  function drawProjectedGround(cx, Assets) {
+    const th = theme();
+    const horizon = horizonY();
+    const foot = footY();
+    const strips = 44;
+    const scrollUv = (dist * 0.045) % 256;
+    const dirtPat = ensurePattern(cx, Assets, 'dirt');
+    const grassPat = ensurePattern(cx, Assets, 'grass');
+    const hedge = imgFor(Assets, ART.hedge);
+    const grassFill = grassPat || th.grass || '#6db84a';
+    const dirtFill = dirtPat || th.dirt || '#c4a06a';
+
+    for (let i = 0; i < strips; i++) {
+      const u0 = i / strips;
+      const u1 = (i + 1) / strips;
+      const z0 = u0 * u0;
+      const z1 = u1 * u1;
+      const y0 = horizon + (foot - horizon) * z0;
+      const y1 = horizon + (foot - horizon) * z1;
+      if (y1 - y0 < 0.35) continue;
+      const L0 = layoutAt(y0);
+      const L1 = layoutAt(y1);
+
+      // Outer meadow grass — slim side strips only (Franz ~9% each side)
+      fillTrap(cx, grassFill,
+        0, y0, L0.track[0], y0, L1.track[0], y1, 0, y1, scrollUv, z0);
+      fillTrap(cx, grassFill,
+        L0.track[3], y0, W, y0, W, y1, L1.track[3], y1, scrollUv, z0);
+
+      // Three separate dirt lanes (gaps between them reserved for hedges)
+      for (let L = 0; L < 3; L++) {
+        fillTrap(cx, dirtFill,
+          L0.dirt[L][0], y0, L0.dirt[L][1], y0,
+          L1.dirt[L][1], y1, L1.dirt[L][0], y1, scrollUv, z0);
+      }
+    }
+
+    // Raised matte hedgerows — Franz 512×96 strip, projected per depth strip
+    drawTexturedHedgeBank(cx, hedge, 0, scrollUv);
+    drawTexturedHedgeBank(cx, hedge, 1, scrollUv);
+
+    // Tiny side-grass tip below foot only — never a full-width meadow apron
+    // that would hide the wide lane field or cut dark wedges into ridges.
+    if (foot < H - 1) {
+      const lay = layoutAt(foot);
+      cx.fillStyle = th.grassDark || th.grass || '#5faa45';
+      cx.fillRect(0, foot, lay.track[0], H - foot + 1);
+      cx.fillRect(lay.track[3], foot, W - lay.track[3], H - foot + 1);
+    }
+  }
+
+  /**
+   * Raised grass/hedgerow bank using Franz's 512×96 strip.
+   * Drawn as stacked matte textured traps (not one glossy stretched polygon).
+   * Leafy crop only — skips the tan dirt foot at the bottom of the strip.
+   */
+  function drawTexturedHedgeBank(cx, hedge, side, scrollUv) {
+    const horizon = horizonY();
+    const foot = footY();
+    const N = 36;
+    const tw = hedge && hedge.width ? hedge.width : 0;
+    const th = hedge && hedge.height ? hedge.height : 0;
+    // Leafy body (~top 78%); skip tan soil foot of Franz 512×96 strip
+    const srcY = 0;
+    const srcH = th ? Math.floor(th * 0.78) : 0;
+
+    // Build continuous ridge polyline once (avoids glass-trench / segment look)
+    const baseL = [], baseR = [], topL = [], topR = [];
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const z = u * u;
+      const y = horizon + (foot - horizon) * z;
+      const h = layoutAt(y).hedges[side];
+      const lift = 7 + z * 28;
+      baseL.push([h[0], y]);
+      baseR.push([h[1], y]);
+      topL.push([h[0] - 0.5, y - lift]);
+      topR.push([h[1] + 0.5, y - lift]);
+    }
+    if (baseL.length < 2) return;
+
+    // Matte mound body
+    cx.beginPath();
+    cx.moveTo(baseL[0][0], baseL[0][1]);
+    for (let i = 1; i < baseL.length; i++) cx.lineTo(baseL[i][0], baseL[i][1]);
+    for (let i = baseR.length - 1; i >= 0; i--) cx.lineTo(baseR[i][0], baseR[i][1]);
+    cx.closePath();
+    cx.fillStyle = '#3f7e30';
+    cx.fill();
+
+    // Raised top face
+    cx.beginPath();
+    cx.moveTo(topL[0][0], topL[0][1]);
+    for (let i = 1; i < topL.length; i++) cx.lineTo(topL[i][0], topL[i][1]);
+    for (let i = topR.length - 1; i >= 0; i--) cx.lineTo(topR[i][0], topR[i][1]);
+    cx.closePath();
+    cx.fillStyle = '#4e8f38';
+    cx.fill();
+
+    // No dark side-wall wedges at the foot — Franz concept ridges meet dirt cleanly.
+    // Far-field only: a soft matte sidewall so the bank still reads raised.
+    const sideStart = Math.floor(N * 0.15);
+    if (sideStart < N - 2) {
+      cx.fillStyle = '#458634';
+      cx.beginPath();
+      cx.moveTo(topL[sideStart][0], topL[sideStart][1]);
+      for (let i = sideStart + 1; i < topL.length; i++) cx.lineTo(topL[i][0], topL[i][1]);
+      for (let i = baseL.length - 1; i >= sideStart; i--) cx.lineTo(baseL[i][0], baseL[i][1]);
+      cx.closePath();
+      cx.fill();
+      cx.beginPath();
+      cx.moveTo(topR[sideStart][0], topR[sideStart][1]);
+      for (let i = sideStart + 1; i < topR.length; i++) cx.lineTo(topR[i][0], topR[i][1]);
+      for (let i = baseR.length - 1; i >= sideStart; i--) cx.lineTo(baseR[i][0], baseR[i][1]);
+      cx.closePath();
+      cx.fill();
+    }
+
+    if (!tw || !srcH) return;
+
+    // Stamp Franz hedgerow along the ridge in overlapping depth bands
+    for (let i = 0; i < N; i++) {
+      const p0 = i;
+      const p1 = Math.min(N, i + 2); // overlap neighbors to hide seams
+      const y0 = baseL[p0][1];
+      const y1 = baseL[p1][1];
+      if (y1 - y0 < 0.5) continue;
+      cx.save();
+      cx.beginPath();
+      cx.moveTo(topL[p0][0], topL[p0][1]);
+      cx.lineTo(topR[p0][0], topR[p0][1]);
+      cx.lineTo(topR[p1][0], topR[p1][1]);
+      cx.lineTo(baseR[p1][0], baseR[p1][1]);
+      cx.lineTo(baseL[p1][0], baseL[p1][1]);
+      cx.lineTo(topL[p1][0], topL[p1][1]);
+      cx.closePath();
+      cx.clip();
+
+      const top = Math.min(topL[p0][1], topL[p1][1], topR[p0][1], topR[p1][1]);
+      const bot = Math.max(baseL[p0][1], baseL[p1][1]);
+      const bandH = Math.max(6, bot - top);
+      const left = Math.min(baseL[p0][0], baseL[p1][0], topL[p0][0], topL[p1][0]);
+      const right = Math.max(baseR[p0][0], baseR[p1][0], topR[p0][0], topR[p1][0]);
+      const bandW = Math.max(12, right - left);
+      const tileW = Math.max(bandW * 1.1, 64);
+      const uv = ((scrollUv * 2.0 + side * 110 + i * 5) % tw + tw) % tw;
+      let x = left - (uv % 40);
+      cx.globalAlpha = 0.92; // matte — never full-bright gloss
+      while (x < right + 8) {
+        cx.drawImage(hedge, 0, srcY, tw, srcH, x, top, tileW, bandH);
+        x += tileW * 0.88;
+      }
+      cx.globalAlpha = 1;
+      cx.restore();
+    }
+  }
+
+  function fillTrap(cx, fill, x0, y0, x1, y1a, x2, y2, x3, y3, scrollUv, z) {
+    cx.save();
+    cx.beginPath();
+    cx.moveTo(x0, y0);
+    cx.lineTo(x1, y1a);
+    cx.lineTo(x2, y2);
+    cx.lineTo(x3, y3);
+    cx.closePath();
+    cx.clip();
+    if (fill && typeof fill !== 'string') {
+      const sc = 0.45 + z * 1.25;
+      cx.save();
+      cx.translate(0, -scrollUv * sc);
+      cx.scale(sc, sc);
+      cx.fillStyle = fill;
+      cx.fillRect(-W, -H, W * 4 / sc, H * 4 / sc);
+      cx.restore();
+    } else {
+      cx.fillStyle = fill || '#c4a06a';
+      cx.fill();
+    }
+    cx.restore();
+  }
+
+  function drawWorld(cx, Assets) {
+    Assets_ref = Assets;
+    const wts = phaseWeights();
+    const th = theme();
+    // World-tinted ground fill
+    cx.fillStyle = th.grass || '#5faa45';
+    cx.fillRect(0, playTop, W, Math.max(0, H - playTop));
+    // World-unique sky gradient (overrides shared Franz sky for unmistakable tint)
+    const grd = cx.createLinearGradient(0, playTop, 0, horizonY());
+    grd.addColorStop(0, th.skyTop || '#8ec8f0');
+    grd.addColorStop(1, th.skyBot || '#c8e8f8');
+    cx.fillStyle = grd;
+    cx.fillRect(0, playTop, W, Math.max(8, horizonY() - playTop));
+    // Soft cloud wisps
+    cx.fillStyle = 'rgba(255,255,255,0.45)';
+    [[0.15, 18, 28], [0.45, 12, 36], [0.78, 20, 24]].forEach((c) => {
+      cx.beginPath();
+      cx.ellipse(W * c[0], playTop + c[1] + 38, c[2], c[2] * 0.45, 0, 0, 7);
+      cx.fill();
+    });
+    drawCleanHills(cx, wts);
+    drawProjectedGround(cx, Assets);
+    // Continuous wooden rail fence on BOTH sides (path → horizon)
+    drawRailFences(cx);
+    // Greenhouse: glass wall framing on both sides
+    if (th.banner === 'glass') drawGlassSideFrames(cx);
+    drawWorldBanner(cx, Assets);
+  }
+
+  /** Wooden rail fence — vertical posts + two horizontal rails in perspective. */
+  function drawRailFences(cx) {
+    const horY = horizonY();
+    const foot = footY();
+    const N = 22;
+    for (let side = 0; side < 2; side++) {
+      const posts = [];
+      for (let i = 0; i <= N; i++) {
+        const u = i / N;
+        const z = u * u; // denser near camera
+        const y = horY + (foot - horY) * z;
+        if (y <= horY + 10) continue;
+        const lay = layoutAt(y);
+        const sc = 0.35 + z * 0.9;
+        const postH = 18 + 28 * sc;
+        // Sit just outside the dirt track edge
+        const x = side === 0
+          ? lay.track[0] - Math.max(6, 10 * sc)
+          : lay.track[3] + Math.max(6, 10 * sc);
+        posts.push({ x, y, h: postH, sc });
+      }
+      if (posts.length < 2) continue;
+      // Rails (two lines connecting post tops)
+      cx.strokeStyle = '#8B5A3C';
+      cx.lineWidth = 2.5;
+      cx.lineJoin = 'round';
+      [[0.28, 2.2], [0.62, 2.6]].forEach((rail) => {
+        cx.beginPath();
+        posts.forEach((p, i) => {
+          const yy = p.y - p.h * rail[0];
+          if (i === 0) cx.moveTo(p.x, yy);
+          else cx.lineTo(p.x, yy);
+        });
+        cx.lineWidth = rail[1];
+        cx.stroke();
+      });
+      // Posts
+      posts.forEach((p) => {
+        const pw = Math.max(3, 4.5 * p.sc);
+        cx.fillStyle = '#A07040';
+        cx.fillRect(p.x - pw / 2, p.y - p.h, pw, p.h);
+        cx.fillStyle = '#6A4428';
+        cx.fillRect(p.x - pw / 2, p.y - p.h, pw, 3);
+      });
+    }
+  }
+
+  function drawGlassSideFrames(cx) {
+    const top = playTop + 48;
+    const bot = havenFootY() + 20;
+    // Bold white glasshouse wall ribs on both sides
+    [[0, 1], [W, -1]].forEach((side) => {
+      const x0 = side[0];
+      const dir = side[1];
+      cx.fillStyle = 'rgba(235,248,255,0.72)';
+      cx.fillRect(dir > 0 ? 0 : W - 36, top, 36, bot - top);
+      cx.strokeStyle = 'rgba(255,255,255,0.98)';
+      cx.lineWidth = 3.5;
+      for (let i = 0; i < 6; i++) {
+        const y = top + i * ((bot - top) / 5);
+        cx.beginPath();
+        cx.moveTo(x0, y);
+        cx.lineTo(x0 + dir * 34, y);
+        cx.stroke();
+      }
+      cx.strokeStyle = 'rgba(70,100,120,0.65)';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(x0 + dir * 6, top);
+      cx.lineTo(x0 + dir * 6, bot);
+      cx.moveTo(x0 + dir * 20, top);
+      cx.lineTo(x0 + dir * 20, bot);
+      cx.stroke();
+    });
+  }
+
+  /** Bold overhead banner unique per world — pennants / garland / honey / glass roof. */
+  function drawWorldBanner(cx, Assets) {
+    const th = theme();
+    // Sit BELOW the sun timer (timer at playTop+14, banner starts ~playTop+54)
+    const y0 = playTop + 54;
+    const y1 = playTop + 96;
+    if (th.banner === 'pennants') {
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(4, y0);
+      cx.lineTo(W - 4, y0);
+      cx.stroke();
+      const cols = ['#E23A3A', '#FFD400', '#4DB7FF', '#3DBE5A', '#FF8A3A', '#f078be'];
+      for (let i = 0; i < 11; i++) {
+        const x = 8 + i * ((W - 16) / 10);
+        cx.fillStyle = cols[i % cols.length];
+        cx.beginPath();
+        cx.moveTo(x - 16, y0);
+        cx.lineTo(x + 16, y0);
+        cx.lineTo(x, y1);
+        cx.closePath();
+        cx.fill();
+        cx.strokeStyle = '#2A2218';
+        cx.lineWidth = 1.5;
+        cx.stroke();
+      }
+    } else if (th.banner === 'garland') {
+      cx.strokeStyle = '#2A6A38';
+      cx.lineWidth = 4;
+      cx.beginPath();
+      cx.moveTo(6, y0 + 10);
+      for (let i = 0; i <= 12; i++) {
+        const x = 6 + i * ((W - 12) / 12);
+        cx.lineTo(x, y0 + 10 + Math.sin(i * 0.9) * 8);
+      }
+      cx.stroke();
+      const blooms = ['#FFD400', '#fffaf0', '#f078be', '#4DB7FF', '#FF8A3A'];
+      for (let i = 0; i < 10; i++) {
+        const x = 20 + i * ((W - 40) / 9);
+        const yy = y0 + 16 + (i % 2) * 8;
+        // Petal bloom
+        cx.fillStyle = blooms[i % blooms.length];
+        for (let p = 0; p < 5; p++) {
+          const a = p * Math.PI * 2 / 5;
+          cx.beginPath();
+          cx.ellipse(x + Math.cos(a) * 7, yy + Math.sin(a) * 7, 6, 4, a, 0, 7);
+          cx.fill();
+        }
+        cx.fillStyle = '#FFD400';
+        cx.beginPath(); cx.arc(x, yy, 4, 0, 7); cx.fill();
+      }
+    } else if (th.banner === 'honey') {
+      cx.strokeStyle = '#8a5a18';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(8, y0);
+      cx.lineTo(W - 8, y0);
+      cx.stroke();
+      for (let i = 0; i < 7; i++) {
+        const x = 22 + i * ((W - 44) / 6);
+        // String
+        cx.strokeStyle = '#5a4030';
+        cx.lineWidth = 1.5;
+        cx.beginPath();
+        cx.moveTo(x, y0);
+        cx.lineTo(x, y0 + 8);
+        cx.stroke();
+        // Large hanging honey jar — prefer kit art
+        const jar = Assets && Assets.get && (Assets.get('jarFull') || Assets.get('jarEmpty'));
+        if (jar && jar.width) {
+          const jh = 36;
+          const jw = jh * (jar.width / jar.height);
+          cx.drawImage(jar, x - jw / 2, y0 + 6, jw, jh);
+        } else {
+          cx.fillStyle = '#f0b428';
+          roundRect(cx, x - 11, y0 + 8, 22, 30, 4); cx.fill();
+          cx.fillStyle = '#c87820';
+          cx.fillRect(x - 13, y0 + 4, 26, 8);
+          cx.strokeStyle = '#5a4030';
+          cx.lineWidth = 2;
+          roundRect(cx, x - 11, y0 + 8, 22, 30, 4); cx.stroke();
+        }
+        // Flying bee
+        if (i % 2 === 0) {
+          const bee = Assets && Assets.get && (Assets.get('bee01') || Assets.get('bugBee'));
+          if (bee && bee.width) {
+            cx.drawImage(bee, x + 10, y0 + 4, 22, 22);
+          } else {
+            cx.fillStyle = '#ffd24a';
+            cx.beginPath();
+            cx.ellipse(x + 16, y0 + 14, 8, 5, 0, 0, 7);
+            cx.fill();
+          }
+        }
+      }
+    } else if (th.banner === 'glass') {
+      // Bold arched greenhouse roof ribs spanning the top
+      cx.fillStyle = 'rgba(210,236,248,0.7)';
+      cx.beginPath();
+      cx.moveTo(2, y1 + 14);
+      cx.quadraticCurveTo(W / 2, playTop + 24, W - 2, y1 + 14);
+      cx.lineTo(W - 2, y1 + 28);
+      cx.quadraticCurveTo(W / 2, playTop + 44, 2, y1 + 28);
+      cx.closePath();
+      cx.fill();
+      cx.strokeStyle = 'rgba(255,255,255,1)';
+      cx.lineWidth = 5;
+      cx.beginPath();
+      cx.moveTo(2, y1 + 14);
+      cx.quadraticCurveTo(W / 2, playTop + 24, W - 2, y1 + 14);
+      cx.stroke();
+      cx.strokeStyle = 'rgba(70,100,120,0.7)';
+      cx.lineWidth = 2.5;
+      for (let i = 1; i < 7; i++) {
+        const t = i / 7;
+        const x = 2 + t * (W - 4);
+        cx.beginPath();
+        cx.moveTo(x, y1 + 16);
+        cx.lineTo(W / 2 + (x - W / 2) * 0.1, playTop + 32);
+        cx.stroke();
+      }
+      // Cross beam
+      cx.strokeStyle = 'rgba(255,255,255,0.9)';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(W * 0.18, y1 - 10);
+      cx.lineTo(W * 0.82, y1 - 10);
+      cx.stroke();
+    }
+  }
+
+  function draw(cx, Assets, opts) {
+    opts = opts || {};
+    const dusk = duskFactor();
+    const xs = laneXs();
+
+    drawWorld(cx, Assets);
+
+    // Farm buildings + animals BEHIND the rail fence — well spaced, never overlapping
+    const horY = horizonY();
+    const foot = footY();
+    const decorDepthMax = 0.92;
+    // Far → near so nearer props paint on top cleanly
+    const sideSorted = scenery.slice().sort((a, b) => b.z - a.z);
+    sideSorted.forEach((s) => {
+      if (s.z < 0.5) return;
+      const y = zToY(s.z);
+      const depthU = (foot - y) / Math.max(1, foot - horY);
+      if (depthU > decorDepthMax) return;
+      if (y <= horY + 18) return;
+      const lay = layoutAt(y);
+      const sideW = s.side < 0 ? lay.track[0] : (W - lay.track[3]);
+      if (sideW < 8) return;
+      // Park in the field behind the fence (further from the track than the rails)
+      const fieldPad = Math.max(28, Math.min(sideW * 0.55, 48 + Math.abs(s.jitter || 0) * 10));
+      const x = s.side < 0
+        ? Math.max(14, lay.track[0] - fieldPad)
+        : Math.min(W - 14, lay.track[3] + fieldPad);
+      if (x < -40 || x > W + 40) return;
+      const sc = zScale(s.z) * (s.scale || 1);
+      drawSideProp(cx, Assets, s, x, y, sc, Math.max(sideW, 48), horY);
+    });
+
+    // Mommy Hen nest beside the path (glowing invite when chicks are carried)
+    if (mommyHen && mommyHen.z >= 0.45 && !mommyHen.reunited) {
+      const my = zToY(mommyHen.z);
+      if (my > horY + 18) {
+        const lay = layoutAt(my);
+        const sideW = mommyHen.side < 0 ? lay.track[0] : (W - lay.track[3]);
+        const fieldPad = Math.max(28, Math.min(sideW * 0.55, 52));
+        const mx = mommyHen.side < 0
+          ? Math.max(14, lay.track[0] - fieldPad)
+          : Math.min(W - 14, lay.track[3] + fieldPad);
+        const sc = zScale(mommyHen.z);
+        const img = kitImg(Assets, ['sbMommyHen']);
+        const maxH = Math.max(sideW * 1.4, 88 * sc);
+        const h = Math.min(maxH * 0.95, 120 * sc);
+        const pulse = 0.35 + 0.2 * Math.sin(performance.now() / 380);
+        cx.save();
+        cx.globalAlpha = pulse;
+        cx.fillStyle = 'rgba(255, 210, 90, 0.55)';
+        cx.beginPath();
+        cx.ellipse(mx, my - h * 0.35, h * 0.55, h * 0.28, 0, 0, 7);
+        cx.fill();
+        cx.restore();
+        if (img && img.width) {
+          const w = h * (img.width / img.height);
+          cx.drawImage(img, mx - w / 2, my - h, w, h);
+        } else {
+          cx.fillStyle = '#C4683A';
+          cx.beginPath();
+          cx.ellipse(mx, my - 10, 28 * sc, 14 * sc, 0, 0, 7);
+          cx.fill();
+          cx.fillStyle = '#E8A838';
+          cx.beginPath();
+          cx.ellipse(mx, my - 28 * sc, 16 * sc, 18 * sc, 0, 0, 7);
+          cx.fill();
+        }
+      }
+    }
+
+    // Far entities (behind Haven), then Haven, then near obstacles (in front of Haven)
+    const sorted = entities.slice().sort((a, b) => b.z - a.z);
+    const farEnts = sorted.filter((e) => e.z > 0.42 || e.kind !== 'ob');
+    const nearObs = sorted.filter((e) => e.kind === 'ob' && !e.hit && e.z <= 0.42);
+
+    function drawEntity(e) {
+      const yGround = zToY(e.z);
+      const lay = layoutAt(yGround);
+      const d = lay.dirt[e.lane];
+      const x = (d[0] + d[1]) * 0.5;
+      const y = yGround - (e.high ? 36 * zScale(e.z) : 0);
+      const sc = zScale(e.z);
+      if (e.kind === 'flower' && !e.taken) {
+        const img = imgFor(Assets, ART.flower(e.type));
+        const fh = propHeight('flower', e.type, sc);
+        if (!drawSprite(cx, img, x, y, fh)) {
+          cx.fillStyle = '#ffd23c';
+          cx.beginPath(); cx.arc(x, y - fh * 0.55, fh * 0.28, 0, 7); cx.fill();
+        }
+      } else if ((e.kind === 'bug' || e.kind === 'seed') && !e.taken) {
+        const fh = propHeight('flower', e.type, sc) * (e.kind === 'seed' ? 0.62 : 0.78);
+        const bob = Math.sin(performance.now() / 180 + e.z * 3) * 4 * sc;
+        const key = e.kind === 'bug' ? ART.bug(e.type) : ART.seed;
+        const img = imgFor(Assets, key);
+        if (!drawSprite(cx, img, x, y - bob, fh)) {
+          if (e.kind === 'seed') {
+            cx.fillStyle = '#c8a050';
+            cx.beginPath(); cx.ellipse(x, y - fh * 0.35 - bob, fh * 0.22, fh * 0.3, 0.3, 0, 7); cx.fill();
+          } else {
+            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#f078be' };
+            cx.fillStyle = cols[e.type] || '#ff6ba8';
+            cx.beginPath(); cx.ellipse(x, y - fh * 0.4 - bob, fh * 0.32, fh * 0.22, 0, 0, 7); cx.fill();
+          }
+        }
+      } else if (e.kind === 'chick' && !e.taken) {
+        const bob = Math.sin(performance.now() / 160 + e.z * 4) * 5 * sc;
+        const img = kitImg(Assets, ['sbLostChick']);
+        // Read big for little eyes — larger than a flower, with a warm halo
+        const ch = Math.max(44, 62 * sc * PROP_SCALE * 0.72);
+        // Warm golden halo so a 5yo spots it right away
+        cx.save();
+        cx.globalAlpha = 0.55 + 0.25 * Math.sin(performance.now() / 280 + e.z);
+        cx.fillStyle = 'rgba(255, 215, 80, 0.75)';
+        cx.beginPath();
+        cx.ellipse(x, y - ch * 0.45 - bob, ch * 0.7, ch * 0.48, 0, 0, 7);
+        cx.fill();
+        cx.restore();
+        if (!drawSprite(cx, img, x, y - bob, ch)) {
+          cx.fillStyle = '#FFD76A';
+          cx.beginPath();
+          cx.ellipse(x, y - ch * 0.4 - bob, ch * 0.28, ch * 0.32, 0, 0, 7);
+          cx.fill();
+          cx.fillStyle = '#E89A28';
+          cx.beginPath();
+          cx.moveTo(x + ch * 0.2, y - ch * 0.45 - bob);
+          cx.lineTo(x + ch * 0.38, y - ch * 0.4 - bob);
+          cx.lineTo(x + ch * 0.2, y - ch * 0.35 - bob);
+          cx.fill();
+        }
+      } else if (e.kind === 'power' && !e.taken) {
+        drawPowerIcon(cx, e, x, y, sc);
+      } else if (e.kind === 'ob' && !e.hit) {
+        if (e.type === 'sprinkler') {
+          const water = imgFor(Assets, ART.water);
+          const wh = propHeight('ob', 'sprinkler-water', sc) * 0.75;
+          drawSprite(cx, water, x, y - 8 * sc, wh);
+        }
+        const img = imgFor(Assets, ART.obs(e.type));
+        const oh = propHeight('ob', e.type, sc);
+        if (!drawSprite(cx, img, x, y, oh)) drawObstacleFallback(cx, e, x, y, sc * PROP_SCALE);
+      }
+    }
+
+    farEnts.forEach(drawEntity);
+
+    // Flower trails (behind Haven)
+    flowerTrails.forEach((f) => {
+      cx.globalAlpha = Math.max(0, f.life / 1.1);
+      const img = imgFor(Assets, ART.flower(f.type || 'daisy'));
+      if (!drawSprite(cx, img, f.x, f.y, 22)) {
+        cx.fillStyle = '#ffd24a';
+        cx.beginPath(); cx.arc(f.x, f.y - 10, 6, 0, 7); cx.fill();
+      }
+      cx.globalAlpha = 1;
+    });
+
+    // Haven — rear view; drawn BEFORE near-field logs so obstacles sit in front
+    const havenH = H * HAVEN_H_RATIO;
+    let bob = 0;
+    if (jumpT > 0) {
+      const u = 1 - jumpT / JUMP_DUR;
+      bob = -Math.sin(Math.min(1, u) * Math.PI) * (havenH * 0.42);
+    } else if (duckT <= 0 && scrapeKneeT <= 0 && stumbleT <= 0) {
+      bob = -Math.abs(Math.sin(runPhase * Math.PI / 3)) * RUN_BOB_PX;
+    }
+    // Exact lane-center X for the whole jump/duck/scrape arc (and while running, lerped laneX)
+    const laneMid = xs[lane];
+    const scraping = scrapeKneeT > 0;
+    const gx = (jumpT > 0 || duckT > 0 || scraping || stumbleT > 0) ? laneMid : laneX;
+    if (jumpT > 0 || duckT > 0 || scraping || stumbleT > 0) laneX = laneMid;
+
+    let poseKey = ART.run(runPhase | 0);
+    // ONE world scale for every pose — never shrink pick/duck/stumble
+    const drawH = havenH;
+    let gy = havenFootY() + bob;
+    let cryShake = 0;
+    let leanTilt = 0; // code tilt — lean sprites barely differ from neutral
+    const laneDx = xs[lane] - laneX;
+    if (jumpT > 0) poseKey = ART.jump;
+    else if (scraping) {
+      poseKey = ART.stumble;
+      gy = havenFootY() + havenH * 0.02;
+      cryShake = Math.sin(performance.now() / 90) * 1.2;
+    } else if (duckT > 0) poseKey = ART.duck;
+    else if (stumbleT > 0) poseKey = ART.stumble;
+    else if (pickFlash > 0) poseKey = ART.pick;
+    else {
+      if (Math.abs(laneDx) > 12) {
+        poseKey = laneDx > 0 ? ART.leanR : ART.leanL;
+        leanTilt = Math.max(-1, Math.min(1, laneDx / 70)) * 0.22;
+      } else if (laneAnim < -0.08) {
+        poseKey = ART.leanL;
+        leanTilt = -0.14 * Math.min(1, Math.abs(laneAnim) * 4);
+      } else if (laneAnim > 0.08) {
+        poseKey = ART.leanR;
+        leanTilt = 0.14 * Math.min(1, Math.abs(laneAnim) * 4);
+      }
+    }
+
+    if (invulnT > 0 && scrapeKneeT <= 0 && ((invulnT * 12) | 0) % 2 === 0) {
+      cx.globalAlpha = 0.45;
+    }
+    const himg = imgFor(Assets, poseKey);
+    const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
+    const squashY = 1 - squash * 0.28;
+    const squashX = 1 + squash * 0.18;
+    if (leanTilt || squash > 0.01) {
+      cx.save();
+      cx.translate(gx + cryShake, gy);
+      if (leanTilt) cx.rotate(leanTilt);
+      if (squash > 0.01) cx.scale(squashX, squashY);
+      if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
+        cx.fillStyle = 'rgba(45,36,28,0.9)';
+        cx.beginPath();
+        cx.ellipse(0, -drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+        cx.fill();
+      }
+      cx.restore();
+    } else if (!drawHavenFrame(cx, himg, gx + cryShake, gy, drawH)) {
+      cx.fillStyle = 'rgba(45,36,28,0.9)';
+      cx.beginPath();
+      cx.ellipse(gx + cryShake, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+      cx.fill();
+    }
+    cx.globalAlpha = 1;
+
+    // Scraped-knee: tears while clutching (hands are in the stumble art)
+    if (scrapeKneeT > 0) {
+      drawScrapeTears(cx, gx + cryShake, gy, drawH);
+    }
+    // World hair / outfit accent on Haven
+    drawHavenAccent(cx, gx + cryShake, gy, drawH, theme().accent);
+    if (flightT > 0) {
+      // Butterfly flight glow
+      cx.globalAlpha = 0.35 + 0.2 * Math.sin(performance.now() / 120);
+      cx.strokeStyle = '#f078be';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.ellipse(gx, gy - drawH * 0.55, drawH * 0.28, drawH * 0.4, 0, 0, 7);
+      cx.stroke();
+      cx.globalAlpha = 1;
+    }
+
+    // Rescued chicks hop happily right behind Haven
+    if (chickFollowers.length) {
+      const cimg = kitImg(Assets, ['sbLostChick']);
+      chickFollowers.forEach((f, i) => {
+        const hop = Math.sin(performance.now() / 130 + f.phase + i) * 7;
+        const behind = 26 + i * 20;
+        const cxChick = gx - behind * 0.15;
+        const cyChick = havenFootY() - 6 + hop + i * 2;
+        const ch = 34 - i * 2;
+        cx.save();
+        cx.globalAlpha = 0.35;
+        cx.fillStyle = 'rgba(255, 210, 70, 0.65)';
+        cx.beginPath();
+        cx.ellipse(cxChick, cyChick - ch * 0.4, ch * 0.42, ch * 0.28, 0, 0, 7);
+        cx.fill();
+        cx.restore();
+        if (!drawSprite(cx, cimg, cxChick, cyChick, ch)) {
+          cx.fillStyle = '#FFD76A';
+          cx.beginPath();
+          cx.ellipse(cxChick, cyChick - ch * 0.35, ch * 0.26, ch * 0.3, 0, 0, 7);
+          cx.fill();
+        }
+      });
+    }
+
+    // Near obstacles AFTER Haven — fixes visual overlap on logs in her lane
+    nearObs.forEach(drawEntity);
+
+    // Collect sparkles + celebration butterflies (never confetti)
+    sparks.forEach((s) => {
+      const a = Math.max(0, s.life / (s.max || 0.7));
+      cx.globalAlpha = a;
+      cx.fillStyle = s.color || '#ffe066';
+      cx.beginPath();
+      cx.arc(s.x, s.y, s.r * (0.6 + 0.4 * a), 0, 7);
+      cx.fill();
+    });
+    cx.globalAlpha = 1;
+    celeButterflies.forEach((b, i) => {
+      cx.globalAlpha = Math.max(0, b.life);
+      const flap = ((b.t * 10) | 0) % 2;
+      const img = Assets && Assets.get && (
+        Assets.get(flap ? 'butterfly02' : 'butterfly01')
+        || Assets.get('bugButterfly')
+      );
+      if (img && img.width) {
+        const bob = Math.sin(b.t * 8) * 3;
+        const h = 22;
+        const w = h * (img.width / img.height);
+        cx.drawImage(img, b.x - w / 2, b.y - h / 2 + bob, w, h);
+      } else {
+        cx.fillStyle = b.color;
+        cx.beginPath();
+        cx.ellipse(b.x, b.y, 8, 5, Math.sin(b.t * 8) * 0.4, 0, 7);
+        cx.fill();
+      }
+    });
+    cx.globalAlpha = 1;
+
+    drawSunTimerHud(cx);
+    drawWorldNameHud(cx);
+    drawKidSwipeHint(cx);
+    drawLivesHud(cx);
+    drawComboHud(cx);
+    drawPowerHud(cx);
+    drawChickHud(cx);
+
+    // Results panel can be deferred so host can paint butterflies behind the card
+    if (ended && !(opts && opts.skipResults)) drawResults(cx, Assets, W, H, playTop);
+  }
+
+  function kitImg(Assets, keys) {
+    if (!Assets || !Assets.get) return null;
+    for (let i = 0; i < keys.length; i++) {
+      const im = Assets.get(keys[i]);
+      if (im && im.width) return im;
+    }
+    return null;
+  }
+
+  function drawSideProp(cx, Assets, s, x, y, sc, sideW, horY) {
+    const kind = s.kind || 'clump';
+    const maxH = Math.max(sideW * 1.55, 72 * sc);
+    // Storybook PNG map — buildings larger than animals
+    const SB = {
+      barn: { key: 'sbBarnRed', h: 1.15 },
+      honeybarn: { key: 'sbBarnHoney', h: 1.12 },
+      cottage: { key: 'sbCottage', h: 1.05 },
+      shed: { key: 'sbCottage', h: 0.95 },
+      beehive: { key: 'sbBeehive', h: 0.88 },
+      cow: { key: 'sbCow', h: 0.72 },
+      horse: { key: 'sbHorse', h: 0.78 },
+      sheep: { key: 'sbSheep', h: 0.58 },
+      bunny: { key: 'sbBunny', h: 0.48 },
+      chicken: { key: 'sbChicken', h: 0.52 },
+      duck: { key: 'sbChicken', h: 0.5 }
+    };
+    const meta = SB[kind];
+    if (meta) {
+      const img = kitImg(Assets, [meta.key]);
+      if (img && img.width) {
+        const h = Math.min(maxH * meta.h, 130 * sc * meta.h);
+        if (y - h < horY + 4) return;
+        const w = h * (img.width / img.height);
+        cx.drawImage(img, x - w / 2, y - h, w, h);
+        return;
+      }
+    }
+    if (kind === 'raised' || kind === 'pot') {
+      const h = Math.min(78 * sc, maxH * 0.9);
+      if (kind === 'raised') {
+        cx.fillStyle = '#8B5A3C';
+        cx.fillRect(x - 32 * sc, y - h * 0.3, 64 * sc, h * 0.3);
+        cx.fillStyle = '#5a3a22';
+        cx.fillRect(x - 34 * sc, y - h * 0.36, 68 * sc, 7 * sc);
+        const pot = kitImg(Assets, ['kitPotBloom', 'kitPotLeafy']);
+        if (pot) {
+          const ph = h * 0.7;
+          const pw = ph * (pot.width / pot.height);
+          cx.drawImage(pot, x - pw / 2, y - h * 0.28 - ph * 0.8, pw, ph);
+        } else {
+          const img = imgFor(Assets, ART.flower(s.type || 'daisy'));
+          drawSprite(cx, img, x, y - h * 0.15, h * 0.55);
+        }
+      } else {
+        const pot = kitImg(Assets, ['kitPotBloom', 'kitPotEmpty', 'kitPotLeafy']);
+        if (pot) {
+          const ph = h;
+          const pw = ph * (pot.width / pot.height);
+          cx.drawImage(pot, x - pw / 2, y - ph, pw, ph);
+        } else {
+          cx.fillStyle = '#C4683A';
+          cx.beginPath();
+          cx.moveTo(x - 18 * sc, y - h * 0.5);
+          cx.lineTo(x + 18 * sc, y - h * 0.5);
+          cx.lineTo(x + 14 * sc, y);
+          cx.lineTo(x - 14 * sc, y);
+          cx.closePath();
+          cx.fill();
+        }
+      }
+      return;
+    }
+    // Fallback: single flower (never crude animal ovals when sprites missing)
+    const img = imgFor(Assets, ART.flower(s.type || 'daisy'));
+    const fh = Math.min(48 * sc, maxH * 0.55);
+    if (y - fh < horY + 12) return;
+    drawSprite(cx, img, x, y, fh);
+  }
+
+  function drawPowerIcon(cx, e, x, y, sc) {
+    const bob = Math.sin(performance.now() / 160 + e.z) * 5 * sc;
+    const r = 18 * sc;
+    cx.fillStyle = e.type === 'magnet' ? 'rgba(255,180,60,0.9)' : 'rgba(240,120,190,0.9)';
+    cx.beginPath();
+    cx.arc(x, y - r - bob, r, 0, 7);
+    cx.fill();
+    cx.strokeStyle = '#1e1814';
+    cx.lineWidth = 2;
+    cx.stroke();
+    if (e.type === 'magnet') {
+      // Watering can silhouette
+      cx.fillStyle = '#4a90d9';
+      cx.fillRect(x - 8 * sc, y - r - bob - 4 * sc, 12 * sc, 10 * sc);
+      cx.fillRect(x + 2 * sc, y - r - bob - 8 * sc, 10 * sc, 4 * sc);
+    } else {
+      cx.fillStyle = '#f078be';
+      cx.beginPath();
+      cx.ellipse(x - 5 * sc, y - r - bob, 7 * sc, 5 * sc, -0.4, 0, 7);
+      cx.ellipse(x + 5 * sc, y - r - bob, 7 * sc, 5 * sc, 0.4, 0, 7);
+      cx.fill();
+    }
+  }
+
+  function drawHavenAccent(cx, x, y, h, accent) {
+    // Clear kid-readable hairpiece above Haven's head
+    const hx = x;
+    const hy = y - h * 0.92;
+    if (accent === 'butterfly') {
+      // Butterfly hairpiece — pink wings on a headband
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 2.5;
+      cx.beginPath();
+      cx.arc(hx, hy + h * 0.04, h * 0.12, Math.PI * 1.1, Math.PI * 1.9);
+      cx.stroke();
+      cx.fillStyle = '#f078be';
+      cx.beginPath();
+      cx.ellipse(hx - h * 0.06, hy - h * 0.02, h * 0.09, h * 0.06, -0.5, 0, 7);
+      cx.ellipse(hx + h * 0.06, hy - h * 0.02, h * 0.09, h * 0.06, 0.5, 0, 7);
+      cx.fill();
+      cx.fillStyle = '#fffaf0';
+      cx.beginPath();
+      cx.ellipse(hx - h * 0.06, hy - h * 0.02, h * 0.04, h * 0.028, -0.5, 0, 7);
+      cx.ellipse(hx + h * 0.06, hy - h * 0.02, h * 0.04, h * 0.028, 0.5, 0, 7);
+      cx.fill();
+      cx.fillStyle = '#2A2218';
+      cx.beginPath(); cx.arc(hx, hy + h * 0.01, h * 0.018, 0, 7); cx.fill();
+    } else if (accent === 'bee') {
+      // Bee headband with antennae + striped bee
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 2.5;
+      cx.beginPath();
+      cx.arc(hx, hy + h * 0.04, h * 0.12, Math.PI * 1.1, Math.PI * 1.9);
+      cx.stroke();
+      cx.fillStyle = '#ffd24a';
+      cx.beginPath();
+      cx.ellipse(hx, hy - h * 0.02, h * 0.08, h * 0.055, 0, 0, 7);
+      cx.fill();
+      cx.strokeStyle = '#1e1814';
+      cx.lineWidth = 2;
+      cx.beginPath();
+      cx.moveTo(hx - h * 0.05, hy - h * 0.02);
+      cx.lineTo(hx + h * 0.05, hy - h * 0.02);
+      cx.moveTo(hx - h * 0.05, hy + h * 0.01);
+      cx.lineTo(hx + h * 0.05, hy + h * 0.01);
+      cx.stroke();
+      // Antennae
+      cx.beginPath();
+      cx.moveTo(hx - h * 0.03, hy - h * 0.06);
+      cx.quadraticCurveTo(hx - h * 0.08, hy - h * 0.14, hx - h * 0.05, hy - h * 0.16);
+      cx.moveTo(hx + h * 0.03, hy - h * 0.06);
+      cx.quadraticCurveTo(hx + h * 0.08, hy - h * 0.14, hx + h * 0.05, hy - h * 0.16);
+      cx.stroke();
+      cx.fillStyle = '#1e1814';
+      cx.beginPath(); cx.arc(hx - h * 0.05, hy - h * 0.16, 2.5, 0, 7); cx.fill();
+      cx.beginPath(); cx.arc(hx + h * 0.05, hy - h * 0.16, 2.5, 0, 7); cx.fill();
+    } else if (accent === 'daisy') {
+      // Daisy hairpiece — large white petals + yellow center
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 2.5;
+      cx.beginPath();
+      cx.arc(hx, hy + h * 0.04, h * 0.12, Math.PI * 1.1, Math.PI * 1.9);
+      cx.stroke();
+      cx.fillStyle = '#fffaf0';
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4;
+        cx.beginPath();
+        cx.ellipse(
+          hx + Math.cos(a) * h * 0.07,
+          hy - h * 0.02 + Math.sin(a) * h * 0.07,
+          h * 0.045, h * 0.025, a, 0, 7
+        );
+        cx.fill();
+      }
+      cx.fillStyle = '#FFD400';
+      cx.beginPath();
+      cx.arc(hx, hy - h * 0.02, h * 0.035, 0, 7);
+      cx.fill();
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 1.5;
+      cx.stroke();
+    }
+  }
+
+  function drawChickHud(cx) {
+    if (chicksCarried <= 0 && chicksRescuedRun <= 0) return;
+    const y = playTop + 236;
+    cx.save();
+    cx.font = '800 13px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    const label = chicksCarried > 0
+      ? ('Chicks ' + chicksCarried)
+      : ('Home ' + chicksRescuedRun);
+    const tw = Math.max(72, cx.measureText(label).width + 16);
+    cx.fillStyle = 'rgba(255,250,240,0.92)';
+    cx.fillRect(12, y, tw, 22);
+    cx.strokeStyle = '#1e1814';
+    cx.lineWidth = 2;
+    cx.strokeRect(12, y, tw, 22);
+    cx.fillStyle = '#1e1814';
+    cx.fillText(label, 18, y + 16);
+    cx.restore();
+  }
+
+  function drawPowerHud(cx) {
+    if (magnetT <= 0 && flightT <= 0) return;
+    // Below kid swipe tip + lives row
+    const y = playTop + 208;
+    cx.save();
+    cx.font = '800 13px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    if (magnetT > 0) {
+      cx.fillStyle = 'rgba(255,250,240,0.92)';
+      cx.fillRect(12, y, 118, 22);
+      cx.strokeStyle = '#1e1814';
+      cx.strokeRect(12, y, 118, 22);
+      cx.fillStyle = '#1e1814';
+      cx.fillText('Can magnet ' + Math.ceil(magnetT) + 's', 18, y + 16);
+    }
+    if (flightT > 0) {
+      const yy = magnetT > 0 ? y + 26 : y;
+      cx.fillStyle = 'rgba(255,250,240,0.92)';
+      cx.fillRect(12, yy, 118, 22);
+      cx.strokeStyle = '#1e1814';
+      cx.strokeRect(12, yy, 118, 22);
+      cx.fillStyle = '#1e1814';
+      cx.fillText('Flight ' + Math.ceil(flightT) + 's', 18, yy + 16);
+    }
+    cx.restore();
+  }
+
+  function drawWorldNameHud(cx) {
+    const name = theme().name;
+    cx.save();
+    cx.font = '800 14px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    const tw = Math.max(80, cx.measureText(name).width + 16);
+    const x = W / 2 - tw / 2;
+    // Below bold overhead banner (banner ends ~playTop+100)
+    const y = playTop + 108;
+    cx.fillStyle = 'rgba(255,248,231,0.92)';
+    cx.fillRect(x, y, tw, 22);
+    cx.strokeStyle = '#2A2218';
+    cx.lineWidth = 2;
+    cx.strokeRect(x, y, tw, 22);
+    cx.fillStyle = '#1e1814';
+    cx.fillText(name, W / 2, y + 16);
+    cx.restore();
+  }
+
+  /** Big kid tip — BELOW world title; never on the sun timer or pennant banner. */
+  function drawKidSwipeHint(cx) {
+    const msg = 'Swipe! Pick flowers!';
+    cx.save();
+    cx.font = '800 17px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    const tw = Math.min(W - 48, Math.max(150, cx.measureText(msg).width + 24));
+    const th = 28;
+    const x = (W - tw) / 2;
+    // Sun bar ~playTop+8; pennants ~+54–100; world title ~+108–130
+    const y = playTop + 140;
+    cx.fillStyle = 'rgba(255,248,231,0.96)';
+    cx.fillRect(x, y, tw, th);
+    cx.strokeStyle = '#2A2218';
+    cx.lineWidth = 2.2;
+    cx.strokeRect(x, y, tw, th);
+    cx.fillStyle = '#1e1814';
+    cx.fillText(msg, W / 2, y + 19);
+    cx.restore();
+  }
+
+  function drawComboHud(cx) {
+    if (combo < 2 && comboFlash <= 0) return;
+    const n = Math.max(combo, 2);
+    const pulse = 1 + 0.08 * Math.sin(performance.now() / 80);
+    const y = playTop + 204;
+    cx.save();
+    cx.globalAlpha = comboFlash > 0 ? Math.min(1, 0.55 + comboFlash) : 0.9;
+    cx.fillStyle = '#fffaf0';
+    cx.strokeStyle = '#5a4838';
+    cx.lineWidth = 3;
+    cx.font = '800 ' + Math.round(22 * pulse) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.strokeText('×' + n, W / 2, y);
+    cx.fillText('×' + n, W / 2, y);
+    cx.restore();
+  }
+
+  /** Hands holding the scraped knee while crouched. */
+  function drawScrapeKneeHold(cx, gx, gy, havenH) {
+    const kneeY = gy - havenH * 0.22;
+    const kneeX = gx + havenH * 0.06;
+    cx.save();
+    // Pink scrape mark on knee
+    cx.globalAlpha = 0.7;
+    cx.fillStyle = '#ff8a9a';
+    cx.beginPath();
+    cx.ellipse(kneeX, kneeY, 8, 6, 0.15, 0, 7);
+    cx.fill();
+    // Both hands on the knee
+    cx.globalAlpha = 0.95;
+    cx.fillStyle = '#f0c8a8';
+    cx.beginPath(); cx.ellipse(kneeX - 10, kneeY - 4, 7, 5.5, -0.4, 0, 7); cx.fill();
+    cx.beginPath(); cx.ellipse(kneeX + 9, kneeY - 2, 7, 5.5, 0.35, 0, 7); cx.fill();
+    cx.restore();
+  }
+
+  /** Tears during the scraped-knee crouch beat. */
+  function drawScrapeTears(cx, gx, gy, havenH) {
+    const faceY = gy - havenH * 0.72;
+    const tearPulse = 0.7 + 0.3 * Math.sin(performance.now() / 90);
+    cx.save();
+    cx.globalAlpha = 0.9 * tearPulse;
+    cx.fillStyle = '#7ec8ff';
+    [[-9, 0], [9, 2]].forEach(([ox, oy], i) => {
+      const drop = ((performance.now() / 200 + i) % 1) * 12;
+      cx.beginPath();
+      cx.ellipse(gx + ox, faceY + oy + drop, 3.4, 6, 0, 0, 7);
+      cx.fill();
+    });
+    cx.restore();
+  }
+
+  /** Five sunflower life icons — filled while remaining, faded when lost. */
+  function drawLivesHud(cx) {
+    const size = 22;
+    const gap = 6;
+    const totalW = MAX_LIVES * size + (MAX_LIVES - 1) * gap;
+    const x0 = (W - totalW) / 2;
+    // Below world title + kid swipe tip
+    const y = playTop + 174;
+    const sunImg = imgFor(Assets, ART.flower('sunflower'));
+    for (let i = 0; i < MAX_LIVES; i++) {
+      const x = x0 + i * (size + gap) + size / 2;
+      const alive = i < lives;
+      cx.globalAlpha = alive ? 1 : 0.28;
+      if (sunImg && sunImg.width) {
+        drawSprite(cx, sunImg, x, y + size * 0.85, size);
+      } else {
+        cx.fillStyle = alive ? '#ffd24a' : '#c8b090';
+        cx.beginPath(); cx.arc(x, y + size * 0.4, size * 0.38, 0, 7); cx.fill();
+        cx.fillStyle = alive ? '#6aa84f' : '#9a9078';
+        cx.fillRect(x - 2, y + size * 0.55, 4, size * 0.35);
+      }
+      cx.globalAlpha = 1;
+    }
+  }
+
+  /** Timer = sun icon sliding along the bar. Sits ABOVE the overhead banner. */
+  function drawSunTimerHud(cx) {
+    const dusk = duskFactor();
+    const barW = Math.min(W - 100, 240);
+    const bx = (W - barW) / 2;
+    const by = playTop + 8;
+    const barH = 12;
+    cx.fillStyle = 'rgba(30,24,20,0.38)';
+    roundRect(cx, bx, by, barW, barH, 6); cx.fill();
+    // Track fill fades toward dusk
+    const remain = 1 - dusk;
+    cx.fillStyle = remain > 0.45 ? 'rgba(255,210,80,0.4)' : (remain > 0.18 ? 'rgba(255,150,70,0.35)' : 'rgba(160,100,220,0.3)');
+    roundRect(cx, bx + 2, by + 2, Math.max(4, (barW - 4) * remain), barH - 4, 5); cx.fill();
+
+    // Sun icon at remaining-day position
+    const sunX = bx + 10 + (barW - 20) * remain;
+    const sunY = by + barH * 0.5;
+    const r = 9;
+    cx.save();
+    cx.translate(sunX, sunY);
+    cx.fillStyle = dusk < 0.55 ? '#ffe066' : (dusk < 0.82 ? '#ff9a4a' : '#d0a0ff');
+    cx.beginPath(); cx.arc(0, 0, r * 0.55, 0, 7); cx.fill();
+    cx.strokeStyle = cx.fillStyle;
+    cx.lineWidth = 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      cx.beginPath();
+      cx.moveTo(Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.75);
+      cx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      cx.stroke();
+    }
+    cx.restore();
+
+    // Collect count beside the bar (not under it — keeps clear of banner)
+    cx.fillStyle = '#fffaf0';
+    cx.font = '800 13px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    cx.strokeStyle = 'rgba(30,24,20,0.55)';
+    cx.lineWidth = 3;
+    const label = '❀ ' + totalPicked + '/' + WIN_FLOWERS;
+    cx.strokeText(label, bx + barW + 8, by + 11);
+    cx.fillText(label, bx + barW + 8, by + 11);
+  }
+
+  function drawResults(cx, Assets, W0, H0, padT, opts) {
+    opts = opts || {};
+    if (!results) return null;
+    const gameOver = !!(results.gameOver);
+    const rows = SPECIES.filter((id) => (results.byColor[id] | 0) > 0);
+    const panelW = Math.min(W0 - 36, 340);
+    const rowH = 56;
+    const btnBlock = gameOver ? 118 : 58;
+    const panelH = 120 + Math.max(1, rows.length) * rowH + btnBlock + 24;
+    const px = (W0 - panelW) / 2;
+    const py = Math.max(padT + 40, (H0 - panelH) * 0.2);
+    continueHit = null;
+    tryAgainHit = null;
+    goNurseryHit = null;
+    // Dim can be painted earlier so butterflies sit between dim and card
+    if (!opts.skipDim) {
+      cx.fillStyle = 'rgba(20,18,28,0.45)';
+      cx.fillRect(0, 0, W0, H0);
+    }
+    roundRect(cx, px, py, panelW, panelH, 22);
+    // Fully opaque so edge butterflies never ghost through flower counts
+    cx.fillStyle = '#f4ebe0';
+    cx.fill();
+    cx.strokeStyle = '#5a4838'; cx.lineWidth = 2.5; cx.stroke();
+    cx.fillStyle = '#1e1814';
+    cx.font = '800 24px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.fillText(gameOver ? 'Ouch — try again!' : (results.won ? ('You got ' + WIN_FLOWERS + '!') : 'Dusk flowers!'), W0 / 2, py + 40);
+    cx.font = '700 14px Fredoka, system-ui, sans-serif';
+    cx.fillText(gameOver ? 'Bumps emptied your cheer' : (results.won ? 'Flowers into your basket!' : 'Into your basket'), W0 / 2, py + 64);
+
+    rows.forEach((id, i) => {
+      const n = results.byColor[id] | 0;
+      const iy = py + 88 + i * rowH;
+      const img = imgFor(Assets, ART.flower(id));
+      const fh = 44;
+      if (img && img.width) {
+        drawSprite(cx, img, px + 56, iy + fh - 4, fh);
+      } else {
+        cx.fillStyle = '#ffd24a';
+        cx.beginPath(); cx.arc(px + 56, iy + 24, 16, 0, 7); cx.fill();
+      }
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 32px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'right';
+      cx.fillText(String(n), px + panelW - 36, iy + 36);
+    });
+
+    if (!rows.length) {
+      cx.fillStyle = '#5a5248';
+      cx.font = '700 16px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText(gameOver ? 'No flowers yet' : 'No flowers this run', W0 / 2, py + 120);
+    }
+
+    if (gameOver) {
+      const btnY = py + panelH - 112;
+      roundRect(cx, px + 36, btnY, panelW - 72, 48, 16);
+      cx.fillStyle = 'rgba(255,210,80,0.92)';
+      cx.fill();
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 22px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText('Try again', W0 / 2, btnY + 32);
+      tryAgainHit = { x: px + 36, y: btnY, w: panelW - 72, h: 48 };
+
+      const nY = btnY + 58;
+      roundRect(cx, px + 48, nY, panelW - 96, 40, 14);
+      cx.fillStyle = 'rgba(94,207,122,0.85)';
+      cx.fill();
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 15px Fredoka, system-ui, sans-serif';
+      cx.fillText('To the nursery', W0 / 2, nY + 26);
+      goNurseryHit = { x: px + 48, y: nY, w: panelW - 96, h: 40 };
+      continueHit = goNurseryHit;
+    } else {
+      const btnY = py + panelH - 58;
+      roundRect(cx, px + 48, btnY, panelW - 96, 42, 14);
+      cx.fillStyle = 'rgba(94,207,122,0.85)';
+      cx.fill();
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 17px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText('To the nursery', W0 / 2, btnY + 28);
+      continueHit = { x: px + 48, y: btnY, w: panelW - 96, h: 42 };
+      goNurseryHit = continueHit;
+    }
+    return continueHit;
+  }
+
+  function getState() {
+    return {
+      active: active,
+      ended: ended,
+      lane: lane,
+      dusk: duskFactor(),
+      duskT: duskT,
+      runSec: RUN_SEC,
+      total: totalPicked,
+      collected: Object.assign({}, collected),
+      stumbles: stumbles,
+      lives: lives,
+      maxLives: MAX_LIVES,
+      scrapeKneeT: scrapeKneeT,
+      invulnT: invulnT,
+      results: results,
+      jumpT: jumpT,
+      duckT: duckT,
+      stumbleT: stumbleT,
+      runPhase: runPhase,
+      entityCount: entities.length,
+      flowerCount: entities.filter((e) => e.kind === 'flower' && !e.taken).length,
+      totalPicked: totalPicked,
+      entities: entities.map((e) => Object.assign({}, e)),
+      continueHit: continueHit,
+      tryAgainHit: tryAgainHit,
+      goNurseryHit: goNurseryHit,
+      havenHRatio: HAVEN_H_RATIO,
+      usingProjectedWorld: true,
+      phonePlateForbidden: true,
+      continuousHedges: true,
+      hideTapZones: true,
+      sunTimerHud: true,
+      sunflowerLives: true,
+      winFlowers: WIN_FLOWERS,
+      pickFlash: pickFlash,
+      combo: combo,
+      bestCombo: runBestCombo,
+      scroll0: SCROLL0,
+      scrollMax: SCROLL_MAX,
+      spawnEvery: SPAWN_EVERY,
+      bumpDrop: BUMP_DROP,
+      lastHitType: lastHitType,
+      clumpMax: CLUMP_MAX,
+      sideZSep: SIDE_Z_SEP,
+      sceneryCount: scenery.length,
+      sceneryFences: 1, // continuous rail fence always drawn
+      sceneryKinds: scenery.map((s) => s.kind),
+      softFail: true,
+      toddler: true,
+      worldId: worldId,
+      worldName: theme().name,
+      magnetT: magnetT,
+      flightT: flightT,
+      powersGrabbed: powersGrabbed,
+      logsCleared: logsCleared,
+      chicksCarried: chicksCarried,
+      chicksRescuedRun: chicksRescuedRun,
+      mommyHen: mommyHen ? Object.assign({}, mommyHen) : null,
+      mommyHenMinGap: mommyHenMinGap(),
+      chickCount: entities.filter((e) => e.kind === 'chick' && !e.taken).length
+    };
+  }
+
+  /**
+   * Screen-space AABB for each visible sideline prop (overlap tests).
+   * Fence is continuous (not in this list). Returns [] when inactive.
+   */
+  function sceneryScreenBoxes() {
+    if (!active) return [];
+    const horY = horizonY();
+    const foot = footY();
+    const out = [];
+    scenery.forEach((s) => {
+      if (s.z < 0.5) return;
+      const y = zToY(s.z);
+      if (y <= horY + 18) return;
+      const depthU = (foot - y) / Math.max(1, foot - horY);
+      if (depthU > 0.92) return;
+      const lay = layoutAt(y);
+      const sideW = s.side < 0 ? lay.track[0] : (W - lay.track[3]);
+      if (sideW < 8) return;
+      const fieldPad = Math.max(28, Math.min(sideW * 0.55, 48));
+      const x = s.side < 0
+        ? Math.max(14, lay.track[0] - fieldPad)
+        : Math.min(W - 14, lay.track[3] + fieldPad);
+      const sc = zScale(s.z) * (s.scale || 1);
+      // Conservative box sized to the largest building footprint
+      const bw = Math.max(40, 70 * sc);
+      const bh = Math.max(36, 90 * sc);
+      out.push({
+        kind: s.kind, side: s.side, z: s.z,
+        x: x - bw / 2, y: y - bh, w: bw, h: bh
+      });
+    });
+    return out;
+  }
+
+  /** Count AABB overlaps among sideline props (0 = Ted's ZERO-overlap rule). */
+  function countSceneryOverlaps() {
+    const boxes = sceneryScreenBoxes();
+    let n = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      for (let j = i + 1; j < boxes.length; j++) {
+        const a = boxes[i], b = boxes[j];
+        // Same-side overlaps are the real clutter problem; cross-side can share Y
+        if (a.side !== b.side) continue;
+        if (a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y) n++;
+      }
+    }
+    return n;
+  }
+
+  /** Min |Δz| among same-side pairs — should be ≥ SIDE_Z_SEP. */
+  function minSideZGap() {
+    let min = Infinity;
+    for (let i = 0; i < scenery.length; i++) {
+      for (let j = i + 1; j < scenery.length; j++) {
+        if (scenery[i].side !== scenery[j].side) continue;
+        const d = Math.abs(scenery[i].z - scenery[j].z);
+        if (d < min) min = d;
+      }
+    }
+    return min === Infinity ? SIDE_Z_SEP : min;
+  }
+
+  /** Min |Δz| between Mommy Hen nest and same-side scenery (≥ SIDE_Z_SEP). */
+  function mommyHenMinGap() {
+    if (!mommyHen || mommyHen.reunited) return SIDE_Z_SEP;
+    let min = Infinity;
+    for (let i = 0; i < scenery.length; i++) {
+      if (scenery[i].side !== mommyHen.side) continue;
+      const d = Math.abs(scenery[i].z - mommyHen.z);
+      if (d < min) min = d;
+    }
+    return min === Infinity ? SIDE_Z_SEP : min;
+  }
+
+  function getContinueHit() { return continueHit; }
+
+  /** Test helper — force an obstacle hit / scrape without waiting for collision. */
+  function debugForceHit() {
+    // Clear i-frames so the hit always lands in tests
+    invulnT = 0;
+    scrapeKneeT = 0;
+    stumbleT = 0;
+    stumble('debug');
+  }
+  function debugSetLives(n) {
+    lives = Math.max(0, Math.min(MAX_LIVES, n | 0));
+  }
+  /** Advance scrape/invuln timers without scrolling (for tests).
+   *  Clears i-frames so a follow-up forced collision can land immediately. */
+  function debugClearScrape() {
+    scrapeKneeT = 0;
+    stumbleT = 0;
+    invulnT = 0;
+  }
+  /** Hold the scrape beat at a fixed remaining time (evidence / tests). */
+  function debugHoldScrape(sec) {
+    jumpT = 0;
+    duckT = 0;
+    scrapeKneeT = sec != null ? Math.max(0.2, sec) : SCRAPE_DUR;
+    stumbleT = scrapeKneeT;
+    invulnT = INVULN_DUR;
+  }
+  function setOnHit(fn) { onHitCb = fn; }
+  function setOnPick(fn) { onPickCb = fn; }
+
+  /**
+   * Test helper — place one obstacle of `type` in Haven's lane and step until
+   * collision registers (life −1 + scrape). Clears i-frames first.
+   */
+  function debugCollideObstacle(type) {
+    type = type || 'hay';
+    debugClearScrape();
+    invulnT = 0;
+    jumpT = 0;
+    duckT = 0;
+    let mode = 'block';
+    if (type === 'fence' || type === 'log') mode = 'jump';
+    else if (type === 'puddle' || type === 'sprinkler') mode = 'duck';
+    entities = [{ kind: 'ob', type: type, mode: mode, lane: lane, z: 0.18, hit: 0 }];
+    const before = lives;
+    // One collision step (scroll frozen after hit)
+    update(1 / 60);
+    return {
+      type: type,
+      hit: !!(entities[0] && entities[0].hit),
+      livesBefore: before,
+      livesAfter: lives,
+      scrape: scrapeKneeT,
+      lastHitType: lastHitType
+    };
+  }
+
+  /** Test helpers — force dusk phase / pose without waiting full run.
+   *  Pass 0–1 for a fraction of RUN_SEC, or >1 for absolute seconds. */
+  function debugSetDusk(u) {
+    const sec = (u >= 0 && u <= 1) ? u * RUN_SEC : u;
+    duskT = Math.max(0, Math.min(RUN_SEC, sec));
+  }
+  function debugForceJump() {
+    jumpT = JUMP_DUR;
+    duckT = 0;
+    stumbleT = 0;
+    laneX = laneXs()[lane];
+  }
+  function debugForceDuck() {
+    duckT = DUCK_DUR;
+    jumpT = 0;
+    stumbleT = 0;
+    laneX = laneXs()[lane];
+  }
+  /** Test helper — lane change ignores stumble lock; snaps X to lane center. */
+  function debugForceLane(dir) {
+    lane = Math.max(0, Math.min(LANES - 1, lane + dir));
+    laneAnim = dir < 0 ? -1 : 1;
+    laneX = laneXs()[lane];
+  }
+  /** Test helper — replace near-field entities for screenshot evidence. */
+  function debugSetEntities(list) {
+    entities = (list || []).map((e) => Object.assign({}, e));
+    // Keep sparse side decor for evidence (track stays clear)
+    if (!scenery.length) seedScenery();
+  }
+  /** Advance runner sim by dt seconds (multi-frame overlap tests). */
+  function debugAdvance(dt) {
+    if (!active) return;
+    update(Math.max(0.016, dt || 0.2));
+  }
+  /** Clear magnet/flight timers so power chips don't clutter evidence shots. */
+  function debugClearPowers() {
+    magnetT = 0;
+    flightT = 0;
+  }
+  function debugSetCollected(byColor) {
+    collected = Object.assign({ daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 }, byColor || {});
+    totalPicked = SPECIES.reduce((n, id) => n + (collected[id] | 0), 0);
+    if (results) {
+      results.byColor = Object.assign({}, collected);
+      results.total = totalPicked;
+    }
+  }
+  function debugSpawnChick(laneIdx, z) {
+    entities.push({
+      kind: 'chick', type: 'lost',
+      lane: laneIdx != null ? (laneIdx | 0) : lane,
+      z: z != null ? z : 0.55,
+      high: 0, taken: 0
+    });
+  }
+  function debugSetCarriedChicks(n) {
+    chicksCarried = Math.max(0, Math.min(CHICK_CARRY_MAX, n | 0));
+    chickFollowers = [];
+    for (let i = 0; i < chicksCarried; i++) chickFollowers.push({ phase: i * 1.7 });
+    if (chicksCarried > 0 && !mommyHen) spawnMommyHen();
+  }
+  /**
+   * Place Mommy Hen for tests/shots. Always enforces SIDE_Z_SEP by clearing
+   * same-side scenery near the nest. When `z` is provided, prefer that slot
+   * (so reunion windows / proof framing stay predictable).
+   */
+  function debugSpawnMommyHen(side, z) {
+    const prefer = side != null ? (side < 0 ? -1 : 1) : 1;
+    if (z != null) {
+      mommyHen = { side: prefer, z: z, reunited: 0 };
+      clearSceneryNearMommy();
+      return mommyHen;
+    }
+    const order = [prefer, -prefer];
+    for (let i = 0; i < order.length; i++) {
+      const s = order[i];
+      const zz = findClearSideZ(s, 1.6);
+      if (zz == null) continue;
+      mommyHen = { side: s, z: zz, reunited: 0 };
+      clearSceneryNearMommy();
+      return mommyHen;
+    }
+    mommyHen = { side: prefer, z: 1.6, reunited: 0 };
+    clearSceneryNearMommy();
+    return mommyHen;
+  }
+  function debugForceChickHome() {
+    if (chicksCarried < 1) debugSetCarriedChicks(1);
+    // Nest in reunion window on clean grass (neighbors cleared)
+    debugSpawnMommyHen(1, 0.4);
+    update(1 / 60);
+  }
+
+  return {
+    reset, setViewport, update, draw, drawResults, finish, getState, getContinueHit,
+    onPointerDown, onPointerMove, onPointerUp,
+    changeLane, tryJump, tryDuck,
+    debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetEntities, debugSetCollected,
+    debugAdvance, debugClearPowers, debugForceHit, debugSetLives, debugClearScrape, debugHoldScrape,
+    debugCollideObstacle, setOnHit, setOnPick,
+    debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, spawnMommyHen,
+    sceneryScreenBoxes, countSceneryOverlaps, minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
+    measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
+    debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
+    SPECIES, OB_KINDS, RUN_SEC, ART, FLOWER_CHANCE, SPAWN_EVERY, HAVEN_H_RATIO, RUN_FRAME_DT,
+    MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
+    BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX
+  };
+})();
+
+window.HGRunner = HGRunner;

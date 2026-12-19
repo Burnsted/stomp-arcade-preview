@@ -1,0 +1,34 @@
+{
+  "id": "haven-kit",
+  "version": "v1.1",
+  "source": "arcade/havens-garden-kit PR #193 (db80f6c + c3bfb82)",
+  "note": "v1.1 pots/market/butterflies. Greenhouse-bg kept at v1 (2587f1fd) — tip v1.1 soil smeared.",
+  "greenhouse": {
+    "keep": "v1 greenhouse-bg.png + beds.json",
+    "skipTip": "greenhouse-bg.png SHA df691544…"
+  },
+  "market": [
+    "market-composite.png",
+    "stand.png",
+    "awning.png",
+    "shopkeeper-ladybug.png",
+    "bouquet-daisy.png",
+    "bouquet-purple.png",
+    "bouquet-sunflower.png",
+    "coin-jar.png",
+    "coin-jar-empty.png"
+  ],
+  "pots": [
+    "pot-empty.png",
+    "pot-seed.png",
+    "pot-sprout.png",
+    "pot-leafy.png",
+    "pot-bloom.png"
+  ],
+  "butterflies": {
+    "colors": ["pink", "yellow", "blue", "orange"],
+    "parts": ["left_wing", "right_wing", "body", "composite"],
+    "hinge": { "x": 256, "y": 246 },
+    "canvas": { "width": 512, "height": 512 }
+  }
+}

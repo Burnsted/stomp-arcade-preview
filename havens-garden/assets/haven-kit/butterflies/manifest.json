@@ -1,0 +1,174 @@
+{
+  "canvas": {
+    "width": 512,
+    "height": 512
+  },
+  "stack_order": [
+    "left_wing",
+    "right_wing",
+    "body"
+  ],
+  "notes": "v1.1 detailed open style (veins, edge dots, eyespots). Wings hinge on shared thorax (256,246). scaleX each wing around hinge. Body above wings. composite.png pristine on same canvas/anchor.",
+  "colors": {
+    "pink": {
+      "folder": "butterflies/pink",
+      "files": {
+        "left_wing": "butterflies/pink/left_wing.png",
+        "right_wing": "butterflies/pink/right_wing.png",
+        "body": "butterflies/pink/body.png",
+        "composite": "butterflies/pink/composite.png"
+      },
+      "canvas": {
+        "width": 512,
+        "height": 512
+      },
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 246,
+        "purpose": "shared stack anchor at thorax centerline"
+      },
+      "hinge": {
+        "left_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends left"
+        },
+        "right_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends right"
+        },
+        "body": {
+          "x": 256,
+          "y": 246
+        }
+      },
+      "purpose": "pink butterfly layered flaps",
+      "style": "detailed-open pink morpho/glasswing"
+    },
+    "yellow": {
+      "folder": "butterflies/yellow",
+      "files": {
+        "left_wing": "butterflies/yellow/left_wing.png",
+        "right_wing": "butterflies/yellow/right_wing.png",
+        "body": "butterflies/yellow/body.png",
+        "composite": "butterflies/yellow/composite.png"
+      },
+      "canvas": {
+        "width": 512,
+        "height": 512
+      },
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 246,
+        "purpose": "shared stack anchor at thorax centerline"
+      },
+      "hinge": {
+        "left_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends left"
+        },
+        "right_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends right"
+        },
+        "body": {
+          "x": 256,
+          "y": 246
+        }
+      },
+      "purpose": "yellow butterfly layered flaps",
+      "style": "detailed-open yellow swallowtail"
+    },
+    "blue": {
+      "folder": "butterflies/blue",
+      "files": {
+        "left_wing": "butterflies/blue/left_wing.png",
+        "right_wing": "butterflies/blue/right_wing.png",
+        "body": "butterflies/blue/body.png",
+        "composite": "butterflies/blue/composite.png"
+      },
+      "canvas": {
+        "width": 512,
+        "height": 512
+      },
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 246,
+        "purpose": "shared stack anchor at thorax centerline"
+      },
+      "hinge": {
+        "left_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends left"
+        },
+        "right_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends right"
+        },
+        "body": {
+          "x": 256,
+          "y": 246
+        }
+      },
+      "purpose": "blue butterfly layered flaps",
+      "style": "detailed-open blue morpho/glasswing"
+    },
+    "orange": {
+      "folder": "butterflies/orange",
+      "files": {
+        "left_wing": "butterflies/orange/left_wing.png",
+        "right_wing": "butterflies/orange/right_wing.png",
+        "body": "butterflies/orange/body.png",
+        "composite": "butterflies/orange/composite.png"
+      },
+      "canvas": {
+        "width": 512,
+        "height": 512
+      },
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 246,
+        "purpose": "shared stack anchor at thorax centerline"
+      },
+      "hinge": {
+        "left_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends left"
+        },
+        "right_wing": {
+          "x": 256,
+          "y": 246,
+          "note": "scaleX around hinge; wing extends right"
+        },
+        "body": {
+          "x": 256,
+          "y": 246
+        }
+      },
+      "purpose": "orange butterfly layered flaps",
+      "style": "detailed-open orange monarch"
+    }
+  }
+}
