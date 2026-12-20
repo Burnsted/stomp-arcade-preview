@@ -1,5 +1,5 @@
-/* Haven's Garden 015cc7b7 (v0.1.42-consolidated-cbn-fit-m8) — cache bust */
-const CACHE = 'havens-garden-015cc7b7';
+/* Haven's Garden 85211ec7 (v0.1.43-consolidated-cbn-fit-m9) — cache bust */
+const CACHE = 'havens-garden-85211ec7';
 const PRECACHE = [
   './',
   './index.html',

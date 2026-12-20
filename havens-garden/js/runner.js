@@ -61,10 +61,31 @@ const HGRunner = (() => {
   const SIDE_Z_SEP = 1.45;
   /** Cottages are rare — long gap so only one shows every once in a while. */
   const COTTAGE_Z_SEP = 5.5;
-  /** Keep sideline art inside the phone viewport (px from screen edge). */
+  /**
+   * Legacy name kept for exports. M9 no longer clamps props inward to the
+   * screen edge (that forced cottages over the fence). Kept as a soft
+   * far-field sizing hint only.
+   */
   const SIDE_EDGE_MARGIN = 34;
+  /** Hard green-grass gap between every sideline prop and the rail fence. */
+  const FENCE_PROP_GAP = 12;
   /** Raised bank width as fraction of track — Franz hedgerow ridges. */
   const HEDGE_FRAC = 0.11;
+
+  /** Storybook sideline sprites — aspect matches shipped PNGs. */
+  const SIDE_PROP_META = {
+    barn: { key: 'sbBarnRed', hMul: 1.15, aspect: 1.215, cap: 128, building: 1 },
+    honeybarn: { key: 'sbBarnHoney', hMul: 1.12, aspect: 1.146, cap: 128, building: 1 },
+    cottage: { key: 'sbCottage', hMul: 1.05, aspect: 1.084, cap: 112, building: 1 },
+    shed: { key: 'sbCottage', hMul: 0.95, aspect: 1.084, cap: 100, building: 1 },
+    beehive: { key: 'sbBeehive', hMul: 0.88, aspect: 0.919, cap: 96, building: 1 },
+    cow: { key: 'sbCow', hMul: 0.72, aspect: 1.078, cap: 92, building: 0 },
+    horse: { key: 'sbHorse', hMul: 0.78, aspect: 0.845, cap: 96, building: 0 },
+    sheep: { key: 'sbSheep', hMul: 0.58, aspect: 0.960, cap: 78, building: 0 },
+    bunny: { key: 'sbBunny', hMul: 0.48, aspect: 0.594, cap: 70, building: 0 },
+    chicken: { key: 'sbChicken', hMul: 0.52, aspect: 0.950, cap: 72, building: 0 },
+    duck: { key: 'sbChicken', hMul: 0.5, aspect: 0.950, cap: 70, building: 0 }
+  };
 
   /** Haven body ≈ 230px on 1266px-tall Franz reference screen. */
   const HAVEN_H_RATIO = 230 / 1266;
@@ -1268,13 +1289,19 @@ const HGRunner = (() => {
 
   function mommyHenScreenX() {
     if (!mommyHen) return null;
+    // Same fence-gap invariant as barns/cottages — never clamp into the path.
+    const lay = sidePropLayout({
+      kind: 'cottage',
+      side: mommyHen.side,
+      z: mommyHen.z,
+      scale: 0.9
+    }, null);
+    if (lay) return lay.x;
     const y = zToY(mommyHen.z);
-    const lay = layoutAt(y);
-    const sideW = mommyHen.side < 0 ? lay.track[0] : (W - lay.track[3]);
-    const fieldPad = Math.max(28, Math.min(sideW * 0.55, 52));
+    const fenceX = fenceOuterXAtY(y, mommyHen.side);
     return mommyHen.side < 0
-      ? Math.max(14, lay.track[0] - fieldPad)
-      : Math.min(W - 14, lay.track[3] + fieldPad);
+      ? fenceX - FENCE_PROP_GAP - 28
+      : fenceX + FENCE_PROP_GAP + 28;
   }
 
   function duskFactor() {
@@ -1305,6 +1332,115 @@ const HGRunner = (() => {
 
   function zScale(z) {
     return 0.42 + 0.58 * Math.max(0.15, 1 - Math.max(0, z) / 4.5);
+  }
+
+  /** Screen-depth fraction 0 (near foot) → 1 (horizon). Matches rail fence posts. */
+  function depthFracAtY(y) {
+    const horY = horizonY();
+    const foot = footY();
+    return Math.max(0, Math.min(1, (y - horY) / Math.max(1, foot - horY)));
+  }
+
+  /**
+   * Exact outer rail X at screen Y (same math as drawRailFences).
+   * side < 0 = left fence, side > 0 = right fence.
+   */
+  function fenceOuterXAtY(y, side) {
+    const lay = layoutAt(y);
+    const sc = 0.4 + depthFracAtY(y) * 1.05;
+    const off = Math.max(7, 11 * sc);
+    return side < 0 ? (lay.track[0] - off) : (lay.track[3] + off);
+  }
+  function fenceOuterLeftX(z) { return fenceOuterXAtY(zToY(z), -1); }
+  function fenceOuterRightX(z) { return fenceOuterXAtY(zToY(z), 1); }
+
+  /** Mid-depth grass strip width outside the rail (natural building scale reference). */
+  function midDepthGrassWidth(side) {
+    const midY = horizonY() + (footY() - horizonY()) * 0.42;
+    const fenceX = fenceOuterXAtY(midY, side);
+    return Math.max(24, side < 0 ? fenceX : (W - fenceX));
+  }
+
+  /**
+   * Hard zero-fence-overlap placement for EVERY sideline prop.
+   * Inner edge stays ≥ FENCE_PROP_GAP outside the rail; near camera props
+   * glide off the outer screen edge — NEVER clamp inward across the fence.
+   */
+  function sidePropLayout(s, Assets) {
+    if (!s || s.z < 0.5) return null;
+    const y = zToY(s.z);
+    const horY = horizonY();
+    const foot = footY();
+    if (y <= horY + 18) return null;
+    const depthU = (foot - y) / Math.max(1, foot - horY);
+    // Cull only far-horizon stamps; keep near props so they can glide off-screen.
+    if (depthU > 0.96) return null;
+
+    const fenceX = fenceOuterXAtY(y, s.side);
+    const sc = zScale(s.z) * (s.scale || 1);
+    const meta = SIDE_PROP_META[s.kind] || {
+      key: null, hMul: 0.7, aspect: 1, cap: 88, building: 0
+    };
+    let aspect = meta.aspect;
+    if (Assets && meta.key) {
+      const img = kitImg(Assets, [meta.key]);
+      if (img && img.width && img.height) aspect = img.width / img.height;
+    }
+
+    const midGrass = midDepthGrassWidth(s.side);
+    // Size from mid-depth grass so barns/cottages look natural while scrolling;
+    // near the camera they keep that roadside scale and spill off-screen.
+    const grassFrac = meta.building ? 0.98 : 0.72;
+    let w = Math.min(meta.cap * sc * aspect * meta.hMul * 0.92, midGrass * grassFrac);
+    w = Math.max(28 * sc, w);
+    let h = w / Math.max(0.35, aspect);
+    const capH = meta.cap * sc * meta.hMul;
+    if (h > capH) {
+      h = capH;
+      w = h * aspect;
+    }
+
+    // Inner edge locked to fence ± gap; outer edge may leave the viewport.
+    const x = s.side < 0
+      ? (fenceX - FENCE_PROP_GAP - w * 0.5)
+      : (fenceX + FENCE_PROP_GAP + w * 0.5);
+    const left = x - w * 0.5;
+    const right = x + w * 0.5;
+
+    // Fully past the outer edge — skip draw (smooth glide-off complete).
+    if (s.side < 0 && right < -6) return null;
+    if (s.side > 0 && left > W + 6) return null;
+
+    return {
+      kind: s.kind,
+      side: s.side,
+      z: s.z,
+      x: x,
+      y: y,
+      w: w,
+      h: h,
+      left: left,
+      right: right,
+      fenceX: fenceX,
+      sc: sc,
+      horY: horY
+    };
+  }
+
+  /** Count props whose AABB crosses the fence outer edge (must stay 0). */
+  function countFenceOverlaps() {
+    const boxes = sceneryScreenBoxes();
+    let n = 0;
+    for (let i = 0; i < boxes.length; i++) {
+      const b = boxes[i];
+      const fenceX = b.side < 0 ? fenceOuterLeftX(b.z) : fenceOuterRightX(b.z);
+      if (b.side < 0) {
+        if ((b.x + b.w) > fenceX - FENCE_PROP_GAP + 0.75) n++;
+      } else if (b.x < fenceX + FENCE_PROP_GAP - 0.75) {
+        n++;
+      }
+    }
+    return n;
   }
 
   /** Single depth formula for flowers/logs/fences — same at every z including pickup. */
@@ -1843,8 +1979,7 @@ const HGRunner = (() => {
     });
     drawCleanHills(cx, wts);
     drawProjectedGround(cx, Assets);
-    // Continuous wooden rail fence on BOTH sides (path → horizon)
-    drawRailFences(cx);
+    // Rails drawn later (after sideline props) so fences always sit IN FRONT
     // Greenhouse: glass wall framing on both sides
     if (th.banner === 'glass') drawGlassSideFrames(cx);
     drawWorldBanner(cx, Assets);
@@ -1940,7 +2075,7 @@ const HGRunner = (() => {
   /** Bold overhead banner unique per world — pennants / garland / honey / glass roof. */
   function drawWorldBanner(cx, Assets) {
     const th = theme();
-    // Sit BELOW the sun timer (timer at playTop+14, banner starts ~playTop+54)
+    // Sit BELOW the Goal HUD panel (panel ends ~playTop+54)
     const y0 = playTop + 54;
     const y1 = playTop + 96;
     if (th.banner === 'pennants') {
@@ -2076,50 +2211,30 @@ const HGRunner = (() => {
 
     drawWorld(cx, Assets);
 
-    // Farm buildings + animals BEHIND the rail fence — well spaced, never overlapping
+    // Farm buildings + animals BEHIND the rail fence — hard fence-gap invariant
     const horY = horizonY();
-    const foot = footY();
-    const decorDepthMax = 0.92;
     // Far → near so nearer props paint on top cleanly
     const sideSorted = scenery.slice().sort((a, b) => b.z - a.z);
     sideSorted.forEach((s) => {
-      if (s.z < 0.5) return;
-      const y = zToY(s.z);
-      const depthU = (foot - y) / Math.max(1, foot - horY);
-      if (depthU > decorDepthMax) return;
-      if (y <= horY + 18) return;
-      const lay = layoutAt(y);
-      const sideW = s.side < 0 ? lay.track[0] : (W - lay.track[3]);
-      if (sideW < 8) return;
-      const sc = zScale(s.z) * (s.scale || 1);
-      // Estimate half-width so buildings stay fully inside the phone viewport
-      const estH = Math.min(Math.max(sideW * 1.35, 64 * sc) * (s.kind === 'cottage' ? 0.92 : 1.05), 118 * sc);
-      const estHalf = Math.min(sideW * 0.48, estH * 0.55);
-      // Behind the rail fence, pulled inward from the screen edge (never clipped)
-      const fencePad = Math.max(16, Math.min(sideW * 0.42, s.kind === 'cottage' ? 34 : 40));
-      let x = s.side < 0
-        ? lay.track[0] - fencePad
-        : lay.track[3] + fencePad;
-      if (s.side < 0) x = Math.max(SIDE_EDGE_MARGIN + estHalf, Math.min(lay.track[0] - 12, x));
-      else x = Math.min(W - SIDE_EDGE_MARGIN - estHalf, Math.max(lay.track[3] + 12, x));
-      if (x < -20 || x > W + 20) return;
-      drawSideProp(cx, Assets, s, x, y, sc, Math.max(sideW, 48), horY);
+      const lay = sidePropLayout(s, Assets);
+      if (!lay) return;
+      drawSideProp(cx, Assets, s, lay);
     });
 
     // Mommy Hen nest beside the path (glowing invite when chicks are carried)
     if (mommyHen && mommyHen.z >= 0.45 && !mommyHen.reunited) {
-      const my = zToY(mommyHen.z);
-      if (my > horY + 18) {
-        const lay = layoutAt(my);
-        const sideW = mommyHen.side < 0 ? lay.track[0] : (W - lay.track[3]);
-        const fieldPad = Math.max(28, Math.min(sideW * 0.55, 52));
-        const mx = mommyHen.side < 0
-          ? Math.max(14, lay.track[0] - fieldPad)
-          : Math.min(W - 14, lay.track[3] + fieldPad);
-        const sc = zScale(mommyHen.z);
+      const henLay = sidePropLayout({
+        kind: 'cottage',
+        side: mommyHen.side,
+        z: mommyHen.z,
+        scale: 0.9
+      }, Assets);
+      if (henLay) {
+        const mx = henLay.x;
+        const my = henLay.y;
+        const sc = henLay.sc;
         const img = kitImg(Assets, ['sbMommyHen']);
-        const maxH = Math.max(sideW * 1.4, 88 * sc);
-        const h = Math.min(maxH * 0.95, 120 * sc);
+        const h = Math.min(henLay.h * 0.95, 120 * sc);
         const pulse = 0.35 + 0.2 * Math.sin(performance.now() / 380);
         cx.save();
         cx.globalAlpha = pulse;
@@ -2130,7 +2245,12 @@ const HGRunner = (() => {
         cx.restore();
         if (img && img.width) {
           const w = h * (img.width / img.height);
-          cx.drawImage(img, mx - w / 2, my - h, w, h);
+          // Re-lock inner edge to fence gap after aspect adjust
+          const fenceX = henLay.fenceX;
+          const drawX = mommyHen.side < 0
+            ? (fenceX - FENCE_PROP_GAP - w * 0.5)
+            : (fenceX + FENCE_PROP_GAP + w * 0.5);
+          cx.drawImage(img, drawX - w / 2, my - h, w, h);
         } else {
           cx.fillStyle = '#C4683A';
           cx.beginPath();
@@ -2143,6 +2263,9 @@ const HGRunner = (() => {
         }
       }
     }
+
+    // Rails AFTER sideline props so wooden fences always read in front
+    drawRailFences(cx);
 
     // Far entities (behind Haven), then Haven, then near obstacles (in front of Haven)
     const sorted = entities.slice().sort((a, b) => b.z - a.z);
@@ -2385,7 +2508,7 @@ const HGRunner = (() => {
     });
     cx.globalAlpha = 1;
 
-    drawSunTimerHud(cx);
+    // M9: removed legacy slim sun timer bar (duplicate under Goal HUD / pennants)
     drawFlowerGoalHud(cx);
     drawWorldNameHud(cx);
     drawKidSwipeHint(cx);
@@ -2408,51 +2531,37 @@ const HGRunner = (() => {
     return null;
   }
 
-  function drawSideProp(cx, Assets, s, x, y, sc, sideW, horY) {
+  function drawSideProp(cx, Assets, s, lay) {
     const kind = s.kind || 'clump';
-    const maxH = Math.max(sideW * 1.55, 72 * sc);
-    // Storybook PNG map — buildings larger than animals
-    const SB = {
-      barn: { key: 'sbBarnRed', h: 1.15 },
-      honeybarn: { key: 'sbBarnHoney', h: 1.12 },
-      cottage: { key: 'sbCottage', h: 1.05 },
-      shed: { key: 'sbCottage', h: 0.95 },
-      beehive: { key: 'sbBeehive', h: 0.88 },
-      cow: { key: 'sbCow', h: 0.72 },
-      horse: { key: 'sbHorse', h: 0.78 },
-      sheep: { key: 'sbSheep', h: 0.58 },
-      bunny: { key: 'sbBunny', h: 0.48 },
-      chicken: { key: 'sbChicken', h: 0.52 },
-      duck: { key: 'sbChicken', h: 0.5 }
-    };
-    const meta = SB[kind];
+    const x = lay.x;
+    const y = lay.y;
+    const sc = lay.sc;
+    const horY = lay.horY;
+    const meta = SIDE_PROP_META[kind];
     if (meta) {
       const img = kitImg(Assets, [meta.key]);
       if (img && img.width) {
-        // Preserve aspect; cottage slightly smaller so it never crowds the edge
-        const cap = kind === 'cottage' ? 108 : 128;
-        let h = Math.min(maxH * meta.h, cap * sc * meta.h);
+        // Use precomputed fence-safe size; re-lock inner edge after real aspect
+        let h = lay.h;
         let w = h * (img.width / img.height);
-        // Clamp width so the sprite stays inside the viewport with SIDE_EDGE_MARGIN
-        const maxW = Math.max(40, (s.side < 0 ? x - SIDE_EDGE_MARGIN : W - SIDE_EDGE_MARGIN - x) * 2);
-        if (w > maxW) {
-          w = maxW;
-          h = w * (img.height / img.width);
-        }
+        const fenceX = lay.fenceX;
+        const drawX = s.side < 0
+          ? (fenceX - FENCE_PROP_GAP - w * 0.5)
+          : (fenceX + FENCE_PROP_GAP + w * 0.5);
         if (y - h < horY + 4) return;
         // Soft ground contact shadow
         cx.save();
         cx.fillStyle = 'rgba(40, 28, 14, 0.28)';
         cx.beginPath();
-        cx.ellipse(x, y + 2, w * 0.42, Math.max(5, 8 * sc), 0, 0, 7);
+        cx.ellipse(drawX, y + 2, w * 0.42, Math.max(5, 8 * sc), 0, 0, 7);
         cx.fill();
         cx.restore();
-        cx.drawImage(img, x - w / 2, y - h, w, h);
+        cx.drawImage(img, drawX - w / 2, y - h, w, h);
         return;
       }
     }
     if (kind === 'raised' || kind === 'pot') {
-      const h = Math.min(78 * sc, maxH * 0.9);
+      const h = Math.min(78 * sc, lay.h);
       if (kind === 'raised') {
         cx.fillStyle = '#8B5A3C';
         cx.fillRect(x - 32 * sc, y - h * 0.3, 64 * sc, h * 0.3);
@@ -2488,7 +2597,7 @@ const HGRunner = (() => {
     }
     // Fallback: single flower (never crude animal ovals when sprites missing)
     const img = imgFor(Assets, ART.flower(s.type || 'daisy'));
-    const fh = Math.min(48 * sc, maxH * 0.55);
+    const fh = Math.min(48 * sc, lay.h * 0.55);
     if (y - fh < horY + 12) return;
     drawSprite(cx, img, x, y, fh);
   }
@@ -2663,7 +2772,7 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Big kid tip — BELOW world title; never on the sun timer or pennant banner. */
+  /** Big kid tip — BELOW world title; never on the Goal HUD or pennant banner. */
   function drawKidSwipeHint(cx) {
     const msg = 'Swipe! Pick flowers!';
     cx.save();
@@ -2759,38 +2868,6 @@ const HGRunner = (() => {
       }
       cx.globalAlpha = 1;
     }
-  }
-
-  /** Timer = sun icon sliding along a slim bar under the goal HUD. */
-  function drawSunTimerHud(cx) {
-    const dusk = duskFactor();
-    const barW = Math.min(W - 48, 280);
-    const bx = (W - barW) / 2;
-    const by = playTop + 58;
-    const barH = 10;
-    cx.fillStyle = 'rgba(30,24,20,0.38)';
-    cx.fillRect(bx, by, barW, barH);
-    const remain = 1 - dusk;
-    cx.fillStyle = remain > 0.45 ? 'rgba(255,210,80,0.45)' : (remain > 0.18 ? 'rgba(255,150,70,0.4)' : 'rgba(160,100,220,0.35)');
-    cx.fillRect(bx + 2, by + 2, Math.max(4, (barW - 4) * remain), barH - 4);
-
-    const sunX = bx + 10 + (barW - 20) * remain;
-    const sunY = by + barH * 0.5;
-    const r = 8;
-    cx.save();
-    cx.translate(sunX, sunY);
-    cx.fillStyle = dusk < 0.55 ? '#ffe066' : (dusk < 0.82 ? '#ff9a4a' : '#d0a0ff');
-    cx.beginPath(); cx.arc(0, 0, r * 0.55, 0, 7); cx.fill();
-    cx.strokeStyle = cx.fillStyle;
-    cx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      cx.beginPath();
-      cx.moveTo(Math.cos(a) * r * 0.75, Math.sin(a) * r * 0.75);
-      cx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      cx.stroke();
-    }
-    cx.restore();
   }
 
   /**
@@ -3002,7 +3079,9 @@ const HGRunner = (() => {
       phonePlateForbidden: true,
       continuousHedges: true,
       hideTapZones: true,
-      sunTimerHud: true,
+      sunTimerHud: false,
+      fenceOverlapCount: countFenceOverlaps(),
+      fencePropGap: FENCE_PROP_GAP,
       sunflowerLives: true,
       winFlowers: WIN_FLOWERS,
       pickFlash: pickFlash,
@@ -3043,33 +3122,25 @@ const HGRunner = (() => {
 
   /**
    * Screen-space AABB for each visible sideline prop (overlap tests).
-   * Fence is continuous (not in this list). Returns [] when inactive.
+   * Uses the same fence-gap layout as drawing — never the old inward clamp.
    */
   function sceneryScreenBoxes() {
     if (!active) return [];
-    const horY = horizonY();
-    const foot = footY();
     const out = [];
     scenery.forEach((s) => {
-      if (s.z < 0.5) return;
-      const y = zToY(s.z);
-      if (y <= horY + 18) return;
-      const depthU = (foot - y) / Math.max(1, foot - horY);
-      if (depthU > 0.92) return;
-      const lay = layoutAt(y);
-      const sideW = s.side < 0 ? lay.track[0] : (W - lay.track[3]);
-      if (sideW < 8) return;
-      const fieldPad = Math.max(28, Math.min(sideW * 0.55, 48));
-      const x = s.side < 0
-        ? Math.max(14, lay.track[0] - fieldPad)
-        : Math.min(W - 14, lay.track[3] + fieldPad);
-      const sc = zScale(s.z) * (s.scale || 1);
-      // Conservative box sized to the largest building footprint
-      const bw = Math.max(40, 70 * sc);
-      const bh = Math.max(36, 90 * sc);
+      const lay = sidePropLayout(s, null);
+      if (!lay) return;
       out.push({
-        kind: s.kind, side: s.side, z: s.z,
-        x: x - bw / 2, y: y - bh, w: bw, h: bh
+        kind: s.kind,
+        side: s.side,
+        z: s.z,
+        x: lay.left,
+        y: lay.y - lay.h,
+        w: lay.w,
+        h: lay.h,
+        fenceX: lay.fenceX,
+        right: lay.right,
+        left: lay.left
       });
     });
     return out;
@@ -3275,7 +3346,9 @@ const HGRunner = (() => {
     debugAdvance, debugClearPowers, debugForceHit, debugSetLives, debugClearScrape, debugHoldScrape,
     debugCollideObstacle, setOnHit, setOnPick,
     debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, spawnMommyHen,
-    sceneryScreenBoxes, countSceneryOverlaps, minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
+    sceneryScreenBoxes, countSceneryOverlaps, countFenceOverlaps,
+    fenceOuterLeftX, fenceOuterRightX, fenceOuterXAtY, sidePropLayout,
+    minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
     debugSetScenery: function (list) {
       scenery = (list || []).map((s) => Object.assign({}, s));
     },
@@ -3288,7 +3361,7 @@ const HGRunner = (() => {
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
     SPECIES, OB_KINDS, RUN_SEC, ART, FLOWER_CHANCE, SPAWN_EVERY, HAVEN_H_RATIO, RUN_FRAME_DT,
     MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
-    OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, GOAL_CELEBRATE_SEC,
+    OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, FENCE_PROP_GAP, GOAL_CELEBRATE_SEC,
     BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX,
     triggerGoalCelebrate, maybeSpawnCottage, countBarns
   };

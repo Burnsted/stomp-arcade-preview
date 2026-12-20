@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'cbn-fit-m8';
+const ASSET_VER = 'cbn-fit-m9';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
