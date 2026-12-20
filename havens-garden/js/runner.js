@@ -44,19 +44,25 @@ const HGRunner = (() => {
   const MAX_LIVES = 5;
   /** Soft-fail: bump drops this many flowers before touching a life. */
   const BUMP_DROP = 2;
-  /** Flower target scales with a real outing — can't win in the first seconds. */
-  const WIN_FLOWERS = 36;
-  /** Earliest duskT (sec) before a flower-count win is allowed. */
-  const WIN_MIN_SEC = 55;
+  /** Per-run flower goal — clear, achievable target for a 5yo outing. */
+  const WIN_FLOWERS = 20;
+  /** Goal can complete as soon as the basket fills (celebration plays first). */
+  const WIN_MIN_SEC = 0;
   /** Combo window (seconds) between picks. */
   const COMBO_WINDOW = 1.6;
+  /** Goal-complete celebration hold (butterflies, not confetti). */
+  const GOAL_CELEBRATE_SEC = 2.6;
   /**
    * Sideline farm props — sparse on purpose (Ted: ZERO overlap).
    * Fence is drawn continuously separately; these are buildings/animals only.
    */
-  const CLUMP_MAX = 6;
+  const CLUMP_MAX = 5;
   /** Generous min |Δz| on the SAME side — props never stack/overlap on screen. */
-  const SIDE_Z_SEP = 1.35;
+  const SIDE_Z_SEP = 1.45;
+  /** Cottages are rare — long gap so only one shows every once in a while. */
+  const COTTAGE_Z_SEP = 5.5;
+  /** Keep sideline art inside the phone viewport (px from screen edge). */
+  const SIDE_EDGE_MARGIN = 34;
   /** Raised bank width as fraction of track — Franz hedgerow ridges. */
   const HEDGE_FRAC = 0.11;
 
@@ -170,17 +176,22 @@ const HGRunner = (() => {
   let chickFollowers = [];
   let mommyHen = null; // { side, z, reunited }
   let chicksRescuedRun = 0;
+  let goalCelebrateT = 0;
+  let goalReached = false;
+  let goalPromptT = 3.2;
+  let cottageCooldownZ = 0;
 
   const WORLD_THEMES = {
     market: {
       name: 'Flower Market',
       accent: 'classic',
       banner: 'pennants',
-      // Storybook: red barn + cow LEFT, horse + cottage RIGHT
+      // Storybook: barns + animals; cottage is rare (spawned sparsely, not both sides)
       farm: [
-        { kind: 'barn', side: -1 }, { kind: 'cow', side: -1 }, { kind: 'cottage', side: -1 },
-        { kind: 'horse', side: 1 }, { kind: 'cottage', side: 1 }, { kind: 'horse', side: 1 }
+        { kind: 'barn', side: -1 }, { kind: 'cow', side: -1 }, { kind: 'sheep', side: -1 },
+        { kind: 'horse', side: 1 }, { kind: 'barn', side: 1 }, { kind: 'horse', side: 1 }
       ],
+      cottageSide: 1,
       skyTop: '#FFD4A8',
       skyBot: '#FFF1DC',
       grass: '#7BC45A',
@@ -194,11 +205,12 @@ const HGRunner = (() => {
       name: 'Butterfly Meadow',
       accent: 'butterfly',
       banner: 'garland',
-      // Storybook: cottage + sheep/bunnies both sides
+      // Storybook: sheep/bunnies; one sparse cottage on the right
       farm: [
-        { kind: 'cottage', side: -1 }, { kind: 'sheep', side: -1 }, { kind: 'bunny', side: -1 },
-        { kind: 'cottage', side: 1 }, { kind: 'sheep', side: 1 }, { kind: 'bunny', side: 1 }
+        { kind: 'sheep', side: -1 }, { kind: 'bunny', side: -1 }, { kind: 'sheep', side: -1 },
+        { kind: 'bunny', side: 1 }, { kind: 'sheep', side: 1 }, { kind: 'bunny', side: 1 }
       ],
+      cottageSide: 1,
       skyTop: '#7EC8F8',
       skyBot: '#D6F0FF',
       grass: '#6ED05A',
@@ -392,15 +404,18 @@ const HGRunner = (() => {
     chickFollowers = [];
     mommyHen = null;
     chicksRescuedRun = 0;
+    goalCelebrateT = 0;
+    goalReached = false;
+    goalPromptT = 3.2;
+    cottageCooldownZ = 0;
     worldId = (opts.worldId && WORLD_THEMES[opts.worldId]) ? opts.worldId : 'market';
     ptr = null;
     laneDebounceUntil = 0;
     const xs = laneXs();
     laneX = xs[1];
     patternStep = 0;
-    // Beat spacing ≥ FLOWER_AFTER_OB + line so logs/flowers stay in clear bands
-    const beatGap = FLOWER_AFTER_OB + FLOWER_LINE_GAP * 3 + 0.35;
-    for (let i = 0; i < 5; i++) spawnPatternBeat(0.9 + i * beatGap);
+    // Seed beats via farthest-entity placement so logs aren't starved by flower bands
+    for (let i = 0; i < 5; i++) spawnPatternBeat(null);
     seedScenery();
   }
 
@@ -533,13 +548,26 @@ const HGRunner = (() => {
     return far + SIDE_Z_SEP + sceneryRng() * 0.25;
   }
 
+  function countSceneryKind(kind) {
+    let n = 0;
+    for (let i = 0; i < scenery.length; i++) {
+      if (scenery[i].kind === kind) n++;
+    }
+    return n;
+  }
+
+  function countBarns() {
+    return countSceneryKind('barn') + countSceneryKind('honeybarn');
+  }
+
   function seedScenery() {
     scenery = [];
+    cottageCooldownZ = 0;
     const th = theme();
     const farm = th.farm || [];
     // Fixed staggered z slots per side — never random-clustered
-    const slotsL = [0.85, 0.85 + SIDE_Z_SEP, 0.85 + SIDE_Z_SEP * 2];
-    const slotsR = [1.15, 1.15 + SIDE_Z_SEP, 1.15 + SIDE_Z_SEP * 2];
+    const slotsL = [0.95, 0.95 + SIDE_Z_SEP, 0.95 + SIDE_Z_SEP * 2];
+    const slotsR = [1.25, 1.25 + SIDE_Z_SEP, 1.25 + SIDE_Z_SEP * 2];
     let li = 0, ri = 0;
     farm.forEach((f) => {
       const side = f.side < 0 ? -1 : 1;
@@ -552,15 +580,58 @@ const HGRunner = (() => {
         ri++;
       }
       if (sideBlocked(side, z)) z = nextSideZ(side);
+      if (z == null || z > 3.15) return;
       scenery.push({
         kind: f.kind,
         type: SPECIES[(sceneryRng() * SPECIES.length) | 0],
         side: side,
         z: z,
-        jitter: (sceneryRng() - 0.5) * 0.12,
-        scale: 1.0 + sceneryRng() * 0.2
+        jitter: (sceneryRng() - 0.5) * 0.08,
+        scale: 1.0 + sceneryRng() * 0.12
       });
     });
+    // Exactly one sparse cottage at boot (if the world allows it)
+    maybeSpawnCottage(true);
+  }
+
+  /** Place at most one cottage, far from other buildings and the screen edge. */
+  function maybeSpawnCottage(force) {
+    if (countSceneryKind('cottage') > 0) return false;
+    const th = theme();
+    if (th.cottageSide == null && !force) return false;
+    // Rare during refill — about one every long stretch
+    if (!force && sceneryRng() > 0.18) return false;
+    const prefer = th.cottageSide != null ? th.cottageSide : 1;
+    const sides = force ? [prefer, -prefer] : [prefer];
+    for (let si = 0; si < sides.length; si++) {
+      const side = sides[si];
+      let z = findVisibleSideZ(side);
+      if (z == null) z = nextSideZ(side);
+      if (z == null || z > 3.15) continue;
+      if (!force && cottageCooldownZ > 0 && Math.abs(z - cottageCooldownZ) < COTTAGE_Z_SEP) {
+        z = Math.min(3.1, Math.max(z, cottageCooldownZ + COTTAGE_Z_SEP));
+      }
+      if (z > 3.15 || sideBlocked(side, z, SIDE_Z_SEP)) continue;
+      scenery.push({
+        kind: 'cottage',
+        type: 'daisy',
+        side: side,
+        z: z,
+        jitter: 0,
+        scale: 1.05
+      });
+      cottageCooldownZ = z;
+      return true;
+    }
+    return false;
+  }
+
+  /** Find a clear z in the visible sideline band (used when far slots overflow). */
+  function findVisibleSideZ(side) {
+    for (let z = 2.95; z >= 1.15; z -= SIDE_Z_SEP * 0.55) {
+      if (!sideBlocked(side, z, SIDE_Z_SEP)) return z;
+    }
+    return null;
   }
 
   function setViewport(w, h, top, bot) {
@@ -640,42 +711,61 @@ const HGRunner = (() => {
 
   let patternStep = 0;
 
+  /** Farthest live entity z — used so new beats never land inside existing flower bands. */
+  function farthestEntityZ() {
+    let far = 0;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.taken || e.hit) continue;
+      if (e.z > far) far = e.z;
+    }
+    return far;
+  }
+
   /**
-   * Toddler pattern: usually ONE obstacle + a LINE/ARC of flowers on the clear lane.
-   * Always ≥1 fair lane. Gradual ramp — early beats are flower-heavy.
-   * M7: generous z gap so logs and flowers never share a depth band.
+   * Toddler pattern: ONE log/obstacle + flowers well ahead on the clear lane.
+   * M8: place beat ahead of all live entities so OB_PICKUP_Z_SEP never starves logs.
    */
-  function spawnPatternBeat(z0) {
+  function spawnPatternBeat(preferredZ) {
     patternStep++;
     const clearLane = patternStep % 3;
     const obsLanes = [0, 1, 2].filter((L) => L !== clearLane);
-    // Warm-up then steady: one dodgeable obstacle, never packed double-walls
-    const early = patternStep < 10;
-    const mid = patternStep < 22;
-    const nObs = early ? (patternStep % 5 === 0 ? 1 : 0) : (mid ? (patternStep % 2 === 0 ? 1 : 0) : 1);
-    let placedObs = 0;
-    for (let i = 0; i < nObs && i < obsLanes.length; i++) {
-      const L = obsLanes[i];
-      if (laneBlocked(L, z0, 0.55)) continue;
-      if (obstacleBlockedByPickup(z0)) continue;
-      // Prefer jumpables (logs/fences) — ducks are rarer for little fingers
-      const ob = (rng() < 0.86) ? (rng() < 0.55 ? 'log' : 'fence')
-        : (rng() < 0.5 ? 'puddle' : 'sprinkler');
-      let mode = 'jump';
-      if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
-      entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z0, hit: 0 });
-      placedObs++;
+    const early = patternStep < 8;
+    const mid = patternStep < 20;
+    // Reliable logs: every other beat from the start (was 1-in-5 early → starved)
+    const wantObs = (patternStep % 2 === 0) || (!early && patternStep % 3 === 0);
+    let z0 = preferredZ != null ? preferredZ : 3.15;
+    const far = farthestEntityZ();
+    if (z0 < far + OB_PICKUP_Z_SEP + 0.12) z0 = far + OB_PICKUP_Z_SEP + 0.18;
+    // Nudge forward until the obstacle band is clear of pickups
+    let guard = 0;
+    while (obstacleBlockedByPickup(z0) && guard < 12) {
+      z0 += 0.28;
+      guard++;
     }
-    // Collectible LINE well ahead of the obstacle band — clear "dodge then pick"
-    const lineLen = early ? 3 : (mid ? 2 : 2);
-    const flowerBase = placedObs > 0 ? (z0 + FLOWER_AFTER_OB) : (z0 + 0.35);
+    let placedObs = 0;
+    if (wantObs) {
+      for (let i = 0; i < obsLanes.length; i++) {
+        const L = obsLanes[i];
+        if (laneBlocked(L, z0, 0.55)) continue;
+        // Strongly prefer readable logs (Ted: logs must return)
+        const ob = (rng() < 0.82) ? 'log' : ((rng() < 0.55) ? 'fence' : (rng() < 0.5 ? 'puddle' : 'sprinkler'));
+        let mode = 'jump';
+        if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
+        entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z0, hit: 0 });
+        placedObs++;
+        break; // one obstacle per beat — fair lane always open
+      }
+    }
+    // Flowers well ahead of the log — never in the same depth band
+    const lineLen = early ? 3 : 2;
+    const flowerBase = placedObs > 0 ? (z0 + FLOWER_AFTER_OB) : (z0 + 0.4);
     for (let i = 0; i < lineLen; i++) {
       const zf = flowerBase + i * FLOWER_LINE_GAP;
       if (laneBlocked(clearLane, zf, 0.28)) continue;
       if (pickupBlockedByObstacle(zf)) continue;
       pushPickup(clearLane, zf, patternStep + i);
     }
-    // Arc: occasional side pickup further ahead (never in the log depth band)
     if (patternStep % 3 === 0) {
       const side = (clearLane + 1) % 3;
       const zf = flowerBase + lineLen * FLOWER_LINE_GAP + 0.28;
@@ -683,7 +773,6 @@ const HGRunner = (() => {
         pushPickup(side, zf, patternStep + side);
       }
     }
-    // Lost chick on the clear lane — never on a log/puddle; keep OB_PICKUP clearance
     if (patternStep > 5 && patternStep % 6 === 0 && chicksCarried < CHICK_CARRY_MAX) {
       const zc = flowerBase + 0.18;
       if (!laneBlocked(clearLane, zc, 0.45) && !pickupBlockedByObstacle(zc)) {
@@ -966,6 +1055,15 @@ const HGRunner = (() => {
     }
     if (lives <= 0) return finish({ gameOver: 1 });
 
+    // Goal celebrate: freeze the path, keep butterflies flying
+    if (goalCelebrateT > 0) {
+      if (goalPromptT > 0) goalPromptT = Math.max(0, goalPromptT - dt);
+      goalCelebrateT = Math.max(0, goalCelebrateT - dt);
+      if (goalCelebrateT <= 0) return finish({ won: 1 });
+      return null;
+    }
+    if (goalPromptT > 0) goalPromptT = Math.max(0, goalPromptT - dt);
+
     duskT += dt;
     scroll = SCROLL0 + Math.min(SCROLL_MAX - SCROLL0, duskT * SCROLL_RAMP);
     dist += scroll * dt;
@@ -993,24 +1091,41 @@ const HGRunner = (() => {
     }
     // Drop decor that scrolled past camera or drifted into the far/horizon band
     scenery = scenery.filter((s) => s.z > -0.8 && s.z < 3.4);
-    // Respawn only into clear z slots — never crowd / overlap
-    while (scenery.length < CLUMP_MAX) {
+    // Respawn into clear visible slots — prefer barns; cottages stay sparse
+    let refillGuard = 0;
+    while (scenery.length < CLUMP_MAX && refillGuard < 8) {
+      refillGuard++;
       const th = theme();
       const farm = th.farm || [];
       if (!farm.length) break;
-      const pick = farm[(sceneryRng() * farm.length) | 0];
+      // Prefer a barn if none are on screen (Ted: barns must appear)
+      let pick = null;
+      if (countBarns() < 1) {
+        const barns = farm.filter((f) => f.kind === 'barn' || f.kind === 'honeybarn');
+        if (barns.length) pick = barns[(sceneryRng() * barns.length) | 0];
+      }
+      if (!pick) {
+        // Never refill with cottage here — maybeSpawnCottage handles rarity
+        const nonCottage = farm.filter((f) => f.kind !== 'cottage');
+        const pool = nonCottage.length ? nonCottage : farm;
+        pick = pool[(sceneryRng() * pool.length) | 0];
+      }
       const side = pick.side < 0 ? -1 : 1;
-      const z = nextSideZ(side);
-      if (z > 3.2 || sideBlocked(side, z)) break;
+      let z = nextSideZ(side);
+      if (z == null || z > 3.15 || sideBlocked(side, z)) {
+        z = findVisibleSideZ(side);
+      }
+      if (z == null || z > 3.15 || sideBlocked(side, z)) break;
       scenery.push({
         kind: pick.kind,
         type: SPECIES[(sceneryRng() * SPECIES.length) | 0],
         side: side,
         z: z,
-        jitter: (sceneryRng() - 0.5) * 0.12,
-        scale: 1.0 + sceneryRng() * 0.2
+        jitter: (sceneryRng() - 0.5) * 0.08,
+        scale: 1.0 + sceneryRng() * 0.12
       });
     }
+    maybeSpawnCottage(false);
 
     const jumping = jumpT > 0 || jumpCoyoteT > 0 || flightT > 0;
     entities.forEach((e) => {
@@ -1130,13 +1245,25 @@ const HGRunner = (() => {
     spawnAcc -= dt;
     if (spawnAcc <= 0) {
       spawnAcc = SPAWN_EVERY;
-      spawnPatternBeat(3.1 + rng() * 0.35);
+      spawnPatternBeat(null);
     }
 
-    // Flower win only after a real outing (~55s+); otherwise dusk closes the run
-    if (totalPicked >= WIN_FLOWERS && duskT >= WIN_MIN_SEC) return finish({ won: 1 });
-    if (duskT >= RUN_SEC) return finish({ won: totalPicked >= Math.max(12, (WIN_FLOWERS * 0.4) | 0) });
+    if (!goalReached && totalPicked >= WIN_FLOWERS && duskT >= WIN_MIN_SEC) {
+      triggerGoalCelebrate();
+      return null;
+    }
+    if (duskT >= RUN_SEC) return finish({ won: totalPicked >= Math.max(8, (WIN_FLOWERS * 0.4) | 0) });
     return null;
+  }
+
+  function triggerGoalCelebrate() {
+    if (goalReached) return;
+    goalReached = true;
+    goalCelebrateT = GOAL_CELEBRATE_SEC;
+    spawnCeleButterflies(laneX, havenFootY() - H * 0.28, 14);
+    burstSparks(laneX, havenFootY() - H * 0.2, 16, '#FFD76A');
+    burstSparks(W * 0.3, havenFootY() - H * 0.35, 8, '#fff8d0');
+    burstSparks(W * 0.7, havenFootY() - H * 0.35, 8, '#fff8d0');
   }
 
   function mommyHenScreenX() {
@@ -1723,33 +1850,42 @@ const HGRunner = (() => {
     drawWorldBanner(cx, Assets);
   }
 
-  /** Wooden rail fence — vertical posts + two horizontal rails in perspective. */
+  /** Wooden rail fence — bold posts + three rails, clearly readable on phone. */
   function drawRailFences(cx) {
     const horY = horizonY();
     const foot = footY();
-    const N = 22;
+    const N = 24;
     for (let side = 0; side < 2; side++) {
       const posts = [];
       for (let i = 0; i <= N; i++) {
         const u = i / N;
         const z = u * u; // denser near camera
         const y = horY + (foot - horY) * z;
-        if (y <= horY + 10) continue;
+        if (y <= horY + 8) continue;
         const lay = layoutAt(y);
-        const sc = 0.35 + z * 0.9;
-        const postH = 18 + 28 * sc;
-        // Sit just outside the dirt track edge
+        const sc = 0.4 + z * 1.05;
+        const postH = 24 + 36 * sc;
+        // Sit just outside the dirt track edge — always on-screen
         const x = side === 0
-          ? lay.track[0] - Math.max(6, 10 * sc)
-          : lay.track[3] + Math.max(6, 10 * sc);
+          ? lay.track[0] - Math.max(7, 11 * sc)
+          : lay.track[3] + Math.max(7, 11 * sc);
         posts.push({ x, y, h: postH, sc });
       }
       if (posts.length < 2) continue;
-      // Rails (two lines connecting post tops)
-      cx.strokeStyle = '#8B5A3C';
-      cx.lineWidth = 2.5;
+      // Soft contact shadow under the fence line
+      cx.strokeStyle = 'rgba(40, 28, 14, 0.22)';
+      cx.lineWidth = 5;
+      cx.beginPath();
+      posts.forEach((p, i) => {
+        if (i === 0) cx.moveTo(p.x, p.y + 2);
+        else cx.lineTo(p.x, p.y + 2);
+      });
+      cx.stroke();
+      // Three horizontal rails — high contrast wood
+      cx.strokeStyle = '#5C3A22';
       cx.lineJoin = 'round';
-      [[0.28, 2.2], [0.62, 2.6]].forEach((rail) => {
+      cx.lineCap = 'round';
+      [[0.22, 3.2], [0.48, 3.6], [0.74, 3.2]].forEach((rail) => {
         cx.beginPath();
         posts.forEach((p, i) => {
           const yy = p.y - p.h * rail[0];
@@ -1761,11 +1897,13 @@ const HGRunner = (() => {
       });
       // Posts
       posts.forEach((p) => {
-        const pw = Math.max(3, 4.5 * p.sc);
-        cx.fillStyle = '#A07040';
+        const pw = Math.max(4.5, 6.2 * p.sc);
+        cx.fillStyle = '#8B5A32';
         cx.fillRect(p.x - pw / 2, p.y - p.h, pw, p.h);
-        cx.fillStyle = '#6A4428';
-        cx.fillRect(p.x - pw / 2, p.y - p.h, pw, 3);
+        cx.fillStyle = '#4A2E18';
+        cx.fillRect(p.x - pw / 2, p.y - p.h, pw, 4);
+        cx.fillStyle = '#C08A55';
+        cx.fillRect(p.x - pw / 2 + 1, p.y - p.h + 4, Math.max(1.5, pw * 0.28), p.h - 6);
       });
     }
   }
@@ -1953,13 +2091,18 @@ const HGRunner = (() => {
       const lay = layoutAt(y);
       const sideW = s.side < 0 ? lay.track[0] : (W - lay.track[3]);
       if (sideW < 8) return;
-      // Park in the field behind the fence (further from the track than the rails)
-      const fieldPad = Math.max(28, Math.min(sideW * 0.55, 48 + Math.abs(s.jitter || 0) * 10));
-      const x = s.side < 0
-        ? Math.max(14, lay.track[0] - fieldPad)
-        : Math.min(W - 14, lay.track[3] + fieldPad);
-      if (x < -40 || x > W + 40) return;
       const sc = zScale(s.z) * (s.scale || 1);
+      // Estimate half-width so buildings stay fully inside the phone viewport
+      const estH = Math.min(Math.max(sideW * 1.35, 64 * sc) * (s.kind === 'cottage' ? 0.92 : 1.05), 118 * sc);
+      const estHalf = Math.min(sideW * 0.48, estH * 0.55);
+      // Behind the rail fence, pulled inward from the screen edge (never clipped)
+      const fencePad = Math.max(16, Math.min(sideW * 0.42, s.kind === 'cottage' ? 34 : 40));
+      let x = s.side < 0
+        ? lay.track[0] - fencePad
+        : lay.track[3] + fencePad;
+      if (s.side < 0) x = Math.max(SIDE_EDGE_MARGIN + estHalf, Math.min(lay.track[0] - 12, x));
+      else x = Math.min(W - SIDE_EDGE_MARGIN - estHalf, Math.max(lay.track[3] + 12, x));
+      if (x < -20 || x > W + 20) return;
       drawSideProp(cx, Assets, s, x, y, sc, Math.max(sideW, 48), horY);
     });
 
@@ -2243,12 +2386,14 @@ const HGRunner = (() => {
     cx.globalAlpha = 1;
 
     drawSunTimerHud(cx);
+    drawFlowerGoalHud(cx);
     drawWorldNameHud(cx);
     drawKidSwipeHint(cx);
     drawLivesHud(cx);
     drawComboHud(cx);
     drawPowerHud(cx);
     drawChickHud(cx);
+    if (goalCelebrateT > 0) drawGoalCelebrate(cx);
 
     // Results panel can be deferred so host can paint butterflies behind the card
     if (ended && !(opts && opts.skipResults)) drawResults(cx, Assets, W, H, playTop);
@@ -2284,9 +2429,24 @@ const HGRunner = (() => {
     if (meta) {
       const img = kitImg(Assets, [meta.key]);
       if (img && img.width) {
-        const h = Math.min(maxH * meta.h, 130 * sc * meta.h);
+        // Preserve aspect; cottage slightly smaller so it never crowds the edge
+        const cap = kind === 'cottage' ? 108 : 128;
+        let h = Math.min(maxH * meta.h, cap * sc * meta.h);
+        let w = h * (img.width / img.height);
+        // Clamp width so the sprite stays inside the viewport with SIDE_EDGE_MARGIN
+        const maxW = Math.max(40, (s.side < 0 ? x - SIDE_EDGE_MARGIN : W - SIDE_EDGE_MARGIN - x) * 2);
+        if (w > maxW) {
+          w = maxW;
+          h = w * (img.height / img.width);
+        }
         if (y - h < horY + 4) return;
-        const w = h * (img.width / img.height);
+        // Soft ground contact shadow
+        cx.save();
+        cx.fillStyle = 'rgba(40, 28, 14, 0.28)';
+        cx.beginPath();
+        cx.ellipse(x, y + 2, w * 0.42, Math.max(5, 8 * sc), 0, 0, 7);
+        cx.fill();
+        cx.restore();
         cx.drawImage(img, x - w / 2, y - h, w, h);
         return;
       }
@@ -2601,24 +2761,22 @@ const HGRunner = (() => {
     }
   }
 
-  /** Timer = sun icon sliding along the bar. Sits ABOVE the overhead banner. */
+  /** Timer = sun icon sliding along a slim bar under the goal HUD. */
   function drawSunTimerHud(cx) {
     const dusk = duskFactor();
-    const barW = Math.min(W - 100, 240);
+    const barW = Math.min(W - 48, 280);
     const bx = (W - barW) / 2;
-    const by = playTop + 8;
-    const barH = 12;
+    const by = playTop + 58;
+    const barH = 10;
     cx.fillStyle = 'rgba(30,24,20,0.38)';
-    roundRect(cx, bx, by, barW, barH, 6); cx.fill();
-    // Track fill fades toward dusk
+    cx.fillRect(bx, by, barW, barH);
     const remain = 1 - dusk;
-    cx.fillStyle = remain > 0.45 ? 'rgba(255,210,80,0.4)' : (remain > 0.18 ? 'rgba(255,150,70,0.35)' : 'rgba(160,100,220,0.3)');
-    roundRect(cx, bx + 2, by + 2, Math.max(4, (barW - 4) * remain), barH - 4, 5); cx.fill();
+    cx.fillStyle = remain > 0.45 ? 'rgba(255,210,80,0.45)' : (remain > 0.18 ? 'rgba(255,150,70,0.4)' : 'rgba(160,100,220,0.35)');
+    cx.fillRect(bx + 2, by + 2, Math.max(4, (barW - 4) * remain), barH - 4);
 
-    // Sun icon at remaining-day position
     const sunX = bx + 10 + (barW - 20) * remain;
     const sunY = by + barH * 0.5;
-    const r = 9;
+    const r = 8;
     cx.save();
     cx.translate(sunX, sunY);
     cx.fillStyle = dusk < 0.55 ? '#ffe066' : (dusk < 0.82 ? '#ff9a4a' : '#d0a0ff');
@@ -2633,16 +2791,93 @@ const HGRunner = (() => {
       cx.stroke();
     }
     cx.restore();
+  }
 
-    // Collect count beside the bar (not under it — keeps clear of banner)
-    cx.fillStyle = '#fffaf0';
-    cx.font = '800 13px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
-    cx.strokeStyle = 'rgba(30,24,20,0.55)';
+  /**
+   * Large square-edged flower goal HUD (NO pills).
+   * Kid-clear: "Goal: 8 / 20 Flowers" + chunky fill bar + start prompt.
+   */
+  function drawFlowerGoalHud(cx) {
+    const panelW = Math.min(W - 28, 340);
+    const px = (W - panelW) / 2;
+    const py = playTop + 4;
+    const ph = 50;
+    // Warm storybook panel — square corners (NO-PILLS)
+    cx.fillStyle = 'rgba(244, 235, 224, 0.94)';
+    cx.fillRect(px, py, panelW, ph);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.5;
+    cx.strokeRect(px + 1, py + 1, panelW - 2, ph - 2);
+    // Inner warm rule
+    cx.strokeStyle = 'rgba(196, 150, 90, 0.55)';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(px + 5, py + 5, panelW - 10, ph - 10);
+
+    const have = Math.min(WIN_FLOWERS, totalPicked | 0);
+    cx.fillStyle = '#1e1814';
+    cx.font = '800 18px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.fillText('Goal: ' + have + ' / ' + WIN_FLOWERS + ' Flowers', W / 2, py + 22);
+
+    // Chunky progress bar
+    const barX = px + 14;
+    const barY = py + 30;
+    const barW = panelW - 28;
+    const barH = 12;
+    cx.fillStyle = 'rgba(90, 64, 48, 0.22)';
+    cx.fillRect(barX, barY, barW, barH);
+    const fill = Math.max(0, Math.min(1, have / WIN_FLOWERS));
+    cx.fillStyle = fill >= 1 ? '#3DBE5A' : '#F0A020';
+    cx.fillRect(barX, barY, Math.max(fill > 0 ? 6 : 0, barW * fill), barH);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(barX, barY, barW, barH);
+
+    // Brief start prompt
+    if (goalPromptT > 0 && !goalReached && !ended) {
+      const a = Math.min(1, goalPromptT / 0.6);
+      cx.globalAlpha = a;
+      cx.fillStyle = 'rgba(30, 24, 20, 0.72)';
+      const tipW = Math.min(W - 40, 300);
+      const tipH = 34;
+      const tipX = (W - tipW) / 2;
+      const tipY = py + ph + 8;
+      cx.fillRect(tipX, tipY, tipW, tipH);
+      cx.strokeStyle = '#fffaf0';
+      cx.lineWidth = 2;
+      cx.strokeRect(tipX + 1, tipY + 1, tipW - 2, tipH - 2);
+      cx.fillStyle = '#fffaf0';
+      cx.font = '700 14px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText('Pick ' + WIN_FLOWERS + ' flowers to fill your basket!', W / 2, tipY + 22);
+      cx.globalAlpha = 1;
+    }
+  }
+
+  /** Basket-full celebration overlay — butterflies only (never confetti). */
+  function drawGoalCelebrate(cx) {
+    const pulse = 0.55 + 0.2 * Math.sin(performance.now() / 180);
+    cx.fillStyle = 'rgba(20, 18, 28, ' + (0.28 + pulse * 0.12) + ')';
+    cx.fillRect(0, 0, W, H);
+    const cardW = Math.min(W - 36, 320);
+    const cardH = 128;
+    const cx0 = (W - cardW) / 2;
+    const cy0 = Math.max(playTop + 110, H * 0.28);
+    cx.fillStyle = '#f4ebe0';
+    cx.fillRect(cx0, cy0, cardW, cardH);
+    cx.strokeStyle = '#5a4030';
     cx.lineWidth = 3;
-    const label = '❀ ' + totalPicked + '/' + WIN_FLOWERS;
-    cx.strokeText(label, bx + barW + 8, by + 11);
-    cx.fillText(label, bx + barW + 8, by + 11);
+    cx.strokeRect(cx0 + 1, cy0 + 1, cardW - 2, cardH - 2);
+    cx.fillStyle = '#2A6A38';
+    cx.font = '800 26px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.fillText('Basket Full!', W / 2, cy0 + 42);
+    cx.fillStyle = '#1e1814';
+    cx.font = '800 20px Fredoka, system-ui, sans-serif';
+    cx.fillText(WIN_FLOWERS + ' / ' + WIN_FLOWERS + ' Flowers!', W / 2, cy0 + 74);
+    cx.font = '700 14px Fredoka, system-ui, sans-serif';
+    cx.fillStyle = '#5a5248';
+    cx.fillText('You did it — butterflies cheer!', W / 2, cy0 + 102);
   }
 
   function drawResults(cx, Assets, W0, H0, padT, opts) {
@@ -2672,9 +2907,9 @@ const HGRunner = (() => {
     cx.fillStyle = '#1e1814';
     cx.font = '800 24px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText(gameOver ? 'Ouch — try again!' : (results.won ? ('You got ' + WIN_FLOWERS + '!') : 'Dusk flowers!'), W0 / 2, py + 40);
+    cx.fillText(gameOver ? 'Ouch — try again!' : (results.won ? ('Basket Full! ' + WIN_FLOWERS + ' / ' + WIN_FLOWERS) : 'Dusk flowers!'), W0 / 2, py + 40);
     cx.font = '700 14px Fredoka, system-ui, sans-serif';
-    cx.fillText(gameOver ? 'Bumps emptied your cheer' : (results.won ? 'Flowers into your basket!' : 'Into your basket'), W0 / 2, py + 64);
+    cx.fillText(gameOver ? 'Bumps emptied your cheer' : (results.won ? 'You filled your flower basket!' : 'Into your basket'), W0 / 2, py + 64);
 
     rows.forEach((id, i) => {
       const n = results.byColor[id] | 0;
@@ -2779,6 +3014,11 @@ const HGRunner = (() => {
       bumpDrop: BUMP_DROP,
       obPickupZSep: OB_PICKUP_Z_SEP,
       minObPickupZGap: minObPickupZGap(),
+      goalReached: goalReached,
+      goalCelebrateT: goalCelebrateT,
+      barnCount: countBarns(),
+      cottageCount: countSceneryKind('cottage'),
+      logCount: entities.filter((e) => e.kind === 'ob' && e.type === 'log' && !e.hit).length,
       lastHitType: lastHitType,
       clumpMax: CLUMP_MAX,
       sideZSep: SIDE_Z_SEP,
@@ -3036,13 +3276,21 @@ const HGRunner = (() => {
     debugCollideObstacle, setOnHit, setOnPick,
     debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, spawnMommyHen,
     sceneryScreenBoxes, countSceneryOverlaps, minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
+    debugSetScenery: function (list) {
+      scenery = (list || []).map((s) => Object.assign({}, s));
+    },
+    debugPushScenery: function (item) {
+      if (!item) return;
+      scenery.push(Object.assign({}, item));
+    },
     minObPickupZGap, pickupBlockedByObstacle, obstacleBlockedByPickup,
     measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
     SPECIES, OB_KINDS, RUN_SEC, ART, FLOWER_CHANCE, SPAWN_EVERY, HAVEN_H_RATIO, RUN_FRAME_DT,
     MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
-    OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP,
-    BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX
+    OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, GOAL_CELEBRATE_SEC,
+    BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX,
+    triggerGoalCelebrate, maybeSpawnCottage, countBarns
   };
 })();
 
