@@ -26,18 +26,21 @@ const HGRunner = (() => {
   /** Toddler swipe: commit early (px), slightly favor axis once past min. */
   const SWIPE_MIN = 12;
   const SWIPE_RATIO = 0.8;
-  /** Extra commit distance so a continuing drag can fire a 2nd lane hop. */
-  const SWIPE_CHAIN = 44;
+  /**
+   * M7: one lane hop per gesture — never chain mid-drag.
+   * Short post-up debounce so a single drag release cannot double-fire.
+   */
+  const SWIPE_LANE_DEBOUNCE_MS = 110;
   /** Spaced beats — dodgeable logs/fences, not mid-run packing. */
-  const SPAWN_EVERY = 1.45;
+  const SPAWN_EVERY = 1.55;
   const FLOWER_CHANCE = 0.78; // kept for debug/tests; pattern spawn prefers flowers
   const OBS_CHANCE = 0.22;
   /** Chance a clear-lane pickup is a bug/seed instead of a flower. */
   const BUG_SEED_CHANCE = 0.22;
-  /** Toddler pace — reactable scroll with gentle speed ramp. */
-  const SCROLL0 = 82;
-  const SCROLL_MAX = 112;
-  const SCROLL_RAMP = 0.32;
+  /** Toddler pace — ~17% calmer scroll; item flow stays readable for a 5yo. */
+  const SCROLL0 = 68;
+  const SCROLL_MAX = 94;
+  const SCROLL_RAMP = 0.26;
   const MAX_LIVES = 5;
   /** Soft-fail: bump drops this many flowers before touching a life. */
   const BUMP_DROP = 2;
@@ -64,9 +67,9 @@ const HGRunner = (() => {
   const FRAME_H = 320;
   const BODY_IN_FRAME = 230 / 320; // content fills most of the frame height
 
-  /** Run cadence — Franz strides are subtle; slightly snappy + bob so it reads. */
-  const RUN_FRAME_DT = 0.078; // ~12.8 fps across 6 frames ≈ 2.1 strides/sec
-  const RUN_BOB_PX = 5.5;
+  /** Run cadence — match calmer scroll (~18% slower stride, smoother bob). */
+  const RUN_FRAME_DT = 0.095; // ~10.5 fps across 6 frames ≈ 1.75 strides/sec
+  const RUN_BOB_PX = 4.5;
 
   const SPECIES = ['daisy', 'tulip', 'sunflower', 'bluebell'];
   const BUG_KINDS = ['ladybug', 'bee', 'butterfly'];
@@ -121,6 +124,8 @@ const HGRunner = (() => {
   let ended = false;
   let results = null;
   let ptr = null;
+  /** Until this time (ms), ignore further lane changes (post-gesture debounce). */
+  let laneDebounceUntil = 0;
   let W = 390, H = 844;
   let playTop = 80, playBot = 760;
   let continueHit = null;
@@ -138,7 +143,16 @@ const HGRunner = (() => {
   /** Decorative off-lane fence / flower clumps (not collectible). */
   let scenery = [];
   /** Min |Δz| between any two props in the same lane (blocks flower-on-rock). */
-  const LANE_Z_SEP = 0.72;
+  const LANE_Z_SEP = 0.78;
+  /**
+   * M7: min |Δz| between ANY obstacle and ANY flower/pickup across ALL lanes
+   * so a log and a flower never share a depth band or visually overlap.
+   */
+  const OB_PICKUP_Z_SEP = 0.95;
+  /** Flowers start this far ahead of a beat's obstacle z (breathing room). */
+  const FLOWER_AFTER_OB = 1.05;
+  /** Gap between flowers in a clear-lane line. */
+  const FLOWER_LINE_GAP = 0.34;
   /** Collectible / obstacle height scale vs prior tiny props (~2× reads as ~1.5× vs Haven). */
   const PROP_SCALE = 2.0;
 
@@ -380,10 +394,13 @@ const HGRunner = (() => {
     chicksRescuedRun = 0;
     worldId = (opts.worldId && WORLD_THEMES[opts.worldId]) ? opts.worldId : 'market';
     ptr = null;
+    laneDebounceUntil = 0;
     const xs = laneXs();
     laneX = xs[1];
     patternStep = 0;
-    for (let i = 0; i < 5; i++) spawnPatternBeat(0.85 + i * 0.85);
+    // Beat spacing ≥ FLOWER_AFTER_OB + line so logs/flowers stay in clear bands
+    const beatGap = FLOWER_AFTER_OB + FLOWER_LINE_GAP * 3 + 0.35;
+    for (let i = 0; i < 5; i++) spawnPatternBeat(0.9 + i * beatGap);
     seedScenery();
   }
 
@@ -565,6 +582,48 @@ const HGRunner = (() => {
     return false;
   }
 
+  function isPickupKind(kind) {
+    return kind === 'flower' || kind === 'bug' || kind === 'seed' || kind === 'power' || kind === 'chick';
+  }
+
+  /** True if any obstacle sits within OB_PICKUP_Z_SEP of z (any lane). */
+  function pickupBlockedByObstacle(z, sep) {
+    const s = sep == null ? OB_PICKUP_Z_SEP : sep;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.hit || e.kind !== 'ob') continue;
+      if (Math.abs(e.z - z) < s) return true;
+    }
+    return false;
+  }
+
+  /** True if any flower/pickup sits within OB_PICKUP_Z_SEP of z (any lane). */
+  function obstacleBlockedByPickup(z, sep) {
+    const s = sep == null ? OB_PICKUP_Z_SEP : sep;
+    for (let i = 0; i < entities.length; i++) {
+      const e = entities[i];
+      if (e.taken || !isPickupKind(e.kind)) continue;
+      if (Math.abs(e.z - z) < s) return true;
+    }
+    return false;
+  }
+
+  /** Min |Δz| between every live obstacle and every live flower/pickup. */
+  function minObPickupZGap() {
+    let min = Infinity;
+    for (let i = 0; i < entities.length; i++) {
+      const a = entities[i];
+      if (a.hit || a.kind !== 'ob') continue;
+      for (let j = 0; j < entities.length; j++) {
+        const b = entities[j];
+        if (b.taken || !isPickupKind(b.kind)) continue;
+        const d = Math.abs(a.z - b.z);
+        if (d < min) min = d;
+      }
+    }
+    return min === Infinity ? OB_PICKUP_Z_SEP : min;
+  }
+
   /** Pick a lane that is clear at z; falls back to null if none. */
   function pickClearLane(z) {
     const order = [0, 1, 2];
@@ -584,6 +643,7 @@ const HGRunner = (() => {
   /**
    * Toddler pattern: usually ONE obstacle + a LINE/ARC of flowers on the clear lane.
    * Always ≥1 fair lane. Gradual ramp — early beats are flower-heavy.
+   * M7: generous z gap so logs and flowers never share a depth band.
    */
   function spawnPatternBeat(z0) {
     patternStep++;
@@ -593,35 +653,40 @@ const HGRunner = (() => {
     const early = patternStep < 10;
     const mid = patternStep < 22;
     const nObs = early ? (patternStep % 5 === 0 ? 1 : 0) : (mid ? (patternStep % 2 === 0 ? 1 : 0) : 1);
+    let placedObs = 0;
     for (let i = 0; i < nObs && i < obsLanes.length; i++) {
       const L = obsLanes[i];
       if (laneBlocked(L, z0, 0.55)) continue;
+      if (obstacleBlockedByPickup(z0)) continue;
       // Prefer jumpables (logs/fences) — ducks are rarer for little fingers
       const ob = (rng() < 0.86) ? (rng() < 0.55 ? 'log' : 'fence')
         : (rng() < 0.5 ? 'puddle' : 'sprinkler');
       let mode = 'jump';
       if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
       entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z0, hit: 0 });
+      placedObs++;
     }
-    // Collectible LINE on clear lane — flowers plus occasional bugs/seeds
+    // Collectible LINE well ahead of the obstacle band — clear "dodge then pick"
     const lineLen = early ? 3 : (mid ? 2 : 2);
+    const flowerBase = placedObs > 0 ? (z0 + FLOWER_AFTER_OB) : (z0 + 0.35);
     for (let i = 0; i < lineLen; i++) {
-      const zf = z0 + 0.28 + i * 0.22;
+      const zf = flowerBase + i * FLOWER_LINE_GAP;
       if (laneBlocked(clearLane, zf, 0.28)) continue;
+      if (pickupBlockedByObstacle(zf)) continue;
       pushPickup(clearLane, zf, patternStep + i);
     }
-    // Arc: occasional side pickup (not every beat — reduces pack-up)
+    // Arc: occasional side pickup further ahead (never in the log depth band)
     if (patternStep % 3 === 0) {
       const side = (clearLane + 1) % 3;
-      const zf = z0 + 0.7;
-      if (!laneBlocked(side, zf, 0.3)) {
+      const zf = flowerBase + lineLen * FLOWER_LINE_GAP + 0.28;
+      if (!laneBlocked(side, zf, 0.3) && !pickupBlockedByObstacle(zf)) {
         pushPickup(side, zf, patternStep + side);
       }
     }
-    // Lost chick on the clear lane — never on a log/puddle (clearLane has no obs)
+    // Lost chick on the clear lane — never on a log/puddle; keep OB_PICKUP clearance
     if (patternStep > 5 && patternStep % 6 === 0 && chicksCarried < CHICK_CARRY_MAX) {
-      const zc = z0 + 0.52;
-      if (!laneBlocked(clearLane, zc, 0.45)) {
+      const zc = flowerBase + 0.18;
+      if (!laneBlocked(clearLane, zc, 0.45) && !pickupBlockedByObstacle(zc)) {
         entities.push({ kind: 'chick', type: 'lost', lane: clearLane, z: zc, high: 0, taken: 0 });
       }
     }
@@ -652,9 +717,11 @@ const HGRunner = (() => {
     if (L == null) return;
     const roll = rng();
     if (roll < FLOWER_CHANCE) {
+      if (pickupBlockedByObstacle(z)) return;
       const sp = SPECIES[(rng() * SPECIES.length) | 0];
       entities.push({ kind: 'flower', type: sp, lane: L, z: z, high: 0, taken: 0 });
     } else if (roll < FLOWER_CHANCE + OBS_CHANCE) {
+      if (obstacleBlockedByPickup(z)) return;
       const ob = (rng() < 0.65) ? (rng() < 0.5 ? 'log' : 'fence') : OB_KINDS[(rng() * OB_KINDS.length) | 0];
       let mode = 'block';
       if (ob === 'fence' || ob === 'log') mode = 'jump';
@@ -694,7 +761,7 @@ const HGRunner = (() => {
   }
 
   function commitSwipeFrom(ptrState, x, y, opts) {
-    // Mid-gesture commit (Subway Surfers feel): fire as soon as threshold clears.
+    // Mid-gesture commit: fire as soon as threshold clears — at most ONE lane hop.
     const originX = ptrState.commitX != null ? ptrState.commitX : ptrState.x0;
     const originY = ptrState.commitY != null ? ptrState.commitY : ptrState.y0;
     const dx = x - originX;
@@ -702,8 +769,12 @@ const HGRunner = (() => {
     const adx = Math.abs(dx), ady = Math.abs(dy);
     if (adx < SWIPE_MIN && ady < SWIPE_MIN) return false;
     if (adx > ady * SWIPE_RATIO && adx >= SWIPE_MIN) {
+      // M7: strictly ±1 lane, once per gesture (no mid-drag chain).
+      if (ptrState.laneFired) return false;
+      if (performance.now() < laneDebounceUntil) return false;
       if (changeLane(dx < 0 ? -1 : 1)) {
         ptrState.fired = 1;
+        ptrState.laneFired = 1;
         ptrState.commitX = x;
         ptrState.commitY = y;
         return true;
@@ -744,7 +815,7 @@ const HGRunner = (() => {
     }
     ptr = {
       x0: x, y0: y, x: x, y: y, t0: performance.now(),
-      fired: 0, vertFired: 0, commitX: null, commitY: null
+      fired: 0, vertFired: 0, laneFired: 0, commitX: null, commitY: null
     };
     // Swipe wins for lanes — no edge-tap lane hop (avoids tap-vs-swipe fights).
     return null;
@@ -753,18 +824,8 @@ const HGRunner = (() => {
   function onPointerMove(x, y) {
     if (!ptr || ended) return;
     ptr.x = x; ptr.y = y;
-    // Commit as soon as the finger clears the swipe threshold (no wait for up).
+    // Commit once the finger clears the swipe threshold — never chain a 2nd hop.
     commitSwipeFrom(ptr, x, y);
-    // Chain: after a lane hop, further drag past SWIPE_CHAIN can hop again.
-    if (ptr.fired && ptr.commitX != null) {
-      const cdx = x - ptr.commitX;
-      if (Math.abs(cdx) >= SWIPE_CHAIN) {
-        if (changeLane(cdx < 0 ? -1 : 1)) {
-          ptr.commitX = x;
-          ptr.commitY = y;
-        }
-      }
-    }
   }
 
   function onPointerUp(x, y) {
@@ -779,6 +840,9 @@ const HGRunner = (() => {
       } else {
         commitSwipeFrom(ptr, x, y);
       }
+    }
+    if (ptr.laneFired) {
+      laneDebounceUntil = performance.now() + SWIPE_LANE_DEBOUNCE_MS;
     }
     ptr = null;
     return null;
@@ -1294,6 +1358,28 @@ const HGRunner = (() => {
     } else if (k === 'wheelbarrow') {
       cx.fillStyle = '#c45a3a';
       cx.beginPath(); cx.moveTo(-30, -8); cx.lineTo(18, -20); cx.lineTo(22, -6); cx.lineTo(-26, 4); cx.closePath(); cx.fill();
+    } else if (k === 'log') {
+      // Clean wooden log silhouette — crisp against dirt, distinct from flowers
+      cx.fillStyle = 'rgba(35, 24, 10, 0.4)';
+      cx.beginPath();
+      cx.ellipse(0, 4, 40, 9, 0, 0, 7);
+      cx.fill();
+      cx.fillStyle = '#7a4a22';
+      roundRect(cx, -38, -20, 76, 22, 10); cx.fill();
+      cx.fillStyle = '#5c3516';
+      roundRect(cx, -34, -16, 68, 8, 5); cx.fill();
+      cx.fillStyle = '#9a6a3a';
+      cx.beginPath();
+      cx.ellipse(-38, -9, 8, 11, 0, 0, 7);
+      cx.fill();
+      cx.beginPath();
+      cx.ellipse(38, -9, 8, 11, 0, 0, 7);
+      cx.fill();
+      cx.strokeStyle = 'rgba(40, 24, 10, 0.45)';
+      cx.lineWidth = 2;
+      cx.beginPath();
+      cx.moveTo(-28, -12); cx.quadraticCurveTo(0, -18, 28, -10);
+      cx.stroke();
     } else {
       cx.fillStyle = '#8a5a32';
       roundRect(cx, -36, -18, 72, 18, 9); cx.fill();
@@ -1981,6 +2067,15 @@ const HGRunner = (() => {
           const water = imgFor(Assets, ART.water);
           const wh = propHeight('ob', 'sprinkler-water', sc) * 0.75;
           drawSprite(cx, water, x, y - 8 * sc, wh);
+        }
+        // Soft ground shadow under logs — reads as wood on dirt, not a flower clump
+        if (e.type === 'log') {
+          cx.save();
+          cx.fillStyle = 'rgba(40, 28, 12, 0.38)';
+          cx.beginPath();
+          cx.ellipse(x, y + 3, Math.max(20, 40 * sc), Math.max(7, 11 * sc), 0, 0, 7);
+          cx.fill();
+          cx.restore();
         }
         const img = imgFor(Assets, ART.obs(e.type));
         const oh = propHeight('ob', e.type, sc);
@@ -2682,6 +2777,8 @@ const HGRunner = (() => {
       scrollMax: SCROLL_MAX,
       spawnEvery: SPAWN_EVERY,
       bumpDrop: BUMP_DROP,
+      obPickupZSep: OB_PICKUP_Z_SEP,
+      minObPickupZGap: minObPickupZGap(),
       lastHitType: lastHitType,
       clumpMax: CLUMP_MAX,
       sideZSep: SIDE_Z_SEP,
@@ -2939,10 +3036,12 @@ const HGRunner = (() => {
     debugCollideObstacle, setOnHit, setOnPick,
     debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, spawnMommyHen,
     sceneryScreenBoxes, countSceneryOverlaps, minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
+    minObPickupZGap, pickupBlockedByObstacle, obstacleBlockedByPickup,
     measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
     SPECIES, OB_KINDS, RUN_SEC, ART, FLOWER_CHANCE, SPAWN_EVERY, HAVEN_H_RATIO, RUN_FRAME_DT,
     MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
+    OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP,
     BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX
   };
 })();

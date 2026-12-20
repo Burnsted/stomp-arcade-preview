@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.40-consolidated-cbn-fit-m6';
+const VER = 'v0.1.41-consolidated-cbn-fit-m7';
 const PK = 'havensGarden.birthday.v2';
 const PK_LEGACY = 'havensGarden.v1';
 /** Prior preview / prototype keys that may still hold progress. */
@@ -7914,6 +7914,8 @@ addEventListener('keydown', (e) => {
   if (state !== ST.RUNNER || state === ST.PAUSED) return;
   if (!window.HGRunner) return;
   const k = e.key;
+  // Ignore key-repeat so held arrows stay ±1 lane per press (M7).
+  if (e.repeat) return;
   if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); HGRunner.changeLane(-1); }
   else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); HGRunner.changeLane(1); }
   else if (k === 'ArrowUp' || k === 'w' || k === 'W' || k === ' ') { e.preventDefault(); HGRunner.tryJump(); }
