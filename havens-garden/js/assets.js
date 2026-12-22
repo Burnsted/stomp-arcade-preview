@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'cbn-fit-m9';
+const ASSET_VER = 'access-14b';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -136,6 +136,30 @@ const CBN_PAGE_STEMS = [
   'page-34-baby-chick-medium'
 ];
 
+/** Medium pages 21–34 ship ink + region masks in-repo (force-tracked).
+ *  Extra-easy / easy / hard pages are procedural / page-webp only — never
+ *  probe missing assets/cbn-source/*-ink.png or *-regions.png (CI zero-404). */
+const CBN_INK_STEMS = {
+  'page-21-snail-medium': 1,
+  'page-22-collection-jars-medium': 1,
+  'page-23-ant-medium': 1,
+  'page-24-garden-gate-medium': 1,
+  'page-25-treehouse-medium': 1,
+  'page-26-picnic-medium': 1,
+  'page-27-garden-worm-medium': 1,
+  'page-28-turtle-medium': 1,
+  'page-29-owl-medium': 1,
+  'page-30-flower-cart-medium': 1,
+  'page-31-cow-medium': 1,
+  'page-32-red-barn-medium': 1,
+  'page-33-horse-medium': 1,
+  'page-34-baby-chick-medium': 1
+};
+
+function cbnHasInkSource(stem) {
+  return !!(stem && CBN_INK_STEMS[stem]);
+}
+
 function cbnAssetKey(stem, kind) {
   // kind: page | ink | mask
   const safe = stem.replace(/-/g, '_');
@@ -148,8 +172,11 @@ function buildCbnPaths() {
   const out = {};
   CBN_PAGE_STEMS.forEach((stem) => {
     out[cbnAssetKey(stem, 'page')] = 'assets/cbn/' + stem + '.webp';
-    out[cbnAssetKey(stem, 'ink')] = 'assets/cbn-source/' + stem + '-ink.png';
-    out[cbnAssetKey(stem, 'mask')] = 'assets/cbn-source/' + stem + '-regions.png';
+    // Only register ink/mask URLs for stems that actually ship those files.
+    if (cbnHasInkSource(stem)) {
+      out[cbnAssetKey(stem, 'ink')] = 'assets/cbn-source/' + stem + '-ink.png';
+      out[cbnAssetKey(stem, 'mask')] = 'assets/cbn-source/' + stem + '-regions.png';
+    }
   });
   out.cbnLadder = 'assets/cbn/contact-12-subjects.jpg';
   return out;
@@ -171,8 +198,13 @@ function buildButterflyKitPaths() {
 
 /** Production v1 drop-ins + haven-kit (kit-first) for greenhouse / market match. */
 const AssetPaths = Object.assign({
+  // Share-with-a-friend QR (encodes permanent GitHub Pages URL; local asset)
+  shareQr: 'assets/share/havens-garden-qr.png',
   // production plates (empty — no Haven, no 2/20 UI)
   plateMeadow: 'assets/plates/meadow-day.webp',
+  // Light Home-tile vignettes (not the heavy kit plates)
+  homeTileGh: 'assets/plates/greenhouse-color-rows.webp',
+  homeTileShop: 'assets/plates/shop-stand.webp',
   // Franz kit v1 greenhouse (390×844) — beds.json planting spots
   plateGreenhouse: HAVEN_KIT + 'greenhouse/greenhouse-bg.png',
   plateGreenhouse2x: HAVEN_KIT + 'greenhouse/greenhouse-bg@2x.png',
@@ -268,10 +300,6 @@ const AssetPaths = Object.assign({
   jarFull: 'assets/hive/jar-full.png',
   jarEmpty: 'assets/hive/jar-empty.png',
   // concept comps (optional reference / fallback)
-  conceptMeadow: 'assets/concept/01b-meadow-wider.jpg',
-  conceptHive: 'assets/concept/11-hive-and-jars.jpg',
-  conceptShop: 'assets/concept/13-shop-upgrades.jpg',
-  conceptRows: 'assets/concept/12-greenhouse-color-rows.jpg',
   // icon
   appIcon: 'assets/icon/app-icon.png'
 }, buildCbnPaths(), buildButterflyKitPaths());
@@ -305,22 +333,32 @@ function buildInteriorPaths() {
 
 const AssetManifest = Object.assign({}, AssetPaths, buildGreenhousePaths(), buildInteriorPaths(), buildRunnerPaths());
 
-/** First-scene (meadow/menu) — keep cold load small. No CBN/concept/all GH sizes. */
+/** First-scene (Home / splash) — keep cold load tiny.
+ *  Home-tile storybook icons stay eager (~100KB) so every tile is crisp
+ *  the instant the splash finishes. No CBN pages / kit butterflies / walks. */
 const CORE_KEYS = [
-  'plateMeadow', 'meadowDay',
-  'havenRun', 'havenJump', 'havenPick', 'havenChase', 'havenSkip', 'havenPlant', 'havenFront',
-  'havenThreeQuarter', // nursery calm standing idle (not skip)
-  'havenWalk01', 'havenWalk02', 'havenWalk03', 'havenWalk04',
-  'bouquet0', 'bouquet1', 'bouquet2', 'bouquet3', 'bouquetFull',
-  'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'flowerPop',
-  'wateringCan', 'basket', 'bugNet', 'multiPickBasket',
-  'bugLadybug', 'bugGrasshopper', 'bugBee', 'bugButterfly',
-  'bee01', 'bee02', 'butterfly01', 'butterfly02',
-  // Storybook barns/animals stay on runner/shop scenes — keep cold boot <12MB
-  'appIcon'
+  'plateMeadow',
+  'plateHive', // Home Hive tile vignette (blossom-tree nook)
+  'homeTileGh', 'homeTileShop', // Home Greenhouse / Market vignettes (~160KB)
+  'havenSkip', 'havenThreeQuarter',
+  'bouquet2', 'bouquet3',
+  'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
+  'basket',
+  // Home tile icons — Butterfly / Bug Book / Hive (never pink oval / red circle / outline bee)
+  'bugButterfly', 'bugLadybug', 'bugBee', 'bee01', 'jarFull',
+  'appIcon',
+  'shareQr'
 ];
 const SCENE_KEYS = {
-  meadow: CORE_KEYS.slice(),
+  meadow: [
+    'meadowDay', 'havenFront',
+    'havenRun', 'havenJump', 'havenPick', 'havenChase', 'havenPlant',
+    'havenWalk01', 'havenWalk02', 'havenWalk03', 'havenWalk04',
+    'bouquet0', 'bouquet1', 'bouquetFull', 'flowerPop',
+    'wateringCan', 'bugNet', 'multiPickBasket',
+    'bugLadybug', 'bugGrasshopper', 'bugBee', 'bugButterfly',
+    'bee01', 'bee02', 'butterfly01', 'butterfly02', 'butterfly03', 'butterfly04'
+  ],
   greenhouse: [
     'plateGreenhouse',
     'havenPlant', 'havenThreeQuarter', 'havenFront', 'havenWalk01',
@@ -343,7 +381,7 @@ const SCENE_KEYS = {
     'bouquet2', 'bouquet3', 'jarFull',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
   ],
-  cbn: ['cbnLadder'],
+  cbn: [], // soft sky wash — pages load via ensureCbnPage on enter
   runner: RUNNER_FILES.map(runnerAssetKey).concat([
     // Storybook sidelines + pollinators
     'sbBarnRed', 'sbBarnHoney', 'sbCottage', 'sbBeehive',
@@ -353,10 +391,11 @@ const SCENE_KEYS = {
     'kitPotEmpty', 'kitPotBloom', 'kitPotLeafy',
     'butterfly01', 'butterfly02', 'bugButterfly', 'bee01', 'bee02', 'bugBee',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'bouquetFull'
-  ])
+  ]),
+  butterflies: []
 };
 
-// Greenhouse scene also pulls kit pots + layered butterflies (cascade / tray)
+// Greenhouse / butterfly scenes pull kit pots + layered butterflies (not cold boot)
 const KIT_BFLY_KEYS = [];
 KIT_BFLY_COLORS.forEach((color) => {
   const cap = color.charAt(0).toUpperCase() + color.slice(1);
@@ -373,10 +412,11 @@ SCENE_KEYS.greenhouse.push(
   ...KIT_BFLY_KEYS
 );
 SCENE_KEYS.shop.push(...KIT_BFLY_KEYS.slice(0, 8));
-CORE_KEYS.push(
-  'butterfly01', 'butterfly02', 'butterfly03', 'butterfly04',
+SCENE_KEYS.butterflies.push(
+  'butterfly01', 'butterfly02', 'butterfly03', 'butterfly04', 'bugButterfly', 'bugNet',
   ...KIT_BFLY_KEYS
 );
+SCENE_KEYS.meadow.push(...KIT_BFLY_KEYS.slice(0, 4));
 
 const Assets = {
   ready: false,
@@ -405,34 +445,14 @@ const Assets = {
         tryLoad(src, ph);
         return;
       }
-      // Haven kit: kit path first, then legacy plate/prop (Franz one-commit swap).
+      // Haven kit: listed kit path only, then intentional legacy fallback (no sibling-ext probes).
       if (/^assets\/haven-kit\//.test(src)) {
         const legacy = (key && HAVEN_KIT_FALLBACKS[key]) || null;
-        const kitWebp = /\.png$/i.test(src) ? src.replace(/\.png$/i, '.webp') : src;
-        const kitPng = /\.webp$/i.test(src) ? src.replace(/\.webp$/i, '.png') : src;
-        const chain = [];
-        // Prefer listed kit url, then sibling ext, then legacy
-        chain.push(src);
-        if (kitWebp !== src) chain.push(kitWebp);
-        if (kitPng !== src && kitPng !== kitWebp) chain.push(kitPng);
-        if (legacy) chain.push(legacy);
-        const run = (i) => {
-          if (i >= chain.length) {
-            resolve({ ok: false, img: null, src });
-            return;
-          }
-          const img = new Image();
-          img.decoding = 'async';
-          img.onload = () => resolve({ ok: true, img, src: chain[i] });
-          img.onerror = () => run(i + 1);
-          img.src = chain[i] + (chain[i].includes('?') ? '&' : '?') + 'v=' + ASSET_VER;
-        };
-        run(0);
+        tryLoad(src, legacy);
         return;
       }
-      // Prefer sibling .webp when listed path is PNG (lossless-looking drop-ins).
-      if (/\.png$/i.test(src)) tryLoad(src.replace(/\.png$/i, '.webp'), src);
-      else tryLoad(src, null);
+      // Load the listed URL only — never invent sibling .webp/.png probes (avoids 404 noise).
+      tryLoad(src, null);
     });
   },
 
@@ -493,15 +513,17 @@ const Assets = {
     return this._loading[name];
   },
 
+  /** Load Color Book page art. Ink/mask only for stems that ship cbn-source files. */
   async ensureCbnPage(stem) {
     if (!stem) return this;
-    const keys = [
-      cbnAssetKey(stem, 'page'),
-      cbnAssetKey(stem, 'ink'),
-      cbnAssetKey(stem, 'mask')
-    ];
+    const keys = [cbnAssetKey(stem, 'page')];
+    if (cbnHasInkSource(stem)) {
+      keys.push(cbnAssetKey(stem, 'ink'), cbnAssetKey(stem, 'mask'));
+    }
     return this.loadKeys(keys);
   },
+
+  cbnHasInkSource(stem) { return cbnHasInkSource(stem); },
 
   /** Backward-compatible: core first (not full 21MB). */
   async loadAll(onProgress) {
@@ -677,7 +699,10 @@ const Assets = {
   runnerObs(kind) { return this.runner('obs-' + (kind || 'hay')); },
 
   cbnPage(stem) { return this.get(cbnAssetKey(stem, 'page')); },
-  cbnInk(stem) { return this.get(cbnAssetKey(stem, 'ink')); },
+  /** Ink line-art when shipped; else page webp (procedural / vector pages). */
+  cbnInk(stem) {
+    return this.get(cbnAssetKey(stem, 'ink')) || this.get(cbnAssetKey(stem, 'page'));
+  },
   cbnMask(stem) { return this.get(cbnAssetKey(stem, 'mask')); }
 };
 
@@ -691,3 +716,5 @@ window.Assets = Assets;
 window.AssetManifest = AssetManifest;
 window.AssetPaths = AssetPaths;
 window.CBN_PAGE_STEMS = CBN_PAGE_STEMS;
+window.CBN_INK_STEMS = CBN_INK_STEMS;
+window.cbnHasInkSource = cbnHasInkSource;

@@ -1,0 +1,322 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 129.2,
+    "y": 411.9,
+    "area": 398786.4,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 90.0,
+    "y": 80.0,
+    "area": 5507.7,
+    "role": "sun"
+  },
+  {
+    "id": "cloud",
+    "n": 3,
+    "x": 825.4,
+    "y": 85.8,
+    "area": 3702.1,
+    "role": "cloud"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 699.5,
+    "y": 725.6,
+    "area": 315955.4,
+    "role": "grass"
+  },
+  {
+    "id": "tuft_0",
+    "n": 5,
+    "x": 88.5,
+    "y": 609.1,
+    "area": 9311.9,
+    "role": "grass_blade"
+  },
+  {
+    "id": "tuft_1",
+    "n": 5,
+    "x": 208.5,
+    "y": 609.1,
+    "area": 9311.9,
+    "role": "grass_blade"
+  },
+  {
+    "id": "tuft_2",
+    "n": 5,
+    "x": 788.5,
+    "y": 609.1,
+    "area": 9311.9,
+    "role": "grass_blade"
+  },
+  {
+    "id": "tuft_3",
+    "n": 5,
+    "x": 892.6,
+    "y": 597.9,
+    "area": 9576.9,
+    "role": "grass_blade"
+  },
+  {
+    "id": "petals",
+    "n": 3,
+    "x": 570.1,
+    "y": 695.3,
+    "area": 22250.4,
+    "role": "petal"
+  },
+  {
+    "id": "dcenter",
+    "n": 2,
+    "x": 500.7,
+    "y": 718.8,
+    "area": 6564.8,
+    "role": "flower_center"
+  },
+  {
+    "id": "stem",
+    "n": 5,
+    "x": 556.7,
+    "y": 840.0,
+    "area": 7810.1,
+    "role": "stem"
+  },
+  {
+    "id": "tulip_0",
+    "n": 10,
+    "x": 139.7,
+    "y": 826.1,
+    "area": 2382.7,
+    "role": "flower_petals"
+  },
+  {
+    "id": "tfoliage_0",
+    "n": 5,
+    "x": 94.8,
+    "y": 897.8,
+    "area": 3395.0,
+    "role": "stem"
+  },
+  {
+    "id": "tulip_1",
+    "n": 10,
+    "x": 859.7,
+    "y": 836.1,
+    "area": 2382.7,
+    "role": "flower_petals"
+  },
+  {
+    "id": "tfoliage_1",
+    "n": 5,
+    "x": 905.7,
+    "y": 908.0,
+    "area": 3414.8,
+    "role": "stem"
+  },
+  {
+    "id": "bloom_0",
+    "n": 6,
+    "x": 332.0,
+    "y": 846.6,
+    "area": 6145.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "bcent_0",
+    "n": 2,
+    "x": 300.0,
+    "y": 870.0,
+    "area": 1763.9,
+    "role": "flower_center"
+  },
+  {
+    "id": "bfoliage_1",
+    "n": 5,
+    "x": 746.0,
+    "y": 931.7,
+    "area": 2527.1,
+    "role": "stem"
+  },
+  {
+    "id": "bloom_1",
+    "n": 6,
+    "x": 687.8,
+    "y": 917.7,
+    "area": 6141.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "bcent_1",
+    "n": 2,
+    "x": 700.0,
+    "y": 880.0,
+    "area": 1763.9,
+    "role": "flower_center"
+  },
+  {
+    "id": "wing_ul",
+    "n": 8,
+    "x": 419.1,
+    "y": 277.9,
+    "area": 50082.8,
+    "role": "wing"
+  },
+  {
+    "id": "wing_ur",
+    "n": 8,
+    "x": 580.9,
+    "y": 277.9,
+    "area": 50071.7,
+    "role": "wing"
+  },
+  {
+    "id": "wing_ll",
+    "n": 8,
+    "x": 455.0,
+    "y": 359.9,
+    "area": 9028.4,
+    "role": "wing"
+  },
+  {
+    "id": "wing_lr",
+    "n": 8,
+    "x": 545.0,
+    "y": 359.8,
+    "area": 9022.9,
+    "role": "wing"
+  },
+  {
+    "id": "spot_ul",
+    "n": 7,
+    "x": 350.0,
+    "y": 190.0,
+    "area": 8442.7,
+    "role": "wing_cell"
+  },
+  {
+    "id": "spot_ur",
+    "n": 7,
+    "x": 650.0,
+    "y": 190.0,
+    "area": 8442.7,
+    "role": "wing_cell"
+  },
+  {
+    "id": "dot_ul_0",
+    "n": 7,
+    "x": 280.0,
+    "y": 230.0,
+    "area": 1763.9,
+    "role": "wing_cell"
+  },
+  {
+    "id": "dot_ur_0",
+    "n": 7,
+    "x": 720.0,
+    "y": 230.0,
+    "area": 1763.9,
+    "role": "wing_cell"
+  },
+  {
+    "id": "dot_ul_1_1_1",
+    "n": 7,
+    "x": 245.0,
+    "y": 295.0,
+    "area": 1763.9,
+    "role": "wing_cell"
+  },
+  {
+    "id": "dot_ur_1",
+    "n": 7,
+    "x": 755.0,
+    "y": 295.0,
+    "area": 1763.9,
+    "role": "wing_cell"
+  },
+  {
+    "id": "dot_ul_2",
+    "n": 7,
+    "x": 285.0,
+    "y": 350.0,
+    "area": 1766.3,
+    "role": "wing_cell"
+  },
+  {
+    "id": "dot_ur_2",
+    "n": 7,
+    "x": 715.0,
+    "y": 350.0,
+    "area": 1763.9,
+    "role": "wing_cell"
+  },
+  {
+    "id": "spot_ll",
+    "n": 3,
+    "x": 395.0,
+    "y": 380.0,
+    "area": 4046.5,
+    "role": "wing_cell"
+  },
+  {
+    "id": "spot_lr",
+    "n": 3,
+    "x": 605.0,
+    "y": 380.0,
+    "area": 4046.5,
+    "role": "wing_cell"
+  },
+  {
+    "id": "body",
+    "n": 9,
+    "x": 499.7,
+    "y": 300.2,
+    "area": 5463.3,
+    "role": "abdomen"
+  },
+  {
+    "id": "club_l",
+    "n": 9,
+    "x": 395.0,
+    "y": 65.0,
+    "area": 1763.9,
+    "role": "antenna"
+  },
+  {
+    "id": "club_r_1",
+    "n": 9,
+    "x": 605.0,
+    "y": 65.0,
+    "area": 1763.9,
+    "role": "antenna"
+  },
+  {
+    "id": "head",
+    "n": 9,
+    "x": 499.1,
+    "y": 225.3,
+    "area": 6205.2,
+    "role": "head"
+  },
+  {
+    "id": "eye_l",
+    "n": 3,
+    "x": 473.0,
+    "y": 190.0,
+    "area": 1619.9,
+    "role": "eye"
+  },
+  {
+    "id": "eye_r",
+    "n": 3,
+    "x": 527.0,
+    "y": 190.0,
+    "area": 1619.9,
+    "role": "eye"
+  }
+]

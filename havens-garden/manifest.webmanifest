@@ -1,13 +1,13 @@
 {
-  "name": "Haven's Garden (Birthday Preview)",
-  "short_name": "Haven's Garden (Birthday Preview)",
-  "description": "A cozy birthday garden for Haven — pick flowers, plant, water, and watch bees visit.",
+  "name": "Haven's Garden",
+  "short_name": "Haven's Garden",
+  "description": "A cozy garden game — pick flowers, plant, water, and watch bees visit. Progress stays on this device.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#96cdf0",
-  "theme_color": "#5ecf7a",
+  "orientation": "any",
+  "background_color": "#FEF9E9",
+  "theme_color": "#FEF9E9",
   "icons": [
     {
       "src": "assets/icon/app-icon-192.png",
@@ -22,10 +22,10 @@
       "purpose": "any"
     },
     {
-      "src": "assets/icon/app-icon.png",
+      "src": "assets/icon/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "maskable"
     }
   ]
 }

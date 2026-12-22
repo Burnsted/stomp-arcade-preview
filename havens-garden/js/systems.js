@@ -85,7 +85,18 @@ const HGSystems = (() => {
       stats: { sales: 0, jarsSold: 0, flowersSold: 0, coinsEarned: 0, cascades: 0 },
       colorRows: 1,
       netMode: 0,
-      chicksRescued: 0
+      chicksRescued: 0,
+      /** M10 greenhouse progression */
+      ghBlooms: 0,
+      ghStarterSeeded: 0,
+      ghLevelCelebrated: 0,
+      ghSeedCursor: 0,
+      /** M11 badges + expandable greenhouse */
+      badges: null,
+      ghExpandStage: 1,
+      cbnHowtoSeen: 0,
+      shelfFills: 0,
+      discoveredButterflies: {}
     };
   }
 
@@ -121,6 +132,19 @@ const HGSystems = (() => {
     if (e.jarsFull + e.jarsEmpty < 1) e.jarsEmpty = 8;
     e.sparkleUntil = Math.max(0, e.sparkleUntil | 0);
     e.chicksRescued = Math.max(0, e.chicksRescued | 0);
+    e.seeds = Math.max(0, e.seeds | 0);
+    e.ghBlooms = Math.max(0, e.ghBlooms | 0);
+    e.ghStarterSeeded = e.ghStarterSeeded ? 1 : 0;
+    e.ghLevelCelebrated = Math.max(0, e.ghLevelCelebrated | 0);
+    e.ghSeedCursor = Math.max(0, e.ghSeedCursor | 0);
+    e.ghExpandStage = Math.max(1, Math.min(3, (e.ghExpandStage | 0) || 1));
+    e.cbnHowtoSeen = e.cbnHowtoSeen ? 1 : 0;
+    e.shelfFills = Math.max(0, e.shelfFills | 0);
+    if (!e.discoveredButterflies || typeof e.discoveredButterflies !== 'object') {
+      e.discoveredButterflies = {};
+    }
+    if (window.HGBadges) e.badges = HGBadges.migrateBadges(e.badges);
+    else if (!e.badges || typeof e.badges !== 'object') e.badges = null;
     return e;
   }
 

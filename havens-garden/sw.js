@@ -1,9 +1,11 @@
-/* Haven's Garden 85211ec7 (v0.1.43-consolidated-cbn-fit-m9) — cache bust */
-const CACHE = 'havens-garden-85211ec7';
+/* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
+const CACHE = 'havens-garden-consolidated-v0.1.48-access-14b';
+/** Minimal shell precache — mode packs warm on demand. */
 const PRECACHE = [
   './',
   './index.html',
   './manifest.webmanifest',
+  './robots.txt',
   './sw.js',
   './js/assets.js',
   './js/audio.js',
@@ -11,9 +13,11 @@ const PRECACHE = [
   './js/nursery.js',
   './js/haven-anim.js',
   './js/save-store.js',
+  './js/problems.js',
   './js/runner.js',
   './js/cbn.js',
   './js/loop.js',
+  './js/badges.js',
   './js/game.js',
   './assets/cbn-vec/library.json',
   './assets/cbn-vec/index.json',
@@ -22,32 +26,19 @@ const PRECACHE = [
   './assets/greenhouse-v2/maps/large.json',
   './assets/greenhouse-v2/maps/outdoor.json',
   './assets/greenhouse-v2/maps/growth.json',
-  './assets/greenhouse-v2/plates/small-empty.webp',
-  './assets/greenhouse-v2/plates/medium-empty.webp',
-  './assets/greenhouse-v2/plates/large-empty.webp',
-  './assets/greenhouse-v2/plates/outdoor-empty.webp',
-  './assets/greenhouse-v2/growth/daisy-0-seedling.webp',
-  './assets/greenhouse-v2/growth/daisy-3-bloom.webp',
   './assets/icon/app-icon.png',
   './assets/icon/app-icon-192.png',
   './assets/icon/app-icon-512.png',
-  './assets/runner/haven-run-01.png',
-  './assets/runner/haven-jump.png',
-  './assets/runner/sky-day.png',
-  './assets/runner/tex-dirt.png',
-  './assets/runner/tex-grass.png',
-  './assets/runner/tex-hedgerow.png',
-  './assets/runner/flower-daisy.png',
-  './assets/runner/obs-hay.png',
-  './assets/character/haven-run.png',
-  './assets/character/haven-front.png',
-  './assets/character/haven-walk-01.png',
-  './assets/character/haven-walk-02.png',
-  './assets/character/haven-pick.png',
-  './assets/props/basket.png',
-  './assets/props/watering-can.png',
-  './assets/bugs/bee.png',
-  './assets/cbn/page-13-one-daisy.webp'
+  './assets/share/havens-garden-qr.png',
+  './assets/fonts/fredoka-latin-500-normal.woff2',
+  './assets/fonts/fredoka-latin-700-normal.woff2',
+  './assets/plates/meadow-day.webp',
+  './assets/character/haven-skip.png',
+  './assets/character/haven-three-quarter.png',
+  './assets/brand/sunshine-toybox/sunshine-toybox-wordmark.svg',
+  './assets/brand/sunshine-toybox/layers/layer-1-box-base.webp',
+  './assets/brand/sunshine-toybox/layers/layer-2-sunburst-rays.webp',
+  './assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp'
 ];
 
 const OWN = (k) => k.indexOf('havens-garden-') === 0;

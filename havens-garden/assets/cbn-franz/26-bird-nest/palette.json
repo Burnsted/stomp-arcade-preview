@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#9AD4F0",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun / beak"
+  },
+  {
+    "n": 3,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 4,
+    "hex": "#4E9A45",
+    "name": "leaf / bush"
+  },
+  {
+    "n": 5,
+    "hex": "#8B5A2B",
+    "name": "branch / nest rim / legs"
+  },
+  {
+    "n": 6,
+    "hex": "#C4A574",
+    "name": "nest bowl / wing"
+  },
+  {
+    "n": 7,
+    "hex": "#A0522D",
+    "name": "bird body + fan tail"
+  },
+  {
+    "n": 8,
+    "hex": "#E85D3A",
+    "name": "robin breast"
+  },
+  {
+    "n": 9,
+    "hex": "#F0E6C8",
+    "name": "egg cream"
+  },
+  {
+    "n": 10,
+    "hex": "#FFFFFF",
+    "name": "eye / cloud"
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#8EC8EF",
+    "name": "sky blue"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE28A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "white"
+  },
+  {
+    "n": 4,
+    "hex": "#5FAE4A",
+    "name": "bank green"
+  },
+  {
+    "n": 5,
+    "hex": "#3BA4E6",
+    "name": "pond blue"
+  },
+  {
+    "n": 6,
+    "hex": "#2F9B55",
+    "name": "pad / reed green"
+  },
+  {
+    "n": 7,
+    "hex": "#FF8FCB",
+    "name": "lily pink"
+  },
+  {
+    "n": 8,
+    "hex": "#5C3A1E",
+    "name": "cattail / rock brown"
+  },
+  {
+    "n": 9,
+    "hex": "#B8D9F5",
+    "name": "wing pale blue"
+  },
+  {
+    "n": 10,
+    "hex": "#6B5CAD",
+    "name": "dragonfly violet"
+  }
+]

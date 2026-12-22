@@ -6,7 +6,9 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.43-consolidated-cbn-fit-m9';
+const VER = 'v0.1.48-access-14b';
+/** Permanent public address (GitHub Pages). QR + Share screen encode this exact URL. */
+const PERMANENT_URL = 'https://burnsted.github.io/stomp-arcade-preview/havens-garden/';
 const PK = 'havensGarden.birthday.v2';
 const PK_LEGACY = 'havensGarden.v1';
 /** Prior preview / prototype keys that may still hold progress. */
@@ -20,8 +22,18 @@ const MUTE_K = 'havensGarden.mute';
 const QUIET_K = 'havensGarden.quiet';
 const SCHEMA_VERSION = (window.HGSaveStore && HGSaveStore.SCHEMA_VERSION) || 9;
 const LAYOUT_VERSION = (window.HGSaveStore && HGSaveStore.LAYOUT_VERSION) || 4;
-/** Touch-v3: drag beyond this CSS px = pan (not plant/harvest). */
-const GARDEN_PAN_THRESHOLD = 12;
+/**
+ * Touch-v3: drag beyond this CSS px = pan (not plant/harvest).
+ * M10: raised so phone finger jitter still counts as a plant tap.
+ */
+const GARDEN_PAN_THRESHOLD = 28;
+/** Greenhouse 3-level progression (blooms harvested unlock the next level). */
+const GH_LEVELS = [
+  { name: 'Garden Sprouts', goal: 3 },
+  { name: 'Sunny Blooms', goal: 6 },
+  { name: 'Master Florist', goal: 12 }
+];
+const SEED_CYCLE = ['daisy', 'tulip', 'sunflower', 'bluebell'];
 
 const BOUQUET_GOAL = 20;
 /** Greenhouse v2: one plant per slot (66×66 hit → 44 CSS @390). Clusters explode on migrate. */
@@ -100,7 +112,9 @@ const ST = {
   GREENHOUSE: 'GREENHOUSE',
   HIVE: 'HIVE', SHOP: 'SHOP', MARKET: 'MARKET', BUGBOOK: 'BUGBOOK',
   ACHIEVE: 'ACHIEVE',
-  CBN: 'CBN', CBNMAP: 'CBNMAP', PAUSED: 'PAUSED', BACKUPS: 'BACKUPS'
+  CBN: 'CBN', CBNMAP: 'CBNMAP', PAUSED: 'PAUSED', BACKUPS: 'BACKUPS',
+  BADGES: 'BADGES',
+  SHARE: 'SHARE', HOMEGUIDE: 'HOMEGUIDE', PROBLEMS: 'PROBLEMS'
 };
 
 /** Four switchable runner worlds (Milestone 1). */
@@ -122,15 +136,19 @@ const KID_HINT = {
   MARKET: 'Sell flowers for coins!',
   BUGBOOK: 'Catch bugs for your book!',
   SHOP: 'Spend coins on upgrades!',
-  HIVE: 'Tap bees to make honey!',
-  BUTTERFLY: 'Catch bugs with your net!',
+  HIVE: 'Drag the bee home!',
+  BUTTERFLY: 'Catch the butterflies!',
   CBNMAP: 'Pick a picture to color!',
   CBN: 'Tap colors to paint!',
   ACHIEVE: 'Pick a world and earn stars!',
   RUNNER: 'Swipe! Pick flowers!',
   MEADOW: 'Pick flowers!',
   RUN_RESULTS: 'Nice run!',
-  PAUSED: 'Tap ▶ to play'
+  PAUSED: 'Tap ▶ to play',
+  BADGES: 'Tap a row to play!',
+  SHARE: 'Scan to play together!',
+  HOMEGUIDE: 'Add to Home Screen',
+  PROBLEMS: 'Problems on this device'
 };
 
 function kidHintText() {
@@ -140,6 +158,7 @@ function kidHintText() {
     return KID_HINT.GREENHOUSE;
   }
   if (state === ST.RUNNER || (state === ST.PAUSED && prevState === ST.RUNNER)) return KID_HINT.RUNNER;
+  if (state === ST.BADGES) return KID_HINT.BADGES;
   // Hive: one tip banner only — contextual cue replaces the default (never stacks)
   if (state === ST.HIVE) {
     if (cue && !isCounterCue(cue) && cue !== KID_HINT.HIVE) return cue;
@@ -153,6 +172,8 @@ function drawKidHint(forceMsg) {
   const msg = forceMsg || kidHintText();
   if (!msg) return;
   if (state === ST.BOOT || state === ST.BACKUPS) return;
+  // Badge Board owns its own title + subtitle — never stack a second banner
+  if (state === ST.BADGES && !forceMsg) return;
   // Runner already has sun timer + world banner — keep hint compact below chrome
   const y = (state === ST.RUNNER || (state === ST.PAUSED && prevState === ST.RUNNER))
     ? padT + 52
@@ -619,7 +640,16 @@ let hiveJarDrag = null; // { x, y } while dragging filled jar
 const HIVE_SHELF_MAX = 4;
 const HIVE_JAR_NEED = 1; // nectar units to fill one jar
 /** Bug-net chase — fill meter (caught bugs visible in mesh). */
-const NET_GOAL = 8;
+const NET_GOAL = 5; // M12: Catch X / 5 Butterflies
+/** M12 butterfly kinds — bold storybook wings + Discovery Card names. */
+const BUTTERFLY_CATCH_KINDS = [
+  { id: 'monarch', name: 'Monarch', kit: 'orange', col: '#FF8A3A', col2: '#FFE08A' },
+  { id: 'morpho', name: 'Sky Morpho', kit: 'blue', col: '#3A9CFF', col2: '#A8DCFF' },
+  { id: 'swallowtail', name: 'Sunny Swallowtail', kit: 'yellow', col: '#FFD400', col2: '#FFF6A0' },
+  { id: 'meadow', name: 'Meadow Wing', kit: 'pink', col: '#FF6BA8', col2: '#FFB4E0' }
+];
+let butterflyDiscovery = null; // { id, name, t }
+let walkRipples = []; // tap-to-walk target ripples
 let meadowScrollX = 0;
 let meadowPlantArmed = 0;
 let netCaught = []; // [{ kind }]
@@ -642,6 +672,9 @@ let seedlingDrag = null; // { id, idx, x, y, ox, oy }
 let nurseryMode = SAVE.nurseryMode || 'look';
 let nurseryView = 'inside';
 let howtoPage = 0;
+let homeGuidePage = 0;
+let problemsScroll = 0;
+let problemsFlash = '';
 let showDemo = !SAVE.taughtHow;
 let teach = 0;
 let pendingPick = null;
@@ -668,6 +701,13 @@ let wateringHeld = 0;
 let placesOpen = 0;
 let runIntroOpen = 0; // picture intro before first flower run
 let runIntroPage = 0;
+let cbnHowtoOpen = 0;
+let cbnFlipIdx = 0;
+let cbnHintPulse = 0;
+/** Home storybook tile sheet scroll (square tiles taller than one phone view). */
+let menuScrollY = 0;
+let menuScrollMax = 0;
+let menuDragOrigin = null;
 
 let navStack = [];
 
@@ -691,7 +731,7 @@ function EX() {
 function flowerPoints() { return EX().flowerPoints | 0; }
 function addFlowerPoints(n) { EX().flowerPoints = (EX().flowerPoints | 0) + n; }
 function shovelOwned() { return !!(EX().owned && EX().owned.shovel); }
-/** Multi-pick basket: permanent once purchased (also honors leftover timed buff). */
+/** Multi-pick basket: permanent once unlocked in the Flower Market (also honors leftover timed buff). */
 function sparkleActive() {
   if (EX().owned && EX().owned.sparkle) return true;
   return Date.now() < (EX().sparkleUntil || 0);
@@ -702,9 +742,59 @@ function gh() {
   return GH_SIZES[Math.min(2, SAVE.ghSize | 0)];
 }
 function bedCount() { return gh().beds; }
+function ensureBadges() {
+  if (!window.HGBadges) return null;
+  return HGBadges.ensureOnExtras(EX());
+}
+
+function claimBadges(runtime) {
+  if (!window.HGBadges) return [];
+  const newly = HGBadges.evaluate(EX(), SAVE, runtime || {});
+  newly.forEach((n) => {
+    burstButterflies(quiet ? 5 : 8, W / 2, H * 0.4, { life: 1.5 });
+    showToast(n.tierLabel + '! ' + n.title);
+    setCue(n.tierLabel + ' ' + n.title);
+    AudioFX.grow && AudioFX.grow();
+  });
+  if (newly.length) {
+    EX().ghExpandStage = HGBadges.greenhouseExpandStage(EX());
+    persist('badges');
+  }
+  return newly;
+}
+
+/** Master Grower greenhouse size: 4 beds → 5+outdoor → grand outdoor. */
+function syncGhExpandStage() {
+  ensureBadges();
+  const stage = window.HGBadges ? HGBadges.greenhouseExpandStage(EX()) : (EX().ghExpandStage | 0) || 1;
+  EX().ghExpandStage = stage;
+  if (stage >= 2) {
+    SAVE.outdoorUnlocked = 1;
+    while (SAVE.outdoorBeds.length < OUTDOOR_SLOTS) SAVE.outdoorBeds.push(null);
+  }
+  return stage;
+}
+
+function activeGhBedLimit() {
+  const stage = EX().ghExpandStage | 0 || syncGhExpandStage();
+  const n = bedCount();
+  // Stage beds: 4 starter → 6 sunny → 8 grand (indoor plantables)
+  if (stage >= 3) return Math.min(8, n);
+  if (stage >= 2) return Math.min(6, n);
+  return Math.min(4, n);
+}
+
+function ghOutdoorSlotLimit() {
+  const stage = EX().ghExpandStage | 0 || syncGhExpandStage();
+  if (stage >= 3) return OUTDOOR_SLOTS;
+  if (stage >= 2) return 2; // hanging-basket outdoor pair
+  return 0;
+}
+
 function slotIsPlantable(i) {
+  if (i < 0 || i >= activeGhBedLimit()) return false;
   if (window.HGNursery && HGNursery.ready()) return HGNursery.isSlotActive(SAVE.ghSize | 0, i);
-  return i >= 0 && i < bedCount();
+  return i < bedCount();
 }
 function spById(id) {
   const resolved = SPECIES_ALIAS[id] || id;
@@ -788,19 +878,143 @@ function freeIndoorSpot() {
 }
 function freeOutdoorSpot() {
   if (!SAVE.outdoorUnlocked) return -1;
-  for (let i = 0; i < OUTDOOR_SLOTS; i++) if (bedHasRoom(SAVE.outdoorBeds[i])) return i;
+  const lim = ghOutdoorSlotLimit();
+  if (lim < 1) return -1;
+  for (let i = 0; i < Math.min(OUTDOOR_SLOTS, lim); i++) {
+    if (bedHasRoom(SAVE.outdoorBeds[i])) return i;
+  }
   return -1;
 }
 /** Any bed with an open slot (null or mix.length < FLOWERS_PER_BED). */
 function emptyBedsWaiting() { return freeIndoorSpot() >= 0 || freeOutdoorSpot() >= 0; }
 function hasPlantRoom() { return emptyBedsWaiting(); }
-/** Basket has flowers AND room in beds — plant after a dusk run (no pick-20 gate). */
+/** Basket flowers OR seed packs, plus an empty pot. */
+function hasPlantableSource() {
+  return bouquet.length > 0 || ((EX().seeds | 0) > 0);
+}
+/** Basket/seeds AND room in beds — plant after a dusk run (no pick-20 gate). */
 function canStartPlant() {
-  return bouquet.length > 0 && hasPlantRoom();
+  return hasPlantableSource() && hasPlantRoom();
 }
 /** Already planting this outing (may be mid-bouquet after first flower). */
 function plantingInProgress() {
-  return (SAVE.step === 'plant' || nurseryMode === 'plant') && bouquet.length > 0 && hasPlantRoom();
+  return (SAVE.step === 'plant' || nurseryMode === 'plant') && hasPlantableSource() && hasPlantRoom();
+}
+
+/** Resolve which flower id to plant (selected seedling, bouquet, or seed pack). */
+function resolvePlantFlowerId(preferredId) {
+  if (preferredId && bouquet.indexOf(preferredId) >= 0) return preferredId;
+  if (seedlingSel >= 0 && seedlingSel < bouquet.length) return bouquet[seedlingSel];
+  // Explicit seed-pack pick wins over leftover bouquet flowers
+  if (preferredId && SEED_CYCLE.indexOf(preferredId) >= 0 && (EX().seeds | 0) > 0) {
+    return preferredId;
+  }
+  if (bouquet.length) return bouquet[bouquet.length - 1];
+  if ((EX().seeds | 0) > 0) {
+    const cur = EX().ghSeedCursor | 0;
+    EX().ghSeedCursor = cur + 1;
+    return SEED_CYCLE[cur % SEED_CYCLE.length];
+  }
+  return preferredId || null;
+}
+
+/** Remove one bouquet flower or consume one seed pack. */
+function consumePlantSource(flowerId) {
+  if (flowerId) {
+    for (let i = bouquet.length - 1; i >= 0; i--) {
+      if (bouquet[i] === flowerId) {
+        bouquet.splice(i, 1);
+        return 'bouquet';
+      }
+    }
+  }
+  if ((EX().seeds | 0) > 0) {
+    EX().seeds = Math.max(0, (EX().seeds | 0) - 1);
+    return 'seed';
+  }
+  if (bouquet.length) {
+    bouquet.pop();
+    return 'bouquet';
+  }
+  return null;
+}
+
+/** M10 living greenhouse — never open empty on first visit. */
+function ensureLivingGreenhouse() {
+  ensureBedCapacity();
+  if (EX().ghStarterSeeded) return;
+  EX().ghStarterSeeded = 1;
+  const hasAny = (SAVE.beds || []).some((b) => b && bedMix(b).length);
+  if (hasAny) return;
+  const n = bedCount();
+  while (SAVE.beds.length < n) SAVE.beds.push(null);
+  syncGhExpandStage();
+  // Stage-1 plantables are slots 0..3: one empty glowing pot + living stages beside it
+  SAVE.beds[0] = null;
+  SAVE.beds[1] = { mix: ['sunflower'], watered: 1, grown: 3, squash: 1, pendingGrow: 0 };
+  SAVE.beds[2] = { mix: ['tulip'], watered: 0, grown: 2, squash: 1, pendingGrow: 0 };
+  SAVE.beds[3] = { mix: ['daisy'], watered: 0, grown: 1, squash: 1, pendingGrow: 0 };
+  for (let i = 4; i < n; i++) SAVE.beds[i] = null;
+  EX().seeds = Math.max(EX().seeds | 0, 5);
+}
+
+/** Greenhouse level from blooms harvested (working level 1..3). */
+function ghLevelInfo() {
+  const blooms = EX().ghBlooms | 0;
+  let levelIdx = 0;
+  let prevGoal = 0;
+  for (let i = 0; i < GH_LEVELS.length; i++) {
+    if (blooms >= GH_LEVELS[i].goal) {
+      if (i < GH_LEVELS.length - 1) {
+        levelIdx = i + 1;
+        prevGoal = GH_LEVELS[i].goal;
+      } else {
+        levelIdx = i;
+        prevGoal = i > 0 ? GH_LEVELS[i - 1].goal : 0;
+      }
+    } else {
+      break;
+    }
+  }
+  const cur = GH_LEVELS[levelIdx];
+  const need = cur.goal - prevGoal;
+  const have = Math.min(need, Math.max(0, blooms - prevGoal));
+  return {
+    level: levelIdx + 1,
+    levels: GH_LEVELS.length,
+    name: cur.name,
+    blooms,
+    have,
+    need,
+    goal: cur.goal,
+    prevGoal,
+    complete: blooms >= GH_LEVELS[GH_LEVELS.length - 1].goal
+  };
+}
+
+function noteGreenhouseBloom() {
+  EX().ghBlooms = (EX().ghBlooms | 0) + 1;
+  const blooms = EX().ghBlooms | 0;
+  // Celebrate exactly when a level goal is reached (butterflies only — zero confetti)
+  for (let i = 0; i < GH_LEVELS.length; i++) {
+    if (blooms !== GH_LEVELS[i].goal) continue;
+    const lvl = i + 1;
+    EX().ghLevelCelebrated = Math.max(EX().ghLevelCelebrated | 0, lvl);
+    burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 });
+    if (lvl >= GH_LEVELS.length) {
+      setCue('Master Florist!');
+      showToast('Master Florist!');
+    } else {
+      const next = GH_LEVELS[Math.min(lvl, GH_LEVELS.length - 1)];
+      setCue('Level ' + Math.min(lvl + 1, GH_LEVELS.length) + '! ' + next.name);
+      showToast('Level ' + lvl + ' of ' + GH_LEVELS.length + ' done!');
+    }
+    girlPose = 'jump';
+    girlPoseT = 1.0;
+    AudioFX.grow();
+    break;
+  }
+  claimBadges({ flowerGrown: 1 });
 }
 function ensureMeadowPlants() {
   if (!Array.isArray(SAVE.meadowPlants)) SAVE.meadowPlants = [];
@@ -874,10 +1088,15 @@ function activeGardenSize(outdoor) {
   return outdoor ? HGNursery.outdoorDef() : HGNursery.sizeForGh(SAVE.ghSize | 0);
 }
 
-/** Declared native→screen scale from map.view (small 1.0 / med·large 1.375 / outdoor ~0.917). */
+/** Live canvas scale — fill WIDTH so desktop has no empty sky beside the greenhouse. */
 function gardenScale(sz) {
-  if (sz && sz.view && sz.view.nativeToScreenScale != null) return +sz.view.nativeToScreenScale;
-  return W / DW;
+  const plateW = (sz && sz.plateSize && sz.plateSize[0]) || DW;
+  const declared = (sz && sz.view && sz.view.nativeToScreenScale != null)
+    ? +sz.view.nativeToScreenScale
+    : (W / DW);
+  // Width-fit (not cover-height) so pot beds stay reachable via panY
+  const widthFit = W / plateW;
+  return Math.max(declared, widthFit);
 }
 
 function gardenPanLimits(sz) {
@@ -911,14 +1130,19 @@ function resetGardenCam(outdoor) {
   gardenCam.dragging = 0;
   gardenCam.panning = 0;
   gardenCam.moved = 0;
-  if (sz && sz.view && sz.view.defaultPanScreenPx) {
+  const live = gardenScale(sz);
+  const declared = (sz && sz.view && sz.view.nativeToScreenScale != null)
+    ? +sz.view.nativeToScreenScale
+    : live;
+  // Phone default pan only when scale matches; on desktop width-fit, frame the pot beds
+  if (sz && sz.view && sz.view.defaultPanScreenPx && Math.abs(live - declared) < 0.08) {
     const c = clampGardenPan(sz, sz.view.defaultPanScreenPx.x, sz.view.defaultPanScreenPx.y);
     gardenCam.panX = c.x;
     gardenCam.panY = c.y;
   } else {
     const lim = gardenPanLimits(sz);
     gardenCam.panX = lim.maxX / 2;
-    gardenCam.panY = lim.maxY;
+    gardenCam.panY = lim.maxY; // lower garden / pots in view
   }
 }
 
@@ -959,7 +1183,8 @@ function canvasToPlatePx(x, y, outdoor) {
 }
 
 /**
- * Exclusive-rect hit only (touch-v3). No nearest-root, no radius fallback.
+ * Exclusive-rect hit (touch-v3). M10: soft nearest-empty fallback so phone
+ * taps near a pot still plant (exclusive maps stay zero-overlap).
  */
 function pickSpotExclusive(p, outdoor, opts) {
   opts = opts || {};
@@ -974,11 +1199,34 @@ function pickSpotExclusive(p, outdoor, opts) {
   if (!sz) return -1;
   const { px, py } = canvasToPlatePx(p.x, p.y, outdoor);
   const bedsArr = outdoor ? SAVE.outdoorBeds : SAVE.beds;
-  return HGNursery.exclusiveHitIndex(sz, px, py, {
+  let idx = HGNursery.exclusiveHitIndex(sz, px, py, {
     emptyOnly: !!opts.emptyOnly,
     allowOccupied: !!opts.allowOccupied,
     beds: bedsArr
   });
+  if (idx < 0 && opts.emptyOnly) {
+    idx = softPickEmptySpot(sz, px, py, bedsArr);
+  }
+  return idx;
+}
+
+/** Nearest empty/plantable pot within a toddler-friendly radius (native px). */
+function softPickEmptySpot(sz, px, py, bedsArr) {
+  if (!sz || !sz.slots) return -1;
+  let best = -1;
+  let bestD = 58;
+  for (let i = 0; i < sz.slots.length; i++) {
+    const s = sz.slots[i];
+    if (!s || !s.active) continue;
+    const b = bedsArr ? bedsArr[s.i] : null;
+    if (b && ((b.grown | 0) > 0 || !bedHasRoom(b))) continue;
+    const d = Math.hypot(px - s.rootX, py - s.rootY);
+    if (d < bestD) {
+      bestD = d;
+      best = s.i;
+    }
+  }
+  return best;
 }
 
 /** Back-compat name used by older call sites / tests. */
@@ -1128,13 +1376,17 @@ function snapshotRuntime(reason) {
             : state === ST.BUGBOOK ? 'bugbook'
               : state === ST.ACHIEVE ? 'achieve'
               : state === ST.CBN || state === ST.CBNMAP ? 'color'
-                : state === ST.BACKUPS ? 'backups'
-                  : state === ST.HOWTO ? 'howto' : 'menu';
+                : state === ST.BADGES ? 'badges'
+                  : state === ST.BACKUPS ? 'backups'
+                    : state === ST.SHARE ? 'share'
+                      : state === ST.HOMEGUIDE ? 'homescreen'
+                        : state === ST.PROBLEMS ? 'problems'
+                          : state === ST.HOWTO ? 'howto' : 'menu';
   SAVE.nurseryMode = nurseryMode;
   // Keep loop step in sync for mid-Growing / watering resume
   if (growAnim || nurseryMode === 'growing') SAVE.step = 'growing';
   else if (nurseryMode === 'water') SAVE.step = 'water';
-  else if (nurseryMode === 'plant' && bouquet.length) SAVE.step = 'plant';
+  else if (nurseryMode === 'plant' && hasPlantableSource()) SAVE.step = 'plant';
   SAVE.dayPhase = dayNight;
   if (state === ST.MEADOW || state === ST.PAUSED || state === ST.BUTTERFLY) {
     SAVE.girlNX = girl.x / Math.max(1, FIELD_W);
@@ -2115,6 +2367,7 @@ function doPick(f) {
     setCue('Go plant!');
     showToast('Go plant!');
     startParty('full');
+    claimBadges({ fullBasket: 1, bestRunFlowers: bouquet.length });
   } else {
     setCue('Pick!');
   }
@@ -2221,6 +2474,13 @@ function noteRunnerAchieve(res) {
   if (wid === 'meadow') unlockWorld('bee');
   if (wid === 'bee') unlockWorld('greenhouse');
   persist('achieve');
+  const rt = res || (window.HGRunner && HGRunner.getState().results);
+  if (rt) {
+    claimBadges({
+      bestRunFlowers: rt.total | 0,
+      fullBasket: rt.won ? 1 : 0
+    });
+  }
 }
 
 /** 3-lane endless runner — Places “Flower field”. Franz HAVENS-GARDEN-RUNNER-V1 art. */
@@ -2265,6 +2525,7 @@ function startRunner(resetBouquet, opts) {
           } catch (e) {}
           try { AudioFX.bouquetFull(); } catch (e) {}
           persist('chicks');
+          claimBadges({ chickHome: 1 });
           return;
         }
         try { AudioFX.pick((info && info.combo) || 0); } catch (e) {}
@@ -2355,21 +2616,32 @@ function startButterflyChase() {
   netCaught = [];
   bugNetDoneT = 0;
   bugWinOpen = 0;
+  butterflyDiscovery = null;
+  walkRipples = [];
   meadowScrollX = 0;
   runIntroOpen = 0; placesOpen = 0;
   pendingPick = null;
   wateringHeld = 0; waterPtr = null; placesOpen = 0;
   dayNight = 0; dayNightT = 0; growAnim = 0; growT = 0;
-  // One tip only — drawKidHint owns "Catch bugs with your net!"; no cue/toast box under it
   clearToasts();
   setCue('');
+  try { Assets.ensureScene('butterflies'); Assets.ensureScene('meadow'); } catch (e) {}
   groundHavenInField();
   seedGrassTufts();
-  spawnChaseBugs(12);
+  ensureButterflyMeadowFlowers();
+  spawnChaseBugs(6);
+  // Guarantee 3 large perched butterflies stay near Haven for the arrival frame
+  fieldBugs.slice(0, 3).forEach((b, i) => {
+    const slots = [{ dx: -110, dy: -55 }, { dx: 100, dy: -40 }, { dx: -40, dy: -95 }];
+    const slot = slots[i];
+    const c = clampField(girl.x + slot.dx, girl.y + slot.dy);
+    b.x = c.x; b.y = c.y; b.loopCx = c.x; b.loopCy = c.y;
+    b.mode = 'perch'; b.modeT = 3.2; b.s = Math.max(b.s || 1.9, 1.95);
+  });
   state = ST.BUTTERFLY;
   nurseryMode = 'look';
   pushNav('butterflies');
-  announce('Bug catch');
+  announce('Butterfly catch');
   AudioFX.ui();
   snapshotRuntime();
 }
@@ -2426,12 +2698,29 @@ function applyReturnTimeLapse() {
 
 function enterGreenhouse(mode) {
   placesOpen = 0; runIntroOpen = 0;
+  syncGhExpandStage();
+  ensureBadges();
   wateringHeld = 0; waterPtr = null;
   fieldBugs = [];
   meadowCritters = [];
   hiveBees = [];
   try { Assets.ensureScene('greenhouse'); } catch (e) {}
+  try {
+    if (window.HGNursery && HGNursery.ready()) {
+      const cur = HGNursery.sizeForGh(SAVE.ghSize | 0);
+      if (cur) HGNursery.warmImages(cur);
+      if (HGNursery.outdoorDef) HGNursery.warmImages(HGNursery.outdoorDef());
+      // Warm a few pot stages for first plant/look paint
+      if (HGNursery.loadImg) {
+        ['pot-empty.png', 'pot-seed.png', 'pot-sprout.png', 'pot-leafy.png', 'pot-bloom.png'].forEach((f) => {
+          try { HGNursery.loadImg('assets/haven-kit/pots/' + f); } catch (e2) {}
+        });
+      }
+    }
+  } catch (eWarm) {}
   ensureBedCapacity();
+  syncGhExpandStage();
+  ensureLivingGreenhouse();
   if (SAVE.awaitingReturnGrowth && SAVE.leftForOuting) applyReturnTimeLapse();
 
   // Feed overflow reserve into bouquet via existing plant flow (no new UI)
@@ -2439,13 +2728,17 @@ function enterGreenhouse(mode) {
     pullReserveIntoBouquet(Math.min(BOUQUET_GOAL - bouquet.length, SAVE.plantReserve.length));
   }
 
-  // Never force plant mode from a peek when bouquet is short
+  // Never force plant mode from a peek when bouquet/seeds are short
   if (mode === 'plant' && !canStartPlant() && SAVE.step !== 'plant' && !(SAVE.plantReserve || []).length) mode = 'look';
   nurseryMode = mode || resolveNurseryMode();
   // Reserve-only plant session (migration overflow)
   if (nurseryMode === 'look' && (SAVE.plantReserve || []).length && hasPlantRoom()) {
     pullReserveIntoBouquet(Math.min(BOUQUET_GOAL, SAVE.plantReserve.length));
     if (bouquet.length) nurseryMode = 'plant';
+  }
+  // Seeds available + empty pots → plant mode so tray + highlights show
+  if ((nurseryMode === 'look' || nurseryMode === 'ready') && canStartPlant()) {
+    nurseryMode = 'plant';
   }
   plantAnim = 0; plantAnimT = 0; plantSpot = -1; plantIsOutdoor = 0;
   plantFly = null;
@@ -2466,7 +2759,7 @@ function enterGreenhouse(mode) {
   clearToasts();
   // No door confetti — calm standing idle entry only
   if (nurseryMode === 'plant') {
-    setCue(bouquet.length ? KID_HINT.GREENHOUSE : '');
+    setCue(hasPlantableSource() ? KID_HINT.GREENHOUSE : '');
     SAVE.step = 'plant';
     if (!SAVE.taughtPlant) teach = 1;
   } else if (nurseryMode === 'water') {
@@ -2479,11 +2772,11 @@ function enterGreenhouse(mode) {
     beginGrowing();
   } else {
     // Empty basket: single gate CTA handles "Run for flowers!" — no cue pill
-    setCue(cue === 'Bigger!' ? cue : (bouquet.length ? KID_HINT.GREENHOUSE : ''));
+    setCue(cue === 'Bigger!' ? cue : (hasPlantableSource() ? KID_HINT.GREENHOUSE : ''));
     teach = 0;
   }
-  // Release caught butterflies into nursery (calm, few) — planting-only scene
-  syncReleasedGreenhouseButterflies();
+  // M10: zero idle/ambient butterflies — celebration FX only on bloom/harvest
+  clearIdleGreenhouseButterflies();
   state = ST.GREENHOUSE;
   pushNav('greenhouse');
   announce('Greenhouse');
@@ -2528,11 +2821,21 @@ function greenhouseGirlScreen() {
 
 /** Plant ONE small flower: tap/drag potted seedling → empty bed pot. */
 function doPlantAt(spotIdx, outdoor, preferredId) {
-  if (nurseryMode !== 'plant' || plantAnim) return;
+  if (plantAnim) return;
+  if (nurseryMode !== 'plant') {
+    if (!hasPlantableSource() || !hasPlantRoom()) return;
+    nurseryMode = 'plant';
+    SAVE.step = 'plant';
+  }
   if (!bouquet.length && (SAVE.plantReserve || []).length) pullReserveIntoBouquet(1);
-  if (!bouquet.length) return;
+  if (!hasPlantableSource()) return;
   const b = outdoor ? outdoorAt(spotIdx) : bedAt(spotIdx);
   if (outdoor && !SAVE.outdoorUnlocked) return;
+  if (!outdoor && !slotIsPlantable(spotIdx)) return;
+  if (outdoor) {
+    const lim = ghOutdoorSlotLimit();
+    if (spotIdx >= lim) return;
+  }
   if (b && (b.grown | 0) > 0) return;
   if (!bedHasRoom(b)) return;
 
@@ -2558,13 +2861,14 @@ function doPlantAt(spotIdx, outdoor, preferredId) {
     ? { x: seedlingDrag.x, y: seedlingDrag.y }
     : basketPos(g.x, g.y, g.h);
   const dest = spotXY(spotIdx, outdoor);
-  // Prefer dragged/selected seedling, else color-row match, else top of basket
+  // Prefer dragged/selected seedling, else color-row match, else top of basket / seed pack
   const lockedSeed = preferredId
     || ((seedlingSel >= 0 && seedlingSel < bouquet.length) ? bouquet[seedlingSel] : null);
-  let flowerId = lockedSeed || bouquet[bouquet.length - 1];
+  let flowerId = resolvePlantFlowerId(lockedSeed);
+  // resolvePlantFlowerId advances seed cursor — undo if color-rows overrides bouquet pick
   seedlingSel = -1;
   seedlingDrag = null;
-  if (EX().colorRows && !lockedSeed) {
+  if (EX().colorRows && !lockedSeed && bouquet.length) {
     const mix = bedMix(b);
     if (mix.length) {
       const want = mix[0];
@@ -2586,52 +2890,67 @@ function doPlantAt(spotIdx, outdoor, preferredId) {
       }
     }
   }
+  if (!flowerId) return;
   plantFly = {
     id: flowerId,
+    fromSeed: bouquet.indexOf(flowerId) < 0 ? 1 : 0,
     x0: ba.x,
     y0: ba.y - Y(8),
     x1: dest.x,
     y1: dest.y,
     t: 0,
-    life: plantAnimDuration()
+    life: Math.max(0.55, plantAnimDuration())
   };
+  // Flash the empty pot so the seed landing is obvious
+  const bedFlash = outdoor ? outdoorAt(spotIdx) : bedAt(spotIdx);
+  if (bedFlash) bedFlash.plantFlash = 1;
+  setCue('Seed in the pot!');
+  showToast('Planted!');
   AudioFX.plant();
   // Persist immediately at plant start so mid-action close loses nothing
   snapshotRuntime('plant');
 }
 
 function finishPlant() {
-  const flowerId = plantFly ? plantFly.id : bouquet[bouquet.length - 1];
+  const flowerId = plantFly ? plantFly.id : resolvePlantFlowerId(null);
+  const fromSeed = !!(plantFly && plantFly.fromSeed);
   const spot = plantSpot;
   const outdoor = plantIsOutdoor;
-  // Remove that flower from the basket
+  // Consume bouquet flower or one seed pack
   if (flowerId) {
-    let removed = false;
-    for (let i = bouquet.length - 1; i >= 0; i--) {
-      if (bouquet[i] === flowerId) { bouquet.splice(i, 1); removed = true; break; }
+    if (fromSeed || bouquet.indexOf(flowerId) < 0) {
+      if ((EX().seeds | 0) > 0) EX().seeds = Math.max(0, (EX().seeds | 0) - 1);
+    } else {
+      let removed = false;
+      for (let i = bouquet.length - 1; i >= 0; i--) {
+        if (bouquet[i] === flowerId) { bouquet.splice(i, 1); removed = true; break; }
+      }
+      if (!removed && bouquet.length) bouquet.pop();
     }
-    if (!removed && bouquet.length) bouquet.pop();
   }
   plantFly = null;
 
   if (flowerId && spot >= 0) {
     let bed = outdoor ? SAVE.outdoorBeds[spot] : SAVE.beds[spot];
     if (!bed) {
-      bed = { mix: [flowerId], watered: 0, grown: 0, squash: 1, pendingGrow: 0 };
+      // Stage 1: Seed/Sprout
+      bed = { mix: [flowerId], watered: 0, grown: 1, squash: 1, pendingGrow: 0 };
     } else {
       const mix = bedMix(bed).slice();
       if (mix.length >= FLOWERS_PER_BED) {
-        bouquet.push(flowerId);
+        if (fromSeed) EX().seeds = (EX().seeds | 0) + 1;
+        else bouquet.push(flowerId);
         plantAnim = 0;
         snapshotRuntime();
         return;
       }
       mix.push(flowerId);
-      bed = { mix, watered: 0, grown: 0, squash: 1, pendingGrow: 0 };
+      bed = { mix, watered: 0, grown: 1, squash: 1, pendingGrow: 0 };
     }
     if (outdoor) SAVE.outdoorBeds[spot] = bed;
     else {
       SAVE.beds[spot] = bed;
+      if (!SAVE.pots) SAVE.pots = [];
       SAVE.pots.push({ mix: [flowerId], spot, outdoor: 0 });
     }
     const p = spotXY(spot, outdoor);
@@ -2643,18 +2962,19 @@ function finishPlant() {
   SAVE.taughtPlant = 1;
 
   if (!bouquet.length && (SAVE.plantReserve || []).length) pullReserveIntoBouquet(1);
-  const canPlantMore = bouquet.length > 0 && hasPlantRoom();
+  const canPlantMore = hasPlantableSource() && hasPlantRoom();
   if (canPlantMore) {
-    cue = 'Pick a flower, then tap a pot';
+    cue = 'Tap a pot to plant!';
     nurseryMode = 'plant';
     SAVE.step = 'plant';
   } else if ((SAVE.plantReserve || []).length && hasPlantRoom()) {
     pullReserveIntoBouquet(Math.min(BOUQUET_GOAL, SAVE.plantReserve.length));
-    cue = 'Pick a flower, then tap a pot';
+    cue = 'Tap a pot to plant!';
     nurseryMode = 'plant';
     SAVE.step = 'plant';
   } else {
     SAVE.baskets = (SAVE.baskets | 0) + 1;
+    claimBadges({ fullBasket: 1 });
     SAVE.outingDone = (SAVE.outingDone | 0) + 1;
     SAVE.step = 'water';
     nurseryMode = 'water';
@@ -2666,7 +2986,10 @@ function finishPlant() {
 
 function doWaterAt(spotIdx, outdoor) {
   const b = outdoor ? outdoorAt(spotIdx) : bedAt(spotIdx);
-  if (nurseryMode !== 'water' || !b || b.watered) return;
+  // Allow watering from plant/look/ready so mid-stage pots advance (plant → water → grow)
+  if (!b || b.watered) return;
+  if (!(b.grown | 0) && !bedMix(b).length) return;
+  if (nurseryMode !== 'water' && nurseryMode !== 'plant' && nurseryMode !== 'look' && nurseryMode !== 'ready') return;
   b.watered = 1;
   b.soilWet = 1;
   b.squash = 0.78;
@@ -2715,14 +3038,16 @@ function beginGrowing() {
 function finishGrowing() {
   growAnim = 0;
   let grew = 0;
+  let fullBlooms = 0;
   function bloom(b) {
     if (!b || !b.watered) return;
     const before = b.grown | 0;
     b.grown = Math.min(3, Math.max(1, before + 1));
     b.squash = 1.28;
     b.pendingGrow = 1; // further bump when she returns from meadow
-    b.watered = 1;
+    b.watered = 0; // needs water again for next stage (plant → water → grow)
     if (b.grown > before) grew++;
+    if (b.grown >= 3 && before < 3) fullBlooms++;
   }
   SAVE.beds.forEach(bloom);
   SAVE.outdoorBeds.forEach(bloom);
@@ -2735,12 +3060,17 @@ function finishGrowing() {
   girlPose = 'jump';
   girlPoseT = 1.1;
   if (grew) {
-    cue = 'Wow!';
+    cue = fullBlooms ? 'Full Bloom!' : 'Wow!';
     growFlash = 1;
     startParty('grow');
-    spawnPollinators();
+    // Celebration butterflies ONLY on Full Bloom — never idle ambient
+    if (fullBlooms) {
+      burstButterflies(quiet ? 5 : 8, W / 2, H * 0.42, { life: 1.5 });
+    }
     AudioFX.grow();
+    claimBadges({ flowerGrown: grew });
   } else cue = 'Pick more!';
+  clearIdleGreenhouseButterflies();
   snapshotRuntime();
 }
 
@@ -2827,13 +3157,17 @@ function clipBed(spotIdx, outdoor) {
   else SAVE.beds[spotIdx] = null;
   const p = spotXY(spotIdx, outdoor);
   addPetals(p.x, p.y, spById(id).c, 10);
+  // Harvest celebration butterflies (never confetti, never idle ambient)
+  burstButterflies(quiet ? 4 : 7, p.x, p.y - 24, { life: 1.4 });
+  noteGreenhouseBloom();
   girlPose = 'pick'; girlPoseT = 0.45;
   AudioFX.pick(Math.max(1, bouquet.length));
   if (!cue || cue === 'Clipped!') setCue(cascaded ? 'Sell at Market!' : 'Clipped!');
   if (!cascaded) showToast(bouquet.length ? 'Clipped!' : 'Sent!');
-  nurseryMode = hasPlantRoom() && bouquet.length ? 'plant' : 'look';
+  nurseryMode = hasPlantRoom() && hasPlantableSource() ? 'plant' : 'look';
   SAVE.step = nurseryMode === 'plant' ? 'plant' : 'ready';
   EX().loopStep = cascaded ? 'market' : (EX().loopStep || 'greenhouse');
+  claimBadges({ flowerGrown: 1, grownType: id });
   snapshotRuntime('clip');
   return true;
 }
@@ -2848,8 +3182,19 @@ function harvestBed(spotIdx, outdoor) {
 }
 
 function spawnPollinators() {
-  // After grow: only calm released butterflies — never a bee/ladybug swarm in nursery
-  syncReleasedGreenhouseButterflies();
+  // M10: no ambient greenhouse butterflies — celebration bursts only
+  clearIdleGreenhouseButterflies();
+}
+
+/** Kill idle/ambient greenhouse butterflies (pollinators). Celebration FX use `butterflies`. */
+function clearIdleGreenhouseButterflies() {
+  pollinators = [];
+  EX().butterfliesReleased = 0;
+}
+
+/** @deprecated — M10 keeps API but never spawns idle ambient butterflies. */
+function syncReleasedGreenhouseButterflies() {
+  clearIdleGreenhouseButterflies();
 }
 
 function resumeOuting() {
@@ -2870,6 +3215,8 @@ function resumeOuting() {
 /* ---------- Kid navigation: Home / Back / Places ---------- */
 function goTitleHome() {
   placesOpen = 0;
+  menuScrollY = 0;
+  menuDragOrigin = null;
   wateringHeld = 0; waterPtr = null;
   growAnim = 0; plantAnim = 0; pendingPick = null;
   dayNight = 0; dayNightT = 0;
@@ -2921,14 +3268,18 @@ function goBackNav() {
     if (prev === 'bugbook') { enterBugBook(); return; }
     if (prev === 'color') { enterCbnMap(); return; }
     if (prev === 'cbn') { enterCbnMap(); return; }
+    if (prev === 'badges') { enterBadgeBoard(); return; }
     if (prev === 'home' || prev === 'menu') {
       goTitleHome();
       return;
     }
   }
   // Fallbacks by current scene
-  if (state === ST.HOWTO) { state = ST.MENU; pushNav('home'); AudioFX.ui(); return; }
+  if (state === ST.HOWTO || state === ST.SHARE || state === ST.HOMEGUIDE || state === ST.PROBLEMS) {
+    state = ST.MENU; pushNav('home'); AudioFX.ui(); return;
+  }
   if (state === ST.CBN) { enterCbnMap(); return; }
+  if (state === ST.BADGES) { goTitleHome(); return; }
   if (state === ST.CBNMAP || state === ST.HIVE || state === ST.SHOP
       || state === ST.MARKET || state === ST.BUGBOOK || state === ST.ACHIEVE) { goTitleHome(); return; }
   if (state === ST.GREENHOUSE) {
@@ -2985,6 +3336,10 @@ function choosePlace(id) {
   if (id === 'bugbook') { enterBugBook(); return; }
   if (id === 'color') { enterCbnMap(); return; }
   if (id === 'achieve' || id === 'worlds') { enterAchievements(); return; }
+  if (id === 'badges') { enterBadgeBoard(); return; }
+  if (id === 'share') { enterShareFriend(); return; }
+  if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
+  if (id === 'problems') { enterProblems(); return; }
   if (id === 'run' || id === 'play') {
     if (state === ST.MENU || state === ST.HOWTO) {
       SAVE.taughtHow = 1; persist();
@@ -2994,55 +3349,164 @@ function choosePlace(id) {
   }
 }
 
+function enterShareFriend() {
+  placesOpen = 0;
+  try { Assets.loadKeys && Assets.loadKeys(['shareQr']); } catch (e) {}
+  state = ST.SHARE;
+  pushNav('share');
+  setCue(KID_HINT.SHARE);
+  announce('Share with a friend');
+  AudioFX.ui();
+  snapshotRuntime();
+}
+
+function enterHomeGuide() {
+  placesOpen = 0;
+  homeGuidePage = 0;
+  state = ST.HOMEGUIDE;
+  pushNav('homescreen');
+  setCue(KID_HINT.HOMEGUIDE);
+  announce('Add to Home Screen');
+  AudioFX.ui();
+  snapshotRuntime();
+}
+
+function enterProblems() {
+  placesOpen = 0;
+  problemsScroll = 0;
+  problemsFlash = '';
+  state = ST.PROBLEMS;
+  pushNav('problems');
+  setCue(KID_HINT.PROBLEMS);
+  announce('Problem list');
+  AudioFX.ui();
+  snapshotRuntime();
+}
+
 /* ---------- Bugs / net / hive / shop / CBN ---------- */
-/** Chase activity — butterflies, ladybugs, grasshoppers. Bees live at the hive. */
+/** Legacy chase kinds kept for tests; M12 butterfly mode uses BUTTERFLY_CATCH_KINDS. */
 const CHASE_BUG_KINDS = ['butterfly', 'ladybug', 'grasshopper'];
 
-function spawnChaseBugs(n) {
-  for (let i = 0; i < n; i++) {
-    const kind = CHASE_BUG_KINDS[(fieldBugs.length + i) % CHASE_BUG_KINDS.length];
+function butterflyKindMeta(id) {
+  return BUTTERFLY_CATCH_KINDS.find((k) => k.id === id) || BUTTERFLY_CATCH_KINDS[0];
+}
+
+function butterflyKitIndex(id) {
+  const meta = butterflyKindMeta(id);
+  const colors = (Assets.kitButterflyColors && Assets.kitButterflyColors()) || ['pink', 'yellow', 'blue', 'orange'];
+  const ix = colors.indexOf(meta.kit);
+  return ix >= 0 ? ix : 0;
+}
+
+function ensureButterflyMeadowFlowers() {
+  if (!SAVE.meadowPlants) SAVE.meadowPlants = [];
+  if (SAVE.meadowPlants.length >= 8) return;
+  const ids = ['daisy', 'tulip', 'sunflower', 'bluebell'];
+  while (SAVE.meadowPlants.length < 10) {
     const c = clampField(
-      girl.x + (Math.random() - 0.5) * 900,
-      girl.y + (Math.random() - 0.5) * 600
+      FIELD_PAD + Math.random() * (FIELD_W - FIELD_PAD * 2),
+      FIELD_H * 0.35 + Math.random() * FIELD_H * 0.45
     );
-    fieldBugs.push({
-      kind, x: c.x, y: c.y,
-      // M5: gentler chase speeds for 5-year-olds
-      vx: (Math.random() - 0.5) * (kind === 'ladybug' ? 22 : 48),
-      vy: (Math.random() - 0.5) * (kind === 'ladybug' ? 14 : 36),
-      phase: Math.random() * 6,
-      hopT: Math.random() * 1.2,
-      groundY: c.y,
-      caught: 0
+    SAVE.meadowPlants.push({
+      id: ids[SAVE.meadowPlants.length % ids.length],
+      x: c.x, y: c.y,
+      scale: 0.95 + Math.random() * 0.35
     });
   }
 }
-/** Spawn bugs near Haven so catching never goes dry. */
-function spawnChaseBugsNear(n) {
+
+function pickButterflyFlower(avoid) {
+  const list = SAVE.meadowPlants || [];
+  if (!list.length) {
+    return clampField(
+      girl.x + (Math.random() - 0.5) * 400,
+      girl.y + (Math.random() - 0.5) * 280
+    );
+  }
+  let best = null;
+  for (let tries = 0; tries < 8; tries++) {
+    const f = list[(Math.random() * list.length) | 0];
+    if (!avoid || Math.hypot(f.x - avoid.x, f.y - avoid.y) > 60) {
+      best = f;
+      break;
+    }
+  }
+  best = best || list[0];
+  return { x: best.x, y: best.y - 18 };
+}
+
+function makeCatchButterfly(i, nearGirl) {
+  const meta = BUTTERFLY_CATCH_KINDS[i % BUTTERFLY_CATCH_KINDS.length];
+  let flower = pickButterflyFlower(null);
+  // Keep first few butterflies clearly on-screen near Haven (spread L/R/center)
+  if (nearGirl && girl) {
+    const slots = [
+      { dx: -110, dy: -55 },
+      { dx: 100, dy: -40 },
+      { dx: -40, dy: -95 }
+    ];
+    const slot = slots[i % slots.length];
+    flower = clampField(girl.x + slot.dx, girl.y + slot.dy);
+  }
+  const perch = 3.2 + Math.random() * 1.6; // 3.2–4.8s flower pause
+  return {
+    kind: 'butterfly',
+    butterflyId: meta.id,
+    name: meta.name,
+    col: meta.col,
+    col2: meta.col2,
+    sprite: butterflyKitIndex(meta.id),
+    x: flower.x,
+    y: flower.y,
+    vx: 0,
+    vy: 0,
+    phase: Math.random() * 6,
+    flap: Math.random() * 6,
+    mode: 'perch', // perch | loop | startle
+    modeT: perch,
+    perchT: perch,
+    loopAng: Math.random() * Math.PI * 2,
+    loopR: 42 + Math.random() * 28, // tighter readable loops
+    loopCx: flower.x,
+    loopCy: flower.y,
+    groundY: flower.y,
+    caught: 0,
+    s: 2.35 + Math.random() * 0.3 // ~2× prior catch size
+  };
+}
+
+function spawnChaseBugs(n) {
+  ensureButterflyMeadowFlowers();
   for (let i = 0; i < n; i++) {
-    const kind = CHASE_BUG_KINDS[(fieldBugs.length + i) % CHASE_BUG_KINDS.length];
-    const ang = Math.random() * Math.PI * 2;
-    const dist = 120 + Math.random() * 280;
-    const c = clampField(girl.x + Math.cos(ang) * dist, girl.y + Math.sin(ang) * dist * 0.7);
-    fieldBugs.push({
-      kind, x: c.x, y: c.y,
-      // M5: match gentler chase speeds (same as spawnChaseBugs)
-      vx: (Math.random() - 0.5) * (kind === 'ladybug' ? 22 : 48),
-      vy: (Math.random() - 0.5) * (kind === 'ladybug' ? 14 : 36),
-      phase: Math.random() * 6,
-      hopT: Math.random() * 0.8,
-      groundY: c.y,
-      caught: 0
-    });
+    const near = fieldBugs.length < 3;
+    fieldBugs.push(makeCatchButterfly(fieldBugs.length + i, near));
   }
 }
-/** @deprecated alias — tests / callers; routes to chase bugs only */
+function spawnChaseBugsNear(n) {
+  ensureButterflyMeadowFlowers();
+  for (let i = 0; i < n; i++) fieldBugs.push(makeCatchButterfly(fieldBugs.length + i));
+}
 function spawnFieldBugs(n) { spawnChaseBugs(n); }
 
 let bugWinOpen = 0; // win overlay after NET_GOAL catches
 
+function startleButterfly(b) {
+  const next = pickButterflyFlower({ x: b.x, y: b.y });
+  b.mode = 'startle';
+  b.modeT = 0.55 + Math.random() * 0.25;
+  b.vx = (next.x - b.x) / Math.max(0.4, b.modeT);
+  b.vy = (next.y - b.y) / Math.max(0.4, b.modeT) - 40;
+  b.loopCx = next.x;
+  b.loopCy = next.y;
+  b.groundY = next.y;
+}
+
 function updateFieldBugs(dt) {
   if (state !== ST.BUTTERFLY) return;
+  if (butterflyDiscovery) {
+    butterflyDiscovery.t -= dt;
+    if (butterflyDiscovery.t <= 0) butterflyDiscovery = null;
+  }
   if (bugWinOpen) return;
   if (bugNetDoneT > 0) {
     bugNetDoneT -= dt;
@@ -3056,62 +3520,70 @@ function updateFieldBugs(dt) {
     }
     return;
   }
-  // Continuous spawn near Haven — keep a lively mix on screen
   const alive = fieldBugs.filter((b) => !b.caught).length;
-  if (alive < 10 && Math.random() < dt * 1.8) spawnChaseBugsNear(1);
-  if (alive < 6) spawnChaseBugsNear(2);
+  if (alive < 5 && Math.random() < dt * 0.9) spawnChaseBugsNear(1);
+  if (alive < 3) spawnChaseBugsNear(2);
+
+  // Auto net swoop when Haven walks into generous catch range
+  if (!butterflyDiscovery) {
+    fieldBugs.forEach((b) => {
+      if (b.caught) return;
+      const d = Math.hypot(b.x - girl.x, b.y - girl.y);
+      if (d < 140) tryCatchBugAt(b.x, b.y);
+    });
+  }
+
   fieldBugs.forEach((b) => {
     if (b.caught) return;
-    b.phase += dt * (b.kind === 'butterfly' ? 3.2 : 2.2);
-    if (b.kind === 'grasshopper') {
-      // Arc hops along the grass (M5: gentler for 5yo catch)
-      b.hopT -= dt;
-      if (b.hopT <= 0) {
-        b.hopT = 0.85 + Math.random() * 1.0;
-        b.vx = (Math.random() - 0.5) * 70;
-        b.vy = -90 - Math.random() * 45;
+    b.phase += dt * 1.8;
+    b.flap = (b.flap || 0) + dt * 6.5;
+    b.modeT -= dt;
+    if (b.mode === 'perch') {
+      b.x += Math.sin(b.phase * 1.0) * 2.5 * dt;
+      b.y += Math.cos(b.phase * 0.8) * 1.4 * dt;
+      if (b.modeT <= 0) {
+        b.mode = 'loop';
+        b.modeT = 4.0 + Math.random() * 2.0;
+        b.loopAng = Math.random() * Math.PI * 2;
+        b.loopCx = b.x;
+        b.loopCy = b.y;
+        b.loopR = 38 + Math.random() * 28;
       }
-      b.vy += 360 * dt;
+    } else if (b.mode === 'startle') {
       b.x += b.vx * dt;
       b.y += b.vy * dt;
-      if (b.y > b.groundY) {
-        b.y = b.groundY;
-        b.vy = 0;
-        b.vx *= 0.4;
+      b.vy += 90 * dt;
+      if (b.modeT <= 0) {
+        b.x = b.loopCx;
+        b.y = b.loopCy;
+        b.vx = b.vy = 0;
+        b.mode = 'perch';
+        b.modeT = 3.2 + Math.random() * 1.4;
       }
-      b.groundY += (Math.random() - 0.5) * 8 * dt;
-    } else if (b.kind === 'ladybug') {
-      // Crawl on ground + occasional short fly hops
-      b.hopT -= dt;
-      if (b.hopT <= 0 && Math.random() < 0.35) {
-        b.hopT = 0.9 + Math.random();
-        b.vy = -70 - Math.random() * 40;
-        b.vx += (Math.random() - 0.5) * 50;
-      }
-      b.vy += 280 * dt;
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (b.y > b.groundY) {
-        b.y = b.groundY;
-        b.vy = 0;
-        b.vx += (Math.random() - 0.5) * 18;
-        b.vx *= 0.92;
-      }
-      if (Math.random() < dt * 0.6) b.vx += (Math.random() - 0.5) * 28;
     } else {
-      // Butterfly — soft float
-      b.x += b.vx * dt;
-      b.y += b.vy * dt + Math.sin(b.phase) * 18 * dt;
-      if (Math.random() < dt * 0.4) {
-        b.vx += (Math.random() - 0.5) * 28;
-        b.vy += (Math.random() - 0.5) * 20;
+      // Slow readable curved loop
+      b.loopAng += dt * 0.72;
+      b.x = b.loopCx + Math.cos(b.loopAng) * b.loopR;
+      b.y = b.loopCy + Math.sin(b.loopAng) * b.loopR * 0.5;
+      if (b.modeT <= 0) {
+        const flower = pickButterflyFlower({ x: b.x, y: b.y });
+        b.mode = 'perch';
+        b.modeT = 3.2 + Math.random() * 1.6;
+        b.x = flower.x;
+        b.y = flower.y;
+        b.loopCx = flower.x;
+        b.loopCy = flower.y;
+        b.groundY = flower.y;
       }
-      b.vx *= 0.992; b.vy *= 0.992;
     }
-    const c = clampField(b.x, b.y); b.x = c.x; b.y = c.y;
-    if (b.kind !== 'butterfly') b.groundY = Math.min(b.groundY, c.y + 4);
+    const c = clampField(b.x, b.y);
+    b.x = c.x;
+    b.y = c.y;
   });
   fieldBugs = fieldBugs.filter((b) => !b.caught);
+  // Walk ripples
+  walkRipples.forEach((r) => { r.t += dt; });
+  walkRipples = walkRipples.filter((r) => r.t < r.life);
 }
 
 function bugArtKey(kind) {
@@ -3121,20 +3593,98 @@ function bugArtKey(kind) {
   return 'bugButterfly';
 }
 
+/** Big ~2× outlined storybook butterfly for catch mode. */
+function drawCatchButterfly(b, sx, sy) {
+  const flapBeat = Math.sin(b.flap || b.phase);
+  // ~20% of shorter side — clearly ~2× prior catch size, capped so desktop stays readable
+  const span = Math.min(Math.min(W, H) * 0.2, 180) * ((b.s || 2.4) / 2.2);
+  const bob = b.mode === 'perch' ? Math.sin(b.phase) * 2 : Math.sin(b.phase) * 5;
+  cx.save();
+  cx.translate(sx, sy + bob);
+  // Soft shadow
+  cx.fillStyle = 'rgba(40,30,20,0.22)';
+  cx.beginPath();
+  cx.ellipse(2, span * 0.28, span * 0.28, span * 0.1, 0, 0, 7);
+  cx.fill();
+  const kitBug = {
+    sprite: b.sprite | 0,
+    s: (b.s || 2.4) * 1.45,
+    col: b.col,
+    col2: b.col2,
+    flap: b.flap,
+    bobPh: b.phase,
+    bobAmp: 4,
+    t: 0,
+    life: 1,
+    rot: 0
+  };
+  const drew = drawButterflyKitParts(kitBug, span * 0.72, flapBeat);
+  if (!drew) {
+    // Procedural bold wings with dark outline
+    const flap = 0.35 + 0.65 * Math.abs(flapBeat);
+    cx.strokeStyle = '#1a1410';
+    cx.lineWidth = Math.max(3, span * 0.05);
+    [[-1, b.col], [1, b.col2 || b.col]].forEach(([side, col]) => {
+      cx.save();
+      cx.scale(side * flap, 1);
+      cx.fillStyle = col;
+      cx.beginPath();
+      cx.ellipse(-span * 0.18, -span * 0.05, span * 0.32, span * 0.22, -0.35, 0, 7);
+      cx.fill();
+      cx.stroke();
+      cx.beginPath();
+      cx.ellipse(-span * 0.12, span * 0.12, span * 0.24, span * 0.16, 0.25, 0, 7);
+      cx.fill();
+      cx.stroke();
+      cx.restore();
+    });
+    cx.fillStyle = '#2a2218';
+    cx.beginPath();
+    cx.ellipse(0, 0, span * 0.06, span * 0.2, 0, 0, 7);
+    cx.fill();
+  } else {
+    // Bold outline so kit art pops on green meadow
+    cx.strokeStyle = 'rgba(26,20,16,0.7)';
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.ellipse(0, 0, span * 0.46, span * 0.34, 0, 0, 7);
+    cx.stroke();
+  }
+  cx.restore();
+}
+
 function drawFieldBugs() {
   fieldBugs.forEach((b) => {
     const s = worldToScreen(b.x, b.y);
-    if (s.x < -40 || s.x > W + 40 || s.y < -40 || s.y > H + 40) return;
-    const bob = b.kind === 'butterfly' ? Math.sin(b.phase) * 5 : 0;
-    const img = Assets.get(bugArtKey(b.kind));
-    const box = b.kind === 'ladybug' ? X(24) : (b.kind === 'grasshopper' ? X(42) : X(34));
-    if (img) {
-      cx.drawImage(img, s.x - box / 2, s.y + bob - box / 2, box, box);
+    if (s.x < -60 || s.x > W + 60 || s.y < -60 || s.y > H + 60) return;
+    if (b.kind === 'butterfly' || b.butterflyId) {
+      drawCatchButterfly(b, s.x, s.y);
       return;
     }
-    cx.fillStyle = b.kind === 'ladybug' ? '#e23a3a' : (b.kind === 'grasshopper' ? '#6ecf4a' : '#f078be');
-    cx.beginPath(); cx.ellipse(s.x, s.y + bob, 10, 8, 0, 0, 7); cx.fill();
+    const bob = Math.sin(b.phase) * 5;
+    const img = Assets.get(bugArtKey(b.kind));
+    const box = b.kind === 'ladybug' ? X(24) : X(42);
+    if (img) cx.drawImage(img, s.x - box / 2, s.y + bob - box / 2, box, box);
   });
+}
+
+function drawWalkRipples() {
+  walkRipples.forEach((r) => {
+    const s = worldToScreen(r.x, r.y);
+    const u = r.t / r.life;
+    cx.save();
+    cx.globalAlpha = 0.45 * (1 - u);
+    cx.strokeStyle = '#fff8c0';
+    cx.lineWidth = 2.5;
+    cx.beginPath();
+    cx.ellipse(s.x, s.y, 12 + u * 28, 6 + u * 12, 0, 0, 7);
+    cx.stroke();
+    cx.restore();
+  });
+}
+
+function addWalkRipple(wx, wy) {
+  walkRipples.push({ x: wx, y: wy, t: 0, life: 0.55 });
 }
 
 /** Haven's net hand + tip — attached at her hand, length ≈ 0.8× her height, swings with her. */
@@ -3204,43 +3754,83 @@ function drawBugNet(sx, sy) {
 }
 
 function drawBugNetMeter() {
+  if (butterflyDiscovery) return;
   const n = netCaught.length;
-  // Empty state: kid hint owns the tip — no faint empty chrome peeking under it
-  if (n <= 0 && bugNetDoneT <= 0) return;
-  const chipW = Math.min(W - 32, 40 + NET_GOAL * 22);
-  const x0 = (W - chipW) / 2;
-  // Sit cleanly below the kid-hint banner (hint ends ~padT+88)
-  const y0 = padT + 94;
-  drawUiChrome(x0, y0, chipW, 40, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
-  drawUiText(n + '/' + NET_GOAL, x0 + 28, y0 + 26, {
-    font: '800 14px Fredoka, system-ui, sans-serif', align: 'left', halo: 0
+  const barW = Math.min(W - 28, 300);
+  const x0 = (W - barW) / 2;
+  const y0 = padT + 54;
+  // Big square goal bar: Catch X / 5 Butterflies
+  drawUiChrome(x0, y0, barW, 44, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2.4 });
+  drawUiText('Catch ' + n + ' / ' + NET_GOAL + ' Butterflies', W / 2, y0 + 18, {
+    font: '800 15px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
+  // Mini caught dots
   for (let i = 0; i < NET_GOAL; i++) {
-    const cx0 = x0 + 58 + i * 20;
-    const cy0 = y0 + 20;
+    const cx0 = x0 + 24 + i * ((barW - 48) / Math.max(1, NET_GOAL - 1));
+    const cy0 = y0 + 34;
     if (i < n) {
-      const kind = netCaught[i].kind;
-      const img = Assets.get(bugArtKey(kind));
-      if (img) cx.drawImage(img, cx0 - 9, cy0 - 9, 18, 18);
-      else {
-        cx.fillStyle = kind === 'ladybug' ? '#e23a3a' : (kind === 'grasshopper' ? '#6ecf4a' : '#f078be');
-        cx.beginPath(); cx.arc(cx0, cy0, 7, 0, 7); cx.fill();
-      }
+      const meta = butterflyKindMeta(netCaught[i].butterflyId || netCaught[i].kind);
+      cx.fillStyle = meta.col;
+      cx.strokeStyle = '#1a1410';
+      cx.lineWidth = 1.4;
+      cx.beginPath(); cx.ellipse(cx0, cy0, 7, 5, 0, 0, 7); cx.fill(); cx.stroke();
     } else {
       cx.strokeStyle = 'rgba(30,24,20,0.28)';
       cx.lineWidth = 1.5;
-      cx.beginPath(); cx.arc(cx0, cy0, 7, 0, 7); cx.stroke();
+      cx.beginPath(); cx.ellipse(cx0, cy0, 7, 5, 0, 0, 7); cx.stroke();
     }
   }
+  // Next Butterfly Keeper badge chip
+  if (window.HGBadges) {
+    drawNextBadgeChip('butterfly', x0 + 4, y0 + 48, barW - 8);
+  }
   if (bugNetDoneT > 0) {
-    drawUiChrome(W / 2 - 120, H * 0.38, 240, 88, 20, { fill: '#fff6e8', alpha: 0.44 });
-    drawUiText('Net full!', W / 2, H * 0.44, {
-      font: '800 24px Fredoka, system-ui, sans-serif', color: '#2a6a38', halo: 4
+    // Opaque cream celebration card — never overlaps Haven's head (sits mid-upper HUD band)
+    const cw = Math.min(W - 40, 280);
+    const ch = 96;
+    const cx0 = (W - cw) / 2;
+    const cy0 = padT + 110;
+    drawUiChrome(cx0, cy0, cw, ch, 4, { fill: '#FFF8E7', alpha: 0.98, line: 2.6 });
+    drawUiText('Net full!', W / 2, cy0 + 36, {
+      font: '800 24px Fredoka, system-ui, sans-serif', color: '#2a6a38', halo: 0
     });
-    drawUiText('Bugs to the nursery', W / 2, H * 0.52, {
-      font: '700 13px Fredoka, system-ui, sans-serif', color: '#3a342c', halo: 3
+    drawUiText('Butterflies home!', W / 2, cy0 + 68, {
+      font: '700 15px Fredoka, system-ui, sans-serif', color: '#3a342c', halo: 0
     });
   }
+}
+
+function drawButterflyDiscoveryCard() {
+  if (!butterflyDiscovery) return;
+  const d = butterflyDiscovery;
+  const meta = butterflyKindMeta(d.id);
+  const pw = Math.min(W - 40, 300);
+  const ph = 210;
+  const px = (W - pw) / 2;
+  const py = H * 0.28;
+  cx.fillStyle = 'rgba(20,18,28,0.35)';
+  cx.fillRect(0, 0, W, H);
+  drawUiChrome(px, py, pw, ph, 4, { fill: '#fff6e8', alpha: 0.96, line: 2.6 });
+  drawUiText('New Butterfly!', W / 2, py + 28, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: '#2a6a38', halo: 0
+  });
+  // Big butterfly portrait
+  drawCatchButterfly({
+    butterflyId: d.id,
+    sprite: butterflyKitIndex(d.id),
+    col: meta.col,
+    col2: meta.col2,
+    s: 2.2,
+    phase: performance.now() / 200,
+    flap: performance.now() / 80,
+    mode: 'perch'
+  }, W / 2, py + 100);
+  drawUiText(meta.name, W / 2, py + ph - 36, {
+    font: '800 20px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  drawUiText('Added to Bug Book!', W / 2, py + ph - 14, {
+    font: '700 12px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+  });
 }
 
 function finishBugNetRelease() {
@@ -3262,25 +3852,50 @@ function finishBugNetRelease() {
 }
 
 function tryCatchBugAt(wx, wy) {
-  if (state !== ST.BUTTERFLY || bugNetDoneT > 0) return false;
+  if (state !== ST.BUTTERFLY || bugNetDoneT > 0 || butterflyDiscovery) return false;
   if (netCaught.length >= NET_GOAL) return false;
-  // M5: more generous 5yo catch hitbox
-  let best = null, bd = 220;
+  // Generous forgiving catch — miss never despawns the butterfly
+  let best = null, bd = 185;
   fieldBugs.forEach((b) => {
     if (b.caught || b.kind === 'bee') return;
     const d = Math.hypot(b.x - wx, b.y - wy);
     if (d < bd) { bd = d; best = b; }
   });
-  if (!best) return false;
+  if (!best) {
+    // Near-miss swoop: startle nearest butterfly a short hop (never vanish)
+    let near = null, nd = 220;
+    fieldBugs.forEach((b) => {
+      if (b.caught) return;
+      const d = Math.hypot(b.x - wx, b.y - wy);
+      if (d < nd) { nd = d; near = b; }
+    });
+    if (near && near.mode !== 'startle') {
+      startleButterfly(near);
+      netSwing = 0.45;
+      AudioFX.rustle && AudioFX.rustle();
+    }
+    return false;
+  }
   best.caught = 1;
   netSwing = 1;
-  girlPose = 'chase'; girlPoseT = 0.4;
-  netCaught.push({ kind: best.kind });
+  girlPose = 'chase'; girlPoseT = 0.55;
+  const bid = best.butterflyId || 'meadow';
+  const meta = butterflyKindMeta(bid);
+  netCaught.push({ kind: 'butterfly', butterflyId: bid });
   if (!EX().bugs) EX().bugs = {};
-  EX().bugs[best.kind] = (EX().bugs[best.kind] | 0) + 1;
-  const msg = best.kind === 'ladybug' ? 'Ladybug!' : (best.kind === 'grasshopper' ? 'Hopper!' : 'Butterfly!');
+  EX().bugs.butterfly = (EX().bugs.butterfly | 0) + 1;
+  // First-catch Discovery Card + Bug Book mark
+  if (!EX().discoveredButterflies) EX().discoveredButterflies = {};
+  const first = !EX().discoveredButterflies[bid];
+  if (first) {
+    EX().discoveredButterflies[bid] = 1;
+    butterflyDiscovery = { id: bid, name: meta.name, t: 2.4 };
+    burstButterflies(quiet ? 6 : 10, W / 2, H * 0.42, { life: 1.6 });
+    showToast(meta.name + '!');
+  } else {
+    showToast('Caught!');
+  }
   setCue(netCaught.length + '/' + NET_GOAL);
-  showToast(msg);
   addFlowerPoints(1);
   AudioFX.pick(3);
   if (netCaught.length >= NET_GOAL) {
@@ -3289,6 +3904,8 @@ function tryCatchBugAt(wx, wy) {
     showToast('Net full!');
     AudioFX.ui();
   }
+  claimBadges({ butterflyCatch: 1, butterflyKind: bid });
+  persist('butterfly');
   snapshotRuntime();
   return true;
 }
@@ -3401,8 +4018,8 @@ function enterHive() {
   if ((EX().jarsEmpty | 0) < 1) EX().jarsEmpty = HIVE_SHELF_MAX;
   hiveWinOpen = 0;
   spawnHiveBees(5);
-  // One tip only — drawKidHint owns the banner; skip duplicate toast/cue stack
-  setCue('');
+  // Short kid cue — drag bee home (kid hint owns the banner)
+  setCue(KID_HINT.HIVE);
   clearToasts();
   announce('Hive');
   AudioFX.ui();
@@ -3417,6 +4034,20 @@ function enterAchievements() {
   pushNav('achieve');
   setCue(KID_HINT.ACHIEVE);
   announce('Worlds & Achievements');
+  AudioFX.ui();
+  snapshotRuntime();
+}
+
+function enterBadgeBoard() {
+  placesOpen = 0;
+  runIntroOpen = 0;
+  ensureBadges();
+  syncGhExpandStage();
+  state = ST.BADGES;
+  pushNav('badges');
+  // Board draws its own title + subtitle — clear cue so nothing stacks
+  cue = '';
+  announce('Badge Board');
   AudioFX.ui();
   snapshotRuntime();
 }
@@ -3827,6 +4458,12 @@ function drawMarketScene() {
     }
   }
 
+  // Next Bouquet Seller badge
+  if (window.HGBadges) {
+    const chipW = Math.min(W - 40, 280);
+    drawNextBadgeChip('market', (W - chipW) / 2, padT + 88, chipW);
+  }
+
   drawCoinFly();
   drawButterflies();
   drawLoopGuide();
@@ -3855,13 +4492,14 @@ function drawMarketCountPill(x, y, n, active) {
 }
 
 /** Muted outline silhouette so uncaught Bug Book slots are recognizable. */
+/** Soft outline silhouette for unfound Bug Book bugs (never a faded blob). */
 function drawBugSilhouette(id, x, y, s, tint) {
   cx.save();
   cx.translate(x, y);
-  cx.globalAlpha = 0.38;
-  cx.fillStyle = tint || '#8a7a68';
-  cx.strokeStyle = '#6a5a48';
-  cx.lineWidth = 2.2;
+  cx.strokeStyle = tint || '#8a7a68';
+  cx.fillStyle = 'rgba(255,248,235,0.35)';
+  cx.lineWidth = Math.max(2.2, s * 0.08);
+  cx.setLineDash([5, 4]);
   if (id === 'butterfly') {
     cx.beginPath();
     cx.ellipse(-s * 0.42, -s * 0.05, s * 0.42, s * 0.32, -0.45, 0, 7);
@@ -3869,69 +4507,55 @@ function drawBugSilhouette(id, x, y, s, tint) {
     cx.ellipse(-s * 0.28, s * 0.28, s * 0.28, s * 0.2, -0.3, 0, 7);
     cx.ellipse(s * 0.28, s * 0.28, s * 0.28, s * 0.2, 0.3, 0, 7);
     cx.fill();
-    cx.globalAlpha = 0.7;
-    cx.beginPath();
-    cx.ellipse(-s * 0.42, -s * 0.05, s * 0.42, s * 0.32, -0.45, 0, 7);
-    cx.ellipse(s * 0.42, -s * 0.05, s * 0.42, s * 0.32, 0.45, 0, 7);
     cx.stroke();
-    cx.fillStyle = '#5a4a38';
-    cx.globalAlpha = 0.55;
-    cx.fillRect(-2, -s * 0.35, 4, s * 0.75);
+    cx.setLineDash([]);
+    cx.beginPath();
+    cx.moveTo(0, -s * 0.35);
+    cx.lineTo(0, s * 0.4);
+    cx.stroke();
   } else if (id === 'ladybug') {
     cx.beginPath();
     cx.ellipse(0, 0, s * 0.55, s * 0.45, 0, 0, 7);
     cx.fill();
-    cx.globalAlpha = 0.75;
     cx.stroke();
+    cx.setLineDash([]);
     cx.beginPath();
     cx.moveTo(0, -s * 0.42);
     cx.lineTo(0, s * 0.42);
     cx.stroke();
-    // Spots
-    cx.fillStyle = '#5a4a38';
-    cx.globalAlpha = 0.45;
-    [[-0.22, -0.1], [0.22, -0.08], [-0.18, 0.18], [0.2, 0.16]].forEach((p) => {
-      cx.beginPath(); cx.arc(p[0] * s, p[1] * s, s * 0.1, 0, 7); cx.fill();
-    });
-    // Head
-    cx.fillStyle = tint || '#8a7a68';
-    cx.globalAlpha = 0.4;
-    cx.beginPath(); cx.arc(0, -s * 0.42, s * 0.22, 0, 7); cx.fill();
+    cx.beginPath(); cx.arc(0, -s * 0.42, s * 0.22, 0, 7); cx.stroke();
   } else if (id === 'grasshopper') {
     // Hopper body + long rear legs
     cx.beginPath();
     cx.ellipse(0, 0, s * 0.55, s * 0.28, 0.15, 0, 7);
     cx.fill();
-    cx.globalAlpha = 0.75;
     cx.stroke();
+    cx.setLineDash([]);
     cx.beginPath();
     cx.moveTo(s * 0.1, s * 0.1);
     cx.quadraticCurveTo(s * 0.55, -s * 0.35, s * 0.75, s * 0.35);
     cx.moveTo(-s * 0.05, s * 0.12);
     cx.quadraticCurveTo(s * 0.35, -s * 0.2, s * 0.55, s * 0.4);
     cx.stroke();
-    cx.fillStyle = '#5a4a38';
-    cx.globalAlpha = 0.5;
-    cx.beginPath(); cx.arc(-s * 0.42, -s * 0.08, s * 0.12, 0, 7); cx.fill();
+    cx.beginPath(); cx.arc(-s * 0.42, -s * 0.08, s * 0.12, 0, 7); cx.stroke();
   } else {
-    // Honey bee — oval body + stripes + wings
+    // Honey bee — soft outline only
     cx.beginPath();
     cx.ellipse(0, 0, s * 0.48, s * 0.32, 0, 0, 7);
     cx.fill();
-    cx.globalAlpha = 0.75;
     cx.stroke();
+    cx.setLineDash([]);
     cx.beginPath();
     cx.moveTo(-s * 0.2, -s * 0.28); cx.lineTo(-s * 0.2, s * 0.28);
     cx.moveTo(0, -s * 0.3); cx.lineTo(0, s * 0.3);
     cx.moveTo(s * 0.2, -s * 0.28); cx.lineTo(s * 0.2, s * 0.28);
     cx.stroke();
-    cx.globalAlpha = 0.35;
-    cx.fillStyle = '#fffaf0';
     cx.beginPath();
     cx.ellipse(-s * 0.15, -s * 0.38, s * 0.28, s * 0.16, -0.4, 0, 7);
     cx.ellipse(s * 0.15, -s * 0.38, s * 0.28, s * 0.16, 0.4, 0, 7);
-    cx.fill();
+    cx.stroke();
   }
+  cx.setLineDash([]);
   cx.restore();
 }
 
@@ -3960,69 +4584,79 @@ function drawBugBookScene() {
     font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
   });
 
-  const bugs = [
-    { id: 'butterfly', name: 'Butterfly', img: 'bugButterfly', tint: '#f078be' },
+  // Critterpedia: butterfly kinds (discovered vs locked) + other garden bugs
+  const kinds = BUTTERFLY_CATCH_KINDS.map((k) => ({
+    id: k.id, name: k.name, tint: k.col, kind: 'butterfly', meta: k
+  }));
+  const otherBugs = [
     { id: 'ladybug', name: 'Ladybug', img: 'bugLadybug', tint: '#e23a3a' },
-    { id: 'grasshopper', name: 'Hopper', img: 'bugGrasshopper', tint: '#3DBE5A' },
     { id: 'bee', name: 'Honey bee', img: 'bugBee', tint: '#ffd24a' }
   ];
-  const gridTop = bookY + 72;
-  const gridBot = bookY + bookH - 14;
-  const cellW = (bookW - 36) / 2;
-  // Fill the album page — two tall rows, no empty washed-out lower half
-  const cellH = Math.floor((gridBot - gridTop - 10) / 2);
-  bugs.forEach((b, i) => {
-    const col = i % 2;
-    const row = (i / 2) | 0;
+  const cards = kinds.concat(otherBugs);
+  const discovered = EX().discoveredButterflies || {};
+  const gridTop = bookY + 68;
+  const gridBot = bookY + bookH - 12;
+  const cols = 2;
+  const rows = Math.ceil(cards.length / cols);
+  const cellW = (bookW - 36) / cols;
+  const cellH = Math.floor((gridBot - gridTop - 8) / rows);
+  cards.forEach((b, i) => {
+    const col = i % cols;
+    const row = (i / cols) | 0;
     const x = bookX + 12 + col * (cellW + 12);
-    const y = gridTop + row * (cellH + 10);
-    const n = (EX().bugs && EX().bugs[b.id]) | 0;
-    const caught = n > 0;
+    const y = gridTop + row * (cellH + 6);
+    const isBf = !!b.meta;
+    const caught = isBf
+      ? !!discovered[b.id]
+      : (((EX().bugs && EX().bugs[b.id]) | 0) > 0);
+    const n = isBf ? (caught ? 1 : 0) : ((EX().bugs && EX().bugs[b.id]) | 0);
     cx.fillStyle = caught ? '#fffaf0' : '#efe8dc';
     cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2.4;
-    roundRectPath(x, y, cellW, cellH, 4);
+    cx.lineWidth = 2.2;
+    roundRectPath(x, y, cellW, cellH - 2, 4);
     cx.fill();
     cx.stroke();
-    // Inner sticker well — tall, fills most of the tile
-    const wellPad = 10;
-    const wellH = Math.max(80, cellH - 56);
+    const wellPad = 8;
+    const wellH = Math.max(44, cellH - 48);
     cx.fillStyle = caught ? '#fff6e8' : '#e6dfd4';
     roundRectPath(x + wellPad, y + wellPad, cellW - wellPad * 2, wellH, 4);
     cx.fill();
     const cx0 = x + cellW / 2;
-    const img = Assets.get(b.img) || Assets.get(b.id);
     const cy0 = y + wellPad + wellH * 0.52;
-    if (img && img.width) {
-      const hh = Math.min(120, wellH * 0.78);
-      const ww = hh * (img.width / img.height);
-      // Caught = full bright; uncaught = soft faded storybook silhouette kids can still read
-      cx.globalAlpha = caught ? 1 : 0.38;
-      cx.drawImage(img, cx0 - ww / 2, cy0 - hh / 2, ww, hh);
-      cx.globalAlpha = 1;
+    if (isBf) {
+      if (caught) {
+        drawCatchButterfly({
+          butterflyId: b.id,
+          sprite: butterflyKitIndex(b.id),
+          col: b.meta.col,
+          col2: b.meta.col2,
+          s: 1.35,
+          phase: 0,
+          flap: 0.4,
+          mode: 'perch'
+        }, cx0, cy0);
+      } else {
+        // Soft outline — not a faded blob
+        drawBugSilhouette('butterfly', cx0, cy0, Math.min(40, wellH * 0.42), b.meta.col);
+      }
     } else if (caught) {
-      cx.fillStyle = b.tint;
-      cx.beginPath();
-      cx.ellipse(cx0, cy0, 36, 26, 0, 0, 7);
-      cx.fill();
+      const img = Assets.get(b.img);
+      if (img && img.width) {
+        const hh = Math.min(72, wellH * 0.78);
+        const ww = hh * (img.width / img.height);
+        cx.drawImage(img, cx0 - ww / 2, cy0 - hh / 2, ww, hh);
+      } else {
+        drawBugSilhouette(b.id, cx0, cy0, Math.min(36, wellH * 0.4), b.tint);
+      }
     } else {
-      drawBugSilhouette(b.id, cx0, cy0, Math.min(52, wellH * 0.38), b.tint);
+      drawBugSilhouette(b.id, cx0, cy0, Math.min(40, wellH * 0.42), b.tint);
     }
-    if (caught) {
-      drawUiText(b.name, cx0, y + cellH - 30, {
-        font: '800 16px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
-      });
-      drawUiText('×' + n, cx0, y + cellH - 10, {
-        font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0
-      });
-    } else {
-      drawUiText(b.name, cx0, y + cellH - 30, {
-        font: '800 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
-      });
-      drawUiText('Catch to stick!', cx0, y + cellH - 10, {
-        font: '700 13px Fredoka, system-ui, sans-serif', color: '#7a6a58', halo: 0
-      });
-    }
+    drawUiText(caught ? b.name : '???', cx0, y + cellH - 22, {
+      font: '800 12px Fredoka, system-ui, sans-serif', color: caught ? '#2A2218' : '#7a6a58', halo: 0
+    });
+    drawUiText(caught ? (isBf ? 'Found!' : ('×' + n)) : 'Catch to stick!', cx0, y + cellH - 8, {
+      font: '700 11px Fredoka, system-ui, sans-serif', color: caught ? '#2A6A38' : '#7a6a58', halo: 0
+    });
   });
 
   stickerSpark.forEach((s) => {
@@ -4069,11 +4703,25 @@ function enterCbnMap() {
   state = ST.CBNMAP;
   pushNav('color');
   cue = KID_HINT.CBNMAP;
-  // Keep Franz library warm for CI/debug, but storybook sheets own the kid picker.
+  // Lazy-load Franz vector library on first Color Book enter (not cold boot).
   if (window.HGCbn) {
-    HGCbn.setViewport(W, H, padT, padB);
-    HGCbn.openGallery('all');
+    Promise.resolve(HGCbn.load()).then(() => {
+      HGCbn.setViewport(W, H, padT, padB);
+      HGCbn.openGallery('all');
+    }).catch(() => {});
+    try {
+      HGCbn.setViewport(W, H, padT, padB);
+      HGCbn.openGallery('all');
+    } catch (e0) {}
   }
+  // Warm-load gallery page webps so thumbnails show real line-art (not blank cream)
+  try {
+    Assets.ensureScene('cbn');
+    const pages = cbnCleanGalleryPages();
+    pages.slice(0, 6).forEach((p) => {
+      try { Assets.ensureCbnPage(p.stem || p.id); } catch (e) {}
+    });
+  } catch (e) {}
   announce('Color Book');
   AudioFX.ui();
   snapshotRuntime();
@@ -4180,8 +4828,9 @@ function placeJarOnShelf() {
     toastCurrent = '';
     toastQueue = [];
     showToast('Honey done!');
+    claimBadges({ shelfFull: 1 });
   } else {
-    setCue('Guide a bee to a flower');
+    setCue('Drag the bee home!');
   }
   snapshotRuntime();
   return true;
@@ -4226,7 +4875,7 @@ function updateHive(dt) {
           b.pollen = 0; b.mode = 'idle';
           hiveNectar = Math.min(HIVE_JAR_NEED * 2, hiveNectar + HIVE_JAR_NEED * 0.55);
           EX().honey = Math.floor(hiveNectar);
-          setCue(hiveNectar >= HIVE_JAR_NEED * 0.95 ? 'Tap to pour' : 'Guide a bee');
+          setCue(hiveNectar >= HIVE_JAR_NEED * 0.95 ? 'Tap to pour' : KID_HINT.HIVE);
           showToast('Honey!');
           AudioFX.plant();
         }
@@ -4273,7 +4922,7 @@ function updateHive(dt) {
       && hiveNectar >= HIVE_JAR_NEED * 0.9 && hiveShelf.length < HIVE_SHELF_MAX
       && !hiveDragBee && !hiveBees.some((b) => b.pollen || b.targetX != null)) {
     // Ready to pour — keep the single tip banner on the pour prompt
-    if (!cue || cue === KID_HINT.HIVE || cue === 'Guide a bee' || cue === 'Guide a bee to a flower') {
+    if (!cue || cue === KID_HINT.HIVE || cue === 'Guide a bee' || cue === 'Guide a bee to a flower' || cue === 'Drag the bee home!') {
       setCue('Tap a jar!');
     }
   }
@@ -4310,7 +4959,7 @@ function hiveDropBeeAt(x, y) {
     hiveNectar = Math.min(12, hiveNectar + 1);
     EX().honey = Math.floor(hiveNectar);
     EX().bees = (EX().bees | 0) + 1;
-    setCue(hiveNectar >= HIVE_JAR_NEED ? 'Hold jar to pour' : 'Guide a bee to a flower');
+    setCue(hiveNectar >= HIVE_JAR_NEED ? 'Hold jar to pour' : KID_HINT.HIVE);
     showToast('Honey!');
     AudioFX.plant();
     snapshotRuntime();
@@ -4320,7 +4969,7 @@ function hiveDropBeeAt(x, y) {
 
 function drawHiveScene() {
   // M5 Option C — Blossom Tree Nook (full-bleed cover). No cartoon skep / crate shelf overlays.
-  const bg = Assets.get('plateHive') || Assets.get('plateHiveLegacy') || Assets.get('conceptHive');
+  const bg = Assets.get('plateHive') || Assets.get('plateHiveLegacy');
   if (bg) drawFullPlate(bg, 1);
   else {
     cx.fillStyle = '#96cdf0'; cx.fillRect(0, 0, W, H);
@@ -4383,6 +5032,10 @@ function drawHiveScene() {
   rr(barX, barY, barW, barH, 2); cx.fill();
   cx.fillStyle = '#f0b428';
   rr(barX, barY, barW * Math.min(1, hiveNectar / Math.max(1, HIVE_JAR_NEED * HIVE_SHELF_MAX)), barH, 2); cx.fill();
+  // Next Honey Bee badge + drag-home cue stays in kid hint
+  if (window.HGBadges) {
+    drawNextBadgeChip('hive', (W - chipW) / 2, meterY + 50, chipW);
+  }
 
   // Leave illustrated jars uncovered — filled progress = warm golden check badge on the jar lid
   const slots = hiveJarSlots();
@@ -4472,7 +5125,7 @@ function drawHiveScene() {
 }
 
 function drawShopScene() {
-  const bg = Assets.get('plateShop') || Assets.get('conceptShop');
+  const bg = Assets.get('plateShop');
   if (bg) drawFullPlate(bg, 1);
   else drawMeadowBG('day');
   // Fully opaque solid panel — flower cart must not bleed through item rows
@@ -4623,101 +5276,198 @@ function cbnPaintTarget(page, targetId, hex) {
   cache.fillSig = Object.keys(fill).sort().join(',') + '#' + Object.keys(fill).length;
 }
 
-function drawCbnMap() {
-  const bg = Assets.get('cbnLadder');
-  if (bg) drawFullPlate(bg, 0.28);
-  else {
-    // Soft meadow fallback — not a solid white sheet
-    cx.fillStyle = '#96cdf0'; cx.fillRect(0, 0, W, H);
-    cx.fillStyle = '#78c35f'; cx.fillRect(0, H * 0.55, W, H * 0.45);
+/** Crisp line-art preview inside a gallery thumbnail (never a flat solid). */
+function drawCbnThumbArt(page, stem, ax, ay, aw, ah) {
+  cx.save();
+  cx.beginPath();
+  cx.rect(ax, ay, aw, ah);
+  cx.clip();
+  cx.fillStyle = '#fffaf4';
+  cx.fillRect(ax, ay, aw, ah);
+  // Prefer page webp (cream + dark lines). Fall back to ink plate for crisp strokes.
+  const pageImg = Assets.cbnPage && Assets.cbnPage(stem);
+  const inkImg = Assets.cbnInk && Assets.cbnInk(stem);
+  let src = null;
+  let isInk = false;
+  if (pageImg && pageImg.complete && (pageImg.naturalWidth || pageImg.width) > 0) {
+    src = pageImg;
+  } else if (inkImg && inkImg.complete && (inkImg.naturalWidth || inkImg.width) > 0) {
+    src = inkImg;
+    isInk = true;
+  } else {
+    // Kick off lazy load so the next frame paints real art
+    try { Assets.ensureCbnPage(stem); } catch (e) {}
   }
-  drawUiChrome(16, padT + 48, W - 32, 64, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
-  drawUiText('Color Book', W / 2, padT + 72, { font: '800 24px Fredoka, system-ui, sans-serif' });
-  const doneN = (EX().cbnDone || []).length;
-  drawUiText(KID_HINT.CBNMAP, W / 2, padT + 98, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  if (src) {
+    // Crop baked swatch row (~bottom 18%) but CONTAIN-fit so the whole picture shows
+    // (never cover-zoom into the middle — desktop snail cards were clipping).
+    const crop = 0.82;
+    const sw = src.naturalWidth || src.width;
+    const fullH = src.naturalHeight || src.height;
+    const sh = fullH * crop;
+    const scale = Math.min(aw / sw, ah / sh);
+    const dw = sw * scale;
+    const dh = sh * scale;
+    const dx = ax + (aw - dw) / 2;
+    const dy = ay + (ah - dh) / 2;
+    if (isInk) {
+      // Ink is black-on-transparent: draw cream then ink for readable line-art
+      cx.fillStyle = '#fffaf4';
+      cx.fillRect(ax, ay, aw, ah);
+    }
+    cx.drawImage(src, 0, 0, sw, sh, dx, dy, dw, dh);
+  } else {
+    // Procedural storybook silhouette from region ellipses (never a blank solid)
+    const regs = (page && page.regions) || [];
+    cx.strokeStyle = '#1a1410';
+    cx.fillStyle = 'rgba(26,20,16,0.06)';
+    cx.lineWidth = Math.max(2.4, Math.min(3.6, aw / 48));
+    regs.forEach((reg) => {
+      if (reg.prefilled || reg.x == null) return;
+      const rw = Math.max(8, (reg.w || 0.1) * aw * 1.15);
+      const rh = Math.max(8, (reg.h || 0.1) * ah * 1.15);
+      const rx = ax + reg.x * aw;
+      const ry = ay + Math.min(0.92, reg.y / 0.82) * ah;
+      cx.beginPath();
+      if (reg.shape === 'rect') cx.rect(rx - rw / 2, ry - rh / 2, rw, rh);
+      else cx.ellipse(rx, ry, rw / 2, rh / 2, 0, 0, 7);
+      cx.fill();
+      cx.stroke();
+      if (reg.n) {
+        cx.fillStyle = '#1a1410';
+        cx.font = '700 ' + Math.max(10, Math.min(15, aw / 11)) + 'px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'center';
+        cx.textBaseline = 'middle';
+        cx.fillText(String(reg.n), rx, ry);
+        cx.fillStyle = 'rgba(26,20,16,0.06)';
+      }
+    });
+  }
+  cx.restore();
+}
+
+function drawCbnMap() {
+  // Soft garden/sky wash — never the noisy "12 DIFFERENT GARDEN PICTURES" contact sheet
+  const sky = cx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#7ec8f0');
+  sky.addColorStop(0.42, '#b8e0a0');
+  sky.addColorStop(1, '#6db84a');
+  cx.fillStyle = sky;
+  cx.fillRect(0, 0, W, H);
+  // Soft clouds
+  cx.fillStyle = 'rgba(255,255,255,0.45)';
+  [[0.18, 0.14], [0.62, 0.11], [0.88, 0.16]].forEach(([px, py]) => {
+    cx.beginPath();
+    cx.ellipse(W * px, H * py, 42, 16, 0, 0, 7);
+    cx.ellipse(W * px + 28, H * py + 4, 28, 12, 0, 0, 7);
+    cx.fill();
   });
-  // Keep done count tiny for parents; kids get the big tip above
-  const cleanTotal = HGSystems.CBN_PAGES.filter((p) => p.difficulty !== 'hard').length;
-  drawUiText(doneN + '/' + cleanTotal, W - 28, padT + 72, {
+  // Gentle meadow hill silhouette
+  cx.fillStyle = 'rgba(70, 150, 55, 0.4)';
+  cx.beginPath();
+  cx.moveTo(0, H * 0.58);
+  cx.quadraticCurveTo(W * 0.3, H * 0.48, W * 0.55, H * 0.56);
+  cx.quadraticCurveTo(W * 0.8, H * 0.64, W, H * 0.54);
+  cx.lineTo(W, H);
+  cx.lineTo(0, H);
+  cx.closePath();
+  cx.fill();
+
+  const pages = cbnCleanGalleryPages();
+  cbnFlipIdx = Math.max(0, Math.min(pages.length - 1, cbnFlipIdx | 0));
+
+  drawUiChrome(16, padT + 48, W - 32, 56, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
+  drawUiText('Color Book', W / 2, padT + 72, { font: '800 22px Fredoka, system-ui, sans-serif' });
+  const doneN = (EX().cbnDone || []).length;
+  drawUiText(doneN + '/' + pages.length, W - 28, padT + 72, {
     font: '700 12px Fredoka, system-ui, sans-serif', align: 'right', color: '#5a4838', halo: 0
   });
 
   hit.cbnLevels = [];
-  // Clean storybook picker: Sheet2 extra-easy + Sheet1 easy + Sheet3 medium = 34.
-  // Hard variants stay in CBN_PAGES for back-compat but stay out of the clean gallery.
-  // v4-clipart (W1–W10) is never listed here.
-  const sections = [
-    { label: 'Extra easy', diff: 'extra-easy', hint: '~30s' },
-    { label: 'Easy', diff: 'easy', hint: '' },
-    { label: 'Medium', diff: 'medium', hint: '' }
-  ];
-  let y = padT + 120;
-  const bot = contentBottom() - 8;
-  const pagesByDiff = {
-    'extra-easy': HGSystems.CBN_PAGES.filter((p) => p.difficulty === 'extra-easy'),
-    'easy': HGSystems.CBN_PAGES.filter((p) => p.difficulty === 'easy'),
-    'medium': HGSystems.CBN_PAGES.filter((p) => p.difficulty === 'medium')
-  };
-  const cleanCount = (pagesByDiff['extra-easy'].length + pagesByDiff.easy.length + pagesByDiff.medium.length) | 0;
-  drawUiText(cleanCount + ' pictures', W - 28, padT + 98, {
-    font: '700 12px Fredoka, system-ui, sans-serif', align: 'right', color: '#5a4838', halo: 0
-  });
-  const totalRows = sections.reduce((n, s) => n + 1 + Math.ceil((pagesByDiff[s.diff] || []).length / 4), 0);
-  const rowH = Math.min(40, Math.max(26, (bot - y) / Math.max(1, totalRows)));
+  hit.cbnFlipL = hit.cbnFlipR = hit.cbnHowtoBtn = hit.cbnHowtoGot = null;
 
-  sections.forEach((sec) => {
-    const list = pagesByDiff[sec.diff] || [];
-    drawUiText(sec.label + (sec.hint ? '  ' + sec.hint : '') + '  (' + list.length + ')', 22, y + rowH * 0.7, {
-      font: '800 12px Fredoka, system-ui, sans-serif', align: 'left', halo: 3.5
-    });
-    y += rowH;
-    const cols = 4;
-    const gap = 6;
-    const cellW = (W - 32 - gap * (cols - 1)) / cols;
-    const cellH = rowH - 4;
-    list.forEach((page, i) => {
-      const c = i % cols;
-      const r = (i / cols) | 0;
-      const x = 16 + c * (cellW + gap);
-      const yy = y + r * rowH;
-      const done = (EX().cbnDone || []).indexOf(page.id) >= 0;
-      drawUiChrome(x, yy, cellW, cellH, 4, {
-        fill: done ? '#9fe870' : '#f7f0e4',
-        alpha: done ? 0.4 : 0.32,
-        line: 1.8
-      });
-      // Full readable title (never collapse to bare page numbers)
-      const title = ((page.title || page.subject || '').split('·')[0] || '').trim()
-        || (page.subjectIndex ? '#' + page.subjectIndex : 'Pic');
-      const words = title.split(/\s+/).filter(Boolean);
-      let line1 = title, line2 = '';
-      if (words.length >= 2 && title.length > 9) {
-        // Prefer natural two-word wrap: "Collection Jars", "Garden Gate", …
-        if (words.length === 2) { line1 = words[0]; line2 = words[1]; }
-        else {
-          const mid = Math.ceil(words.length / 2);
-          line1 = words.slice(0, mid).join(' ');
-          line2 = words.slice(mid).join(' ');
-        }
-      }
-      const fontPx = line2 ? 9 : (title.length > 11 ? 9 : 10);
-      if (line2) {
-        drawUiText(line1, x + cellW / 2, yy + cellH * 0.42, {
-          font: '800 ' + fontPx + 'px Fredoka, system-ui, sans-serif', halo: 2.5
-        });
-        drawUiText(line2, x + cellW / 2, yy + cellH * 0.72, {
-          font: '800 ' + fontPx + 'px Fredoka, system-ui, sans-serif', halo: 2.5
-        });
-      } else {
-        drawUiText(line1, x + cellW / 2, yy + cellH / 2 + 4, {
-          font: '800 ' + fontPx + 'px Fredoka, system-ui, sans-serif', halo: 2.5
-        });
-      }
-      hit.cbnLevels.push({ i: HGSystems.pageIndexById(page.id), x, y: yy, w: cellW, h: cellH });
-    });
-    y += Math.ceil(list.length / cols) * rowH + 4;
+  const howSmall = { x: W - 92, y: padT + 102, w: 76, h: 28 };
+  drawUiChrome(howSmall.x, howSmall.y, howSmall.w, howSmall.h, 4, { fill: '#ffd4a8', alpha: 0.92, line: 2 });
+  drawUiText('How to Play', howSmall.x + howSmall.w / 2, howSmall.y + 18, {
+    font: '800 10px Fredoka, system-ui, sans-serif', halo: 0
   });
+  hit.cbnHowtoBtn = howSmall;
+
+  const showHowto = cbnHowtoOpen || !EX().cbnHowtoSeen;
+  if (showHowto) {
+    const hy = padT + 136;
+    const hh = 120;
+    drawUiChrome(16, hy, W - 32, hh, 4, { fill: '#fff6e8', alpha: 0.96, line: 2.4 });
+    const steps = ['1. Pick a number', '2. Tap spaces with that number', '3. Watch it color in!'];
+    steps.forEach((t, i) => {
+      drawUiText(t, W / 2, hy + 28 + i * 26, {
+        font: '800 14px Fredoka, system-ui, sans-serif', color: '#3a3428', halo: 0
+      });
+    });
+    const gx = W / 2 - 44;
+    const gy = hy + hh - 36;
+    drawUiChrome(gx, gy, 88, 28, 4, { fill: '#9fe870', alpha: 0.95, line: 2 });
+    drawUiText('Got it', W / 2, gy + 18, { font: '800 13px Fredoka, system-ui, sans-serif', halo: 0 });
+    hit.cbnHowtoGot = { x: gx, y: gy, w: 88, h: 28 };
+  }
+
+  const tilesTop = showHowto ? padT + 268 : padT + 138;
+  const tileGap = 10;
+  // Desktop: show more whole cards; phone: 2 across
+  const perView = W >= 1100 ? 4 : (W >= 700 ? 3 : (W >= 360 ? 2 : 1));
+  const tileW = (W - 32 - tileGap * (perView - 1)) / perView;
+  const tileH = Math.min(W >= 700 ? 280 : 240, contentBottom() - tilesTop - 28);
+  const titleBand = 28; // title sits BELOW the picture — never covers art
+  const start = cbnFlipIdx;
+  hit.cbnLevels = [];
+  for (let v = 0; v < perView; v++) {
+    const pi = start + v;
+    if (pi >= pages.length) break;
+    const page = pages[pi];
+    const x = 16 + v * (tileW + tileGap);
+    const y = tilesTop;
+    const done = (EX().cbnDone || []).indexOf(page.id) >= 0;
+    drawUiChrome(x, y, tileW, tileH, 4, {
+      fill: done ? '#c8f0a8' : '#f7f0e4',
+      alpha: 0.95,
+      line: 2.4
+    });
+    const stem = page.stem || page.id;
+    const pad = 8;
+    const artH = tileH - titleBand - pad * 2;
+    const ax = x + pad;
+    const ay = y + pad;
+    const aw = tileW - pad * 2;
+    drawCbnThumbArt(page, stem, ax, ay, aw, artH);
+    const title = ((page.title || page.subject || '').split('·')[0] || 'Picture').trim();
+    drawUiText(title, x + tileW / 2, y + tileH - titleBand / 2 - 2, {
+      font: '800 13px Fredoka, system-ui, sans-serif', halo: 0, color: '#3a2a18'
+    });
+    hit.cbnLevels.push({
+      i: HGSystems.pageIndexById(page.id),
+      id: page.id,
+      stem,
+      x, y, w: tileW, h: tileH,
+      art: { x: ax, y: ay, w: aw, h: artH }
+    });
+  }
+
+  const ay = tilesTop + tileH * 0.45;
+  if (cbnFlipIdx > 0) {
+    drawUiChrome(4, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
+    drawUiText('‹', 26, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
+    hit.cbnFlipL = { x: 4, y: ay, w: 44, h: 56 };
+  }
+  if (cbnFlipIdx + perView < pages.length) {
+    const rx = W - 48;
+    drawUiChrome(rx, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
+    drawUiText('›', rx + 22, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
+    hit.cbnFlipR = { x: rx, y: ay, w: 44, h: 56 };
+  }
+  drawUiText((cbnFlipIdx + 1) + '–' + Math.min(pages.length, cbnFlipIdx + perView) + ' / ' + pages.length,
+    W / 2, contentBottom() - 12, {
+      font: '700 11px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+    });
 }
 
 function drawCbnPage() {
@@ -4773,6 +5523,53 @@ function drawCbnPage() {
   hit.cbnNext = { x: W - aw - 4, y: ay, w: aw, h: ah };
   hit.cbnPageTap = { x: left, y: top, w: pw, h: ph };
 
+  const hx = left + 4;
+  const hy = top + 4;
+  drawUiChrome(hx, hy, 52, 28, 4, { fill: '#ffd4a8', alpha: 0.92, line: 2 });
+  drawUiText('Hint', hx + 26, hy + 18, { font: '800 11px Fredoka, system-ui, sans-serif', halo: 0 });
+  hit.cbnHint = { x: hx, y: hy, w: 52, h: 28 };
+
+  // Soft pulse on active number's uncolored spaces — remapped into cropped art band
+  (page.regions || []).forEach((reg) => {
+    if (reg.prefilled || fill[reg.id] || (reg.n | 0) !== (cbnSelected | 0) || reg.x == null) return;
+    const pulse = 0.45 + 0.35 * Math.sin(loopGuidePulse * 4.5);
+    const rw = (reg.w || 0.08) * pw * 0.9;
+    const rh = ((reg.h || 0.08) / artCrop) * ph * 0.9;
+    const cx0 = left + reg.x * pw;
+    const cy0 = top + (reg.y / artCrop) * ph;
+    cx.save();
+    cx.globalAlpha = 0.18 + 0.2 * pulse;
+    cx.fillStyle = '#ffd428';
+    cx.beginPath();
+    cx.ellipse(cx0, cy0, Math.max(6, rw / 2), Math.max(6, rh / 2), 0, 0, 7);
+    cx.fill();
+    cx.restore();
+  });
+
+  if (cbnHintPulse > 0) {
+    const reg = (page.regions || []).find((r) => !r.prefilled && !fill[r.id] && (r.n | 0) === (cbnSelected | 0))
+      || (page.regions || []).find((r) => !r.prefilled && !fill[r.id]);
+    if (reg && reg.x != null) {
+      const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 6);
+      // Remap region coords into the cropped art band so the pulse sits inside the region
+      const cx0 = left + reg.x * pw;
+      const cy0 = top + (reg.y / artCrop) * ph;
+      const rw = (reg.w || 0.08) * pw * 0.92;
+      const rh = ((reg.h || 0.08) / artCrop) * ph * 0.92;
+      const zoom = 1 + 0.08 * pulse;
+      cx.save();
+      cx.translate(cx0, cy0);
+      cx.scale(zoom, zoom);
+      cx.translate(-cx0, -cy0);
+      cx.strokeStyle = `rgba(255, 160, 40, ${0.45 + 0.4 * pulse})`;
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.ellipse(cx0, cy0, Math.max(8, rw / 2), Math.max(8, rh / 2), 0, 0, 7);
+      cx.stroke();
+      cx.restore();
+    }
+  }
+
   // ONE big palette only (below the page card)
   const colorNums = cbnPageColors(page);
   const sw = Math.min(52, Math.floor((W - 40) / Math.max(1, colorNums.length)));
@@ -4805,6 +5602,18 @@ function drawCbnPage() {
 }
 
 function cbnTap(p) {
+  if (hit.cbnHint && inRect(p, hit.cbnHint)) {
+    if (cbnUsesFranz() && window.HGCbn && HGCbn.hint) HGCbn.hint();
+    else {
+      const page = HGSystems.CBN_PAGES[EX().cbnPage | 0];
+      const fill0 = page ? (EX().cbnFill[page.id] || {}) : {};
+      const reg = (page && page.regions || []).find((r) => !r.prefilled && !fill0[r.id]);
+      if (reg && reg.n) cbnSelected = reg.n | 0;
+      cbnHintPulse = 1.4;
+    }
+    AudioFX.ui();
+    return;
+  }
   if (inRect(p, hit.cbnPrev)) {
     openCbnPage((EX().cbnPage | 0) - 1);
     return;
@@ -4872,6 +5681,7 @@ function cbnTap(p) {
     addFlowerPoints(5);
     cue = 'Done!';
     startParty('bigger');
+    claimBadges({});
     snapshotRuntime();
     setTimeout(() => { if (state === ST.CBN) openCbnPage((EX().cbnPage | 0) + 1); }, 900);
   }
@@ -5485,10 +6295,14 @@ function drawChrome() {
   hit.mute = { x: muteX, y: my, w: 40, h: 40 };
 
   // Big 5-year-old tip under the header (screens with custom banners draw their own;
-  // runner draws its tip below the world title; greenhouse uses the bottom cue bar)
+  // runner draws its tip below the world title; greenhouse uses the bottom cue bar;
+  // Badge Board + Butterfly Catch own their title/HUD — never stack a second banner)
   if (state !== ST.MENU && state !== ST.HOWTO
       && state !== ST.SHOP && state !== ST.BUGBOOK && state !== ST.ACHIEVE
       && state !== ST.GREENHOUSE
+      && state !== ST.BADGES
+      && state !== ST.BUTTERFLY
+      && state !== ST.SHARE && state !== ST.HOMEGUIDE && state !== ST.PROBLEMS
       && state !== ST.RUNNER
       && !(state === ST.PAUSED && prevState === ST.RUNNER)) {
     drawKidHint();
@@ -5617,7 +6431,10 @@ function drawPlacesMenu() {
     { id: 'market', label: 'Market', fill: '#ffe08a', icon: 'market' },
     { id: 'bugbook', label: 'Bug Book', fill: '#b8f2c0', icon: 'bugs' },
     { id: 'achieve', label: 'Worlds & Achievements', fill: '#FFD15C', icon: 'run' },
+    { id: 'badges', label: 'Badge Board', fill: '#ffd4a8', icon: 'badges' },
     { id: 'shop', label: 'Shop', fill: '#ffc4a0', icon: 'shop' },
+    { id: 'share', label: 'Share with a friend', fill: '#c8e8ff', icon: 'share' },
+    { id: 'homescreen', label: 'Add to Home Screen', fill: '#d8f0c0', icon: 'homescreen' },
     { id: 'home', label: 'Home', fill: '#ffb4c8', icon: 'home' }
   ];
   const panelW = Math.min(W - 24, 360);
@@ -5774,14 +6591,21 @@ function drawAchieveWorldThumb(id, x, y, w, h, unlocked) {
 function drawAchievementsScene() {
   ensureWorldProgress();
   drawMeadowBG('day');
+  const wide = W >= 900;
   const top = padT + 52;
-  drawUiChrome(16, top, W - 32, 44, 4, { fill: '#3d8f4a', alpha: 0.98, line: 2 });
-  drawUiText('Worlds', W / 2, top + 28, {
-    font: '800 24px Fredoka, system-ui, sans-serif', color: '#fffaf0', halo: 0
+  // Storybook sheet
+  drawUiChrome(14, top, W - 28, contentBottom() - top - 8, 4, {
+    fill: '#FFF8E7', alpha: 0.94, line: 2.4
+  });
+  drawUiText('Achievements', W / 2, top + 28, {
+    font: '800 ' + (wide ? 28 : 24) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
 
-  drawUiText(KID_HINT.ACHIEVE, W / 2, top + 72, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  drawUiText(KID_HINT.ACHIEVE, W / 2, top + 54, {
+    font: '800 ' + (wide ? 18 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  });
+  drawUiText('Worlds', W / 2, top + 78, {
+    font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#2a6a38', halo: 0
   });
 
   hit.achieveWorlds = [];
@@ -5791,7 +6615,7 @@ function drawAchievementsScene() {
     const col = i % 2;
     const row = (i / 2) | 0;
     const x = 20 + col * (cardW + 12);
-    const y = top + 96 + row * (cardH + 10);
+    const y = top + 96 + row * (cardH + 10); // under Worlds label
     const unlocked = isWorldUnlocked(w.id);
     const current = currentRunWorldId() === w.id;
     const best = (EX().worlds.best[w.id] | 0);
@@ -5929,31 +6753,108 @@ function drawPlaceTileIcon(kind, x, y, s) {
       cx.drawImage(img, -ww / 2, -box * 0.55, ww, hh);
     }
   } else if (kind === 'hive') {
-    const img = Assets.get('hive') || Assets.get('jarFull');
-    if (!drawArt(img, box * 1.05)) {
-      cx.fillStyle = '#e8b84a';
-      cx.beginPath(); cx.ellipse(0, 0, box * 0.35, box * 0.4, 0, 0, 7); cx.fill();
+    // Always draw a readable storybook bee + honey jar (never a plain yellow circle / star)
+    const bee = Assets.get('bee01') || Assets.get('bugBee') || Assets.get('bee02');
+    const jar = Assets.get('jarFull');
+    // Honey jar base (asset or procedural)
+    if (jar && jar.width) {
+      const jh = box * 0.7;
+      const jw = jh * (jar.width / jar.height);
+      cx.drawImage(jar, -jw * 0.05, -jh * 0.28, jw, jh);
+    } else {
+      cx.fillStyle = '#f0b428';
+      cx.strokeStyle = '#5a3010';
+      cx.lineWidth = 2;
+      cx.beginPath();
+      cx.moveTo(-box * 0.16, -box * 0.12);
+      cx.lineTo(box * 0.16, -box * 0.12);
+      cx.lineTo(box * 0.2, box * 0.34);
+      cx.lineTo(-box * 0.2, box * 0.34);
+      cx.closePath();
+      cx.fill();
+      cx.stroke();
+      cx.fillStyle = '#8a5020';
+      cx.fillRect(-box * 0.14, -box * 0.2, box * 0.28, box * 0.1);
+    }
+    if (bee && bee.width) {
+      const bh = box * 0.82;
+      const bw = bh * (bee.width / bee.height);
+      cx.drawImage(bee, -bw * 0.62, -bh * 0.62, bw, bh);
+    } else {
+      // Procedural bee: striped body + wings (never a star)
+      cx.fillStyle = 'rgba(255,255,255,0.85)';
+      cx.strokeStyle = '#2a2218';
+      cx.lineWidth = 1.5;
+      cx.beginPath();
+      cx.ellipse(-box * 0.28, -box * 0.22, box * 0.16, box * 0.1, -0.4, 0, 7);
+      cx.fill(); cx.stroke();
+      cx.beginPath();
+      cx.ellipse(-box * 0.02, -box * 0.28, box * 0.14, box * 0.09, 0.35, 0, 7);
+      cx.fill(); cx.stroke();
+      cx.fillStyle = '#ffd24a';
+      cx.beginPath();
+      cx.ellipse(-box * 0.14, -box * 0.12, box * 0.2, box * 0.14, -0.2, 0, 7);
+      cx.fill();
+      cx.strokeStyle = '#2a2218';
+      cx.lineWidth = 2;
+      cx.stroke();
+      cx.strokeStyle = '#2a2218';
+      cx.lineWidth = 1.6;
+      cx.beginPath();
+      cx.moveTo(-box * 0.26, -box * 0.12);
+      cx.lineTo(-box * 0.02, -box * 0.12);
+      cx.moveTo(-box * 0.24, -box * 0.04);
+      cx.lineTo(-box * 0.04, -box * 0.04);
+      cx.stroke();
+      cx.fillStyle = '#2a2218';
+      cx.beginPath();
+      cx.arc(-box * 0.28, -box * 0.18, box * 0.045, 0, 7);
+      cx.fill();
     }
   } else if (kind === 'color') {
-    const stem = (HGSystems.CBN_PAGES && HGSystems.CBN_PAGES[0] && (HGSystems.CBN_PAGES[0].stem || HGSystems.CBN_PAGES[0].id)) || null;
-    const img = (stem && Assets.cbnPage && Assets.cbnPage(stem)) || Assets.get('cbnLadder');
-    if (img && img.width) {
-      const hh = box * 1.05;
-      const ww = Math.min(box * 1.15, hh * (img.width / img.height));
-      cx.save();
+    // Always draw storybook flower + crayon (never flat color squares)
+    // Daisy petals
+    cx.fillStyle = '#fff6e8';
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 1.8;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2;
+      const px = Math.cos(a) * box * 0.22 - box * 0.12;
+      const py = Math.sin(a) * box * 0.22 - box * 0.1;
       cx.beginPath();
-      // rounded clip
-      const rw = ww, rh = hh;
-      cx.rect(-rw / 2, -rh / 2, rw, rh);
-      cx.clip();
-      cx.drawImage(img, -rw / 2, -rh / 2, rw, rh);
-      cx.restore();
-    } else {
-      ['#ff6b6b', '#ffd24a', '#7ec8ff', '#9fe870'].forEach((c, i) => {
-        cx.fillStyle = c;
-        cx.fillRect(-box * 0.4 + (i % 2) * box * 0.42, -box * 0.4 + ((i / 2) | 0) * box * 0.42, box * 0.38, box * 0.38);
-      });
+      cx.ellipse(px, py, box * 0.12, box * 0.08, a, 0, 7);
+      cx.fill();
+      cx.stroke();
     }
+    cx.fillStyle = '#ffd24a';
+    cx.beginPath();
+    cx.arc(-box * 0.12, -box * 0.1, box * 0.11, 0, 7);
+    cx.fill();
+    cx.strokeStyle = '#2a2218';
+    cx.beginPath();
+    cx.arc(-box * 0.12, -box * 0.1, box * 0.11, 0, 7);
+    cx.stroke();
+    cx.fillStyle = '#83C363';
+    cx.fillRect(-box * 0.15, box * 0.06, box * 0.08, box * 0.28);
+    // Crayon on top
+    cx.save();
+    cx.translate(box * 0.22, box * 0.06);
+    cx.rotate(0.55);
+    cx.fillStyle = '#ff6b6b';
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 1.6;
+    cx.beginPath();
+    cx.moveTo(-box * 0.06, -box * 0.32);
+    cx.lineTo(box * 0.06, -box * 0.32);
+    cx.lineTo(box * 0.06, box * 0.18);
+    cx.lineTo(0, box * 0.32);
+    cx.lineTo(-box * 0.06, box * 0.18);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+    cx.fillStyle = '#ffd24a';
+    cx.fillRect(-box * 0.055, -box * 0.12, box * 0.11, box * 0.08);
+    cx.restore();
   } else if (kind === 'market') {
     const img = Assets.get('basket') || Assets.get('bouquetFull');
     if (!drawArt(img, box)) {
@@ -5972,6 +6873,11 @@ function drawPlaceTileIcon(kind, x, y, s) {
       cx.fillStyle = '#ff8ab0';
       cx.fillRect(-box * 0.35, -box * 0.2, box * 0.7, box * 0.5);
     }
+  } else if (kind === 'badges') {
+    cx.fillStyle = '#e0a020';
+    cx.fillRect(-box * 0.32, -box * 0.32, box * 0.64, box * 0.64);
+    cx.fillStyle = '#fff6e8';
+    drawUiText('★', 0, 4, { font: '800 ' + Math.round(box * 0.45) + 'px Fredoka, system-ui, sans-serif', halo: 0 });
   } else if (kind === 'home') {
     cx.fillStyle = '#ff8ab0';
     cx.beginPath();
@@ -5984,6 +6890,63 @@ function drawPlaceTileIcon(kind, x, y, s) {
     cx.fill();
     cx.fillStyle = '#fff6e8';
     cx.fillRect(-box * 0.1, box * 0.05, box * 0.2, box * 0.3);
+  } else if (kind === 'howto') {
+    // Storybook open book with ? — matches Badges/Worlds icon weight
+    cx.fillStyle = '#fff6e8';
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.moveTo(-box * 0.32, -box * 0.28);
+    cx.lineTo(-0.02, -box * 0.2);
+    cx.lineTo(-0.02, box * 0.32);
+    cx.lineTo(-box * 0.32, box * 0.26);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(box * 0.32, -box * 0.28);
+    cx.lineTo(0.02, -box * 0.2);
+    cx.lineTo(0.02, box * 0.32);
+    cx.lineTo(box * 0.32, box * 0.26);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+    cx.fillStyle = '#2a2218';
+    cx.font = '800 ' + Math.round(box * 0.42) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillText('?', 0, box * 0.02);
+  } else if (kind === 'share') {
+    // Square QR vignette
+    cx.fillStyle = '#fff8e7';
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 2;
+    cx.fillRect(-box * 0.32, -box * 0.32, box * 0.64, box * 0.64);
+    cx.strokeRect(-box * 0.32, -box * 0.32, box * 0.64, box * 0.64);
+    cx.fillStyle = '#2a2218';
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        if ((r + c) % 2 === 0) {
+          cx.fillRect(-box * 0.24 + c * box * 0.12, -box * 0.24 + r * box * 0.12, box * 0.1, box * 0.1);
+        }
+      }
+    }
+  } else if (kind === 'homescreen') {
+    // Tablet with + home icon
+    cx.fillStyle = '#7ec8ff';
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 2;
+    cx.fillRect(-box * 0.34, -box * 0.28, box * 0.68, box * 0.56);
+    cx.strokeRect(-box * 0.34, -box * 0.28, box * 0.68, box * 0.56);
+    cx.fillStyle = '#FEF9E9';
+    cx.fillRect(-box * 0.28, -box * 0.22, box * 0.56, box * 0.4);
+    cx.fillStyle = '#5ecf7a';
+    cx.fillRect(-box * 0.1, -box * 0.08, box * 0.2, box * 0.2);
+    cx.fillStyle = '#2a2218';
+    cx.font = '800 ' + Math.round(box * 0.22) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillText('+', 0, box * 0.02);
   }
   cx.restore();
 }
@@ -6072,7 +7035,7 @@ function drawEmptyPot(s, opts) {
   // Franz kit v1.1 locked empty pot (same pot footprint as other stages — no scale hack)
   const kitEmpty = (Assets.kitPot && Assets.kitPot('empty'))
     || (window.HGNursery && HGNursery.kitEmptyPot && HGNursery.kitEmptyPot());
-  if (kitEmpty && kitEmpty.width) {
+    if (kitEmpty && kitEmpty.width) {
     const root = (window.HGNursery && HGNursery.KIT_POT_ROOT) || { x: 256, y: 460 };
     const size = (window.HGNursery && HGNursery.KIT_POT_SIZE) || [512, 512];
     const camScale = (state === ST.GREENHOUSE && nurseryView === 'inside' && window.HGNursery)
@@ -6085,13 +7048,19 @@ function drawEmptyPot(s, opts) {
     const ay = root.y / size[1];
     g.drawImage(kitEmpty, s.x - ax * dw, s.y - ay * dh, dw, dh);
     if (pulse > 0) {
+      // M10: toddler-loud empty-pot glow (seed selected / seeds available)
       g.save();
-      g.globalAlpha = 0.22 * pulse;
+      g.globalAlpha = 0.35 + 0.25 * pulse;
       g.strokeStyle = '#ffe08a';
-      g.lineWidth = 2;
+      g.lineWidth = 3.5;
       g.beginPath();
-      g.ellipse(s.x, s.y - dh * 0.15, dw * 0.22, dh * 0.12, 0, 0, 7);
+      g.ellipse(s.x, s.y - dh * 0.12, dw * 0.26, dh * 0.14, 0, 0, 7);
       g.stroke();
+      g.globalAlpha = 0.18 * pulse;
+      g.fillStyle = '#fff6c8';
+      g.beginPath();
+      g.ellipse(s.x, s.y - dh * 0.12, dw * 0.2, dh * 0.1, 0, 0, 7);
+      g.fill();
       g.restore();
     }
     return;
@@ -6183,36 +7152,95 @@ function drawPottedSeedling(x, y, speciesId, scale, selected) {
   cx.restore();
 }
 
-/** Tray of potted seedlings from the basket — tap/drag onto empty bed pots. */
+/** Tray of seeds / potted seedlings — top of screen so front beds stay tappable. */
 function drawSeedlingTray() {
   hit.seedlings = [];
-  if (state !== ST.GREENHOUSE || nurseryMode !== 'plant' || !bouquet.length || plantAnim) return;
-  const n = Math.min(6, bouquet.length);
-  const cell = Math.min(72, (W - 40) / Math.max(3, n));
-  const trayW = cell * n + 16;
-  const trayH = 72;
-  const tx = (W - trayW) / 2;
-  const ty = contentBottom() - trayH - 4; // flush to bottom edge — beds stay free
-  drawUiChrome(tx, ty, trayW, trayH, 14, { fill: '#f4ebe0', alpha: 0.32, line: 1.8 });
-  drawUiText('Pick a flower, then tap a pot', W / 2, ty + 12, {
-    font: '700 10px Fredoka, system-ui, sans-serif', color: '#3a342c', halo: 3
+  hit.seedTray = null;
+  if (state !== ST.GREENHOUSE || plantAnim) return;
+  if (nurseryMode !== 'plant' && nurseryMode !== 'look' && nurseryMode !== 'ready') return;
+  if (!hasPlantableSource()) return;
+
+  const seedN = EX().seeds | 0;
+  const flowerN = Math.min(5, bouquet.length);
+  const showSeeds = seedN > 0 && flowerN === 0;
+  const n = showSeeds ? Math.min(4, seedN) : flowerN;
+  if (!n && seedN <= 0) return;
+
+  const cell = Math.min(64, (W - 48) / Math.max(3, n + (showSeeds ? 0 : (seedN > 0 ? 1 : 0))));
+  const extra = (!showSeeds && seedN > 0) ? 1 : 0;
+  const trayW = cell * (n + extra) + 16;
+  const trayH = 68;
+  // Keep tray on the left so Next Greenhouse card can sit clear on the right
+  const tx = Math.max(12, Math.min(18, (W - trayW) * 0.08));
+  const ty = padT + 96;
+  drawUiChrome(tx, ty, trayW, trayH, 4, { fill: '#f4ebe0', alpha: 0.88, line: 2 });
+  hit.seedTray = { x: tx, y: ty, w: trayW, h: trayH };
+  drawUiText(showSeeds ? 'Tap a seed, then a glowing pot!' : 'Tap a flower, then a glowing pot!', tx + trayW / 2, ty + 11, {
+    font: '700 10px Fredoka, system-ui, sans-serif', color: '#3a342c', halo: 0
   });
-  for (let i = 0; i < n; i++) {
-    const id = bouquet[bouquet.length - n + i];
-    const sx = tx + 8 + cell * i + cell / 2;
-    const sy = ty + trayH - 12;
-    const draggingThis = seedlingDrag && seedlingDrag.idx === (bouquet.length - n + i);
-    if (!draggingThis) {
-      drawPottedSeedling(sx, sy, id, 1.0, seedlingSel === (bouquet.length - n + i));
+
+  if (showSeeds) {
+    for (let i = 0; i < n; i++) {
+      const id = SEED_CYCLE[(EX().ghSeedCursor + i) % SEED_CYCLE.length];
+      const sx = tx + 8 + cell * i + cell / 2;
+      const sy = ty + trayH - 10;
+      const dragIdx = -(i + 1);
+      const draggingThis = seedlingDrag && seedlingDrag.idx === dragIdx;
+      if (!draggingThis) drawSeedPacket(sx, sy, id, seedlingSel === dragIdx);
+      hit.seedlings.push({
+        x: sx - cell / 2 + 4, y: ty + 14, w: cell - 8, h: trayH - 16,
+        idx: dragIdx, id, seed: 1
+      });
     }
-    hit.seedlings.push({
-      x: sx - cell / 2 + 4, y: ty + 14, w: cell - 8, h: trayH - 16,
-      idx: bouquet.length - n + i, id
-    });
+  } else {
+    for (let i = 0; i < n; i++) {
+      const id = bouquet[bouquet.length - n + i];
+      const sx = tx + 8 + cell * i + cell / 2;
+      const sy = ty + trayH - 10;
+      const bi = bouquet.length - n + i;
+      const draggingThis = seedlingDrag && seedlingDrag.idx === bi;
+      if (!draggingThis) {
+        drawPottedSeedling(sx, sy, id, 1.0, seedlingSel === bi);
+      }
+      hit.seedlings.push({
+        x: sx - cell / 2 + 4, y: ty + 14, w: cell - 8, h: trayH - 16,
+        idx: bi, id
+      });
+    }
+    if (extra) {
+      const id = SEED_CYCLE[(EX().ghSeedCursor | 0) % SEED_CYCLE.length];
+      const sx = tx + 8 + cell * n + cell / 2;
+      const sy = ty + trayH - 10;
+      drawSeedPacket(sx, sy, id, seedlingSel === -99);
+      hit.seedlings.push({
+        x: sx - cell / 2 + 4, y: ty + 14, w: cell - 8, h: trayH - 16,
+        idx: -99, id, seed: 1
+      });
+    }
   }
   if (seedlingDrag) {
-    drawPottedSeedling(seedlingDrag.x, seedlingDrag.y, seedlingDrag.id, 1.35, 1);
+    if (seedlingDrag.seed) drawSeedPacket(seedlingDrag.x, seedlingDrag.y, seedlingDrag.id, 1);
+    else drawPottedSeedling(seedlingDrag.x, seedlingDrag.y, seedlingDrag.id, 1.35, 1);
   }
+}
+
+/** Tiny seed packet icon for the planting tray. */
+function drawSeedPacket(x, y, speciesId, selected) {
+  cx.save();
+  cx.translate(x, y);
+  if (selected) {
+    cx.fillStyle = 'rgba(255, 224, 120, 0.45)';
+    cx.beginPath(); cx.ellipse(0, -8, 18, 20, 0, 0, 7); cx.fill();
+  }
+  cx.fillStyle = '#e8d4a8';
+  cx.strokeStyle = '#8a6030';
+  cx.lineWidth = 1.5;
+  cx.beginPath();
+  cx.moveTo(-10, -22); cx.lineTo(10, -22); cx.lineTo(12, 2); cx.lineTo(-12, 2);
+  cx.closePath(); cx.fill(); cx.stroke();
+  const sp = spById(speciesId);
+  drawFlowerSprite(sp, 0, -12, MEADOW_FLOWER_DRAW * 0.42);
+  cx.restore();
 }
 
 /** Empty-spot hint only — faint outline / sparkle. Never opaque soil masks (alpha ≤ 0.12). */
@@ -6321,18 +7349,26 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
   bgBlend = 1;
 
   const spots = (outdoorFlag ? outdoorSpots() : plantSpots()).slice().sort((a, b) => a.y - b.y);
+  const plantReady = hasPlantableSource() && (
+    nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready'
+  );
+  const guide = ghGuideSpot();
   spots.forEach((s) => {
     const b = outdoorFlag ? outdoorAt(s.i) : bedAt(s.i);
+    const slotLive = outdoorFlag || slotIsPlantable(s.i);
     const empty = !b || (!(b.grown | 0) && !bedMix(b).length);
+    const isGuide = slotLive && guide && guide.i === s.i && !!guide.outdoor === !!outdoorFlag;
     // Visible pots on empty bed spots (pot → plant → grow)
-    const wantPot = empty && (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready');
-    const potHl = nurseryMode === 'plant' && bouquet.length && bedHasRoom(b) && !(b && b.grown);
-    // No pulsing highlight rings — they read as stray grey dots on the beds
-    if (wantPot) drawEmptyPot(s, { highlight: false });
+    const wantPot = slotLive && empty && (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready');
+    // M10: glow empty pots when a seed/flower is ready to plant
+    const potHl = !!(wantPot && plantReady && bedHasRoom(b) && isGuide);
+    if (wantPot) drawEmptyPot(s, { highlight: potHl });
     let hl = (nurseryMode === 'water' && b && !b.watered) ||
-      ((nurseryMode === 'ready' || nurseryMode === 'look') && b && b.grown);
-    drawBedHighlight(s, hl && !wantPot);
+      ((nurseryMode === 'ready' || nurseryMode === 'look') && b && (b.grown | 0) >= 3);
+    hl = hl && isGuide;
+    drawBedHighlight(s, (hl && !wantPot) || potHl);
     drawBedFlowers(s, b);
+    drawStagePips(s, b);
     const hx = s.hitX != null ? s.hitX : s.x - (s.hitW || 44) / 2;
     const hy = s.hitY != null ? s.hitY : s.y - (s.hitH || 44) * 0.7;
     hit.spots.push({
@@ -6341,6 +7377,27 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
     });
   });
   return true;
+}
+
+/** 3-step progress under each pot: Seed/Sprout → Growing Bud → Full Bloom. */
+function drawStagePips(s, b) {
+  if (!b || !(b.grown | 0)) return;
+  const grown = Math.min(3, Math.max(0, b.grown | 0));
+  const pipR = 3.2;
+  const gap = 9;
+  const totalW = gap * 2;
+  const y = s.y + Math.max(10, (s.hitH || 44) * 0.18);
+  const x0 = s.x - totalW / 2;
+  for (let i = 0; i < 3; i++) {
+    const filled = grown > i;
+    cx.beginPath();
+    cx.arc(x0 + i * gap, y, pipR, 0, 7);
+    cx.fillStyle = filled ? (grown >= 3 ? '#f0a020' : '#7ecf6a') : 'rgba(255,248,230,0.55)';
+    cx.fill();
+    cx.strokeStyle = 'rgba(60,40,20,0.45)';
+    cx.lineWidth = 1;
+    cx.stroke();
+  }
 }
 
 function celebrateBed(spotIdx, outdoor) {
@@ -6355,31 +7412,7 @@ function celebrateBed(spotIdx, outdoor) {
   // Nursery: never spawn wandering bees/ladybugs — calm released butterflies only
 }
 
-/** Calm butterflies she released into the greenhouse — few, non-blocking. */
-function syncReleasedGreenhouseButterflies() {
-  if (!EX().bugs) EX().bugs = {};
-  const caught = (EX().bugs.butterfly | 0);
-  let released = EX().butterfliesReleased | 0;
-  if (caught > released) {
-    released = Math.min(3, caught);
-    EX().butterfliesReleased = released;
-  }
-  released = Math.min(3, released | 0);
-  // Rebuild calm set — butterflies only, never bees/ladybugs
-  pollinators = pollinators.filter((p) => p.kind === 'butterfly' && p.calm);
-  while (pollinators.length < released) {
-    const sx = W * (0.28 + Math.random() * 0.44);
-    const sy = H * (0.34 + Math.random() * 0.18);
-    pollinators.push({
-      kind: 'butterfly',
-      calm: 1,
-      x: sx, y: sy,
-      homeX: sx, homeY: sy,
-      phase: Math.random() * 6, t: 0
-    });
-  }
-  while (pollinators.length > released) pollinators.pop();
-}
+/* syncReleasedGreenhouseButterflies defined above — M10 clears idle ambient */
 
 /** Intentional harvest only — not a normal tap. Keeps undo snapshot. */
 let harvestArmed = 0;
@@ -6516,6 +7549,14 @@ function drawInterior() {
       cx.beginPath(); cx.arc(wx, wy, 22, 0, 7); cx.fill();
     }
     cx.restore();
+    const spark = 0.5 + 0.5 * Math.sin(loopGuidePulse * 5);
+    cx.save();
+    cx.globalAlpha = 0.4 + 0.35 * spark;
+    cx.fillStyle = '#fff8c0';
+    cx.beginPath();
+    cx.arc(wx + 14, wy - 20, 5 + spark * 4, 0, 7);
+    cx.fill();
+    cx.restore();
     drawWaterDrops();
     hit.waterCan = null;
     let need = SAVE.beds.findIndex((b) => b && !b.watered);
@@ -6545,10 +7586,7 @@ function drawInterior() {
 
   const anyGrown = SAVE.beds.some((b) => b && (b.grown | 0) > 0) ||
     SAVE.outdoorBeds.some((b) => b && (b.grown | 0) > 0);
-  // Calm released butterflies — look/ready only; never during plant/water (no tap block)
-  if ((nurseryMode === 'ready' || nurseryMode === 'look') && !plantAnim && !growAnim) {
-    drawPollinators();
-  }
+  // M10: never draw idle ambient pollinators in the greenhouse
   if (anyGrown && (nurseryMode === 'ready' || nurseryMode === 'look')) {
     // Parent-safe intentional harvest control (not a normal kid tap target on flowers)
     const bx = W - 118, by = padT + 56, bw = 100, bh = 36;
@@ -6678,11 +7716,11 @@ function drawRunnerScene() {
   }
 }
 
-/** Bug catch — net + butterflies / ladybugs / hoppers. */
+/** Bug catch — M12 big butterflies, net swoop, Discovery Card. */
 function drawButterflyScene() {
-  // Parallax scroll — meadow drifts as Haven walks
   drawLivingField(skyMode(), { scrollX: meadowScrollX });
   drawMeadowPlants();
+  drawWalkRipples();
   drawFieldBugs();
   const gs = worldToScreen(girl.x, girl.y);
   cx.save();
@@ -6691,39 +7729,51 @@ function drawButterflyScene() {
   cx.ellipse(gs.x, gs.y + 2, X(28), Y(8), 0, 0, 7);
   cx.fill();
   cx.restore();
-  drawGirl(gs.x, gs.y, 1); // always walking gait in bug catch
+  drawGirl(gs.x, gs.y, 1);
   drawBugNet(gs.x, gs.y);
   if (netSwing > 0) {
     const tip = netTipScreen(gs.x, gs.y);
-    cx.fillStyle = 'rgba(255,230,120,0.25)';
+    cx.fillStyle = 'rgba(255,230,120,0.28)';
     cx.beginPath();
-    cx.arc(tip.x, tip.y, (tip.r || X(28)) * netSwing, 0, 7);
+    cx.arc(tip.x, tip.y, (tip.r || X(36)) * (0.6 + 0.6 * netSwing), 0, 7);
     cx.fill();
+    // Satisfying swoop arc
+    cx.strokeStyle = `rgba(255,220,80,${0.35 + 0.4 * netSwing})`;
+    cx.lineWidth = 3;
+    cx.beginPath();
+    cx.arc(tip.x, tip.y, (tip.r || X(36)) * 1.4 * netSwing, -0.2, Math.PI * 1.1);
+    cx.stroke();
   }
   drawBugNetMeter();
-  // Kid hint (chrome) owns "Catch bugs!" — no second cue banner, no stray Plant here
+  drawButterflies(); // celebration FX only
+  drawButterflyDiscoveryCard();
   if (bugWinOpen) drawBugWinOverlay();
   hit.meadowPlantBtn = null;
 }
 
 function drawBugWinOverlay() {
-  cx.fillStyle = 'rgba(20,18,28,0.5)';
+  cx.fillStyle = 'rgba(20,18,28,0.45)';
   cx.fillRect(0, 0, W, H);
-  const pw = Math.min(W - 36, 320), ph = 220;
-  const px = (W - pw) / 2, py = (H - ph) * 0.32;
-  drawUiChrome(px, py, pw, ph, 22, { fill: '#fff6e8', alpha: 0.5, line: 2.5 });
-  drawUiText('Net full!', W / 2, py + 48, { font: '800 26px Fredoka, system-ui, sans-serif' });
-  drawUiText('You caught ' + NET_GOAL + ' bugs', W / 2, py + 84, {
-    font: '700 16px Fredoka, system-ui, sans-serif', color: '#3a342c', halo: 3
+  const pw = Math.min(W - 36, 320), ph = 230;
+  const px = (W - pw) / 2, py = Math.max(padT + 100, (H - ph) * 0.28);
+  drawUiChrome(px, py, pw, ph, 4, { fill: '#FFF8E7', alpha: 0.98, line: 2.6 });
+  drawUiText('Net full!', W / 2, py + 42, {
+    font: '800 26px Fredoka, system-ui, sans-serif', color: '#2a6a38', halo: 0
   });
-  const bw = pw - 64, bh = 48;
-  const bx = px + 32, by = py + ph - 72;
-  drawUiChrome(bx, by, bw, bh, 14, { fill: '#9fe870', alpha: 0.45 });
-  drawUiText('Again', W / 2, by + 32, { font: '800 18px Fredoka, system-ui, sans-serif' });
+  drawUiText('Butterflies home!', W / 2, py + 72, {
+    font: '700 16px Fredoka, system-ui, sans-serif', color: '#3a342c', halo: 0
+  });
+  drawUiText('You caught ' + NET_GOAL + ' butterflies', W / 2, py + 98, {
+    font: '700 14px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+  });
+  const bw = pw - 64, bh = 44;
+  const bx = px + 32, by = py + ph - 66;
+  drawUiChrome(bx, by, bw, bh, 4, { fill: '#9fe870', alpha: 0.95, line: 2 });
+  drawUiText('Again', W / 2, by + 28, { font: '800 18px Fredoka, system-ui, sans-serif', halo: 0 });
   hit.bugWinAgain = { x: bx, y: by, w: bw, h: bh };
-  const bx2 = bx, by2 = by - 56;
-  drawUiChrome(bx2, by2, bw, 40, 12, { fill: '#7ec8ff', alpha: 0.4 });
-  drawUiText('To greenhouse', W / 2, by2 + 28, { font: '800 15px Fredoka, system-ui, sans-serif' });
+  const bx2 = bx, by2 = by - 52;
+  drawUiChrome(bx2, by2, bw, 40, 4, { fill: '#7ec8ff', alpha: 0.92, line: 2 });
+  drawUiText('To greenhouse', W / 2, by2 + 26, { font: '800 15px Fredoka, system-ui, sans-serif', halo: 0 });
   hit.bugWinNursery = { x: bx2, y: by2, w: bw, h: 40 };
 }
 
@@ -6759,22 +7809,63 @@ function drawGreenhouse() {
     drawInterior();
   }
 
-  // Draw basket→bed flight on top of interior
+  // Draw basket→bed flight on top of interior (big clear arc into empty pot)
   if (plantFly) {
     const u = Math.min(1, plantFly.t / plantFly.life);
     const e = u * u * (3 - 2 * u);
     const x = plantFly.x0 + (plantFly.x1 - plantFly.x0) * e;
-    const y = plantFly.y0 + (plantFly.y1 - plantFly.y0) * e - Math.sin(u * Math.PI) * 50;
-    drawFlowerSprite(spById(plantFly.id), x, y, MEADOW_FLOWER_DRAW);
+    const y = plantFly.y0 + (plantFly.y1 - plantFly.y0) * e - Math.sin(u * Math.PI) * 70;
+    // Landing ring on the empty pot
+    const pulse = 0.55 + 0.45 * Math.sin(u * Math.PI * 4);
+    cx.save();
+    cx.globalAlpha = 0.35 + 0.45 * (1 - u);
+    cx.strokeStyle = '#ffe08a';
+    cx.lineWidth = 3.5;
+    cx.beginPath();
+    cx.ellipse(plantFly.x1, plantFly.y1 + 4, 22 * pulse, 12 * pulse, 0, 0, 7);
+    cx.stroke();
+    cx.restore();
+    // Seed packet / sprout flying (bigger than a tiny flower)
+    if (plantFly.fromSeed) {
+      const sc = 1.2 + 0.35 * Math.sin(u * Math.PI);
+      cx.save();
+      cx.translate(x, y);
+      cx.scale(sc, sc);
+      drawSeedPacket(0, 0, plantFly.id, 1);
+      cx.restore();
+    } else {
+      drawFlowerSprite(spById(plantFly.id), x, y, MEADOW_FLOWER_DRAW * 1.35);
+    }
   }
 
-  // Seedling tray (basket → potted sprouts) sits above the dock CTA
+  // Seedling / seed tray above beds (never overlaps front pots)
   if (nurseryView === 'inside') drawSeedlingTray();
+
+  // 3-level Greenhouse progression header (square-edged, no pills)
+  // Seed tray draws first (above) so expand card can clear its bounds
+  if (nurseryView === 'inside') {
+    drawGhProgressHud();
+    drawGhExpandCard();
+    drawGhStageDecor();
+    drawGhWaterTip();
+  }
+
+  hit.ghToMarket = null;
+  if (nurseryView === 'inside' && bouquet.length > 0 && !growAnim && !plantAnim) {
+    const mx = 14;
+    const my = contentBottom() - 104;
+    const mw = Math.min(200, W * 0.46);
+    drawUiChrome(mx, my, mw, 40, 4, { fill: '#ffe08a', alpha: 0.95, line: 2.2 });
+    drawUiText('Make Bouquet → Market', mx + mw / 2, my + 24, {
+      font: '800 12px Fredoka, system-ui, sans-serif', halo: 0
+    });
+    hit.ghToMarket = { x: mx, y: my, w: mw, h: 40 };
+  }
 
   const canLeave = !growAnim && !plantAnim && (nurseryMode === 'ready' || nurseryMode === 'look' ||
     (nurseryMode === 'upgrade' && !upgradeAnim && SAVE.step === 'ready'));
-  // Single clear CTA when basket is empty — never stack with a cue pill
-  if (canLeave && !bouquet.length && !placesOpen) {
+  // Single clear CTA when nothing left to plant — never stack with a cue pill
+  if (canLeave && !hasPlantableSource() && !placesOpen) {
     const gy = contentBottom() - 52;
     drawUiChrome(W / 2 - 110, gy, 220, 44, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.2 });
     drawUiText('Run for flowers!', W / 2, gy + 28, { font: '800 18px Fredoka, system-ui, sans-serif', halo: 0 });
@@ -6787,6 +7878,8 @@ function drawGreenhouse() {
   drawWaterDrops();
   drawParty();
   drawCascadeWow();
+  // Celebration butterflies only (bloom / harvest / level-up) — never idle ambient
+  drawButterflies();
   // Always redraw Haven above butterflies / WOW so her face stays clear
   if (nurseryView !== 'enter' && nurseryView !== 'exit') {
     drawGirl(W * 0.5, H * 0.72, false);
@@ -6795,46 +7888,599 @@ function drawGreenhouse() {
   drawLoopGuide();
 }
 
+function drawNextBadgeChip(modeId, x, y, w) {
+  if (!window.HGBadges) return;
+  const nb = HGBadges.nextBadge(modeId, EX());
+  if (!nb) return;
+  const h = 16;
+  drawUiChrome(x, y, w, h, 3, { fill: nb.complete ? '#d8f0c0' : '#f6e6c8', alpha: 0.92, line: 1.4 });
+  const prog = nb.complete ? 'Done!' : (nb.have + ' / ' + nb.need);
+  drawUiText(nb.tierLabel + ' · ' + prog, x + w / 2, y + 11, {
+    font: '700 8px Fredoka, system-ui, sans-serif', color: '#4a3828', halo: 0
+  });
+}
+
+/** Storybook medal with ribbon — earned solid, unearned soft outline + progress. */
+function drawStorybookBadgeMedal(x, y, sz, tier, earned, have, need, iconKind) {
+  const cx0 = x + sz / 2;
+  const cy0 = y + sz * 0.42;
+  const r = sz * 0.32;
+  const col = (window.HGBadges && HGBadges.TIER_COLOR[tier]) || '#c47a3a';
+  const soft = earned ? 1 : 0.35;
+
+  // Ribbon tails (behind medal)
+  cx.save();
+  cx.globalAlpha = soft;
+  cx.fillStyle = col;
+  cx.beginPath();
+  cx.moveTo(cx0 - r * 0.35, cy0 + r * 0.55);
+  cx.lineTo(cx0 - r * 0.7, cy0 + r * 1.55);
+  cx.lineTo(cx0 - r * 0.05, cy0 + r * 0.85);
+  cx.closePath();
+  cx.fill();
+  cx.beginPath();
+  cx.moveTo(cx0 + r * 0.35, cy0 + r * 0.55);
+  cx.lineTo(cx0 + r * 0.7, cy0 + r * 1.55);
+  cx.lineTo(cx0 + r * 0.05, cy0 + r * 0.85);
+  cx.closePath();
+  cx.fill();
+
+  // Medal disc
+  if (earned) {
+    cx.fillStyle = col;
+    cx.beginPath();
+    cx.arc(cx0, cy0, r, 0, 7);
+    cx.fill();
+    cx.strokeStyle = '#3a2818';
+    cx.lineWidth = 2.2;
+    cx.stroke();
+    // Inner ring
+    cx.strokeStyle = 'rgba(255,248,235,0.55)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.arc(cx0, cy0, r * 0.72, 0, 7);
+    cx.stroke();
+  } else {
+    cx.strokeStyle = col;
+    cx.lineWidth = 2.4;
+    cx.setLineDash([5, 4]);
+    cx.beginPath();
+    cx.arc(cx0, cy0, r, 0, 7);
+    cx.stroke();
+    cx.setLineDash([]);
+    cx.fillStyle = 'rgba(255,248,235,0.55)';
+    cx.beginPath();
+    cx.arc(cx0, cy0, r * 0.92, 0, 7);
+    cx.fill();
+  }
+
+  // Mode glyph inside medal
+  cx.globalAlpha = earned ? 1 : 0.55;
+  if (iconKind) {
+    drawPlaceTileIcon(iconKind, cx0, cy0 + 1, Math.max(14, r * 0.95));
+  } else {
+    drawUiText('★', cx0, cy0 + 4, {
+      font: '800 ' + Math.round(r * 0.9) + 'px Fredoka, system-ui, sans-serif',
+      color: earned ? '#fffaf0' : col, halo: 0
+    });
+  }
+  cx.restore();
+
+  // Tier label + progress under medal
+  const tierLab = (window.HGBadges && HGBadges.TIER_LABEL[tier]) || tier;
+  drawUiText(tierLab, cx0, y + sz - 14, {
+    font: '800 9px Fredoka, system-ui, sans-serif',
+    color: earned ? col : '#6a5848', halo: 0
+  });
+  if (!earned) {
+    drawUiText((have | 0) + ' / ' + (need | 0), cx0, y + sz - 2, {
+      font: '700 8px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+    });
+  } else {
+    drawUiText('★', cx0, y + sz - 2, {
+      font: '800 10px Fredoka, system-ui, sans-serif', color: col, halo: 0
+    });
+  }
+}
+
+function drawBadgeBoard() {
+  drawMeadowBG('day');
+  const wide = W >= 900;
+  const sheetY = padT + (wide ? 48 : 56);
+  const sheetH = contentBottom() - sheetY - 8;
+  drawUiChrome(14, sheetY, W - 28, sheetH, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.4 });
+  drawUiText('Badge Board', W / 2, sheetY + 26, {
+    font: '800 ' + (wide ? 26 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  drawUiText(KID_HINT.BADGES, W / 2, sheetY + 48, {
+    font: '800 ' + (wide ? 16 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  });
+
+  const rows = window.HGBadges ? HGBadges.boardRows(EX()) : [];
+  const iconMap = {
+    flower: 'run', seed: 'nursery', butterfly: 'butter', color: 'color',
+    bouquet: 'market', honey: 'hive', bug: 'bugs'
+  };
+  // Picture cards — one per mode with three ribbon medals
+  const cols = wide ? 4 : 1;
+  const gap = wide ? 12 : 8;
+  const padX = wide ? 28 : 22;
+  const top = sheetY + 62;
+  const usableH = sheetH - 70;
+  const cardW = cols === 1
+    ? (W - padX * 2)
+    : ((W - padX * 2 - gap * (cols - 1)) / cols);
+  const rowsN = Math.ceil(rows.length / cols);
+  const cardH = Math.min(wide ? 168 : 110, Math.max(96, (usableH - gap * (rowsN - 1)) / rowsN));
+
+  hit.badgeRows = [];
+  rows.forEach((row, i) => {
+    const col = i % cols;
+    const r = (i / cols) | 0;
+    const x = padX + col * (cardW + gap);
+    const y = top + r * (cardH + gap);
+    drawUiChrome(x, y, cardW, cardH, 4, { fill: '#f6e6c8', alpha: 0.72, line: 2 });
+    // Mode portrait vignette (left)
+    const port = Math.min(cardH - 16, wide ? 88 : 64);
+    drawUiChrome(x + 8, y + 8, port, port, 4, { fill: '#fff8e7', alpha: 0.95, line: 1.6 });
+    drawPlaceStoryScene(iconMap[row.icon] || 'run', x + 10, y + 10, port - 4, port - 4);
+    drawUiText(row.title, x + port + 16, y + 22, {
+      font: '800 ' + (wide ? 16 : 13) + 'px Fredoka, system-ui, sans-serif',
+      align: 'left', halo: 0
+    });
+    if (row.next && !row.next.complete) {
+      drawUiText(row.next.label || (row.next.tierLabel + ' next'), x + port + 16, y + 40, {
+        font: '700 ' + (wide ? 12 : 10) + 'px Fredoka, system-ui, sans-serif',
+        align: 'left', color: '#6a5848', halo: 0
+      });
+    } else if (row.next && row.next.complete) {
+      drawUiText('All badges!', x + port + 16, y + 40, {
+        font: '700 11px Fredoka, system-ui, sans-serif',
+        align: 'left', color: '#3a8040', halo: 0
+      });
+    }
+
+    // Three storybook ribbon medals (not number boxes)
+    const medalSz = Math.min(wide ? 72 : 56, cardH - 12);
+    const medalsW = medalSz * 3 + 8 * 2;
+    const mx0 = x + cardW - medalsW - 10;
+    const my = y + (cardH - medalSz) / 2;
+    row.tiers.forEach((t, ti) => {
+      drawStorybookBadgeMedal(
+        mx0 + ti * (medalSz + 8), my, medalSz,
+        t.tier, t.earned, t.have, t.need,
+        iconMap[row.icon] || 'run'
+      );
+    });
+
+    hit.badgeRows.push({
+      id: row.id,
+      modeKey: row.modeKey,
+      x, y, w: cardW, h: cardH
+    });
+  });
+}
+
+function ghGuideSpot() {
+  if (state !== ST.GREENHOUSE || nurseryView !== 'inside' || growAnim || plantAnim || upgradeAnim) return null;
+  const plantReady = hasPlantableSource() && (
+    nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready'
+  );
+  if (plantReady) {
+    const i = freeIndoorSpot();
+    if (i >= 0) return { i, outdoor: 0 };
+    const o = freeOutdoorSpot();
+    if (o >= 0) return { i: o, outdoor: 1 };
+  }
+  for (let idx = 0; idx < bedCount(); idx++) {
+    const b = bedAt(idx);
+    if (b && !b.watered && ((b.grown | 0) || bedMix(b).length)) return { i: idx, outdoor: 0 };
+  }
+  const olim = ghOutdoorSlotLimit();
+  for (let idx = 0; idx < olim; idx++) {
+    const b = outdoorAt(idx);
+    if (b && !b.watered && ((b.grown | 0) || bedMix(b).length)) return { i: idx, outdoor: 1 };
+  }
+  if (nurseryMode === 'ready' || nurseryMode === 'look') {
+    for (let idx = 0; idx < bedCount(); idx++) {
+      const b = bedAt(idx);
+      if (b && (b.grown | 0) >= 3) return { i: idx, outdoor: 0 };
+    }
+    for (let idx = 0; idx < olim; idx++) {
+      const b = outdoorAt(idx);
+      if (b && (b.grown | 0) >= 3) return { i: idx, outdoor: 1 };
+    }
+  }
+  return null;
+}
+
+function drawGhExpandCard() {
+  hit.ghExpandCard = null;
+  if (!window.HGBadges || nurseryView !== 'inside') return;
+  const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
+  const meta = HGBadges.expandMeta(stage);
+  const next = HGBadges.nextBadge('greenhouse', EX());
+  const cardW = Math.min(148, W * 0.40);
+  const cardH = 56;
+  const cx0 = W - cardW - 10;
+  // Always sit BELOW the seed-tray band with ≥20px clear gap so borders never touch
+  const tray = hit.seedTray;
+  const trayBot = tray ? (tray.y + tray.h) : (padT + 96);
+  const cy0 = Math.max(padT + 188, trayBot + 20);
+  hit.ghExpandCard = { x: cx0, y: cy0, w: cardW, h: cardH };
+  drawUiChrome(cx0, cy0, cardW, cardH, 4, { fill: '#e8f4ff', alpha: 0.92, line: 2 });
+  if (next && next.complete && stage >= 3) {
+    drawUiText('Grand house ready!', cx0 + cardW / 2, cy0 + 18, {
+      font: '800 11px Fredoka, system-ui, sans-serif', color: '#2a4828', halo: 0
+    });
+    drawUiText(meta.name, cx0 + cardW / 2, cy0 + 36, {
+      font: '700 9px Fredoka, system-ui, sans-serif', color: '#4a5848', halo: 0
+    });
+    return;
+  }
+  // Stage 1 → Sunny Conservatory; Stage 2 → Grand Butterfly Botanical House
+  const nextName = stage < 3 ? HGBadges.expandMeta(stage + 1).name : meta.name;
+  drawUiText('Next Greenhouse', cx0 + cardW / 2, cy0 + 14, {
+    font: '800 10px Fredoka, system-ui, sans-serif', color: '#2a3848', halo: 0
+  });
+  drawUiText(nextName, cx0 + cardW / 2, cy0 + 28, {
+    font: '700 8px Fredoka, system-ui, sans-serif', color: '#4a5048', halo: 0
+  });
+  if (next && !next.complete) {
+    drawNextBadgeChip('greenhouse', cx0 + 6, cy0 + 36, cardW - 12);
+  }
+}
+
+/** Stage 2+ storybook props: hanging baskets, watering shelf; Stage 3 sunlit corner. */
+function drawGhStageDecor() {
+  hit.ghWaterShelf = null;
+  const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
+  if (stage < 2) return;
+  const spark = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.2);
+  // Watering-can shelf — below seed tray / expand row so nothing overlaps
+  const sx = 10;
+  const trayBot = (hit.seedTray && hit.seedTray.y + hit.seedTray.h) || (padT + 96);
+  const cardBot = (hit.ghExpandCard && hit.ghExpandCard.y + hit.ghExpandCard.h) || trayBot;
+  const sy = Math.max(trayBot, cardBot) + 8;
+  drawUiChrome(sx, sy, 54, 48, 4, { fill: '#d8c4a0', alpha: 0.82, line: 1.6 });
+  hit.ghWaterShelf = { x: sx, y: sy, w: 54, h: 48 };
+  const can = Assets.get('wateringCan');
+  if (can) {
+    cx.save();
+    cx.globalAlpha = 0.9;
+    cx.drawImage(can, sx + 8, sy + 4, 38, 38);
+    cx.restore();
+  } else {
+    cx.fillStyle = '#5ecf7a';
+    cx.fillRect(sx + 14, sy + 12, 26, 22);
+  }
+  cx.save();
+  cx.globalAlpha = 0.25 + 0.3 * spark;
+  cx.fillStyle = '#fff8c0';
+  cx.beginPath();
+  cx.arc(sx + 44, sy + 8, 3 + spark * 2, 0, 7);
+  cx.fill();
+  cx.restore();
+  // Hanging baskets (top rail, clear of card)
+  for (let i = 0; i < 2; i++) {
+    const bx = W * 0.22 + i * 52;
+    const by = sy + 4;
+    cx.fillStyle = 'rgba(120, 70, 30, 0.55)';
+    cx.fillRect(bx + 10, by - 10, 2, 12);
+    cx.fillStyle = '#c87840';
+    cx.beginPath();
+    cx.ellipse(bx + 11, by + 10, 14, 8, 0, 0, 7);
+    cx.fill();
+    drawFlowerSprite(SPECIES[i % SPECIES.length], bx + 11, by + 4, MEADOW_FLOWER_DRAW * 0.45);
+  }
+  if (stage >= 3) {
+    const rx = W - 78;
+    const ry = sy;
+    drawUiChrome(rx, ry, 66, 58, 4, { fill: '#fff4c8', alpha: 0.55 + 0.15 * spark, line: 1.4 });
+    drawUiText('Rare', rx + 33, ry + 18, {
+      font: '800 10px Fredoka, system-ui, sans-serif', color: '#6a4820', halo: 0
+    });
+    drawPlaceTileIcon('butter', rx + 33, ry + 38, 18);
+  }
+}
+
+/** Compact watering tip when the next guided action is water. */
+function drawGhWaterTip() {
+  const guide = ghGuideSpot();
+  if (!guide) return;
+  const b = guide.outdoor ? outdoorAt(guide.i) : bedAt(guide.i);
+  const needWater = !!(b && !b.watered && ((b.grown | 0) || bedMix(b).length));
+  if (!needWater || nurseryMode === 'plant') return;
+  const tipW = Math.min(W - 28, 220);
+  const tipY = padT + 210;
+  drawUiChrome(14, tipY, tipW, 28, 4, { fill: '#dff4ff', alpha: 0.9, line: 1.6 });
+  drawUiText('Tip: tap the watering can!', 14 + tipW / 2, tipY + 18, {
+    font: '700 11px Fredoka, system-ui, sans-serif', color: '#2a4858', halo: 0
+  });
+}
+
+function cbnCleanGalleryPages() {
+  const out = [];
+  ['extra-easy', 'easy', 'medium'].forEach((diff) => {
+    HGSystems.CBN_PAGES.forEach((p) => {
+      if (p.difficulty === diff) out.push(p);
+    });
+  });
+  return out;
+}
+
+/** Square-edged warm storybook bar: Level X of 3 + bloom goal. */
+function drawGhProgressHud() {
+  const info = ghLevelInfo();
+  const barW = Math.min(W - 24, 340);
+  const barH = 36;
+  const bx = (W - barW) / 2;
+  const by = padT + 52;
+  drawUiChrome(bx, by, barW, barH, 4, { fill: '#f6e6c8', alpha: 0.94, line: 2.2 });
+  const title = info.complete
+    ? 'Master Florist!'
+    : ('Level ' + info.level + ' of ' + info.levels + ': ' + info.name);
+  drawUiText(title, W / 2, by + 13, {
+    font: '800 12px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
+  });
+  const goalLine = info.complete
+    ? 'All blooms grown!'
+    : ('Level ' + info.level + ' / ' + info.levels + ' · Grow ' + info.need + ' Blooms (' + info.have + ' / ' + info.need + ')');
+  drawUiText(goalLine, W / 2, by + 27, {
+    font: '700 10px Fredoka, system-ui, sans-serif', color: '#6a4a28', halo: 0
+  });
+  // Progress fill under the bar
+  const fillW = barW - 16;
+  const pct = info.complete ? 1 : (info.need > 0 ? info.have / info.need : 0);
+  cx.fillStyle = 'rgba(90, 60, 30, 0.18)';
+  cx.fillRect(bx + 8, by + barH - 5, fillW, 3);
+  cx.fillStyle = '#e09040';
+  cx.fillRect(bx + 8, by + barH - 5, fillW * Math.max(0, Math.min(1, pct)), 3);
+  // Next Greenhouse badge chip
+  if (window.HGBadges) {
+    drawNextBadgeChip('greenhouse', bx, by + barH + 4, barW);
+  }
+}
+
+/** Warm hand-painted vignette filling a Home storybook tile (square edges). */
+function drawPlaceStoryScene(kind, x, y, w, h) {
+  cx.save();
+  cx.beginPath();
+  cx.rect(x, y, w, h);
+  cx.clip();
+  // Soft sky → meadow wash
+  const g = cx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, '#9fd6f5');
+  g.addColorStop(0.45, '#c8e8a8');
+  g.addColorStop(1, '#6db84a');
+  cx.fillStyle = g;
+  cx.fillRect(x, y, w, h);
+  // Cloud puffs
+  cx.fillStyle = 'rgba(255,255,255,0.55)';
+  cx.beginPath();
+  cx.ellipse(x + w * 0.28, y + h * 0.18, w * 0.16, h * 0.06, 0, 0, 7);
+  cx.ellipse(x + w * 0.72, y + h * 0.14, w * 0.14, h * 0.05, 0, 0, 7);
+  cx.fill();
+
+  function blit(img, cx0, cy0, hh) {
+    if (!img || !img.width) return false;
+    const ww = hh * (img.width / Math.max(1, img.height));
+    cx.drawImage(img, cx0 - ww / 2, cy0 - hh / 2, ww, hh);
+    return true;
+  }
+  function plateCover(img, cropY0, cropY1) {
+    if (!img || !img.width) return false;
+    const sy0 = (cropY0 || 0) * img.height;
+    const sy1 = (cropY1 != null ? cropY1 : 1) * img.height;
+    const sh = Math.max(1, sy1 - sy0);
+    const srcAspect = img.width / sh;
+    const dstAspect = w / h;
+    let dw = w, dh = h, dx = x, dy = y;
+    if (srcAspect > dstAspect) {
+      dw = h * srcAspect;
+      dx = x + (w - dw) / 2;
+    } else {
+      dh = w / srcAspect;
+      dy = y + (h - dh) / 2;
+    }
+    cx.drawImage(img, 0, sy0, img.width, sh, dx, dy, dw, dh);
+    return true;
+  }
+
+  if (kind === 'run') {
+    plateCover(Assets.get('plateMeadow'), 0.15, 0.85);
+    blit(Assets.get('flowerSunflower'), x + w * 0.32, y + h * 0.62, h * 0.55);
+    blit(Assets.get('flowerDaisy'), x + w * 0.68, y + h * 0.7, h * 0.38);
+  } else if (kind === 'nursery') {
+    plateCover(Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('plateMeadow'), 0.05, 0.95);
+    blit(Assets.get('flowerTulip'), x + w * 0.5, y + h * 0.72, h * 0.42);
+  } else if (kind === 'butter') {
+    plateCover(Assets.get('plateMeadow'), 0.2, 0.9);
+    blit(Assets.get('bugButterfly') || Assets.get('butterfly01'), x + w * 0.5, y + h * 0.48, h * 0.62);
+    blit(Assets.get('flowerDaisy'), x + w * 0.22, y + h * 0.78, h * 0.28);
+  } else if (kind === 'color') {
+    cx.fillStyle = '#fff8ec';
+    cx.fillRect(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.76);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2;
+    cx.strokeRect(x + w * 0.12, y + h * 0.12, w * 0.76, h * 0.76);
+    blit(Assets.get('flowerDaisy'), x + w * 0.38, y + h * 0.48, h * 0.4);
+    blit(Assets.get('flowerTulip'), x + w * 0.62, y + h * 0.55, h * 0.36);
+    // Crayon accent
+    cx.save();
+    cx.translate(x + w * 0.78, y + h * 0.7);
+    cx.rotate(0.5);
+    cx.fillStyle = '#ff6b6b';
+    cx.fillRect(-6, -28, 12, 48);
+    cx.restore();
+  } else if (kind === 'market') {
+    plateCover(Assets.get('homeTileShop') || Assets.get('plateShop') || Assets.get('plateMeadow'), 0.1, 0.95);
+    blit(Assets.get('basket') || Assets.get('bouquet3'), x + w * 0.55, y + h * 0.68, h * 0.42);
+    blit(Assets.get('bugLadybug'), x + w * 0.28, y + h * 0.72, h * 0.28);
+  } else if (kind === 'hive') {
+    plateCover(Assets.get('plateHive') || Assets.get('plateMeadow'), 0.05, 0.9);
+    blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.42, y + h * 0.42, h * 0.48);
+    blit(Assets.get('jarFull'), x + w * 0.7, y + h * 0.7, h * 0.32);
+  } else if (kind === 'bugs') {
+    plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
+    blit(Assets.get('bugLadybug'), x + w * 0.38, y + h * 0.5, h * 0.5);
+    blit(Assets.get('bugButterfly'), x + w * 0.7, y + h * 0.38, h * 0.36);
+  } else if (kind === 'badges') {
+    cx.fillStyle = '#f0d090';
+    cx.beginPath();
+    cx.arc(x + w * 0.5, y + h * 0.42, Math.min(w, h) * 0.28, 0, 7);
+    cx.fill();
+    cx.strokeStyle = '#a06820';
+    cx.lineWidth = 3;
+    cx.stroke();
+    drawUiText('★', x + w * 0.5, y + h * 0.48, {
+      font: '800 ' + Math.round(h * 0.28) + 'px Fredoka, system-ui, sans-serif',
+      color: '#fff8e0', halo: 0
+    });
+    // Ribbon tails
+    cx.fillStyle = '#c47a3a';
+    cx.beginPath();
+    cx.moveTo(x + w * 0.38, y + h * 0.62);
+    cx.lineTo(x + w * 0.32, y + h * 0.88);
+    cx.lineTo(x + w * 0.45, y + h * 0.72);
+    cx.closePath();
+    cx.fill();
+    cx.fillStyle = '#e0a020';
+    cx.beginPath();
+    cx.moveTo(x + w * 0.62, y + h * 0.62);
+    cx.lineTo(x + w * 0.68, y + h * 0.88);
+    cx.lineTo(x + w * 0.55, y + h * 0.72);
+    cx.closePath();
+    cx.fill();
+  } else if (kind === 'share') {
+    cx.fillStyle = '#fff8e7';
+    cx.fillRect(x + w * 0.18, y + h * 0.16, w * 0.64, h * 0.64);
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 2.2;
+    cx.strokeRect(x + w * 0.18, y + h * 0.16, w * 0.64, h * 0.64);
+    const qr = Assets.get('shareQr');
+    if (qr && qr.width) {
+      const s = Math.min(w, h) * 0.42;
+      cx.drawImage(qr, x + w * 0.5 - s / 2, y + h * 0.28 - s / 2, s, s);
+    } else {
+      cx.fillStyle = '#2a2218';
+      for (let r = 0; r < 5; r++) {
+        for (let c = 0; c < 5; c++) {
+          if ((r * 3 + c) % 2 === 0) {
+            cx.fillRect(x + w * 0.28 + c * w * 0.09, y + h * 0.28 + r * h * 0.08, w * 0.07, h * 0.06);
+          }
+        }
+      }
+    }
+  } else if (kind === 'homescreen') {
+    cx.fillStyle = '#7ec8ff';
+    cx.fillRect(x + w * 0.16, y + h * 0.18, w * 0.68, h * 0.58);
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 2.2;
+    cx.strokeRect(x + w * 0.16, y + h * 0.18, w * 0.68, h * 0.58);
+    cx.fillStyle = '#FEF9E9';
+    cx.fillRect(x + w * 0.22, y + h * 0.24, w * 0.56, h * 0.4);
+    cx.fillStyle = '#5ecf7a';
+    cx.fillRect(x + w * 0.4, y + h * 0.34, w * 0.2, h * 0.2);
+    drawUiText('+', x + w * 0.5, y + h * 0.48, {
+      font: '800 ' + Math.round(h * 0.18) + 'px Fredoka, system-ui, sans-serif',
+      color: '#1e1814', halo: 0
+    });
+  } else if (kind === 'howto') {
+    cx.fillStyle = '#fff6e8';
+    cx.fillRect(x + w * 0.18, y + h * 0.2, w * 0.64, h * 0.58);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.2;
+    cx.strokeRect(x + w * 0.18, y + h * 0.2, w * 0.64, h * 0.58);
+    cx.beginPath();
+    cx.moveTo(x + w * 0.5, y + h * 0.2);
+    cx.lineTo(x + w * 0.5, y + h * 0.78);
+    cx.stroke();
+    drawUiText('?', x + w * 0.5, y + h * 0.55, {
+      font: '800 ' + Math.round(h * 0.32) + 'px Fredoka, system-ui, sans-serif',
+      color: '#c47a3a', halo: 0
+    });
+  } else {
+    // worlds / default — sunny meadow path
+    plateCover(Assets.get('plateMeadow'), 0.1, 0.85);
+    blit(Assets.get('flowerSunflower'), x + w * 0.3, y + h * 0.65, h * 0.45);
+    blit(Assets.get('flowerSunflower'), x + w * 0.7, y + h * 0.7, h * 0.38);
+  }
+  // Soft vignette for storybook feel
+  const vg = cx.createRadialGradient(x + w / 2, y + h / 2, h * 0.2, x + w / 2, y + h / 2, h * 0.75);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(40,28,16,0.18)');
+  cx.fillStyle = vg;
+  cx.fillRect(x, y, w, h);
+  cx.restore();
+}
+
+function drawHomeBadgeProgress(modeId, x, y, w) {
+  if (!window.HGBadges || !modeId) return;
+  const nb = HGBadges.nextBadge(modeId, EX());
+  if (!nb) return;
+  const h = 18;
+  const fill = nb.complete ? '#d8f0c0' : '#f6e6c8';
+  drawUiChrome(x, y, w, h, 3, { fill, alpha: 0.94, line: 1.5 });
+  const prog = nb.complete ? 'Done!' : (nb.tierLabel + ' ' + nb.have + ' / ' + nb.need);
+  drawUiText(prog, x + w / 2, y + 12, {
+    font: '700 9px Fredoka, system-ui, sans-serif', color: '#4a3828', halo: 0
+  });
+}
+
 function drawMenu() {
-  // Living title field — Haven stands on the meadow path above the menu card
   drawMeadowBG('day');
 
   const places = [
-    { id: 'run', label: 'Run', fill: '#5ecf7a' },
-    { id: 'greenhouse', label: 'Greenhouse', fill: '#7ec8ff' },
-    { id: 'market', label: 'Market', fill: '#ffe08a' },
-    { id: 'bugbook', label: 'Bug Book', fill: '#b8f2c0' },
-    { id: 'hive', label: 'Hive', fill: '#ffd24a' },
-    { id: 'butterflies', label: 'Butterfly', fill: '#f078be' },
-    { id: 'color', label: 'Color by Numbers', fill: '#c8a0ff' },
-    { id: 'achieve', label: 'Worlds & Achievements', fill: '#FFD15C' },
-    { id: 'howto', label: 'How-to', fill: '#ffb4c8' }
+    { id: 'run', label: 'Flower Run', fill: '#5ecf7a', icon: 'run' },
+    { id: 'greenhouse', label: 'Greenhouse', fill: '#7ec8ff', icon: 'nursery' },
+    { id: 'butterflies', label: 'Butterfly', fill: '#f078be', icon: 'butter' },
+    { id: 'color', label: 'Color', fill: '#c8a0ff', icon: 'color' },
+    { id: 'market', label: 'Market', fill: '#ffe08a', icon: 'market' },
+    { id: 'hive', label: 'Hive', fill: '#ffd24a', icon: 'hive' },
+    { id: 'bugbook', label: 'Bug Book', fill: '#b8f2c0', icon: 'bugs' },
+    { id: 'badges', label: 'Badges', fill: '#ffd4a8', icon: 'badges' },
+    { id: 'achieve', label: 'Worlds', fill: '#FFD15C', icon: 'run' },
+    { id: 'howto', label: 'How-to', fill: '#ffb4c8', icon: 'howto' },
+    { id: 'share', label: 'Share', fill: '#c8e8ff', icon: 'share' },
+    { id: 'homescreen', label: 'Home Screen', fill: '#d8f0c0', icon: 'homescreen' }
   ];
 
-  const cols = 2;
+  const wide = W >= 900;
+  const cols = wide ? 5 : 2;
   const rows = Math.ceil(places.length / cols);
-  const gap = 8;
-  const pad = 16;
-  const sheetH = Math.min(H * 0.62, 52 + rows * 54 + 20);
-  const sheetY = H - sheetH - Math.max(10, safeInsetBottom());
+  const gap = wide ? 12 : 8;
+  const pad = wide ? 28 : 12;
+  const sheetTop = padT + (wide ? 16 : 8);
+  const sheetBot = contentBottom() - 6;
+  const sheetH = sheetBot - sheetTop;
+  const headerH = wide ? 52 : 44;
 
-  // Haven on the meadow path just above the menu card (not floating in sky)
-  const prev = bouquet;
-  bouquet = ['tulip', 'daisy', 'sunflower'];
-  drawGirl(W * 0.5, sheetY - 6, false);
-  bouquet = prev;
-
-  drawUiChrome(pad, sheetY, W - pad * 2, sheetH, 6, { fill: '#FFF8E7', alpha: 0.94, line: 2.4 });
-
-  drawUiText("Haven's Garden", W / 2, sheetY + 26, {
-    font: '800 24px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  drawUiChrome(pad, sheetTop, W - pad * 2, sheetH, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.4 });
+  drawUiText("Haven's Garden", W / 2, sheetTop + 20, {
+    font: '800 ' + (wide ? 24 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
-  drawUiText(KID_HINT.MENU, W / 2, sheetY + 48, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  drawUiText(KID_HINT.MENU, W / 2, sheetTop + 38, {
+    font: '800 ' + (wide ? 14 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
   });
 
-  const btnW = (W - pad * 2 - 24 - gap) / cols;
-  const btnH = 44;
+  // Big square storybook tiles — side from column width; scroll when taller than view
+  const gridPad = wide ? 16 : 10;
+  const innerW = W - pad * 2 - gridPad * 2;
+  const tileSide = Math.floor((innerW - gap * (cols - 1)) / cols);
+  const gridH = rows * tileSide + (rows - 1) * gap;
+  const viewTop = sheetTop + headerH;
+  const viewH = sheetH - headerH - 8;
+  menuScrollMax = Math.max(0, gridH - viewH);
+  menuScrollY = Math.max(0, Math.min(menuScrollMax, menuScrollY | 0));
+
+  const gridX0 = pad + gridPad + (innerW - (cols * tileSide + (cols - 1) * gap)) / 2;
+
+  cx.save();
+  cx.beginPath();
+  cx.rect(pad + 4, viewTop, W - pad * 2 - 8, viewH);
+  cx.clip();
+
   hit.menuPlaces = [];
   hit.play = null;
   hit.nursery = null;
@@ -6842,25 +8488,57 @@ function drawMenu() {
   places.forEach((it, i) => {
     const col = i % cols;
     const row = (i / cols) | 0;
-    const x = pad + 12 + col * (btnW + gap);
-    const y = sheetY + 58 + row * (btnH + gap);
-    drawUiChrome(x, y, btnW, btnH, 4, { fill: it.fill, alpha: 0.95, line: 2.2 });
-    drawUiText(it.label, x + btnW / 2, y + btnH / 2 + 1, {
-      font: '800 14px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    const x = gridX0 + col * (tileSide + gap);
+    const y = viewTop - menuScrollY + row * (tileSide + gap);
+    if (y + tileSide < viewTop - 4 || y > viewTop + viewH + 4) return;
+
+    const modeId = window.HGBadges ? HGBadges.modeIdForPlace(it.id) : null;
+    const labelH = 22;
+    const badgeH = modeId ? 20 : 0;
+    const artH = tileSide - labelH - badgeH - 10;
+
+    // Square chrome — square edges (rad 4), warm fill frame
+    drawUiChrome(x, y, tileSide, tileSide, 4, { fill: it.fill, alpha: 0.97, line: 2.4 });
+    const artX = x + 5;
+    const artY = y + 5;
+    const artW = tileSide - 10;
+    drawPlaceStoryScene(it.icon, artX, artY, artW, artH);
+    // Inner square edge on the picture
+    cx.strokeStyle = 'rgba(40,28,16,0.28)';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(artX + 0.5, artY + 0.5, artW - 1, artH - 1);
+
+    const titleY = artY + artH + 14;
+    const lblSize = it.label.length > 10 ? 11 : (wide ? 14 : 12);
+    drawUiText(it.label, x + tileSide / 2, titleY, {
+      font: '800 ' + lblSize + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
     });
-    const rect = { id: it.id, x, y, w: btnW, h: btnH };
+    if (modeId) {
+      drawHomeBadgeProgress(modeId, x + 6, y + tileSide - badgeH - 4, tileSide - 12);
+    }
+
+    const rect = { id: it.id, x, y, w: tileSide, h: tileSide };
     hit.menuPlaces.push(rect);
     if (it.id === 'run') hit.play = rect;
     if (it.id === 'greenhouse') hit.nursery = rect;
     if (it.id === 'howto') hit.howtoBtn = rect;
   });
+  cx.restore();
+
+  // Scroll cue when more tiles below
+  if (menuScrollMax > 4 && menuScrollY < menuScrollMax - 2) {
+    drawUiText('▾ more', W / 2, sheetTop + sheetH - 10, {
+      font: '700 11px Fredoka, system-ui, sans-serif', color: '#6a5848', halo: 0
+    });
+  }
 
   hit.navBack = hit.navPlaces = hit.navHome = null;
 }
 
 function drawHowTo() {
   drawMeadowBG('day');
-  drawUiChrome(18, padT + 60, W - 36, contentBottom() - padT - 80, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
+  const wide = W >= 900;
+  drawUiChrome(18, padT + 60, W - 36, contentBottom() - padT - 80, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.4 });
   const steps = [
     { t: 'Swipe to run!', d: 'Left, right, hop, duck.' },
     { t: 'Pick flowers!', d: 'Grab them before sunset.' },
@@ -6870,10 +8548,16 @@ function drawHowTo() {
     { t: 'Grow bigger!', d: 'Then run again!' }
   ];
   const s = steps[howtoPage % steps.length];
-  drawUiText(s.t, W / 2, padT + 120, { font: '800 28px Fredoka, system-ui, sans-serif' });
-  drawUiText(s.d, W / 2, padT + 158, { font: '800 20px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0 });
+  const titlePx = wide ? 36 : 28;
+  const bodyPx = wide ? 26 : 20;
+  drawUiText(s.t, W / 2, padT + (wide ? 130 : 120), {
+    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  drawUiText(s.d, W / 2, padT + (wide ? 178 : 158), {
+    font: '800 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  });
   drawUiText((howtoPage % steps.length) + 1 + ' / ' + steps.length, W / 2, contentBottom() - 110, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+    font: '800 ' + (wide ? 22 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
 
   // mini illustration
@@ -6915,11 +8599,251 @@ function drawHowTo() {
     });
   }
 
-  drawUiChrome(W / 2 - 80, contentBottom() - 88, 160, 56, 16, { fill: '#5ecf7a', alpha: 0.38 });
+  // Square storybook CTA (no pills)
+  drawUiChrome(W / 2 - 90, contentBottom() - 88, 180, 56, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.4 });
   drawUiText(howtoPage >= steps.length - 1 ? 'Play!' : 'Next', W / 2, contentBottom() - 52, {
-    font: '800 17px Fredoka, system-ui, sans-serif'
+    font: '800 ' + (wide ? 22 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
-  hit.howto = { x: W / 2 - 80, y: contentBottom() - 88, w: 160, h: 56 };
+  hit.howto = { x: W / 2 - 90, y: contentBottom() - 88, w: 180, h: 56 };
+}
+
+/** Share with a friend — big local QR + plain permanent address (works offline). */
+function drawShareFriend() {
+  drawMeadowBG('day');
+  const wide = W >= 900;
+  const pad = wide ? 36 : 16;
+  const sheetTop = padT + (wide ? 20 : 12);
+  const sheetH = contentBottom() - sheetTop - 8;
+  drawUiChrome(pad, sheetTop, W - pad * 2, sheetH, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.6 });
+
+  drawUiText("Haven's Garden", W / 2, sheetTop + (wide ? 42 : 34), {
+    font: '800 ' + (wide ? 34 : 24) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  drawUiText('Share with a friend', W / 2, sheetTop + (wide ? 78 : 60), {
+    font: '800 ' + (wide ? 22 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  });
+
+  const qr = Assets.get('shareQr');
+  const maxSide = Math.min(W - pad * 2 - 40, sheetH * (wide ? 0.55 : 0.48), wide ? 420 : 280);
+  const qx = W / 2 - maxSide / 2;
+  const qy = sheetTop + (wide ? 100 : 78);
+  drawUiChrome(qx - 8, qy - 8, maxSide + 16, maxSide + 16, 4, {
+    fill: '#FFF8E7', alpha: 1, line: 2.4
+  });
+  if (qr && qr.width) {
+    cx.drawImage(qr, qx, qy, maxSide, maxSide);
+  } else {
+    cx.fillStyle = '#2a2218';
+    cx.fillRect(qx, qy, maxSide, maxSide);
+    drawUiText('QR', W / 2, qy + maxSide / 2, {
+      font: '800 28px Fredoka, system-ui, sans-serif', color: '#FFF8E7', halo: 0
+    });
+  }
+
+  const urlY = qy + maxSide + (wide ? 36 : 28);
+  const urlPx = wide ? 16 : 12;
+  // Wrap permanent URL in plain text under the QR
+  const words = PERMANENT_URL.replace(/^https:\/\//, '').split('/');
+  const line1 = 'burnsted.github.io';
+  const line2 = '/stomp-arcade-preview/havens-garden/';
+  drawUiText(line1, W / 2, urlY, {
+    font: '700 ' + urlPx + 'px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+  });
+  drawUiText(line2, W / 2, urlY + urlPx + 6, {
+    font: '700 ' + urlPx + 'px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+  });
+  drawUiText('Friend starts fresh on their device', W / 2, urlY + urlPx * 2 + 22, {
+    font: '700 ' + (wide ? 14 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+  });
+  void words;
+}
+
+/** Grown-up picture guide: Add to Home Screen (iPad + Android). */
+function drawHomeGuide() {
+  drawMeadowBG('day');
+  const wide = W >= 900 || W >= 700;
+  const pad = wide ? 36 : 16;
+  const sheetTop = padT + 12;
+  const sheetH = contentBottom() - sheetTop - 8;
+  drawUiChrome(pad, sheetTop, W - pad * 2, sheetH, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.6 });
+
+  const pages = [
+    {
+      title: 'Add on iPad',
+      steps: [
+        'Open Haven\'s Garden in Safari',
+        'Tap the Share button',
+        'Tap Add to Home Screen',
+        'Tap Add'
+      ],
+      kind: 'ipad'
+    },
+    {
+      title: 'Add on Android',
+      steps: [
+        'Open Haven\'s Garden in Chrome',
+        'Tap the browser menu ⋮',
+        'Tap Add to Home screen',
+        'Or tap Install app'
+      ],
+      kind: 'android'
+    }
+  ];
+  const page = pages[homeGuidePage % pages.length];
+  drawUiText("Haven's Garden", W / 2, sheetTop + (wide ? 40 : 32), {
+    font: '800 ' + (wide ? 30 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  drawUiText(page.title, W / 2, sheetTop + (wide ? 78 : 58), {
+    font: '800 ' + (wide ? 24 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  });
+
+  // Drawn step pictures (game style — no outside images)
+  const artY = sheetTop + (wide ? 110 : 85);
+  const artH = wide ? 200 : 140;
+  drawHomeGuideArt(page.kind, W / 2, artY, Math.min(W - pad * 2 - 40, wide ? 520 : 320), artH);
+
+  let ty = artY + artH + (wide ? 28 : 18);
+  page.steps.forEach((line, i) => {
+    drawUiText((i + 1) + '. ' + line, W / 2, ty, {
+      font: '700 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif',
+      color: '#2a2218', halo: 0
+    });
+    ty += wide ? 28 : 22;
+  });
+
+  drawUiText((homeGuidePage % pages.length) + 1 + ' / ' + pages.length, W / 2, contentBottom() - 100, {
+    font: '800 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+  });
+  drawUiChrome(W / 2 - 100, contentBottom() - 80, 200, 52, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.4 });
+  drawUiText(homeGuidePage >= pages.length - 1 ? 'Done' : 'Next', W / 2, contentBottom() - 46, {
+    font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  hit.homeGuideNext = { x: W / 2 - 100, y: contentBottom() - 80, w: 200, h: 52 };
+}
+
+function drawHomeGuideArt(kind, cx0, top, w, h) {
+  const x = cx0 - w / 2;
+  // Device frame
+  drawUiChrome(x, top, w, h, 4, { fill: '#7ec8ff', alpha: 0.95, line: 2.4 });
+  cx.fillStyle = '#FEF9E9';
+  cx.fillRect(x + 10, top + 10, w - 20, h - 20);
+
+  if (kind === 'ipad') {
+    // Share square with arrow
+    const bx = x + w * 0.22;
+    const by = top + h * 0.28;
+    const bs = Math.min(w, h) * 0.28;
+    cx.strokeStyle = '#2a2218';
+    cx.lineWidth = 3;
+    cx.strokeRect(bx, by + bs * 0.25, bs, bs * 0.7);
+    cx.beginPath();
+    cx.moveTo(bx + bs / 2, by);
+    cx.lineTo(bx + bs / 2, by + bs * 0.55);
+    cx.moveTo(bx + bs * 0.28, by + bs * 0.22);
+    cx.lineTo(bx + bs / 2, by);
+    cx.lineTo(bx + bs * 0.72, by + bs * 0.22);
+    cx.stroke();
+    // Arrow to home icon
+    cx.beginPath();
+    cx.moveTo(x + w * 0.48, top + h * 0.5);
+    cx.lineTo(x + w * 0.62, top + h * 0.5);
+    cx.stroke();
+    cx.fillStyle = '#5ecf7a';
+    cx.fillRect(x + w * 0.66, top + h * 0.32, w * 0.2, h * 0.36);
+    drawUiText('+', x + w * 0.76, top + h * 0.52, {
+      font: '800 ' + Math.round(h * 0.28) + 'px Fredoka, system-ui, sans-serif',
+      color: '#1e1814', halo: 0
+    });
+    drawUiText('Share → Add', cx0, top + h - 18, {
+      font: '700 14px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+    });
+  } else {
+    // Android menu dots
+    const dx = x + w * 0.28;
+    const dy = top + h * 0.35;
+    cx.fillStyle = '#2a2218';
+    for (let i = 0; i < 3; i++) {
+      cx.beginPath();
+      cx.arc(dx, dy + i * 18, 5, 0, 7);
+      cx.fill();
+    }
+    drawUiChrome(x + w * 0.4, top + h * 0.22, w * 0.45, h * 0.5, 4, {
+      fill: '#fff6e8', alpha: 1, line: 2
+    });
+    drawUiText('Add to', x + w * 0.625, top + h * 0.4, {
+      font: '700 13px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+    });
+    drawUiText('Home screen', x + w * 0.625, top + h * 0.55, {
+      font: '700 13px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+    });
+    drawUiText('Menu → Install', cx0, top + h - 18, {
+      font: '700 14px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+    });
+  }
+}
+
+/** Grown-up problem list — local only; Copy list never emails by itself. */
+function drawProblems() {
+  drawMeadowBG('day');
+  const pad = 16;
+  const sheetTop = padT + 12;
+  const sheetH = contentBottom() - sheetTop - 8;
+  drawUiChrome(pad, sheetTop, W - pad * 2, sheetH, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.6 });
+  drawUiText('Problem list', W / 2, sheetTop + 32, {
+    font: '800 22px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  drawUiText('This device only · nothing sends by itself', W / 2, sheetTop + 54, {
+    font: '700 12px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+  });
+
+  const rows = window.HGProblems ? HGProblems.list() : [];
+  const viewTop = sheetTop + 70;
+  const viewH = sheetH - 150;
+  hit.problemRows = [];
+  if (!rows.length) {
+    drawUiText('No problems logged yet', W / 2, viewTop + viewH * 0.4, {
+      font: '700 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+    });
+  } else {
+    cx.save();
+    cx.beginPath();
+    cx.rect(pad + 6, viewTop, W - pad * 2 - 12, viewH);
+    cx.clip();
+    rows.forEach((r, i) => {
+      const y = viewTop + 8 + i * 58 - problemsScroll;
+      if (y + 54 < viewTop || y > viewTop + viewH) return;
+      drawUiChrome(pad + 12, y, W - pad * 2 - 24, 52, 4, { fill: '#f6e6c8', alpha: 0.95, line: 1.6 });
+      const when = r.at ? new Date(r.at).toLocaleString() : '';
+      drawUiText((r.screen || '?') + ' · ' + (r.device || '?'), pad + 24, y + 18, {
+        font: '700 12px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0, align: 'left'
+      });
+      drawUiText(String(r.error || '').slice(0, 48), pad + 24, y + 36, {
+        font: '700 11px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, align: 'left'
+      });
+      void when;
+    });
+    cx.restore();
+  }
+
+  const btnY = contentBottom() - 70;
+  const bw = Math.min(150, (W - pad * 2 - 24) / 2);
+  drawUiChrome(pad + 12, btnY, bw, 48, 4, { fill: '#7ec8ff', alpha: 0.95, line: 2.2 });
+  drawUiText('Copy list', pad + 12 + bw / 2, btnY + 30, {
+    font: '800 14px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  hit.problemsCopy = { x: pad + 12, y: btnY, w: bw, h: 48 };
+
+  drawUiChrome(W - pad - 12 - bw, btnY, bw, 48, 4, { fill: '#ffb4c8', alpha: 0.95, line: 2.2 });
+  drawUiText('Clear', W - pad - 12 - bw / 2, btnY + 30, {
+    font: '800 14px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  hit.problemsClear = { x: W - pad - 12 - bw, y: btnY, w: bw, h: 48 };
+
+  if (problemsFlash) {
+    drawUiText(problemsFlash, W / 2, btnY - 18, {
+      font: '700 13px Fredoka, system-ui, sans-serif', color: '#2a5a28', halo: 0
+    });
+  }
 }
 
 function drawBoot() {
@@ -7001,6 +8925,7 @@ function update(dt) {
     stickerSpark = stickerSpark.filter((s) => s.t < s.life);
   }
   loopGuidePulse += dt;
+  if (cbnHintPulse > 0) cbnHintPulse = Math.max(0, cbnHintPulse - dt);
   flowerPops.forEach((p) => { p.t += dt; });
   flowerPops = flowerPops.filter((p) => p.t < p.life);
 
@@ -7010,10 +8935,14 @@ function update(dt) {
       const done = (!runIntroOpen && !placesOpen) ? HGRunner.update(dt) : null;
       if (done && state === ST.RUNNER) {
         state = ST.RUN_RESULTS;
-        // Edge-hugging flutter — never over flower counts; fades ~1.5s
-        burstButterflies(9, W / 2, H * 0.42, { edge: 1, life: 1.5 });
-        setCue('Dusk!');
+        // Butterfly celebration around the results card (never confetti)
+        burstButterflies(14, W / 2, H * 0.42, { edge: 1, life: 2.2 });
+        setCue('Lovely run!');
         AudioFX.ui();
+        const duskRes = HGRunner.getState().results;
+        if (duskRes) {
+          claimBadges({ bestRunFlowers: duskRes.total | 0, fullBasket: duskRes.won ? 1 : 0 });
+        }
         snapshotRuntime('runner-dusk');
       }
     }
@@ -7221,6 +9150,28 @@ function onDown(e) {
     pointerId = p.id; lastPtr = p; dragging = 0;
     if (handleNavTap(p)) return;
     if (state === ST.CBNMAP) {
+      if (hit.cbnHowtoBtn && inRect(p, hit.cbnHowtoBtn)) {
+        cbnHowtoOpen = 1;
+        AudioFX.ui();
+        return;
+      }
+      if (hit.cbnHowtoGot && inRect(p, hit.cbnHowtoGot)) {
+        EX().cbnHowtoSeen = 1;
+        cbnHowtoOpen = 0;
+        persist('cbn-howto');
+        AudioFX.ui();
+        return;
+      }
+      if (hit.cbnFlipL && inRect(p, hit.cbnFlipL)) {
+        cbnFlipIdx = Math.max(0, (cbnFlipIdx | 0) - 1);
+        AudioFX.ui();
+        return;
+      }
+      if (hit.cbnFlipR && inRect(p, hit.cbnFlipR)) {
+        cbnFlipIdx = (cbnFlipIdx | 0) + 1;
+        AudioFX.ui();
+        return;
+      }
       for (const lv of (hit.cbnLevels || [])) {
         if (inRect(p, lv)) { openCbnPage(lv.i); return; }
       }
@@ -7265,7 +9216,7 @@ function onDown(e) {
       if (!gate) return;
       const year = String(new Date().getFullYear());
       if (String(gate) !== year) { cue = 'Nope'; return; }
-      const act = prompt('Type RESET, BACKUPS, BACKUP, or RESTORE:');
+      const act = prompt('Type RESET, BACKUPS, BACKUP, RESTORE, or PROBLEMS:');
       if (!act) return;
       const a = String(act).trim().toUpperCase();
       if (a === 'RESET') {
@@ -7283,6 +9234,9 @@ function onDown(e) {
       } else if (a === 'RESTORE') {
         const r = parentRestoreBackup(year);
         cue = r.ok ? 'Restored' : 'No backup';
+      } else if (a === 'PROBLEMS') {
+        enterProblems();
+        cue = 'Problems';
       }
       AudioFX.ui();
     }, 1200);
@@ -7324,30 +9278,69 @@ function onDown(e) {
     return;
   }
 
+  if (state === ST.SHARE) {
+    // Share screen is informational — nav handles back/home
+    return;
+  }
+
+  if (state === ST.HOMEGUIDE) {
+    if (inRect(p, hit.homeGuideNext)) {
+      if (homeGuidePage >= 1) {
+        goTitleHome();
+      } else {
+        homeGuidePage++;
+      }
+      AudioFX.ui();
+    }
+    return;
+  }
+
+  if (state === ST.PROBLEMS) {
+    if (inRect(p, hit.problemsCopy)) {
+      const text = window.HGProblems ? HGProblems.shareText() : '';
+      problemsFlash = 'Could not copy';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          problemsFlash = 'Copied — paste to share with Ted';
+        }).catch(() => {
+          problemsFlash = 'Select & copy from alert';
+          try { window.prompt('Copy this problem list:', text); } catch (e) {}
+        });
+      } else {
+        try { window.prompt('Copy this problem list:', text); problemsFlash = 'Copy from the box'; } catch (e2) {}
+      }
+      AudioFX.ui();
+      return;
+    }
+    if (inRect(p, hit.problemsClear)) {
+      if (window.HGProblems) HGProblems.clear();
+      problemsFlash = 'Cleared';
+      AudioFX.ui();
+      return;
+    }
+    return;
+  }
+
+  if (state === ST.BADGES) {
+    for (const row of (hit.badgeRows || [])) {
+      if (inRect(p, row) && row.modeKey) {
+        choosePlace(row.modeKey);
+        return;
+      }
+    }
+    return;
+  }
+
   if (state === ST.MENU) {
+    // Defer place entry to pointer-up so kids can scroll the square tile sheet
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    menuDragOrigin = { y: p.y, scroll: menuScrollY | 0, placeId: null, moved: 0 };
     const places = hit.menuPlaces || [];
     for (let i = 0; i < places.length; i++) {
-      if (!inRect(p, places[i])) continue;
-      const id = places[i].id;
-      if (id === 'run') {
-        SAVE.taughtHow = 1; persist();
-        startRunner(true);
-        return;
+      if (inRect(p, places[i])) {
+        menuDragOrigin.placeId = places[i].id;
+        break;
       }
-      if (id === 'greenhouse') {
-        bouquet = Array.isArray(SAVE.bouquet) ? SAVE.bouquet.slice() : [];
-        enterGreenhouse(resolveNurseryMode());
-        doorOpen = 1; ghEnterT = -1; nurseryView = 'inside';
-        return;
-      }
-      if (id === 'howto') { state = ST.HOWTO; howtoPage = 0; AudioFX.ui(); return; }
-      if (id === 'achieve') { enterAchievements(); return; }
-      if (id === 'market') { enterMarket(); return; }
-      if (id === 'bugbook') { enterBugBook(); return; }
-      if (id === 'hive') { enterHive(); return; }
-      if (id === 'butterflies') { startButterflyChase(); return; }
-      if (id === 'color') { enterCbnMap(); return; }
-      return;
     }
     return;
   }
@@ -7454,6 +9447,7 @@ function onDown(e) {
     if (p.y > playfieldTop() && p.y < playfieldBot()) {
       const c = clampField(wpt.x, wpt.y);
       girl.tx = c.x; girl.ty = c.y;
+      addWalkRipple(c.x, c.y);
       AudioFX.rustle();
       dragging = 1;
     }
@@ -7549,6 +9543,7 @@ function onDown(e) {
         showToast('+' + r.gained + ' ✿');
         AudioFX.ui();
         persist('market');
+        claimBadges({ bouquetSold: 1 });
       }
       return;
     }
@@ -7596,7 +9591,11 @@ function onDown(e) {
         persist('market');
         return true;
       };
-      if (trySell('sellBouquet', () => HGLoop.sellBouquet(EX(), addFlowerPoints))) return;
+      if (trySell('sellBouquet', () => {
+        const r = HGLoop.sellBouquet(EX(), addFlowerPoints);
+        if (r && r.ok) claimBadges({ bouquetSold: 1 });
+        return r;
+      })) return;
       if (trySell('sellJar', () => HGLoop.sellJar(EX(), hiveShelf.length, (n) => {
         while (hiveShelf.length > n) hiveShelf.pop();
       }, addFlowerPoints))) return;
@@ -7613,6 +9612,11 @@ function onDown(e) {
     return;
   }
   if (state === ST.GREENHOUSE) {
+    if (hit.ghToMarket && inRect(p, hit.ghToMarket)) {
+      enterMarket();
+      AudioFX.ui();
+      return;
+    }
     if (plantAnim || growAnim || upgradeAnim) return;
     if (inRect(p, hit.gate)) {
       if (plantingInProgress()) { cue = 'Pick a flower, then tap a pot'; AudioFX.rustle(); return; }
@@ -7626,12 +9630,19 @@ function onDown(e) {
     }
     if (inRect(p, hit.harvestArm)) { armHarvestMode(); return; }
     if (inRect(p, hit.harvestUndo) && harvestUndo) { undoHarvest(); return; }
-    // Potted seedling grab — drag onto an empty bed pot
-    if (nurseryMode === 'plant' && hit.seedlings && hit.seedlings.length) {
+    // Seed / seedling grab — drag onto an empty bed pot
+    if ((nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready')
+        && hit.seedlings && hit.seedlings.length) {
       for (const s of hit.seedlings) {
         if (inRect(p, s)) {
           seedlingSel = s.idx;
-          seedlingDrag = { id: s.id, idx: s.idx, x: p.x, y: p.y, ox: p.x, oy: p.y };
+          seedlingDrag = {
+            id: s.id, idx: s.idx, x: p.x, y: p.y, ox: p.x, oy: p.y, seed: !!s.seed
+          };
+          if (nurseryMode !== 'plant') {
+            nurseryMode = 'plant';
+            SAVE.step = 'plant';
+          }
           gardenCam.dragging = 0;
           dragging = 1;
           AudioFX.ui();
@@ -7674,15 +9685,26 @@ function handleGreenhouseTap(p) {
     let outdoor = 0;
     if (SAVE.outdoorUnlocked && freeIndoorSpot() < 0 && freeOutdoorSpot() >= 0) outdoor = 1;
     if (!!gardenCam.outdoor !== !!outdoor) resetGardenCam(outdoor);
-    const idx = pickSpotExclusive(p, outdoor, { emptyOnly: 1 });
+    // Prefer empty pot plant; else water / harvest occupied
+    let idx = pickSpotExclusive(p, outdoor, { emptyOnly: 1 });
     if (idx >= 0) {
       const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
-      if (bed && bed.grown) { celebrateBed(idx, outdoor); return; }
-      if (bedHasRoom(bed)) {
-        const pref = (seedlingSel >= 0 && seedlingSel < bouquet.length) ? bouquet[seedlingSel] : null;
+      if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
+      if (bedHasRoom(bed) && hasPlantableSource()) {
+        const pref = resolveTraySelection();
         doPlantAt(idx, outdoor, pref);
         return;
       }
+    }
+    idx = pickSpotExclusive(p, outdoor, { allowOccupied: 1 });
+    if (idx >= 0) {
+      const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
+      if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
+      if (bed && (bed.grown | 0) > 0 && (bed.grown | 0) < 3 && !bed.watered) {
+        doWaterAt(idx, outdoor);
+        return;
+      }
+      if (bed && bed.grown) { celebrateBed(idx, outdoor); return; }
     }
     AudioFX.rustle();
     return;
@@ -7691,20 +9713,38 @@ function handleGreenhouseTap(p) {
     let outdoor = 0;
     if (SAVE.outdoorUnlocked && SAVE.outdoorBeds.some((b) => b && b.grown)) outdoor = 1;
     if (!!gardenCam.outdoor !== !!outdoor) resetGardenCam(outdoor);
+    // Tap empty pot with seeds/flowers available → plant immediately
+    if (hasPlantableSource()) {
+      const emptyIdx = pickSpotExclusive(p, outdoor, { emptyOnly: 1 });
+      if (emptyIdx >= 0) {
+        const bed = outdoor ? outdoorAt(emptyIdx) : bedAt(emptyIdx);
+        if (bedHasRoom(bed) && !(bed && (bed.grown | 0))) {
+          nurseryMode = 'plant';
+          SAVE.step = 'plant';
+          doPlantAt(emptyIdx, outdoor, resolveTraySelection());
+          return;
+        }
+      }
+    }
     const idx = pickSpotExclusive(p, outdoor, { allowOccupied: 1 });
     if (idx >= 0) {
       const b = outdoor ? outdoorAt(idx) : bedAt(idx);
       // Fully grown → clip into basket (scissors)
       if (b && (b.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
-      // Empty pot + basket flower → plant
-      if (bouquet.length && bedHasRoom(b) && !(b && (b.grown | 0))) {
+      // Mid-stage → water to advance
+      if (b && (b.grown | 0) > 0 && (b.grown | 0) < 3 && !b.watered) {
+        doWaterAt(idx, outdoor);
+        return;
+      }
+      // Empty pot + seeds/flowers → plant
+      if (hasPlantableSource() && bedHasRoom(b) && !(b && (b.grown | 0))) {
         nurseryMode = 'plant';
         SAVE.step = 'plant';
-        doPlantAt(idx, outdoor, bouquet[bouquet.length - 1]);
+        doPlantAt(idx, outdoor, resolveTraySelection());
         return;
       }
       if (b && b.grown) { celebrateBed(idx, outdoor); return; }
-      if (bouquet.length && bedHasRoom(b)) {
+      if (hasPlantableSource() && bedHasRoom(b)) {
         setCue(KID_HINT.GREENHOUSE);
         nurseryMode = 'plant';
         SAVE.step = 'plant';
@@ -7714,6 +9754,19 @@ function handleGreenhouseTap(p) {
       celebrateBed(idx, outdoor);
     }
   }
+}
+
+/** Active tray selection: bouquet flower or seed pack species. */
+function resolveTraySelection() {
+  if (seedlingSel >= 0 && seedlingSel < bouquet.length) return bouquet[seedlingSel];
+  if (seedlingSel < 0 && seedlingSel !== 0) {
+    // Negative idx = seed pack from tray
+    const hitSeed = (hit.seedlings || []).find((s) => s.idx === seedlingSel && s.seed);
+    if (hitSeed) return hitSeed.id;
+  }
+  if (bouquet.length) return bouquet[bouquet.length - 1];
+  if ((EX().seeds | 0) > 0) return SEED_CYCLE[(EX().ghSeedCursor | 0) % SEED_CYCLE.length];
+  return null;
 }
 
 function nextSlotInPlanter(planterId, outdoor) {
@@ -7734,6 +9787,32 @@ function tapPollinator(pol) {
   AudioFX.rustle();
 }
 
+function activateHomePlace(id) {
+  if (!id) return;
+  if (id === 'run') {
+    SAVE.taughtHow = 1; persist();
+    startRunner(true);
+    return;
+  }
+  if (id === 'greenhouse') {
+    bouquet = Array.isArray(SAVE.bouquet) ? SAVE.bouquet.slice() : [];
+    enterGreenhouse(resolveNurseryMode());
+    doorOpen = 1; ghEnterT = -1; nurseryView = 'inside';
+    return;
+  }
+  if (id === 'howto') { state = ST.HOWTO; howtoPage = 0; AudioFX.ui(); return; }
+  if (id === 'achieve') { enterAchievements(); return; }
+  if (id === 'market') { enterMarket(); return; }
+  if (id === 'bugbook') { enterBugBook(); return; }
+  if (id === 'hive') { enterHive(); return; }
+  if (id === 'butterflies') { startButterflyChase(); return; }
+  if (id === 'color') { enterCbnMap(); return; }
+  if (id === 'badges') { enterBadgeBoard(); return; }
+  if (id === 'share') { enterShareFriend(); return; }
+  if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
+  if (id === 'problems') { enterProblems(); return; }
+}
+
 function onMove(e) {
   e.preventDefault();
   const p = ptr(e);
@@ -7743,6 +9822,16 @@ function onMove(e) {
     return;
   }
   if (pointerId == null || p.id !== pointerId || !lastPtr) return;
+
+  if (state === ST.MENU && menuDragOrigin) {
+    const dy = p.y - menuDragOrigin.y;
+    if (Math.abs(dy) > 8) menuDragOrigin.moved = 1;
+    if (menuScrollMax > 0) {
+      menuScrollY = Math.max(0, Math.min(menuScrollMax, menuDragOrigin.scroll - dy));
+    }
+    lastPtr = p;
+    return;
+  }
 
   if (state === ST.HIVE) {
     if (hiveDragBee != null && hiveBees[hiveDragBee]) {
@@ -7817,6 +9906,14 @@ function onUp(e) {
   const p = ptr(e);
   if (p.id !== pointerId) return;
   if (parentHoldT) { clearTimeout(parentHoldT); parentHoldT = null; }
+  if (state === ST.MENU && menuDragOrigin) {
+    const dragged = menuDragOrigin.moved || Math.abs(p.y - menuDragOrigin.y) > 14;
+    const placeId = menuDragOrigin.placeId;
+    menuDragOrigin = null;
+    pointerId = null; lastPtr = null; dragging = 0;
+    if (!dragged && placeId) activateHomePlace(placeId);
+    return;
+  }
   if (state === ST.CBN || state === ST.CBNMAP) {
     if (cbnUsesFranz()) {
       const r = HGCbn.onPointerUp(p.x, p.y, p.id);
@@ -7856,7 +9953,7 @@ function onUp(e) {
     pointerId = null; lastPtr = null; dragging = 0; wateringHeld = 0;
     return;
   }
-  // Drop potted seedling onto an empty bed pot
+  // Drop seed / seedling onto an empty bed pot
   if (state === ST.GREENHOUSE && seedlingDrag) {
     const dragged = seedlingDrag;
     const moved = Math.hypot(p.x - dragged.ox, p.y - dragged.oy) >= 10;
@@ -7867,9 +9964,13 @@ function onUp(e) {
     const idx = pickSpotExclusive(p, outdoor, { emptyOnly: 1 });
     if (idx >= 0 && bedHasRoom(outdoor ? outdoorAt(idx) : bedAt(idx))) {
       seedlingSel = dragged.idx;
+      if (nurseryMode !== 'plant') {
+        nurseryMode = 'plant';
+        SAVE.step = 'plant';
+      }
       doPlantAt(idx, outdoor, dragged.id);
     } else if (!moved) {
-      // Tap-select only — next bed tap plants this seedling
+      // Tap-select only — next bed tap plants this seed/flower
       seedlingSel = dragged.idx;
       setCue(KID_HINT.GREENHOUSE);
       AudioFX.ui();
@@ -8009,7 +10110,11 @@ function frame(now) {
   }
   if (state === ST.BOOT) drawBoot();
   else if (state === ST.MENU) drawMenu();
+  else if (state === ST.BADGES) drawBadgeBoard();
   else if (state === ST.HOWTO) drawHowTo();
+  else if (state === ST.SHARE) drawShareFriend();
+  else if (state === ST.HOMEGUIDE) drawHomeGuide();
+  else if (state === ST.PROBLEMS) drawProblems();
   else if (state === ST.GREENHOUSE) drawGreenhouse();
   else if (state === ST.HIVE) drawHiveScene();
   else if (state === ST.SHOP) drawShopScene();
@@ -8219,6 +10324,60 @@ function applyShot(name) {
   return true;
 }
 
+const SPLASH_MS = 1400;
+const SPLASH_SESSION_K = 'hg.splashShown';
+
+function splashShouldPlay() {
+  try {
+    const params = new URLSearchParams(location.search);
+    if (params.get('nosplash') === '1' || params.get('shot')) return false;
+    if (sessionStorage.getItem('hg.skipSplash') === '1') return false;
+    if (sessionStorage.getItem(SPLASH_SESSION_K) === '1') return false;
+  } catch (e) {}
+  return true;
+}
+
+function splashMarkShown() {
+  try { sessionStorage.setItem(SPLASH_SESSION_K, '1'); } catch (e) {}
+}
+
+/** Sunshine Toybox Concept A — 1.4s opening splash (skippable, reduced-motion safe). */
+function runOpeningSplash() {
+  return new Promise((resolve) => {
+    if (!bootEl) { resolve(); return; }
+    if (!splashShouldPlay()) {
+      bootEl.classList.add('hidden');
+      bootEl.style.display = 'none';
+      resolve();
+      return;
+    }
+    splashMarkShown();
+    const reduced = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      bootEl.classList.add('fade-out', 'done');
+      bootEl.classList.remove('play');
+      window.setTimeout(() => {
+        bootEl.classList.add('hidden');
+        bootEl.style.display = 'none';
+        resolve();
+      }, 320);
+    };
+    bootEl.classList.toggle('reduced', reduced);
+    bootEl.classList.add('play');
+    if (bootBar) bootBar.style.width = '100%';
+    const onSkip = (ev) => {
+      if (ev) ev.preventDefault();
+      finish();
+    };
+    bootEl.addEventListener('pointerdown', onSkip, { once: true });
+    bootEl.addEventListener('click', onSkip, { once: true });
+    window.setTimeout(finish, reduced ? 280 : SPLASH_MS);
+  });
+}
+
 async function boot() {
   announce("Haven's Garden " + VER);
   // greenhouse-v2 maps + growth before assets so migrate remeshes slots
@@ -8227,6 +10386,8 @@ async function boot() {
     // Layout remesh only when layoutVersion needs it (idempotent)
     applyLayoutMigration(SAVE);
     bouquet = Array.isArray(SAVE.bouquet) ? SAVE.bouquet.slice() : [];
+    ensureBadges();
+    syncGhExpandStage();
     persist('boot-layout');
   } catch (e) {
     console.warn('greenhouse-v2 load', e);
@@ -8235,7 +10396,7 @@ async function boot() {
     loadProgress = Math.min(0.92, p * 0.92);
     if (bootBar) bootBar.style.width = Math.round(loadProgress * 100) + '%';
   });
-  // Color-by-Number vector library + save hooks
+  // Wire CBN hooks at boot; defer library.json fetch until Color Book is opened.
   try {
     if (window.HGCbn) {
       HGCbn.setHooks({
@@ -8247,13 +10408,13 @@ async function boot() {
           if (coins) addFlowerPoints(coins);
           if (seeds) EX().seeds = (EX().seeds | 0) + seeds;
           persist('cbn-reward');
+          claimBadges({});
           cue = '+' + coins + ' ✿';
           AudioFX.ui();
         }
       });
-      await HGCbn.load();
     }
-  } catch (eCbn) { console.warn('cbn load', eCbn); }
+  } catch (eCbn) { console.warn('cbn hooks', eCbn); }
   // Warm only the scene we are about to show (lazy packs for the rest)
   try {
     const resumeScene = (SAVE.scene === 'greenhouse') ? 'greenhouse'
@@ -8268,10 +10429,7 @@ async function boot() {
   } catch (e) {}
   loadProgress = 1;
   if (bootBar) bootBar.style.width = '100%';
-  if (bootEl) {
-    bootEl.classList.add('hidden');
-    bootEl.style.display = 'none';
-  }
+
   resize();
   girl.x = W * (SAVE.girlNX || 0.5);
   girl.y = H * (SAVE.girlNY || 0.55);
@@ -8279,10 +10437,15 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   const shot = params.get('shot');
   if (shot && applyShot(shot)) {
-    // screenshot / demo path
+    // screenshot / demo path — skip splash
+    if (bootEl) {
+      bootEl.classList.add('hidden');
+      bootEl.style.display = 'none';
+    }
   } else {
     const resumed = tryResumeFromSave();
     if (!resumed) state = ST.MENU;
+    await runOpeningSplash();
   }
 
   try {
@@ -8290,6 +10453,14 @@ async function boot() {
       navigator.serviceWorker.register('./sw.js?v=' + String(VER).replace(/^v/, '')).catch(() => {});
     }
   } catch (eSw) {}
+  try {
+    if (window.HGProblems && HGProblems.installHandlers) {
+      HGProblems.installHandlers(
+        () => (typeof state === 'string' ? state : ''),
+        () => VER
+      );
+    }
+  } catch (eProb) {}
   if (!shot) pushNav(state === ST.MENU ? 'home' : (state === ST.MEADOW ? 'meadow' : 'greenhouse'));
 }
 
@@ -8451,7 +10622,25 @@ window.HavensGarden = {
   setBouquet: (arr) => { bouquet = Array.isArray(arr) ? arr.slice() : []; SAVE.bouquet = bouquet.slice(); },
   getExtras: () => EX(),
   startMeadow, startRunner, finishRunnerToNursery, applyRunnerResultsToBasket,
-  enterGreenhouse, enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterCbnMap, openCbnPage, openCbnByStem,
+  enterGreenhouse, enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterBadgeBoard,
+  enterShareFriend, enterHomeGuide, enterProblems,
+  enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
+  PERMANENT_URL,
+  getBadgeBoard: () => (window.HGBadges ? HGBadges.boardRows(EX()) : []),
+  getGhExpandStage: () => EX().ghExpandStage | 0,
+  syncGhExpandStage,
+  activeGhBedLimit,
+  getGhHudHits: () => ({
+    seedTray: hit.seedTray ? Object.assign({}, hit.seedTray) : null,
+    expandCard: hit.ghExpandCard ? Object.assign({}, hit.ghExpandCard) : null,
+    waterShelf: hit.ghWaterShelf ? Object.assign({}, hit.ghWaterShelf) : null
+  }),
+  getCbnGalleryHits: () => (hit.cbnLevels || []).map((t) => Object.assign({}, t)),
+  getButterflyDiscovery: () => butterflyDiscovery ? Object.assign({}, butterflyDiscovery) : null,
+  getFieldButterflies: () => fieldBugs.filter((b) => !b.caught).map((b) => ({
+    id: b.butterflyId || b.kind,
+    x: b.x, y: b.y, mode: b.mode, s: b.s
+  })),
   selectRunWorld, currentRunWorldId, isWorldUnlocked, ensureWorldProgress, RUN_WORLDS,
   getCbn: () => (window.HGCbn ? HGCbn.getState() : null),
   getCbnHits: () => (window.HGCbn ? HGCbn.getHits() : null),
@@ -8479,11 +10668,14 @@ window.HavensGarden = {
     bugNetDoneT = 2.2;
   },
   debugCatchOne: (kind) => {
+    // Tests catch in a tight loop — clear discovery gate so each catch lands
+    butterflyDiscovery = null;
     const k = kind || 'butterfly';
     const b = fieldBugs.find((x) => !x.caught && x.kind === k) || fieldBugs.find((x) => !x.caught);
     if (!b) return false;
     return tryCatchBugAt(b.x, b.y);
   },
+  dismissButterflyDiscovery: () => { butterflyDiscovery = null; },
   getWaterDrops: () => waterDrops.length,
   debugEmitWaterDrops: (x, y, n) => { burstWaterDrops(x != null ? x : W * 0.5, y != null ? y : H * 0.55, n || 18); return waterDrops.length; },
   debugHoldWaterCan: (on, x, y) => {
@@ -8545,11 +10737,18 @@ window.HavensGarden = {
     home: hit.navHome ? Object.assign({}, hit.navHome) : null,
     placesOpen: !!placesOpen,
     placesTiles: (hit.places || []).map((p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h })),
+    menuPlaces: (hit.menuPlaces || []).map((p) => ({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h })),
     hivePour: hit.hivePour ? Object.assign({}, hit.hivePour) : null,
     bottomDock: false
   }),
   getAchieveRows: () => ((hit.achieveRows || []).map((r) => Object.assign({}, r))),
   getPollinators: () => pollinators.map((p) => p.kind),
+  /** Idle ambient butterflies in greenhouse (M10: always 0). Celebration FX = getButterflies(). */
+  getIdleButterflies: () => pollinators.filter((p) => p.kind === 'butterfly').length,
+  getGhLevelInfo: () => ghLevelInfo(),
+  ensureLivingGreenhouse,
+  clearIdleGreenhouseButterflies,
+  noteGreenhouseBloom,
   getMeadowCritters: () => meadowCritters.map((p) => p.kind),
   getToast: () => ({ current: toastCurrent, cue, queue: toastQueue.slice() }),
   showToast, clearToasts, activeToastText,
@@ -8589,3 +10788,307 @@ window.HavensGarden = {
   PK, PK_LEGACY, PK_PRIOR, SCHEMA_VERSION, LAYOUT_VERSION,
   ST, SaveStore: window.HGSaveStore || null
 };
+
+/**
+ * WAI Play Standard API adapter — full 10-method surface + Haven helpers.
+ * Standard mode (not black-box fallback) for multi-mode scoring.
+ */
+window.GameFlowAgentAPI = (function () {
+  const MODE_MAP = {
+    MENU: 'home', HOWTO: 'howto', RUNNER: 'run', GREENHOUSE: 'greenhouse',
+    BUTTERFLY: 'butterflies', CBNMAP: 'color', CBN: 'color-page',
+    MARKET: 'market', HIVE: 'hive', BUGBOOK: 'bugbook', BADGES: 'badges',
+    SHOP: 'shop', ACHIEVE: 'worlds', PAUSED: 'paused', MEADOW: 'meadow',
+    SHARE: 'share', HOMEGUIDE: 'homescreen', PROBLEMS: 'problems'
+  };
+
+  const SCENARIOS = [
+    { id: 'home', title: 'Home hub', mode: 'home', goal: 'All place tiles reachable' },
+    { id: 'flower-run', title: 'Flower Run', mode: 'run', goal: 'Enter runner and pick flowers' },
+    { id: 'greenhouse', title: 'Greenhouse', mode: 'greenhouse', goal: 'Enter greenhouse look mode' },
+    { id: 'butterflies', title: 'Butterfly Catch', mode: 'butterflies', goal: 'Catch butterflies with the net' },
+    { id: 'color', title: 'Color Book', mode: 'color', goal: 'Open Color Book gallery' },
+    { id: 'market', title: 'Market', mode: 'market', goal: 'Visit the market stand' },
+    { id: 'hive', title: 'Bee Hive', mode: 'hive', goal: 'Visit the hive' },
+    { id: 'bugbook', title: 'Bug Book', mode: 'bugbook', goal: 'Open Critterpedia' },
+    { id: 'worlds', title: 'Worlds & Achievements', mode: 'achieve', goal: 'Open Worlds board' },
+    { id: 'badges', title: 'Badge Board', mode: 'badges', goal: 'Open badges' }
+  ];
+
+  function modeName() {
+    return MODE_MAP[state] || String(state);
+  }
+
+  function snapshot() {
+    return {
+      state: state,
+      mode: modeName(),
+      bouquet: bouquet.length,
+      flowerPoints: flowerPoints(),
+      netCaught: netCaught.length,
+      netGoal: NET_GOAL,
+      discovery: butterflyDiscovery ? Object.assign({}, butterflyDiscovery) : null,
+      badges: window.HGBadges ? HGBadges.boardRows(EX()).map((r) => ({
+        id: r.id, title: r.title, next: r.next
+      })) : [],
+      discoveredButterflies: Object.assign({}, EX().discoveredButterflies || {}),
+      worlds: Object.assign({}, (EX().worlds && EX().worlds.unlocked) || {}),
+      scene: SAVE.scene || null
+    };
+  }
+
+  function listActions() {
+    const actions = [];
+    const push = (id, label, rect) => {
+      if (!rect) return;
+      actions.push({
+        id, label,
+        x: Math.round(rect.x + rect.w / 2),
+        y: Math.round(rect.y + rect.h / 2),
+        w: rect.w, h: rect.h
+      });
+    };
+    (hit.menuPlaces || []).forEach((p) => push('enter:' + p.id, p.id, p));
+    (hit.places || []).forEach((p) => push('enter:' + p.id, p.id, p));
+    (hit.badgeRows || []).forEach((r) => push('badge:' + r.id, r.id, r));
+    if (hit.navBack) push('nav:back', 'Back', hit.navBack);
+    if (hit.navHome) push('nav:home', 'Home', hit.navHome);
+    if (hit.navPlaces) push('nav:places', 'Places', hit.navPlaces);
+    if (hit.bugWinAgain) push('bug:again', 'Again', hit.bugWinAgain);
+    if (hit.bugWinNursery) push('bug:nursery', 'Greenhouse', hit.bugWinNursery);
+    (hit.cbnLevels || []).forEach((t, i) => push('cbn:page:' + i, t.id || ('page' + i), t));
+    if (hit.cbnFlipL) push('cbn:prev', 'Prev', hit.cbnFlipL);
+    if (hit.cbnFlipR) push('cbn:next', 'Next', hit.cbnFlipR);
+    return actions;
+  }
+
+  function enterMode(modeId) {
+    const id = String(modeId || '').toLowerCase().replace(/^enter:/, '');
+    const map = {
+      home: () => goTitleHome(),
+      menu: () => goTitleHome(),
+      run: () => startRunner(true),
+      flower: () => startRunner(true),
+      'flower-run': () => startRunner(true),
+      greenhouse: () => enterGreenhouse('look'),
+      nursery: () => enterGreenhouse('look'),
+      butterflies: () => startButterflyChase(),
+      butterfly: () => startButterflyChase(),
+      color: () => enterCbnMap(),
+      cbn: () => enterCbnMap(),
+      market: () => enterMarket(),
+      hive: () => enterHive(),
+      bugbook: () => enterBugBook(),
+      bugs: () => enterBugBook(),
+      badges: () => enterBadgeBoard(),
+      howto: () => { state = ST.HOWTO; howtoPage = 0; },
+      worlds: () => enterAchievements(),
+      achieve: () => enterAchievements(),
+      achievements: () => enterAchievements(),
+      shop: () => enterShop(),
+      share: () => enterShareFriend(),
+      homescreen: () => enterHomeGuide(),
+      'home-guide': () => enterHomeGuide(),
+      problems: () => enterProblems()
+    };
+    const fn = map[id];
+    if (!fn) return { ok: false, error: 'unknown mode: ' + modeId };
+    try {
+      placesOpen = 0;
+      fn();
+      return { ok: true, state: state, mode: id };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    }
+  }
+
+  function performAction(name, args) {
+    const a = String(name || '');
+    const p = args || {};
+    try {
+      if (a === 'tap' || a === 'click') {
+        const x = p.x | 0, y = p.y | 0;
+        const acts = listActions();
+        const hitAct = acts.find((t) =>
+          x >= t.x - t.w / 2 && x <= t.x + t.w / 2 &&
+          y >= t.y - t.h / 2 && y <= t.y + t.h / 2
+        );
+        if (hitAct && String(hitAct.id).startsWith('enter:')) {
+          return enterMode(hitAct.id.slice(6));
+        }
+        if (hitAct && String(hitAct.id).startsWith('nav:')) {
+          const nav = hitAct.id.slice(4);
+          if (nav === 'home' || nav === 'back') { goTitleHome(); return { ok: true, action: 'nav:' + nav }; }
+        }
+        if (state === ST.BUTTERFLY) {
+          const wpt = screenToWorld ? screenToWorld(x, y) : { x, y };
+          if (tryCatchBugAt(wpt.x, wpt.y)) return { ok: true, action: 'catch' };
+          if (typeof girl !== 'undefined') {
+            girl.tx = wpt.x; girl.ty = wpt.y;
+            addWalkRipple(wpt.x, wpt.y);
+          }
+          return { ok: true, action: 'walk' };
+        }
+        return { ok: true, action: 'tap', x, y };
+      }
+      if (a === 'enter') return enterMode(p.mode || p.id);
+      if (a === 'home') { goTitleHome(); return { ok: true }; }
+      if (a === 'catch') {
+        if (HavensGarden.debugCatchOne) return { ok: !!HavensGarden.debugCatchOne(p.kind) };
+      }
+      if (a === 'dismissDiscovery') {
+        butterflyDiscovery = null;
+        return { ok: true };
+      }
+      if (a === 'list') return { ok: true, actions: listActions() };
+      return { ok: false, error: 'unknown action: ' + a };
+    } catch (e) {
+      return { ok: false, error: String(e && e.message || e) };
+    }
+  }
+
+  function scoreFromState() {
+    const ex = EX();
+    const modesVisited = Object.keys(ex.achieve && ex.achieve.worldsVisited || {}).length;
+    const badges = window.HGBadges ? HGBadges.boardRows(ex) : [];
+    const badgeDone = badges.filter((r) => r.done || r.have >= r.need).length;
+    const disc = Object.keys(ex.discoveredButterflies || {}).length;
+    const points = flowerPoints();
+    return {
+      score: points + disc * 10 + badgeDone * 25 + modesVisited * 15,
+      flowerPoints: points,
+      butterfliesDiscovered: disc,
+      badgesComplete: badgeDone,
+      badgesTotal: badges.length,
+      worldsVisited: modesVisited,
+      bouquet: bouquet.length,
+      mode: modeName()
+    };
+  }
+
+  function findScenario(id) {
+    const key = String(id || '').toLowerCase();
+    return SCENARIOS.find((s) => s.id === key || s.mode === key) || null;
+  }
+
+  const api = {
+    version: VER,
+    apiVersion: 'wai-play-standard-1',
+    // —— Haven helpers (kept for Phase 3 tests) ——
+    getState: snapshot,
+    listActions,
+    enterMode,
+    performAction,
+    // —— WAI Play Standard API (10 methods) ——
+    getGameInfo() {
+      return {
+        id: 'havens-garden',
+        name: "Haven's Garden",
+        version: VER,
+        studio: 'Sunshine Toybox',
+        apiVersion: 'wai-play-standard-1',
+        modes: SCENARIOS.map((s) => s.mode),
+        capabilities: [
+          'enterMode', 'listActions', 'performAction',
+          'getGameInfo', 'observe', 'availableActions', 'step', 'evaluate',
+          'listTestScenarios', 'checkScenarioPreconditions', 'repairScenario',
+          'jumpToScenario', 'evaluateScenario'
+        ]
+      };
+    },
+    observe() {
+      return {
+        observation: snapshot(),
+        availableActions: listActions(),
+        done: false,
+        info: { ver: VER, mode: modeName() }
+      };
+    },
+    availableActions() {
+      return listActions();
+    },
+    step(action) {
+      let result;
+      if (action == null) {
+        result = { ok: false, error: 'missing action' };
+      } else if (typeof action === 'string') {
+        if (action.indexOf('enter:') === 0) result = enterMode(action.slice(6));
+        else if (action.indexOf('nav:') === 0) {
+          const nav = action.slice(4);
+          if (nav === 'home' || nav === 'back') { goTitleHome(); result = { ok: true }; }
+          else result = performAction(action);
+        } else result = performAction(action);
+      } else if (typeof action === 'object') {
+        if (action.type === 'enter' || action.mode) result = enterMode(action.mode || action.id);
+        else if (action.type === 'tap' || action.x != null) result = performAction('tap', action);
+        else if (action.id) {
+          if (String(action.id).indexOf('enter:') === 0) result = enterMode(action.id.slice(6));
+          else result = performAction(action.id, action);
+        } else result = performAction(action.action || action.name, action.args || action);
+      } else {
+        result = { ok: false, error: 'bad action' };
+      }
+      return {
+        ok: !!(result && result.ok),
+        result: result || null,
+        observation: snapshot(),
+        availableActions: listActions(),
+        reward: 0,
+        done: false
+      };
+    },
+    evaluate() {
+      return scoreFromState();
+    },
+    listTestScenarios() {
+      return SCENARIOS.map((s) => Object.assign({}, s));
+    },
+    checkScenarioPreconditions(scenarioId) {
+      const sc = findScenario(scenarioId);
+      if (!sc) return { ok: false, error: 'unknown scenario: ' + scenarioId };
+      return {
+        ok: true,
+        scenario: sc.id,
+        ready: true,
+        currentMode: modeName(),
+        needsJump: modeName() !== sc.mode && !(sc.mode === 'achieve' && modeName() === 'worlds')
+      };
+    },
+    repairScenario(scenarioId) {
+      const sc = findScenario(scenarioId);
+      if (!sc) return { ok: false, error: 'unknown scenario: ' + scenarioId };
+      try {
+        butterflyDiscovery = null;
+        bugWinOpen = 0;
+        placesOpen = 0;
+        if (sc.mode === 'home') goTitleHome();
+        else enterMode(sc.mode);
+        return { ok: true, scenario: sc.id, mode: modeName(), state: snapshot() };
+      } catch (e) {
+        return { ok: false, error: String(e && e.message || e) };
+      }
+    },
+    jumpToScenario(scenarioId) {
+      return api.repairScenario(scenarioId);
+    },
+    evaluateScenario(scenarioId) {
+      const sc = findScenario(scenarioId);
+      if (!sc) return { ok: false, error: 'unknown scenario: ' + scenarioId };
+      const snap = snapshot();
+      const modeOk = snap.mode === sc.mode
+        || (sc.mode === 'achieve' && snap.mode === 'worlds')
+        || (sc.mode === 'worlds' && snap.mode === 'worlds');
+      const score = scoreFromState();
+      return {
+        ok: true,
+        scenario: sc.id,
+        passed: !!modeOk,
+        mode: snap.mode,
+        expected: sc.mode,
+        score: score.score,
+        details: score
+      };
+    }
+  };
+  return api;
+})();

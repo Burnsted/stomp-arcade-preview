@@ -200,23 +200,26 @@ const HGNursery = (() => {
         }
       }
       push(kitPotStageFile(stage));
-      push(KIT_POTS + base);
-      push(KIT_POTS + base.replace(/\.png$/i, '.webp'));
-      push(KIT_POTS + base.replace(/\.webp$/i, '.png'));
+      // Kit pots are PNG-only — never invent a .webp sibling probe
+      if (/\.png$/i.test(base)) push(KIT_POTS + base);
       push(BASE + 'growth/' + base);
       push(src);
       return chain;
     }
-    // Plates: Franz kit greenhouse-bg first (indoor), then size-empty, then v2
+    // Plates: Franz kit greenhouse-bg first (indoor); outdoor uses greenhouse-v2 only (no missing kit probes)
     const plateM = src.match(/(?:plates\/)?(small|medium|large|outdoor)-empty\.(png|webp)$/i);
     if (plateM) {
       const size = plateM[1];
-      if (size !== 'outdoor') {
-        push(KIT_GH + 'greenhouse-bg.png');
-        push(KIT_GH + 'greenhouse-bg@2x.png');
+      if (size === 'outdoor') {
+        // Real outdoor art lives under greenhouse-v2/plates — never probe missing haven-kit outdoor-empty.*
+        push(BASE + 'plates/outdoor-empty.webp');
+        push(BASE + 'plates/outdoor-empty.png');
+        push(src);
+        return chain;
       }
-      push(KIT_GH + size + '-empty.webp');
-      push(KIT_GH + size + '-empty.png');
+      push(KIT_GH + 'greenhouse-bg.png');
+      push(KIT_GH + 'greenhouse-bg@2x.png');
+      // Only probe extensions that exist under greenhouse-v2 (webp primary)
       push(BASE + 'plates/' + size + '-empty.webp');
       push(BASE + 'plates/' + size + '-empty.png');
       push(src);
@@ -229,9 +232,8 @@ const HGNursery = (() => {
       push(src);
       return chain;
     }
+    // Listed URL only — no sibling-extension invention (avoids 404 noise)
     push(src);
-    if (/\.png$/i.test(src)) push(src.replace(/\.png$/i, '.webp'));
-    if (/\.webp$/i.test(src)) push(src.replace(/\.webp$/i, '.png'));
     return chain;
   }
 
@@ -438,14 +440,8 @@ const HGNursery = (() => {
           kit: 1
         };
       }
-      await Promise.all([
-        warmImages(map.sizes.small),
-        warmImages(map.sizes.medium),
-        warmImages(map.sizes.large),
-        warmImages(map.outdoor),
-        ...(growth.sprites || []).slice(0, 8).map((st) => loadImg(st.file)),
-        loadImg(KIT_POTS + 'pot-empty.png')
-      ]);
+      // Defer plate / pot image warm until Greenhouse is entered (slim cold load).
+      // Maps + beds.json are enough for layout migration + HGNursery.ready().
       return map;
     })().catch((e) => {
       console.warn('[nursery] greenhouse load failed', e);

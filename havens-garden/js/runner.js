@@ -56,7 +56,11 @@ const HGRunner = (() => {
    * Sideline farm props — sparse on purpose (Ted: ZERO overlap).
    * Fence is drawn continuously separately; these are buildings/animals only.
    */
-  const CLUMP_MAX = 5;
+  /** Sideline props — denser on wide desktop so fence sides are not empty pale grass. */
+  function clumpMax() {
+    return W >= 1000 ? 8 : (W >= 700 ? 6 : 5);
+  }
+  const CLUMP_MAX = 5; // legacy export floor; runtime uses clumpMax()
   /** Generous min |Δz| on the SAME side — props never stack/overlap on screen. */
   const SIDE_Z_SEP = 1.45;
   /** Cottages are rare — long gap so only one shows every once in a while. */
@@ -794,7 +798,8 @@ const HGRunner = (() => {
         pushPickup(side, zf, patternStep + side);
       }
     }
-    if (patternStep > 5 && patternStep % 6 === 0 && chicksCarried < CHICK_CARRY_MAX) {
+    // Lost chick appears during play — earlier & a bit more often (Gold Runner path)
+    if (patternStep > 3 && patternStep % 5 === 0 && chicksCarried < CHICK_CARRY_MAX) {
       const zc = flowerBase + 0.18;
       if (!laneBlocked(clearLane, zc, 0.45) && !pickupBlockedByObstacle(zc)) {
         entities.push({ kind: 'chick', type: 'lost', lane: clearLane, z: zc, high: 0, taken: 0 });
@@ -1114,7 +1119,7 @@ const HGRunner = (() => {
     scenery = scenery.filter((s) => s.z > -0.8 && s.z < 3.4);
     // Respawn into clear visible slots — prefer barns; cottages stay sparse
     let refillGuard = 0;
-    while (scenery.length < CLUMP_MAX && refillGuard < 8) {
+    while (scenery.length < clumpMax() && refillGuard < 10) {
       refillGuard++;
       const th = theme();
       const farm = th.farm || [];
@@ -1390,11 +1395,14 @@ const HGRunner = (() => {
     const midGrass = midDepthGrassWidth(s.side);
     // Size from mid-depth grass so barns/cottages look natural while scrolling;
     // near the camera they keep that roadside scale and spill off-screen.
-    const grassFrac = meta.building ? 0.98 : 0.72;
-    let w = Math.min(meta.cap * sc * aspect * meta.hMul * 0.92, midGrass * grassFrac);
+    // Wide desktop: grow caps so sideline scenery fills the grass behind fences.
+    const wideBoost = W >= 1000 ? 1.55 : (W >= 700 ? 1.25 : 1);
+    const grassFrac = meta.building ? 0.98 : 0.78;
+    const cap = meta.cap * wideBoost;
+    let w = Math.min(cap * sc * aspect * meta.hMul * 0.92, midGrass * grassFrac);
     w = Math.max(28 * sc, w);
     let h = w / Math.max(0.35, aspect);
-    const capH = meta.cap * sc * meta.hMul;
+    const capH = cap * sc * meta.hMul;
     if (h > capH) {
       h = capH;
       w = h * aspect;
@@ -1961,7 +1969,7 @@ const HGRunner = (() => {
     Assets_ref = Assets;
     const wts = phaseWeights();
     const th = theme();
-    // World-tinted ground fill
+    // World-tinted ground fill — richer meadow green (never pale empty sides)
     cx.fillStyle = th.grass || '#5faa45';
     cx.fillRect(0, playTop, W, Math.max(0, H - playTop));
     // World-unique sky gradient (overrides shared Franz sky for unmistakable tint)
@@ -1979,10 +1987,38 @@ const HGRunner = (() => {
     });
     drawCleanHills(cx, wts);
     drawProjectedGround(cx, Assets);
+    // Desktop: flower speckles in grass strips behind fences (fills pale empty sides)
+    if (W >= 700) drawSidelineMeadowFill(cx);
     // Rails drawn later (after sideline props) so fences always sit IN FRONT
     // Greenhouse: glass wall framing on both sides
     if (th.banner === 'glass') drawGlassSideFrames(cx);
     drawWorldBanner(cx, Assets);
+  }
+
+  /** Soft meadow flowers in the grass outside both fences — desktop only. */
+  function drawSidelineMeadowFill(cx) {
+    const horY = horizonY();
+    const foot = footY();
+    const cols = ['#f6e08a', '#f078be', '#fff8f0', '#7ec8f8', '#ff9a4a'];
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 14; i++) {
+        const u = 0.12 + (i / 14) * 0.78;
+        const y = horY + (foot - horY) * u;
+        const fenceX = fenceOuterXAtY(y, side);
+        const edge = side < 0 ? 0 : W;
+        const grassW = Math.abs(fenceX - edge) - FENCE_PROP_GAP - 4;
+        if (grassW < 18) continue;
+        const t = (i * 0.37 + (side < 0 ? 0.2 : 0.55)) % 1;
+        const x = side < 0
+          ? (fenceX - FENCE_PROP_GAP - 8 - t * Math.max(10, grassW - 16))
+          : (fenceX + FENCE_PROP_GAP + 8 + t * Math.max(10, grassW - 16));
+        const r = 2.2 + (1 - u) * 3.5;
+        cx.fillStyle = cols[i % cols.length];
+        cx.beginPath();
+        cx.ellipse(x, y - r * 0.4, r, r * 0.7, 0, 0, 7);
+        cx.fill();
+      }
+    }
   }
 
   /** Wooden rail fence — bold posts + three rails, clearly readable on phone. */
@@ -2894,13 +2930,13 @@ const HGRunner = (() => {
     cx.fillStyle = '#1e1814';
     cx.font = '800 18px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText('Goal: ' + have + ' / ' + WIN_FLOWERS + ' Flowers', W / 2, py + 22);
+    cx.fillText('Goal: ' + have + ' / ' + WIN_FLOWERS + ' Flowers', W / 2, py + 18);
 
     // Chunky progress bar
     const barX = px + 14;
-    const barY = py + 30;
+    const barY = py + 26;
     const barW = panelW - 28;
-    const barH = 12;
+    const barH = 10;
     cx.fillStyle = 'rgba(90, 64, 48, 0.22)';
     cx.fillRect(barX, barY, barW, barH);
     const fill = Math.max(0, Math.min(1, have / WIN_FLOWERS));
@@ -2909,6 +2945,21 @@ const HGRunner = (() => {
     cx.strokeStyle = '#5a4030';
     cx.lineWidth = 1.5;
     cx.strokeRect(barX, barY, barW, barH);
+
+    // Flower Runner badge progress near the goal
+    if (window.HGBadges && typeof HGBadges.nextBadge === 'function') {
+      const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras()) || {};
+      const nb = HGBadges.nextBadge('runner', ex);
+      if (nb && !nb.complete) {
+        cx.fillStyle = '#5a4030';
+        cx.font = '700 10px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'center';
+        cx.fillText(
+          nb.tierLabel + ' Runner ' + (nb.have | 0) + ' / ' + (nb.need | 0),
+          W / 2, py + ph - 6
+        );
+      }
+    }
 
     // Brief start prompt
     if (goalPromptT > 0 && !goalReached && !ended) {
@@ -2961,13 +3012,16 @@ const HGRunner = (() => {
     opts = opts || {};
     if (!results) return null;
     const gameOver = !!(results.gameOver);
+    const total = results.total | 0;
     const rows = SPECIES.filter((id) => (results.byColor[id] | 0) > 0);
-    const panelW = Math.min(W0 - 36, 340);
-    const rowH = 56;
-    const btnBlock = gameOver ? 118 : 58;
-    const panelH = 120 + Math.max(1, rows.length) * rowH + btnBlock + 24;
+    const wide = W0 >= 900;
+    const panelW = Math.min(W0 - 28, wide ? 420 : 340);
+    const flowerBlock = Math.max(56, 28 + rows.length * 48);
+    const badgeBlock = 52;
+    const btnBlock = gameOver ? 132 : 78;
+    const panelH = 108 + flowerBlock + badgeBlock + btnBlock + 18;
     const px = (W0 - panelW) / 2;
-    const py = Math.max(padT + 40, (H0 - panelH) * 0.2);
+    const py = Math.max(padT + 36, Math.min((H0 - panelH) * 0.18, H0 * 0.22));
     continueHit = null;
     tryAgainHit = null;
     goNurseryHit = null;
@@ -2976,72 +3030,139 @@ const HGRunner = (() => {
       cx.fillStyle = 'rgba(20,18,28,0.45)';
       cx.fillRect(0, 0, W0, H0);
     }
-    roundRect(cx, px, py, panelW, panelH, 22);
-    // Fully opaque so edge butterflies never ghost through flower counts
-    cx.fillStyle = '#f4ebe0';
-    cx.fill();
-    cx.strokeStyle = '#5a4838'; cx.lineWidth = 2.5; cx.stroke();
+    // Square storybook card (no pills)
+    cx.fillStyle = '#FFF8E7';
+    cx.fillRect(px, py, panelW, panelH);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 3;
+    cx.strokeRect(px + 1, py + 1, panelW - 2, panelH - 2);
+    cx.strokeStyle = 'rgba(196,150,90,0.55)';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(px + 6, py + 6, panelW - 12, panelH - 12);
+
     cx.fillStyle = '#1e1814';
-    cx.font = '800 24px Fredoka, system-ui, sans-serif';
+    cx.font = '800 ' + (wide ? 28 : 24) + 'px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText(gameOver ? 'Ouch — try again!' : (results.won ? ('Basket Full! ' + WIN_FLOWERS + ' / ' + WIN_FLOWERS) : 'Dusk flowers!'), W0 / 2, py + 40);
-    cx.font = '700 14px Fredoka, system-ui, sans-serif';
-    cx.fillText(gameOver ? 'Bumps emptied your cheer' : (results.won ? 'You filled your flower basket!' : 'Into your basket'), W0 / 2, py + 64);
+    const title = gameOver
+      ? 'Ouch — try again!'
+      : (results.won ? 'Basket Full!' : 'Lovely run!');
+    cx.fillText(title, W0 / 2, py + 36);
+    cx.font = '700 ' + (wide ? 16 : 14) + 'px Fredoka, system-ui, sans-serif';
+    cx.fillStyle = '#3a342c';
+    cx.fillText(
+      gameOver
+        ? 'Bumps emptied your cheer'
+        : ('You picked ' + total + ' flower' + (total === 1 ? '' : 's') + '!'),
+      W0 / 2, py + 60
+    );
 
-    rows.forEach((id, i) => {
-      const n = results.byColor[id] | 0;
-      const iy = py + 88 + i * rowH;
-      const img = imgFor(Assets, ART.flower(id));
-      const fh = 44;
-      if (img && img.width) {
-        drawSprite(cx, img, px + 56, iy + fh - 4, fh);
-      } else {
-        cx.fillStyle = '#ffd24a';
-        cx.beginPath(); cx.arc(px + 56, iy + 24, 16, 0, 7); cx.fill();
-      }
-      cx.fillStyle = '#1e1814';
-      cx.font = '800 32px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'right';
-      cx.fillText(String(n), px + panelW - 36, iy + 36);
-    });
-
+    // Flowers collected
+    let iy = py + 78;
+    cx.fillStyle = '#5a4030';
+    cx.font = '800 12px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    cx.fillText('Flowers collected', px + 18, iy);
+    iy += 10;
     if (!rows.length) {
       cx.fillStyle = '#5a5248';
-      cx.font = '700 16px Fredoka, system-ui, sans-serif';
+      cx.font = '700 15px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center';
-      cx.fillText(gameOver ? 'No flowers yet' : 'No flowers this run', W0 / 2, py + 120);
+      cx.fillText(gameOver ? 'No flowers yet' : 'No flowers this run', W0 / 2, iy + 28);
+      iy += 48;
+    } else {
+      rows.forEach((id) => {
+        const n = results.byColor[id] | 0;
+        const img = imgFor(Assets, ART.flower(id));
+        const fh = 40;
+        if (img && img.width) {
+          drawSprite(cx, img, px + 48, iy + fh - 2, fh);
+        } else {
+          cx.fillStyle = '#ffd24a';
+          cx.beginPath(); cx.arc(px + 48, iy + 22, 14, 0, 7); cx.fill();
+        }
+        cx.fillStyle = '#1e1814';
+        cx.font = '800 28px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'right';
+        cx.fillText('×' + n, px + panelW - 28, iy + 30);
+        iy += 48;
+      });
     }
 
+    // Badges earned + Flower Runner progress
+    const badgeY = py + 108 + flowerBlock;
+    cx.fillStyle = '#5a4030';
+    cx.font = '800 12px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    cx.fillText('Badges', px + 18, badgeY);
+    let badgeLine = 'Keep picking for Flower Runner!';
+    let badgeProg = '';
+    if (window.HGBadges && typeof HGBadges.nextBadge === 'function') {
+      const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras()) || {};
+      const nb = HGBadges.nextBadge('runner', ex);
+      if (nb) {
+        badgeLine = nb.complete
+          ? (nb.tierLabel + ' Flower Runner!')
+          : ('Next: ' + nb.tierLabel + ' Flower Runner');
+        badgeProg = nb.complete ? 'Done!' : ((nb.have | 0) + ' / ' + (nb.need | 0));
+      }
+    }
+    if (results.won) badgeLine = 'Full basket — badge progress saved!';
+    if ((results.chicksRescued | 0) > 0) {
+      badgeLine = 'Chick home! Flower Runner gold path';
+    }
+    cx.fillStyle = '#2a6a38';
+    cx.font = '700 13px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.fillText(badgeLine, W0 / 2, badgeY + 22);
+    if (badgeProg) {
+      cx.fillStyle = '#5a4030';
+      cx.font = '800 12px Fredoka, system-ui, sans-serif';
+      cx.fillText(badgeProg, W0 / 2, badgeY + 40);
+    }
+
+    // Big square Greenhouse button (+ try again on game over)
     if (gameOver) {
-      const btnY = py + panelH - 112;
-      roundRect(cx, px + 36, btnY, panelW - 72, 48, 16);
-      cx.fillStyle = 'rgba(255,210,80,0.92)';
-      cx.fill();
+      const btnY = py + panelH - 124;
+      const bw = panelW - 48;
+      const bx = px + 24;
+      cx.fillStyle = '#ffe08a';
+      cx.fillRect(bx, btnY, bw, 48);
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 2.5;
+      cx.strokeRect(bx + 1, btnY + 1, bw - 2, 46);
       cx.fillStyle = '#1e1814';
-      cx.font = '800 22px Fredoka, system-ui, sans-serif';
+      cx.font = '800 20px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center';
       cx.fillText('Try again', W0 / 2, btnY + 32);
-      tryAgainHit = { x: px + 36, y: btnY, w: panelW - 72, h: 48 };
+      tryAgainHit = { x: bx, y: btnY, w: bw, h: 48 };
 
       const nY = btnY + 58;
-      roundRect(cx, px + 48, nY, panelW - 96, 40, 14);
-      cx.fillStyle = 'rgba(94,207,122,0.85)';
-      cx.fill();
+      const nh = 56;
+      cx.fillStyle = '#5ecf7a';
+      cx.fillRect(bx, nY, bw, nh);
+      cx.strokeStyle = '#2a6a38';
+      cx.lineWidth = 2.5;
+      cx.strokeRect(bx + 1, nY + 1, bw - 2, nh - 2);
       cx.fillStyle = '#1e1814';
-      cx.font = '800 15px Fredoka, system-ui, sans-serif';
-      cx.fillText('To the nursery', W0 / 2, nY + 26);
-      goNurseryHit = { x: px + 48, y: nY, w: panelW - 96, h: 40 };
+      cx.font = '800 16px Fredoka, system-ui, sans-serif';
+      cx.fillText('Take flowers to Greenhouse', W0 / 2, nY + 34);
+      goNurseryHit = { x: bx, y: nY, w: bw, h: nh };
       continueHit = goNurseryHit;
     } else {
-      const btnY = py + panelH - 58;
-      roundRect(cx, px + 48, btnY, panelW - 96, 42, 14);
-      cx.fillStyle = 'rgba(94,207,122,0.85)';
-      cx.fill();
+      const btnY = py + panelH - 72;
+      const bw = panelW - 40;
+      const bh = 56;
+      const bx = px + 20;
+      cx.fillStyle = '#5ecf7a';
+      cx.fillRect(bx, btnY, bw, bh);
+      cx.strokeStyle = '#2a6a38';
+      cx.lineWidth = 2.8;
+      cx.strokeRect(bx + 1, btnY + 1, bw - 2, bh - 2);
       cx.fillStyle = '#1e1814';
-      cx.font = '800 17px Fredoka, system-ui, sans-serif';
+      cx.font = '800 ' + (wide ? 18 : 16) + 'px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center';
-      cx.fillText('To the nursery', W0 / 2, btnY + 28);
-      continueHit = { x: px + 48, y: btnY, w: panelW - 96, h: 42 };
+      cx.fillText('Take flowers to Greenhouse', W0 / 2, btnY + 36);
+      continueHit = { x: bx, y: btnY, w: bw, h: bh };
       goNurseryHit = continueHit;
     }
     return continueHit;

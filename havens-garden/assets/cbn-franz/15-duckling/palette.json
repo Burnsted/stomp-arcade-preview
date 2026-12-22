@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#A8DCF5",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "cloud"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "hill / reed stem / lily / leaf"
+  },
+  {
+    "n": 6,
+    "hex": "#FFE566",
+    "name": "duckling yellow"
+  },
+  {
+    "n": 7,
+    "hex": "#FF9A3C",
+    "name": "bill / feet orange"
+  },
+  {
+    "n": 8,
+    "hex": "#5BB8E8",
+    "name": "pond water"
+  },
+  {
+    "n": 9,
+    "hex": "#8B5A2B",
+    "name": "cattail brown"
+  },
+  {
+    "n": 10,
+    "hex": "#F5D76E",
+    "name": "wing / fluff"
+  }
+]

@@ -1,0 +1,282 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 440.7,
+    "y": 242.9,
+    "area": 474275.7,
+    "role": "sky"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 889.9,
+    "y": 621.3,
+    "area": 334117.7,
+    "role": "lawn"
+  },
+  {
+    "id": "pot",
+    "n": 5,
+    "x": 473.7,
+    "y": 779.2,
+    "area": 55568.8,
+    "role": "pot"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 140.0,
+    "y": 130.0,
+    "area": 11993.6,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a",
+    "n": 3,
+    "x": 756.4,
+    "y": 109.0,
+    "area": 10913.1,
+    "role": "cloud"
+  },
+  {
+    "id": "soil",
+    "n": 7,
+    "x": 452.0,
+    "y": 645.0,
+    "area": 8964.8,
+    "role": "soil"
+  },
+  {
+    "id": "leaf_r",
+    "n": 8,
+    "x": 558.6,
+    "y": 524.7,
+    "area": 7167.9,
+    "role": "sprout_leaf"
+  },
+  {
+    "id": "leaf_l",
+    "n": 8,
+    "x": 440.3,
+    "y": 524.3,
+    "area": 7071.6,
+    "role": "sprout_leaf"
+  },
+  {
+    "id": "packet",
+    "n": 3,
+    "x": 76.9,
+    "y": 847.4,
+    "area": 5650.3,
+    "role": "packet"
+  },
+  {
+    "id": "cloud_b",
+    "n": 3,
+    "x": 900.8,
+    "y": 159.7,
+    "area": 5341.4,
+    "role": "cloud"
+  },
+  {
+    "id": "sprout_stem",
+    "n": 8,
+    "x": 500.0,
+    "y": 631.0,
+    "area": 4800.0,
+    "role": "sprout_stem"
+  },
+  {
+    "id": "packet_fold",
+    "n": 6,
+    "x": 120.0,
+    "y": 810.0,
+    "area": 4505.4,
+    "role": "packet"
+  },
+  {
+    "id": "pot_rim",
+    "n": 6,
+    "x": 379.0,
+    "y": 636.7,
+    "area": 2612.0,
+    "role": "pot_rim"
+  },
+  {
+    "id": "pot_rim_1_1_1_1",
+    "n": 6,
+    "x": 621.4,
+    "y": 636.7,
+    "area": 2597.9,
+    "role": "pot_rim"
+  },
+  {
+    "id": "sprout_bud_1_1",
+    "n": 8,
+    "x": 500.0,
+    "y": 501.0,
+    "area": 1775.1,
+    "role": "sprout_bud"
+  },
+  {
+    "id": "pkt_petals_1_1",
+    "n": 10,
+    "x": 81.6,
+    "y": 912.5,
+    "area": 6025.5,
+    "role": "flower_petals"
+  },
+  {
+    "id": "pkt_c",
+    "n": 2,
+    "x": 120.0,
+    "y": 888.0,
+    "area": 1775.8,
+    "role": "flower_center"
+  },
+  {
+    "id": "trowel_blade",
+    "n": 9,
+    "x": 784.0,
+    "y": 880.5,
+    "area": 5899.3,
+    "role": "trowel"
+  },
+  {
+    "id": "trowel_handle",
+    "n": 7,
+    "x": 884.1,
+    "y": 867.0,
+    "area": 3668.2,
+    "role": "trowel"
+  },
+  {
+    "id": "fl_a_stem",
+    "n": 8,
+    "x": 270.0,
+    "y": 801.3,
+    "area": 8742.7,
+    "role": "stem"
+  },
+  {
+    "id": "fl_a_leaf",
+    "n": 8,
+    "x": 212.3,
+    "y": 705.4,
+    "area": 3629.6,
+    "role": "leaf"
+  },
+  {
+    "id": "fl_a_p0",
+    "n": 10,
+    "x": 222.9,
+    "y": 619.8,
+    "area": 2393.3,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_a_p1",
+    "n": 10,
+    "x": 255.1,
+    "y": 573.3,
+    "area": 2123.5,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_a_p2",
+    "n": 10,
+    "x": 309.7,
+    "y": 591.1,
+    "area": 2124.6,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_a_p3",
+    "n": 10,
+    "x": 309.4,
+    "y": 649.0,
+    "area": 2126.3,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_a_p4",
+    "n": 10,
+    "x": 255.2,
+    "y": 666.8,
+    "area": 1860.5,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_a_c_1_1",
+    "n": 2,
+    "x": 269.9,
+    "y": 620.0,
+    "area": 1775.7,
+    "role": "flower_center"
+  },
+  {
+    "id": "fl_b_stem",
+    "n": 8,
+    "x": 720.0,
+    "y": 800.2,
+    "area": 8633.7,
+    "role": "stem"
+  },
+  {
+    "id": "fl_b_leaf",
+    "n": 8,
+    "x": 776.0,
+    "y": 704.3,
+    "area": 3968.1,
+    "role": "leaf"
+  },
+  {
+    "id": "fl_b_p0",
+    "n": 10,
+    "x": 672.9,
+    "y": 620.2,
+    "area": 2397.3,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_b_p1",
+    "n": 10,
+    "x": 705.1,
+    "y": 573.3,
+    "area": 2125.8,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_b_p2",
+    "n": 10,
+    "x": 759.7,
+    "y": 591.1,
+    "area": 2121.9,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_b_p3",
+    "n": 10,
+    "x": 759.2,
+    "y": 649.1,
+    "area": 2191.6,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_b_p4",
+    "n": 10,
+    "x": 705.2,
+    "y": 666.8,
+    "area": 1860.5,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_b_c",
+    "n": 2,
+    "x": 720.0,
+    "y": 620.0,
+    "area": 1766.8,
+    "role": "flower_center"
+  }
+]

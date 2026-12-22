@@ -1,0 +1,250 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 189.7,
+    "y": 453.6,
+    "area": 506682.2,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 150.0,
+    "y": 130.0,
+    "area": 16186.0,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a",
+    "n": 3,
+    "x": 482.6,
+    "y": 115.8,
+    "area": 18882.1,
+    "role": "cloud"
+  },
+  {
+    "id": "far_hill",
+    "n": 5,
+    "x": 686.3,
+    "y": 632.9,
+    "area": 5892.6,
+    "role": "far_hill"
+  },
+  {
+    "id": "far_hill_1",
+    "n": 5,
+    "x": 929.8,
+    "y": 665.6,
+    "area": 20413.5,
+    "role": "far_hill"
+  },
+  {
+    "id": "far_hill_2",
+    "n": 5,
+    "x": 34.6,
+    "y": 676.6,
+    "area": 19675.7,
+    "role": "far_hill"
+  },
+  {
+    "id": "soil_bed",
+    "n": 8,
+    "x": 658.9,
+    "y": 695.2,
+    "area": 4305.8,
+    "role": "soil"
+  },
+  {
+    "id": "soil_bed_1",
+    "n": 8,
+    "x": 334.7,
+    "y": 763.8,
+    "area": 206959.8,
+    "role": "soil"
+  },
+  {
+    "id": "bush_l",
+    "n": 5,
+    "x": 138.8,
+    "y": 790.6,
+    "area": 21942.6,
+    "role": "bush"
+  },
+  {
+    "id": "bush_r",
+    "n": 5,
+    "x": 870.5,
+    "y": 800.3,
+    "area": 21536.6,
+    "role": "bush"
+  },
+  {
+    "id": "tuft_l",
+    "n": 5,
+    "x": 58.6,
+    "y": 748.4,
+    "area": 2230.5,
+    "role": "reed"
+  },
+  {
+    "id": "tuft_r",
+    "n": 5,
+    "x": 938.6,
+    "y": 758.4,
+    "area": 2175.4,
+    "role": "reed"
+  },
+  {
+    "id": "fl_0_stemleaf",
+    "n": 5,
+    "x": 333.5,
+    "y": 951.8,
+    "area": 2594.3,
+    "role": "stem"
+  },
+  {
+    "id": "fl_0_petals",
+    "n": 9,
+    "x": 333.1,
+    "y": 890.8,
+    "area": 3350.1,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_0_center",
+    "n": 2,
+    "x": 299.9,
+    "y": 900.0,
+    "area": 1788.4,
+    "role": "flower_center"
+  },
+  {
+    "id": "fl_1_stemleaf",
+    "n": 5,
+    "x": 733.5,
+    "y": 956.8,
+    "area": 2594.3,
+    "role": "stem"
+  },
+  {
+    "id": "fl_1_petals",
+    "n": 9,
+    "x": 733.1,
+    "y": 895.8,
+    "area": 3350.1,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_1_center",
+    "n": 2,
+    "x": 699.9,
+    "y": 905.0,
+    "area": 1788.4,
+    "role": "flower_center"
+  },
+  {
+    "id": "tail",
+    "n": 6,
+    "x": 721.6,
+    "y": 717.4,
+    "area": 18810.4,
+    "role": "cat_tail"
+  },
+  {
+    "id": "body",
+    "n": 6,
+    "x": 469.4,
+    "y": 569.0,
+    "area": 46855.9,
+    "role": "cat_body"
+  },
+  {
+    "id": "belly",
+    "n": 10,
+    "x": 520.0,
+    "y": 665.0,
+    "area": 11614.9,
+    "role": "cat_belly"
+  },
+  {
+    "id": "paw_l",
+    "n": 10,
+    "x": 474.7,
+    "y": 853.1,
+    "area": 3932.9,
+    "role": "cat_paw"
+  },
+  {
+    "id": "paw_r",
+    "n": 10,
+    "x": 564.7,
+    "y": 853.1,
+    "area": 3932.9,
+    "role": "cat_paw"
+  },
+  {
+    "id": "head",
+    "n": 6,
+    "x": 520.2,
+    "y": 358.9,
+    "area": 26900.2,
+    "role": "cat_head"
+  },
+  {
+    "id": "ear_l",
+    "n": 6,
+    "x": 391.4,
+    "y": 270.1,
+    "area": 5001.1,
+    "role": "cat_ear"
+  },
+  {
+    "id": "ear_r",
+    "n": 6,
+    "x": 648.6,
+    "y": 270.1,
+    "area": 5001.1,
+    "role": "cat_ear"
+  },
+  {
+    "id": "ear_inner_l",
+    "n": 9,
+    "x": 401.5,
+    "y": 324.0,
+    "area": 2136.1,
+    "role": "cat_ear"
+  },
+  {
+    "id": "ear_inner_r",
+    "n": 9,
+    "x": 638.5,
+    "y": 324.0,
+    "area": 2136.1,
+    "role": "cat_ear"
+  },
+  {
+    "id": "eye_l",
+    "n": 3,
+    "x": 450.0,
+    "y": 420.0,
+    "area": 6044.8,
+    "role": "eye"
+  },
+  {
+    "id": "eye_r",
+    "n": 3,
+    "x": 590.0,
+    "y": 420.0,
+    "area": 6044.8,
+    "role": "eye"
+  },
+  {
+    "id": "nose",
+    "n": 9,
+    "x": 519.8,
+    "y": 466.9,
+    "area": 1614.7,
+    "role": "face"
+  }
+]

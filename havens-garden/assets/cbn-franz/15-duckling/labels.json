@@ -1,0 +1,226 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 440.9,
+    "y": 244.3,
+    "area": 363107.2,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 860.0,
+    "y": 110.0,
+    "area": 11240.3,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a",
+    "n": 3,
+    "x": 242.5,
+    "y": 106.0,
+    "area": 17200.2,
+    "role": "cloud"
+  },
+  {
+    "id": "cloud_b",
+    "n": 3,
+    "x": 551.7,
+    "y": 82.4,
+    "area": 7612.2,
+    "role": "cloud"
+  },
+  {
+    "id": "far_hill",
+    "n": 5,
+    "x": 156.1,
+    "y": 449.7,
+    "area": 53595.0,
+    "role": "far_hill"
+  },
+  {
+    "id": "far_hill_1",
+    "n": 5,
+    "x": 848.1,
+    "y": 430.4,
+    "area": 7821.6,
+    "role": "far_hill"
+  },
+  {
+    "id": "mid_hill_1",
+    "n": 5,
+    "x": 979.3,
+    "y": 468.6,
+    "area": 4570.0,
+    "role": "far_hill"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 520.3,
+    "y": 729.3,
+    "area": 334550.4,
+    "role": "lawn"
+  },
+  {
+    "id": "tuft_l",
+    "n": 5,
+    "x": 79.7,
+    "y": 638.9,
+    "area": 2159.6,
+    "role": "tuft"
+  },
+  {
+    "id": "tuft_r",
+    "n": 5,
+    "x": 919.7,
+    "y": 678.9,
+    "area": 2159.6,
+    "role": "tuft"
+  },
+  {
+    "id": "tuft_pond",
+    "n": 5,
+    "x": 479.7,
+    "y": 919.0,
+    "area": 1948.4,
+    "role": "tuft"
+  },
+  {
+    "id": "pond",
+    "n": 8,
+    "x": 884.6,
+    "y": 860.0,
+    "area": 40879.4,
+    "role": "pond"
+  },
+  {
+    "id": "lily",
+    "n": 5,
+    "x": 756.5,
+    "y": 873.1,
+    "area": 5065.4,
+    "role": "lily_pad"
+  },
+  {
+    "id": "reed_leaf_0",
+    "n": 5,
+    "x": 658.8,
+    "y": 694.5,
+    "area": 4822.0,
+    "role": "reed"
+  },
+  {
+    "id": "reed_leaf_1",
+    "n": 5,
+    "x": 836.2,
+    "y": 715.3,
+    "area": 4880.0,
+    "role": "reed"
+  },
+  {
+    "id": "reed_stem_0",
+    "n": 5,
+    "x": 698.6,
+    "y": 619.5,
+    "area": 12650.6,
+    "role": "reed"
+  },
+  {
+    "id": "reed_head_0",
+    "n": 9,
+    "x": 702.8,
+    "y": 532.6,
+    "area": 6893.6,
+    "role": "reed"
+  },
+  {
+    "id": "reed_stem_1",
+    "n": 5,
+    "x": 750.7,
+    "y": 633.2,
+    "area": 17522.8,
+    "role": "reed"
+  },
+  {
+    "id": "reed_head_1",
+    "n": 9,
+    "x": 750.9,
+    "y": 485.0,
+    "area": 5639.4,
+    "role": "reed"
+  },
+  {
+    "id": "reed_stem_2",
+    "n": 5,
+    "x": 800.8,
+    "y": 655.9,
+    "area": 13543.6,
+    "role": "reed"
+  },
+  {
+    "id": "reed_head_2",
+    "n": 9,
+    "x": 801.5,
+    "y": 520.0,
+    "area": 5983.7,
+    "role": "reed"
+  },
+  {
+    "id": "body",
+    "n": 6,
+    "x": 209.1,
+    "y": 755.0,
+    "area": 49887.4,
+    "role": "duckling_body"
+  },
+  {
+    "id": "wing",
+    "n": 10,
+    "x": 323.0,
+    "y": 722.8,
+    "area": 9084.7,
+    "role": "duckling_wing"
+  },
+  {
+    "id": "tail_tuft",
+    "n": 10,
+    "x": 136.9,
+    "y": 718.9,
+    "area": 1758.4,
+    "role": "duckling_body"
+  },
+  {
+    "id": "foot_l",
+    "n": 7,
+    "x": 180.8,
+    "y": 846.2,
+    "area": 4963.3,
+    "role": "duckling_foot"
+  },
+  {
+    "id": "foot_r",
+    "n": 7,
+    "x": 343.8,
+    "y": 846.3,
+    "area": 4963.3,
+    "role": "duckling_foot"
+  },
+  {
+    "id": "bill",
+    "n": 7,
+    "x": 395.6,
+    "y": 589.2,
+    "area": 3052.2,
+    "role": "duckling_bill"
+  },
+  {
+    "id": "eye",
+    "n": 3,
+    "x": 327.0,
+    "y": 605.0,
+    "area": 2622.7,
+    "role": "eye"
+  }
+]

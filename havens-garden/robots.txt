@@ -1,0 +1,3 @@
+# Haven's Garden — private link only. Do not index.
+User-agent: *
+Disallow: /

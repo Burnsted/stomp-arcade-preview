@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#9AD4F0",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun / outer petal"
+  },
+  {
+    "n": 3,
+    "hex": "#FFD54A",
+    "name": "inner petal gold"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "leaf / stem / bush"
+  },
+  {
+    "n": 6,
+    "hex": "#8B5A2B",
+    "name": "seed brown"
+  },
+  {
+    "n": 7,
+    "hex": "#2A2A2A",
+    "name": "bee head / stripe / stinger"
+  },
+  {
+    "n": 8,
+    "hex": "#FFFFFF",
+    "name": "white / wing / eye"
+  },
+  {
+    "n": 9,
+    "hex": "#D4B896",
+    "name": "fence / soil light tan"
+  },
+  {
+    "n": 10,
+    "hex": "#F5C842",
+    "name": "bee body yellow"
+  }
+]

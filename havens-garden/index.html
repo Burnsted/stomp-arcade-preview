@@ -2,17 +2,35 @@
 <html lang="en">
 <head>
   <meta charset="utf-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <meta name="googlebot" content="noindex, nofollow"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-title" content="Haven's Garden"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-  <meta name="theme-color" content="#5ecf7a"/>
-  <meta name="description" content="Haven's Garden — a cozy birthday garden game. Pick flowers, plant, water, and watch bees visit."/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="theme-color" content="#FEF9E9"/>
+  <meta name="description" content="Haven's Garden — a cozy garden game. Pick flowers, plant, water, and watch bees visit."/>
   <link rel="manifest" href="manifest.webmanifest"/>
-  <link rel="icon" href="assets/icon/app-icon-192.png"/>
-  <link rel="apple-touch-icon" href="assets/icon/app-icon-512.png"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap" rel="stylesheet"/>
+  <link rel="icon" href="assets/icon/app-icon-192.png" sizes="192x192"/>
+  <link rel="apple-touch-icon" href="assets/icon/app-icon-512.png" sizes="512x512"/>
+  <!-- Self-hosted Fredoka — zero third-party font requests -->
+  <style>
+    @font-face {
+      font-family: 'Fredoka';
+      font-style: normal;
+      font-weight: 500;
+      font-display: swap;
+      src: url('assets/fonts/fredoka-latin-500-normal.woff2') format('woff2');
+    }
+    @font-face {
+      font-family: 'Fredoka';
+      font-style: normal;
+      font-weight: 700;
+      font-display: swap;
+      src: url('assets/fonts/fredoka-latin-700-normal.woff2') format('woff2');
+    }
+  </style>
   <title>Haven's Garden</title>
   <style>
     html, body {
@@ -21,7 +39,7 @@
       height: 100%;
       background: #96cdf0;
       overflow: hidden;
-      touch-action: none;
+      touch-action: manipulation;
       -webkit-user-select: none;
       user-select: none;
       position: fixed;
@@ -35,7 +53,7 @@
       top: 0;
       width: 100%;
       height: 100%;
-      touch-action: none;
+      touch-action: manipulation;
     }
     #live {
       position: absolute;
@@ -53,6 +71,8 @@
       pointer-events: none;
       visibility: hidden;
     }
+
+    /* —— Sunshine Toybox opening splash (Concept A) —— */
     #boot {
       position: fixed;
       inset: 0;
@@ -61,57 +81,159 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(#96cdf0, #cdebfa 45%, #78c35f 45%, #69b455);
-      color: #2a2418;
+      background: #FEF9E9;
+      color: #4A2E1B;
       transition: opacity 0.35s ease;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
     }
     #boot.hidden {
       opacity: 0;
       pointer-events: none;
       display: none;
     }
-    #boot h1 {
-      margin: 0 0 8px;
-      font-size: 1.8rem;
-      font-weight: 700;
+    #boot.fade-out {
+      opacity: 0;
+      pointer-events: none;
     }
-    #boot p {
-      margin: 0 0 18px;
-      color: #4a4450;
-      font-weight: 500;
+    #splashStage {
+      position: relative;
+      width: min(72vmin, 420px);
+      height: min(72vmin, 420px);
+      perspective: 900px;
+      transform-style: preserve-3d;
+    }
+    #splashStage .layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      pointer-events: none;
+      user-select: none;
+    }
+    #splashBox { z-index: 1; }
+    #splashLid {
+      z-index: 2;
+      transform-origin: 57.8% 45.5%;
+      transform: rotateX(58deg) rotateZ(-8deg) translateY(14px);
+      will-change: transform;
+    }
+    #splashRays {
+      z-index: 3;
+      transform-origin: 48.3% 53.2%;
+      transform: scale(0.35) translateY(28px);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    #splashWord {
+      position: absolute;
+      left: 50%;
+      bottom: max(10%, env(safe-area-inset-bottom, 0px) + 24px);
+      transform: translate(-50%, 14px);
+      width: min(70vw, 340px);
+      height: auto;
+      opacity: 0;
+      z-index: 4;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+    #boot.play #splashLid {
+      animation: toyLidOpen 480ms cubic-bezier(0.22, 1.28, 0.36, 1) 120ms forwards;
+    }
+    #boot.play #splashRays {
+      animation: toyRaysBloom 550ms cubic-bezier(0.16, 1, 0.3, 1) 300ms forwards;
+    }
+    #boot.play #splashWord {
+      animation: toyWordUp 480ms cubic-bezier(0.22, 1, 0.36, 1) 520ms forwards;
+    }
+    #boot.reduced #splashLid,
+    #boot.reduced #splashRays,
+    #boot.reduced #splashWord {
+      animation: none;
+    }
+    #boot.reduced #splashLid {
+      transform: none;
+    }
+    #boot.reduced #splashRays {
+      transform: none;
+      opacity: 1;
+    }
+    #boot.reduced #splashWord {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      animation: toyReducedFade 250ms ease forwards;
+    }
+    #boot.done #splashLid { transform: none; }
+    #boot.done #splashRays { transform: none; opacity: 1; }
+    #boot.done #splashWord { transform: translate(-50%, 0); opacity: 1; }
+    @keyframes toyLidOpen {
+      to { transform: rotateX(0deg) rotateZ(0deg) translateY(0px); }
+    }
+    @keyframes toyRaysBloom {
+      to { transform: scale(1) translateY(0px); opacity: 1; }
+    }
+    @keyframes toyWordUp {
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    @keyframes toyReducedFade {
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
     #bootTrack {
-      width: min(240px, 60vw);
-      height: 14px;
-      background: rgba(244, 235, 224, 0.35);
-      border: 2px solid rgba(60, 48, 36, 0.55);
+      position: absolute;
+      left: 50%;
+      bottom: max(4%, env(safe-area-inset-bottom, 0px) + 10px);
+      transform: translateX(-50%);
+      width: min(180px, 44vw);
+      height: 8px;
+      background: rgba(74, 46, 27, 0.12);
+      border: 1px solid rgba(74, 46, 27, 0.22);
       border-radius: 999px;
       overflow: hidden;
-      box-shadow: 0 1px 0 rgba(0, 0, 0, 0.06);
+      opacity: 0.85;
     }
     #bootBar {
       height: 100%;
       width: 0%;
-      background: rgba(94, 207, 122, 0.7);
+      background: rgba(199, 122, 22, 0.75);
       border-radius: 999px;
       transition: width 0.15s linear;
     }
     #boot small {
-      margin-top: 14px;
-      color: #3a342c;
-      text-shadow: 0 0 4px rgba(255, 250, 240, 0.9), 0 1px 0 rgba(255, 250, 240, 0.8);
+      position: absolute;
+      top: max(10px, env(safe-area-inset-top, 0px) + 8px);
+      right: 12px;
+      font-size: 10px;
+      color: rgba(74, 46, 27, 0.45);
+      font-weight: 500;
     }
-    #boot h1, #boot p {
-      text-shadow: 0 0 6px rgba(255, 250, 240, 0.92), 0 1px 0 rgba(255, 250, 240, 0.75);
+    @media (prefers-reduced-motion: reduce) {
+      #boot.play #splashLid,
+      #boot.play #splashRays,
+      #boot.play #splashWord {
+        animation: none;
+      }
     }
   </style>
 </head>
 <body>
-  <div id="boot" aria-live="polite">
-    <h1>Haven's Garden</h1>
-    <p>Getting the meadow ready…</p>
+  <div id="boot" aria-live="polite" role="dialog" aria-label="Sunshine Toybox">
+    <div id="splashStage">
+      <img id="splashBox" class="layer" alt=""
+           src="assets/brand/sunshine-toybox/layers/layer-1-box-base.webp"
+           onerror="this.onerror=null;this.src='assets/brand/sunshine-toybox/layers/layer-1-box-base.png'"/>
+      <img id="splashLid" class="layer" alt=""
+           src="assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp"
+           onerror="this.onerror=null;this.src='assets/brand/sunshine-toybox/layers/layer-3-lid-open.png'"/>
+      <img id="splashRays" class="layer" alt=""
+           src="assets/brand/sunshine-toybox/layers/layer-2-sunburst-rays.webp"
+           onerror="this.onerror=null;this.src='assets/brand/sunshine-toybox/layers/layer-2-sunburst-rays.png'"/>
+    </div>
+    <img id="splashWord" alt="Sunshine Toybox"
+         src="assets/brand/sunshine-toybox/sunshine-toybox-wordmark.svg"/>
     <div id="bootTrack"><div id="bootBar"></div></div>
-    <small>v0.1.43-consolidated-cbn-fit-m9</small>
+    <small>v0.1.48-access-14b</small>
   </div>
   <canvas id="c" aria-label="Haven's Garden game"></canvas>
   <div id="live" aria-live="polite"></div>
@@ -122,9 +244,11 @@
   <script src="js/nursery.js"></script>
   <script src="js/haven-anim.js"></script>
   <script src="js/save-store.js"></script>
+  <script src="js/problems.js"></script>
   <script src="js/runner.js"></script>
   <script src="js/cbn.js"></script>
   <script src="js/loop.js"></script>
+  <script src="js/badges.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

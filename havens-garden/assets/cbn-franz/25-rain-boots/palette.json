@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#9AD4F0",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFFFFF",
+    "name": "cloud / cuff"
+  },
+  {
+    "n": 3,
+    "hex": "#FF6B6B",
+    "name": "rainbow red / boot red"
+  },
+  {
+    "n": 4,
+    "hex": "#FFB347",
+    "name": "rainbow orange"
+  },
+  {
+    "n": 5,
+    "hex": "#FFE27A",
+    "name": "rainbow yellow / dots / center"
+  },
+  {
+    "n": 6,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 7,
+    "hex": "#4E9A45",
+    "name": "stem / leaf"
+  },
+  {
+    "n": 8,
+    "hex": "#5B8DEE",
+    "name": "puddle / rain / boot blue"
+  },
+  {
+    "n": 9,
+    "hex": "#FF8FCB",
+    "name": "flower pink"
+  },
+  {
+    "n": 10,
+    "hex": "#555555",
+    "name": "sole dark gray"
+  }
+]

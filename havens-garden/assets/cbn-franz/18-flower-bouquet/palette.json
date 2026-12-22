@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#9AD4F0",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun / daisy center"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "white daisy"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "stem / leaf"
+  },
+  {
+    "n": 6,
+    "hex": "#FF6B8A",
+    "name": "rose / tulip pink"
+  },
+  {
+    "n": 7,
+    "hex": "#7B6CF0",
+    "name": "bluebell"
+  },
+  {
+    "n": 8,
+    "hex": "#FF8FCB",
+    "name": "ribbon / light pink"
+  },
+  {
+    "n": 9,
+    "hex": "#7EC8E8",
+    "name": "jar glass"
+  },
+  {
+    "n": 10,
+    "hex": "#C4A574",
+    "name": "table tan"
+  }
+]

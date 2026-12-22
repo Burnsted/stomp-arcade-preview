@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#8EC8EF",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE28A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "packet white"
+  },
+  {
+    "n": 4,
+    "hex": "#5FAE4A",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#C45C26",
+    "name": "packet fold / dirt"
+  },
+  {
+    "n": 6,
+    "hex": "#E23A3A",
+    "name": "barrow red"
+  },
+  {
+    "n": 7,
+    "hex": "#6B3E2E",
+    "name": "handles / wood"
+  },
+  {
+    "n": 8,
+    "hex": "#8B9BB4",
+    "name": "wheel metal"
+  },
+  {
+    "n": 9,
+    "hex": "#7ED957",
+    "name": "sprout green"
+  },
+  {
+    "n": 10,
+    "hex": "#FF8FCB",
+    "name": "flower pink"
+  }
+]

@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#9AD4F0",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#C8EAF8",
+    "name": "glass pane"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "plant green"
+  },
+  {
+    "n": 6,
+    "hex": "#DDEED8",
+    "name": "light frame"
+  },
+  {
+    "n": 7,
+    "hex": "#E85D5D",
+    "name": "pot red"
+  },
+  {
+    "n": 8,
+    "hex": "#FFFFFF",
+    "name": "white"
+  },
+  {
+    "n": 9,
+    "hex": "#FF8FCB",
+    "name": "blossom pink"
+  },
+  {
+    "n": 10,
+    "hex": "#C4A574",
+    "name": "path tan"
+  }
+]

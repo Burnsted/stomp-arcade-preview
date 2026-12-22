@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#B8DDF0",
+    "name": "sky / outdoor"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "white / sill"
+  },
+  {
+    "n": 4,
+    "hex": "#E8F4FA",
+    "name": "glass pane"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "leaf green"
+  },
+  {
+    "n": 6,
+    "hex": "#C45C2A",
+    "name": "terracotta"
+  },
+  {
+    "n": 7,
+    "hex": "#A04820",
+    "name": "pot rim dark"
+  },
+  {
+    "n": 8,
+    "hex": "#FF6B8A",
+    "name": "tulip pink"
+  },
+  {
+    "n": 9,
+    "hex": "#FF8FCB",
+    "name": "curtain / light pink"
+  },
+  {
+    "n": 10,
+    "hex": "#7B5B3A",
+    "name": "wood frame"
+  }
+]

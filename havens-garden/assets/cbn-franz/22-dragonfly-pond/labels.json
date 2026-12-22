@@ -1,0 +1,290 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 166.3,
+    "y": 344.6,
+    "area": 434355.2,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 120.0,
+    "y": 130.0,
+    "area": 10495.9,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a_1",
+    "n": 3,
+    "x": 853.4,
+    "y": 129.7,
+    "area": 8828.6,
+    "role": "cloud"
+  },
+  {
+    "id": "bank",
+    "n": 4,
+    "x": 803.5,
+    "y": 901.7,
+    "area": 341796.1,
+    "role": "bank"
+  },
+  {
+    "id": "pond",
+    "n": 5,
+    "x": 549.6,
+    "y": 657.7,
+    "area": 111935.1,
+    "role": "water"
+  },
+  {
+    "id": "pad_a",
+    "n": 6,
+    "x": 353.9,
+    "y": 730.4,
+    "area": 6370.8,
+    "role": "lily_pad"
+  },
+  {
+    "id": "pad_b",
+    "n": 6,
+    "x": 680.5,
+    "y": 765.1,
+    "area": 10332.6,
+    "role": "lily_pad_small"
+  },
+  {
+    "id": "lily_p0",
+    "n": 7,
+    "x": 365.9,
+    "y": 689.8,
+    "area": 1955.8,
+    "role": "flower_petals"
+  },
+  {
+    "id": "lily_p1",
+    "n": 7,
+    "x": 396.7,
+    "y": 648.0,
+    "area": 1779.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "lily_p2",
+    "n": 7,
+    "x": 445.8,
+    "y": 664.3,
+    "area": 1778.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "lily_p3",
+    "n": 7,
+    "x": 445.9,
+    "y": 716.1,
+    "area": 1778.8,
+    "role": "flower_petals"
+  },
+  {
+    "id": "lily_p4",
+    "n": 7,
+    "x": 396.0,
+    "y": 732.3,
+    "area": 1614.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "lily_center",
+    "n": 2,
+    "x": 409.9,
+    "y": 690.0,
+    "area": 1613.8,
+    "role": "flower_center"
+  },
+  {
+    "id": "rock_a",
+    "n": 8,
+    "x": 450.0,
+    "y": 870.0,
+    "area": 4486.8,
+    "role": "stone"
+  },
+  {
+    "id": "rock_b",
+    "n": 8,
+    "x": 600.0,
+    "y": 875.0,
+    "area": 3244.9,
+    "role": "stone"
+  },
+  {
+    "id": "reed_0",
+    "n": 6,
+    "x": 230.2,
+    "y": 780.2,
+    "area": 5329.1,
+    "role": "reed"
+  },
+  {
+    "id": "cattail_0",
+    "n": 8,
+    "x": 230.4,
+    "y": 720.9,
+    "area": 2473.7,
+    "role": "cattail"
+  },
+  {
+    "id": "cattail_leaf_0",
+    "n": 6,
+    "x": 281.6,
+    "y": 776.8,
+    "area": 2727.8,
+    "role": "leaf"
+  },
+  {
+    "id": "reed_1",
+    "n": 6,
+    "x": 130.2,
+    "y": 733.4,
+    "area": 5135.9,
+    "role": "reed"
+  },
+  {
+    "id": "cattail_1",
+    "n": 8,
+    "x": 130.0,
+    "y": 660.0,
+    "area": 2732.1,
+    "role": "cattail"
+  },
+  {
+    "id": "cattail_leaf_1_1_1",
+    "n": 6,
+    "x": 185.7,
+    "y": 738.2,
+    "area": 4041.4,
+    "role": "leaf"
+  },
+  {
+    "id": "reed_2",
+    "n": 6,
+    "x": 870.2,
+    "y": 734.5,
+    "area": 5144.4,
+    "role": "reed"
+  },
+  {
+    "id": "cattail_2",
+    "n": 8,
+    "x": 870.0,
+    "y": 660.0,
+    "area": 2732.2,
+    "role": "cattail"
+  },
+  {
+    "id": "cattail_leaf_2",
+    "n": 6,
+    "x": 818.8,
+    "y": 730.2,
+    "area": 2724.8,
+    "role": "leaf"
+  },
+  {
+    "id": "df_head_thorax",
+    "n": 10,
+    "x": 410.1,
+    "y": 237.5,
+    "area": 2245.7,
+    "role": "df_head"
+  },
+  {
+    "id": "df_w_ul",
+    "n": 9,
+    "x": 351.3,
+    "y": 146.9,
+    "area": 3494.1,
+    "role": "wings"
+  },
+  {
+    "id": "df_w_ur",
+    "n": 9,
+    "x": 467.5,
+    "y": 176.4,
+    "area": 4732.7,
+    "role": "wings"
+  },
+  {
+    "id": "df_w_ll",
+    "n": 9,
+    "x": 392.0,
+    "y": 294.0,
+    "area": 4242.9,
+    "role": "wings"
+  },
+  {
+    "id": "df_w_lr",
+    "n": 9,
+    "x": 511.5,
+    "y": 328.8,
+    "area": 2771.6,
+    "role": "wings"
+  },
+  {
+    "id": "df_seg_0",
+    "n": 10,
+    "x": 446.9,
+    "y": 244.2,
+    "area": 2141.8,
+    "role": "df_segment"
+  },
+  {
+    "id": "df_seg_1",
+    "n": 10,
+    "x": 483.5,
+    "y": 264.1,
+    "area": 2092.7,
+    "role": "df_segment"
+  },
+  {
+    "id": "df_seg_2",
+    "n": 10,
+    "x": 520.3,
+    "y": 283.7,
+    "area": 2039.5,
+    "role": "df_segment"
+  },
+  {
+    "id": "df_seg_3",
+    "n": 10,
+    "x": 556.6,
+    "y": 303.8,
+    "area": 1988.3,
+    "role": "df_segment"
+  },
+  {
+    "id": "df_seg_4",
+    "n": 10,
+    "x": 600.1,
+    "y": 325.8,
+    "area": 2266.7,
+    "role": "df_segment"
+  },
+  {
+    "id": "df_eye_l_1_1",
+    "n": 3,
+    "x": 368.3,
+    "y": 184.5,
+    "area": 1656.6,
+    "role": "eye"
+  },
+  {
+    "id": "df_eye_r",
+    "n": 3,
+    "x": 366.9,
+    "y": 228.5,
+    "area": 1765.5,
+    "role": "eye"
+  }
+]
