@@ -3,7 +3,7 @@
    No saveRichness gate. Rotating recovery backups + tombstone after reset. */
 const HGSaveStore = (() => {
   const SCHEMA_VERSION = 9;
-  const LAYOUT_VERSION = 5; // Franz kit v1: greenhouse-bg + beds.json (5 spots)
+  const LAYOUT_VERSION = 7; // greenhouse-tiers 16 pots / 4 rows + one stage per row
   const BACKUP_N = 5;
   const TAB_ID = (() => {
     try {

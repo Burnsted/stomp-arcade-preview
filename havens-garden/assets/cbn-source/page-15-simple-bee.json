@@ -17,10 +17,6 @@
     "8": {
       "name": "Deep brown",
       "hex": "#795542"
-    },
-    "9": {
-      "name": "White",
-      "hex": "#FFFFFF"
     }
   },
   "regions": [
@@ -32,8 +28,8 @@
       "area": 20510,
       "cx": 197.73339834227207,
       "cy": 406.91106777181864,
-      "color_number": 9,
-      "color_hex": "#FFFFFF",
+      "color_number": 2,
+      "color_hex": "#96D9F5",
       "target_id": 1
     },
     {

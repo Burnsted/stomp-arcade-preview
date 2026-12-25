@@ -6,7 +6,8 @@
 (function () {
   const TIERS = ['bronze', 'silver', 'gold'];
   const TIER_LABEL = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
-  const TIER_COLOR = { bronze: '#c47a3a', silver: '#9aa8b8', gold: '#e0a020' };
+  // Metal-looking medal discs (Bronze / Silver / Gold must read clearly)
+  const TIER_COLOR = { bronze: '#b87333', silver: '#c5cdd8', gold: '#e8b923' };
 
   /** One row per mode — kid-short titles + goals. */
   const MODES = [
@@ -188,9 +189,11 @@
       ((ex.cbnV && ex.cbnV.done) || []).length
     );
 
-    const sold = (ex.stats && ex.stats.sales) | 0;
-    c.bouquetsSold = Math.max(c.bouquetsSold | 0, sold);
-    if (runtime.bouquetSold) c.bouquetsSold = (c.bouquetsSold | 0) + (runtime.bouquetSold | 0);
+    // Bouquet Seller counts bouquet sales only — never seed from stats.sales
+    // (sales also includes loose flowers and honey jars).
+    if (runtime.bouquetSold) {
+      c.bouquetsSold = (c.bouquetsSold | 0) + (runtime.bouquetSold | 0);
+    }
 
     c.beesHome = Math.max(c.beesHome | 0, ex.bees | 0);
     if (runtime.beeHome) c.beesHome = (c.beesHome | 0) + (runtime.beeHome | 0);
@@ -361,23 +364,23 @@
       return {
         stage: 3,
         name: 'Grand Butterfly Botanical House',
-        beds: 8,
-        blurb: 'Sunlit shelves + rare blooms!'
+        beds: 16,
+        blurb: 'All four rows of pots!'
       };
     }
     if (s >= 2) {
       return {
         stage: 2,
         name: 'Sunny Conservatory',
-        beds: 6,
-        blurb: 'More beds + watering shelf!'
+        beds: 12,
+        blurb: 'Three rows of pots!'
       };
     }
     return {
       stage: 1,
       name: 'Starter Glasshouse',
-      beds: 4,
-      blurb: 'Cozy starter pots'
+      beds: 8,
+      blurb: 'Two cozy rows'
     };
   }
 

@@ -192,6 +192,8 @@ const HGRunner = (() => {
   let magnetT = 0;
   let flightT = 0;
   let powersGrabbed = 0;
+  /** First-run-only "Butterfly wings!" label timer (Ted v0.1.84 Option B). */
+  let wingsIntroLabelT = 0;
   let logsCleared = 0;
   let flowerTrails = [];
   let celeButterflies = [];
@@ -296,7 +298,15 @@ const HGRunner = (() => {
   let scenerySeed = 1;
   function sceneryRng() {
     scenerySeed = (scenerySeed * 1664525 + 1013904223) >>> 0;
+    // Can return 1.0 when low 16 bits are 0xffff — callers must clamp array indexes.
     return (scenerySeed & 0xffff) / 0xffff;
+  }
+  /** Pick from list with one sceneryRng roll. Clamps when rng === 1 so index never equals length. */
+  function sceneryPick(list) {
+    if (!list || !list.length) return null;
+    let i = (sceneryRng() * list.length) | 0;
+    if (i >= list.length) i = list.length - 1;
+    return list[i];
   }
 
   function laneXs() {
@@ -422,6 +432,7 @@ const HGRunner = (() => {
     magnetT = 0;
     flightT = 0;
     powersGrabbed = 0;
+    wingsIntroLabelT = 0;
     logsCleared = 0;
     flowerTrails = [];
     celeButterflies = [];
@@ -608,7 +619,7 @@ const HGRunner = (() => {
       if (z == null || z > 3.15) return;
       scenery.push({
         kind: f.kind,
-        type: SPECIES[(sceneryRng() * SPECIES.length) | 0],
+        type: sceneryPick(SPECIES) || SPECIES[0],
         side: side,
         z: z,
         jitter: (sceneryRng() - 0.5) * 0.08,
@@ -1128,23 +1139,26 @@ const HGRunner = (() => {
       let pick = null;
       if (countBarns() < 1) {
         const barns = farm.filter((f) => f.kind === 'barn' || f.kind === 'honeybarn');
-        if (barns.length) pick = barns[(sceneryRng() * barns.length) | 0];
+        if (barns.length) pick = sceneryPick(barns);
       }
       if (!pick) {
         // Never refill with cottage here — maybeSpawnCottage handles rarity
         const nonCottage = farm.filter((f) => f.kind !== 'cottage');
         const pool = nonCottage.length ? nonCottage : farm;
-        pick = pool[(sceneryRng() * pool.length) | 0];
+        pick = sceneryPick(pool);
       }
+      // sceneryRng can be 1.0 → old `| 0` index equaled length and left pick undefined
+      if (!pick || pick.side == null) break;
       const side = pick.side < 0 ? -1 : 1;
       let z = nextSideZ(side);
       if (z == null || z > 3.15 || sideBlocked(side, z)) {
         z = findVisibleSideZ(side);
       }
       if (z == null || z > 3.15 || sideBlocked(side, z)) break;
+      const flower = sceneryPick(SPECIES) || SPECIES[0];
       scenery.push({
         kind: pick.kind,
-        type: SPECIES[(sceneryRng() * SPECIES.length) | 0],
+        type: flower,
         side: side,
         z: z,
         jitter: (sceneryRng() - 0.5) * 0.08,
@@ -2448,6 +2462,12 @@ const HGRunner = (() => {
     const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
     const squashY = 1 - squash * 0.28;
     const squashX = 1 + squash * 0.18;
+    // Ted Option B: Flower Runner trophy → large monarch wings BEHIND Haven (same speed)
+    const showWings = !!(window.HavensGarden && HavensGarden.hasRunnerTrophyWings
+      && HavensGarden.hasRunnerTrophyWings());
+    if (showWings) {
+      drawMonarchRunnerWings(cx, gx + cryShake, gy, drawH, leanTilt);
+    }
     if (leanTilt || squash > 0.01) {
       cx.save();
       cx.translate(gx + cryShake, gy);
@@ -2475,7 +2495,7 @@ const HGRunner = (() => {
     // World hair / outfit accent on Haven
     drawHavenAccent(cx, gx + cryShake, gy, drawH, theme().accent);
     if (flightT > 0) {
-      // Butterfly flight glow
+      // Existing butterfly-flight power-up glow (unchanged; not from trophy wings)
       cx.globalAlpha = 0.35 + 0.2 * Math.sin(performance.now() / 120);
       cx.strokeStyle = '#f078be';
       cx.lineWidth = 3;
@@ -2484,6 +2504,8 @@ const HGRunner = (() => {
       cx.stroke();
       cx.globalAlpha = 1;
     }
+    // One-time wings label AFTER Haven so legs never cover it; skip on results
+    if (showWings) maybeShowWingsIntroLabel(cx);
 
     // Rescued chicks hop happily right behind Haven
     if (chickFollowers.length) {
@@ -2660,6 +2682,104 @@ const HGRunner = (() => {
       cx.ellipse(x + 5 * sc, y - r - bob, 7 * sc, 5 * sc, 0.4, 0, 7);
       cx.fill();
     }
+  }
+
+  /**
+   * Realistic orange monarch wings BEHIND Haven (Ted Option B / v0.1.90).
+   * Franz kit left/right sprites upright like a jetpack. Goldilocks size:
+   * tops at mid-hair / just below pigtails (below crown; above shoulders),
+   * span well past arms/basket, large lower wings to shoes with pattern visible.
+   * Drawn before Haven so body, arms, basket and hair stay in front.
+   * No procedural ovals — if kit art is missing, draw nothing.
+   */
+  function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
+    const left = Assets && Assets.get && Assets.get('kitBflyOrangeLeft');
+    const right = Assets && Assets.get && Assets.get('kitBflyOrangeRight');
+    if (!(left && left.width && right && right.width)) {
+      // Eager-load kit wings for the next frame; never fall back to oval art
+      try {
+        if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
+        if (Assets && Assets.loadKeys) {
+          Assets.loadKeys(['kitBflyOrangeLeft', 'kitBflyOrangeRight']);
+        }
+      } catch (e) {}
+      return;
+    }
+    const hinge = (Assets.kitButterflyHinge && Assets.kitButterflyHinge())
+      || (window.KIT_BFLY_HINGE) || { x: 256, y: 246, canvas: 512 };
+    const canvas = hinge.canvas || 512;
+    const hx = hinge.x;
+    const hy = hinge.y;
+    // Kit content y≈40..386 (346px). Goldilocks between 088 (sc≈1.02) and 089 (sc≈0.58).
+    // Match approved ratios: wingH/char≈1.21, wingW/char≈1.05; tops ~45px below pigtail ties.
+    const contentH = 346;
+    // Approved left panel: tops mid-hair / just below pigtails; span past arms; tips ≈ shoes.
+    const scY = (drawH * 1.05) / contentH;
+    const scX = (drawH * 1.06) / contentH;
+    const wingTopY = gy - drawH * 0.86;
+    const hingeY = wingTopY - (40 - hy) * scY;
+    // Soft breathe — keep wings readable as open monarchs, not flapping closed
+    const flap = 0.97 + 0.03 * Math.sin(performance.now() / 220);
+    cx.save();
+    cx.translate(gx, hingeY);
+    if (leanTilt) cx.rotate(leanTilt * 0.28);
+    cx.scale(scX * flap, scY);
+    cx.translate(-hx, -hy);
+    cx.drawImage(left, 0, 0, canvas, canvas);
+    cx.drawImage(right, 0, 0, canvas, canvas);
+    cx.restore();
+  }
+
+  /**
+   * One-time "Butterfly wings!" label — fully below Haven's feet, never on results.
+   * Drawn after Haven so her legs cannot cover the text.
+   */
+  function maybeShowWingsIntroLabel(cx) {
+    if (ended) return; // do not show behind Basket Full! / results card
+    let ex = null;
+    try { ex = window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras(); } catch (e) {}
+    if (!ex) return;
+    if (ex.seenRunnerWingsIntro) {
+      if (wingsIntroLabelT > 0) wingsIntroLabelT = Math.max(0, wingsIntroLabelT - 1 / 60);
+      else return;
+    } else {
+      ex.seenRunnerWingsIntro = 1;
+      wingsIntroLabelT = 3.2;
+      try {
+        if (window.HavensGarden && HavensGarden.SAVE && HavensGarden.persist) {
+          HavensGarden.persist('wings-intro');
+        }
+      } catch (e2) {}
+    }
+    if (wingsIntroLabelT <= 0) return;
+    const a = Math.min(1, wingsIntroLabelT / 0.4);
+    const label = 'Butterfly wings!';
+    cx.save();
+    cx.globalAlpha = a;
+    cx.font = '800 14px Fredoka, system-ui, sans-serif';
+    const tw = Math.max(128, cx.measureText(label).width + 28);
+    const lx = (W - tw) / 2;
+    // Concept B: fixed band below Haven's feet (havenFootY ≈ 0.83H)
+    const ly = Math.min(H - 36, havenFootY() + 18);
+    cx.fillStyle = '#FFF8E7';
+    cx.strokeStyle = '#e87820';
+    cx.lineWidth = 2.4;
+    const rr = 10;
+    const lh = 28;
+    cx.beginPath();
+    cx.moveTo(lx + rr, ly);
+    cx.arcTo(lx + tw, ly, lx + tw, ly + lh, rr);
+    cx.arcTo(lx + tw, ly + lh, lx, ly + lh, rr);
+    cx.arcTo(lx, ly + lh, lx, ly, rr);
+    cx.arcTo(lx, ly, lx + tw, ly, rr);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+    cx.fillStyle = '#5a3820';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillText(label, W / 2, ly + lh / 2 + 1);
+    cx.restore();
   }
 
   function drawHavenAccent(cx, x, y, h, accent) {
@@ -2945,21 +3065,7 @@ const HGRunner = (() => {
     cx.strokeStyle = '#5a4030';
     cx.lineWidth = 1.5;
     cx.strokeRect(barX, barY, barW, barH);
-
-    // Flower Runner badge progress near the goal
-    if (window.HGBadges && typeof HGBadges.nextBadge === 'function') {
-      const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras()) || {};
-      const nb = HGBadges.nextBadge('runner', ex);
-      if (nb && !nb.complete) {
-        cx.fillStyle = '#5a4030';
-        cx.font = '700 10px Fredoka, system-ui, sans-serif';
-        cx.textAlign = 'center';
-        cx.fillText(
-          nb.tierLabel + ' Runner ' + (nb.have | 0) + ' / ' + (nb.need | 0),
-          W / 2, py + ph - 6
-        );
-      }
-    }
+    // Ted v0.1.83: no Bronze Runner x/y chip under Goal HUD (Badge Board keeps trophies)
 
     // Brief start prompt
     if (goalPromptT > 0 && !goalReached && !ended) {
@@ -3088,37 +3194,17 @@ const HGRunner = (() => {
       });
     }
 
-    // Badges earned + Flower Runner progress
+    // Kid result note — no Bronze/Silver/Gold next-badge counters (Ted v0.1.83)
     const badgeY = py + 108 + flowerBlock;
-    cx.fillStyle = '#5a4030';
-    cx.font = '800 12px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
-    cx.fillText('Badges', px + 18, badgeY);
-    let badgeLine = 'Keep picking for Flower Runner!';
-    let badgeProg = '';
-    if (window.HGBadges && typeof HGBadges.nextBadge === 'function') {
-      const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras()) || {};
-      const nb = HGBadges.nextBadge('runner', ex);
-      if (nb) {
-        badgeLine = nb.complete
-          ? (nb.tierLabel + ' Flower Runner!')
-          : ('Next: ' + nb.tierLabel + ' Flower Runner');
-        badgeProg = nb.complete ? 'Done!' : ((nb.have | 0) + ' / ' + (nb.need | 0));
-      }
-    }
-    if (results.won) badgeLine = 'Full basket — badge progress saved!';
+    let badgeLine = 'Keep picking flowers!';
+    if (results.won) badgeLine = 'Full basket — great run!';
     if ((results.chicksRescued | 0) > 0) {
-      badgeLine = 'Chick home! Flower Runner gold path';
+      badgeLine = 'Chick home! Nice work!';
     }
     cx.fillStyle = '#2a6a38';
     cx.font = '700 13px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
     cx.fillText(badgeLine, W0 / 2, badgeY + 22);
-    if (badgeProg) {
-      cx.fillStyle = '#5a4030';
-      cx.font = '800 12px Fredoka, system-ui, sans-serif';
-      cx.fillText(badgeProg, W0 / 2, badgeY + 40);
-    }
 
     // Big square Greenhouse button (+ try again on game over)
     if (gameOver) {
@@ -3400,10 +3486,11 @@ const HGRunner = (() => {
     if (!active) return;
     update(Math.max(0.016, dt || 0.2));
   }
-  /** Clear magnet/flight timers so power chips don't clutter evidence shots. */
+  /** Clear magnet/flight/invuln so evidence shots aren't faded by power-up or hit-blink. */
   function debugClearPowers() {
     magnetT = 0;
     flightT = 0;
+    invulnT = 0;
   }
   function debugSetCollected(byColor) {
     collected = Object.assign({ daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 }, byColor || {});
@@ -3481,7 +3568,7 @@ const HGRunner = (() => {
     measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
     SPECIES, OB_KINDS, RUN_SEC, ART, FLOWER_CHANCE, SPAWN_EVERY, HAVEN_H_RATIO, RUN_FRAME_DT,
-    MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
+    MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCROLL_RAMP, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
     OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, FENCE_PROP_GAP, GOAL_CELEBRATE_SEC,
     BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX,
     triggerGoalCelebrate, maybeSpawnCottage, countBarns

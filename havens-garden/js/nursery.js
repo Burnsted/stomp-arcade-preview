@@ -7,9 +7,10 @@
 
 const HGNursery = (() => {
   const SIZE_KEYS = ['small', 'medium', 'large'];
-  /** Maps stay on greenhouse-v2; pixels prefer haven-kit (Franz Art Kit v1). */
+  /** Maps stay on greenhouse-v2; indoor plate/spots prefer greenhouse-tiers (4×4). */
   const BASE = 'assets/greenhouse-v2/';
   const KIT_GH = 'assets/haven-kit/greenhouse/';
+  const TIERS = 'assets/greenhouse-tiers/'; // 3 plates + 16 pot spots (4 rows of 4, front first)
   const KIT_POTS = 'assets/haven-kit/pots/';
   const PLATE_W = 585;
   const PLATE_H = 1266;
@@ -19,13 +20,14 @@ const HGNursery = (() => {
   const GROWTH_SIZE = [224, 224];
   const KIT_POT_ROOT = { x: 256, y: 460 };
   const KIT_POT_SIZE = [512, 512];
-  const LAYOUT_VERSION = 5; // Franz kit v1 greenhouse-bg + beds.json (5 spots)
+  const LAYOUT_VERSION = 6; // greenhouse-tiers 16 pots / 4 rows (Ted Dec 23)
   const PHONE_W = 390;
   const PHONE_H = 844;
   let map = null;
   let growth = null;
   let kitBeds = null;
   let loadPromise = null;
+  let tier = 1; // 1=2 rows, 2=3 rows, 3=4 rows (Master Grower expand)
   const imgCache = Object.create(null);
 
   function bedIndexFromId(bedId) {
@@ -186,7 +188,7 @@ const HGNursery = (() => {
     const chain = [];
     const push = (u) => { if (u && chain.indexOf(u) < 0) chain.push(u); };
     if (!src) return chain;
-    // Growth sprites: haven-kit pots by stage, then per-species greenhouse-v2
+    // Growth sprites: prefer per-species greenhouse-v2 (Ted tiers still), kit pots only as last resort
     const growthM = src.match(/^(?:assets\/greenhouse-v2\/)?growth\/([^/]+)$/);
     if (growthM) {
       const base = growthM[1];
@@ -199,14 +201,21 @@ const HGNursery = (() => {
           stage = ({ seed: 0, sprout: 1, leafy: 2, bloom: 3, seedling: 0, leaves: 1, bud: 2 })[stageM[1]] || 0;
         }
       }
-      push(kitPotStageFile(stage));
-      // Kit pots are PNG-only — never invent a .webp sibling probe
-      if (/\.png$/i.test(base)) push(KIT_POTS + base);
       push(BASE + 'growth/' + base);
+      // webp sibling when map lists .png
+      if (/\.png$/i.test(base)) push(BASE + 'growth/' + base.replace(/\.png$/i, '.webp'));
+      push(src);
+      push(kitPotStageFile(stage));
+      return chain;
+    }
+    // greenhouse-tiers plates (primary indoor)
+    const tierM = src.match(/greenhouse-tiers\/tiers-([123])\.(webp|png)$/i);
+    if (tierM) {
+      push(TIERS + 'tiers-' + tierM[1] + '.webp');
       push(src);
       return chain;
     }
-    // Plates: Franz kit greenhouse-bg first (indoor); outdoor uses greenhouse-v2 only (no missing kit probes)
+    // Plates: tiers / Franz kit; outdoor uses greenhouse-v2 only (no missing kit probes)
     const plateM = src.match(/(?:plates\/)?(small|medium|large|outdoor)-empty\.(png|webp)$/i);
     if (plateM) {
       const size = plateM[1];
@@ -217,6 +226,8 @@ const HGNursery = (() => {
         push(src);
         return chain;
       }
+      const tierN = ({ small: 1, medium: 2, large: 3 }[size] || 1);
+      push(TIERS + 'tiers-' + tierN + '.webp');
       push(KIT_GH + 'greenhouse-bg.png');
       push(KIT_GH + 'greenhouse-bg@2x.png');
       // Only probe extensions that exist under greenhouse-v2 (webp primary)
@@ -225,8 +236,9 @@ const HGNursery = (() => {
       push(src);
       return chain;
     }
-    // Direct kit greenhouse path
+    // Direct kit greenhouse path → prefer matching tier plate
     if (/greenhouse-bg/.test(src)) {
+      push(TIERS + 'tiers-' + tier + '.webp');
       push(KIT_GH + 'greenhouse-bg.png');
       push(KIT_GH + 'greenhouse-bg@2x.png');
       push(src);
@@ -237,12 +249,20 @@ const HGNursery = (() => {
     return chain;
   }
 
-  /** Build a phone-native size from Franz beds.json (5 planting spots). */
+  /** Rows unlocked for a size key: small=2, medium=3, large=4 (tiers plates). */
+  function rowsForKey(key) {
+    return ({ small: 2, medium: 3, large: 4 }[key] || 2);
+  }
+
+  /** Build a phone-native size from greenhouse-tiers beds.json (16 spots, 4×4). */
   function normalizeKitSize(bedsJson, key) {
     const beds = (bedsJson && bedsJson.beds) || [];
+    const maxRows = rowsForKey(key);
+    const tierN = ({ small: 1, medium: 2, large: 3 }[key] || 1);
     const slots = beds.map((b, i) => {
       const r = b.rect || { x: 0, y: 0, w: 80, h: 60 };
       const c = b.center || { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+      const row = (b.row != null && b.row !== '') ? (b.row | 0) : ((i / 4) | 0);
       // Hit box = bed rect (toddler-friendly); root at bed center
       return {
         i,
@@ -250,8 +270,8 @@ const HGNursery = (() => {
         bedId: b.id || i,
         planter: i,
         slot: 0,
-        grid: { row: b.row || 0, col: i },
-        active: true,
+        grid: { row, col: i % 4 },
+        active: row < maxRows,
         nx: c.x / KIT_PLATE_W,
         ny: c.y / KIT_PLATE_H,
         rootX: c.x,
@@ -264,7 +284,9 @@ const HGNursery = (() => {
         hitNy: r.y / KIT_PLATE_H,
         hitNw: r.w / KIT_PLATE_W,
         hitNh: r.h / KIT_PLATE_H,
-        plantScale: 0.22 + (c.y / KIT_PLATE_H) * 0.06,
+        // beds.json plantScale is tuned for 512 kit pots; species growth is 224px —
+        // scale up so blooms read clearly on the tiers plate (Ted still).
+        plantScale: Math.max(0.28, (b.plantScale || 0.22) * 1.45),
         drawOrder: c.y | 0,
         revealPanScreenPx: { x: 0, y: 0 }
       };
@@ -282,6 +304,7 @@ const HGNursery = (() => {
         soilPolygon: null
       };
     });
+    const activeCount = slots.filter((s) => s.active).length;
     const view = {
       viewportScreenPx: [PHONE_W, PHONE_H],
       fitScale: 1,
@@ -293,26 +316,28 @@ const HGNursery = (() => {
       forwardTransform: 'screenX = nativeX * scale - pan.x',
       inverseTransform: 'native = (screen + pan) / scale'
     };
+    const plate = TIERS + 'tiers-' + tierN + '.webp';
     return {
       id: ({ small: 'S', medium: 'M', large: 'L' }[key] || 'S'),
       key,
-      kind: 'greenhouse-kit-v1',
+      kind: 'greenhouse-tiers-v1',
       plateSize: [KIT_PLATE_W, KIT_PLATE_H],
       phoneScale: 1,
-      plate: KIT_GH + 'greenhouse-bg.png',
-      plateNoLip: KIT_GH + 'greenhouse-bg.png',
+      plate,
+      plateNoLip: plate,
       layers: { soilDry: null, soilWet: null, frontLip: null },
       planterCount: planters.length,
       slotsPerPlanter: 1,
       slotCount: slots.length,
-      activeCount: slots.length,
-      capacityTarget: slots.length,
+      activeCount,
+      capacityTarget: activeCount,
       overlapPairs: [],
       routing: 'exclusive-rect',
       view,
       planters,
       slots,
       kit: 1,
+      tiers: 1,
       raw: bedsJson
     };
   }
@@ -384,15 +409,15 @@ const HGNursery = (() => {
         fetch(root + 'maps/large.json').then((r) => { if (!r.ok) throw new Error('large map'); return r.json(); }),
         fetch(root + 'maps/outdoor.json').then((r) => { if (!r.ok) throw new Error('outdoor map'); return r.json(); }),
         fetch(root + 'maps/growth.json').then((r) => { if (!r.ok) throw new Error('growth map'); return r.json(); }),
-        fetch(KIT_GH + 'beds.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        fetch(TIERS + 'beds.json').then((r) => (r.ok ? r.json() : null)).catch(() => null)
       ]);
       kitBeds = bedsRaw;
-      // Franz kit v1: one greenhouse-bg + 5 beds.json spots for all indoor sizes.
+      // greenhouse-tiers: 16 spots / 4 rows; plates tiers-1..3 by expand stage.
       // Outdoor yard keeps greenhouse-v2 maps.
       const useKit = !!(bedsRaw && bedsRaw.beds && bedsRaw.beds.length);
       map = {
         version: LAYOUT_VERSION,
-        pack: useKit ? 'haven-kit-v1' : 'greenhouse-touch-v3',
+        pack: useKit ? 'greenhouse-tiers-v1' : 'greenhouse-touch-v3',
         plate: useKit
           ? { w: KIT_PLATE_W, h: KIT_PLATE_H }
           : { w: PLATE_W, h: PLATE_H },
@@ -411,8 +436,11 @@ const HGNursery = (() => {
         kit: useKit ? 1 : 0
       };
       growth = normalizeGrowth(growthRaw, root);
-      // Prefer Franz kit pot stages when present (shared across species)
-      if (useKit) {
+      // greenhouse-tiers: keep species growth sprites (daisy/tulip/sunflower/bluebell)
+      // so each row can read as a distinct flower — Ted's approved still. Empty pots
+      // still use Franz kit pot-empty via kitEmptyPot(). Legacy 5-spot kit path kept
+      // the shared pot-stage sheets; tiers need per-species blooms.
+      if (useKit && !(bedsRaw && String((bedsRaw.notes || '')).indexOf('Tiered') >= 0) && bedsRaw.beds && bedsRaw.beds.length <= 5) {
         const kitSprites = [];
         const byKey = Object.create(null);
         ['daisy', 'tulip', 'sunflower', 'bluebell'].forEach((sp) => {
@@ -455,8 +483,14 @@ const HGNursery = (() => {
   function getMap() { return map; }
   function getGrowth() { return growth; }
 
+  /** Master Grower expand stage 1..3 → which tier plate / how many rows are built. */
+  function setTier(n) { tier = Math.max(1, Math.min(3, n | 0)); }
+  function plateForTier(n) { return map ? map.sizes[SIZE_KEYS[Math.max(1, Math.min(3, n | 0)) - 1]] : null; }
+
   function sizeForGh(ghSize) {
     if (!map) return null;
+    // Tier plates: which rows are built (not legacy S/M/L fill counts)
+    if (map.kit) return map.sizes[SIZE_KEYS[tier - 1]];
     return map.sizes[SIZE_KEYS[Math.min(2, ghSize | 0)]];
   }
 
@@ -713,14 +747,14 @@ const HGNursery = (() => {
   function kitEmptyPot() { return img(KIT_POTS + 'pot-empty.png'); }
 
   return {
-    load, ready, getMap, getGrowth, sizeForGh, slotCount, activeSlotIndices, isSlotActive,
+    load, setTier, plateForTier, ready, getMap, getGrowth, sizeForGh, slotCount, activeSlotIndices, isSlotActive,
     slotDef, planters, outdoorDef, ghInfo, migrateBedsArray, migrateBedsArrayLegacy,
     layerImages, growthStage,
     growthImg, warmImages, loadImg, nearestRootIndex, exclusiveHitIndex, measureExclusiveHits,
     slotFullyReachable, assertAllSlotsReachable, kitBedsLayout, usingKit, kitEmptyPot,
     kitPotStageFile,
     GROWTH_ROOT, GROWTH_SIZE, KIT_POT_ROOT, KIT_POT_SIZE, SIZE_KEYS, BASE, PLATE_W, PLATE_H,
-    KIT_PLATE_W, KIT_PLATE_H, LAYOUT_VERSION,
+    KIT_PLATE_W, KIT_PLATE_H, LAYOUT_VERSION, TIERS,
     PHONE_W, PHONE_H
   };
 })();

@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'access-14b';
+const ASSET_VER = 'ted-achievements-m55';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -136,25 +136,10 @@ const CBN_PAGE_STEMS = [
   'page-34-baby-chick-medium'
 ];
 
-/** Medium pages 21–34 ship ink + region masks in-repo (force-tracked).
- *  Extra-easy / easy / hard pages are procedural / page-webp only — never
- *  probe missing assets/cbn-source/*-ink.png or *-regions.png (CI zero-404). */
-const CBN_INK_STEMS = {
-  'page-21-snail-medium': 1,
-  'page-22-collection-jars-medium': 1,
-  'page-23-ant-medium': 1,
-  'page-24-garden-gate-medium': 1,
-  'page-25-treehouse-medium': 1,
-  'page-26-picnic-medium': 1,
-  'page-27-garden-worm-medium': 1,
-  'page-28-turtle-medium': 1,
-  'page-29-owl-medium': 1,
-  'page-30-flower-cart-medium': 1,
-  'page-31-cow-medium': 1,
-  'page-32-red-barn-medium': 1,
-  'page-33-horse-medium': 1,
-  'page-34-baby-chick-medium': 1
-};
+/** Every CBN page stem ships ink + region masks (force-tracked under
+ *  assets/cbn-source/). Register all so extra-easy / easy / hard / medium
+ *  pages fill with color — not only the 14 medium stems. */
+const CBN_INK_STEMS = Object.fromEntries(CBN_PAGE_STEMS.map((stem) => [stem, 1]));
 
 function cbnHasInkSource(stem) {
   return !!(stem && CBN_INK_STEMS[stem]);
@@ -203,7 +188,7 @@ const AssetPaths = Object.assign({
   // production plates (empty — no Haven, no 2/20 UI)
   plateMeadow: 'assets/plates/meadow-day.webp',
   // Light Home-tile vignettes (not the heavy kit plates)
-  homeTileGh: 'assets/plates/greenhouse-color-rows.webp',
+  homeTileGh: 'assets/greenhouse-tiers/home-tile.webp',
   homeTileShop: 'assets/plates/shop-stand.webp',
   // Franz kit v1 greenhouse (390×844) — beds.json planting spots
   plateGreenhouse: HAVEN_KIT + 'greenhouse/greenhouse-bg.png',
@@ -347,7 +332,9 @@ const CORE_KEYS = [
   // Home tile icons — Butterfly / Bug Book / Hive (never pink oval / red circle / outline bee)
   'bugButterfly', 'bugLadybug', 'bugBee', 'bee01', 'jarFull',
   'appIcon',
-  'shareQr'
+  'shareQr',
+  // Market keeper (ladybug beside cart) — eager so Home/Market never show a bee
+  'sbMarketCart', 'sbMarketLadybug'
 ];
 const SCENE_KEYS = {
   meadow: [
@@ -390,7 +377,9 @@ const SCENE_KEYS = {
     'hive', 'jarFull', 'jarEmpty', 'basket', 'multiPickBasket',
     'kitPotEmpty', 'kitPotBloom', 'kitPotLeafy',
     'butterfly01', 'butterfly02', 'bugButterfly', 'bee01', 'bee02', 'bugBee',
-    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'bouquetFull'
+    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'bouquetFull',
+    // Ted v0.1.88 — upright monarch jetpack wings on Flower Run
+    'kitBflyOrangeLeft', 'kitBflyOrangeRight'
   ]),
   butterflies: []
 };
