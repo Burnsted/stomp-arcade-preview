@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.90-ted-achievements';
+const VER = 'v0.1.91-water-tip';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 const GH_GIRL_X = 0.5;
 const GH_GIRL_Y = 0.47; // feet above back-row Pick! (~y 424) — behind all four signs
@@ -8902,7 +8902,6 @@ function drawGreenhouse() {
     drawGhProgressHud();
     drawGhExpandCard();
     drawGhStageDecor();
-    drawGhWaterTip();
   }
 
   hit.ghToMarket = null;
@@ -8942,6 +8941,8 @@ function drawGreenhouse() {
     drawGirl(W * GH_GIRL_X, H * GH_GIRL_Y, false);
     if (nurseryView === 'inside') drawGhRowSigns(!!gardenCam.outdoor);
   }
+  // Water tip after Haven so phone text is never covered by her head / edge-clipped
+  if (nurseryView === 'inside') drawGhWaterTip();
   drawCoinFly();
   drawLoopGuide();
 }
@@ -9660,18 +9661,37 @@ function drawGhStageDecor() {
   // Ted v0.1.73: no "Rare" butterfly tile on the right — watering shelf + expand card stay.
 }
 
-/** Compact watering tip when the next guided action is water. */
+/** Compact watering tip when the next guided action is water.
+ *  Phone (390 / 412): keep the full bubble + "Tip: tap the watering can!" on-screen —
+ *  clamp X so neither left nor right edge clips; size to measured text. */
 function drawGhWaterTip() {
   const guide = ghGuideSpot();
   if (!guide) return;
   const b = guide.outdoor ? outdoorAt(guide.i) : bedAt(guide.i);
   const needWater = !!(b && !b.watered && ((b.grown | 0) || bedMix(b).length));
   if (!needWater || nurseryMode === 'plant') return;
-  const tipW = Math.min(W - 28, 220);
-  const tipY = padT + 210;
-  drawUiChrome(14, tipY, tipW, 28, 4, { fill: '#dff4ff', alpha: 0.9, line: 1.6 });
-  drawUiText('Tip: tap the watering can!', 14 + tipW / 2, tipY + 18, {
-    font: '700 11px Fredoka, system-ui, sans-serif', color: '#2a4858', halo: 0
+  const tipMsg = 'Tip: tap the watering can!';
+  const tipFont = '700 11px Fredoka, system-ui, sans-serif';
+  const margin = 12;
+  cx.save();
+  cx.font = tipFont;
+  const tipW = Math.min(W - margin * 2, Math.ceil(cx.measureText(tipMsg).width + 24));
+  cx.restore();
+  const tipH = 28;
+  const shelf = hit.ghWaterShelf;
+  // Sit just above the watering-can shelf when present; else under the level bar.
+  let tipY = shelf
+    ? shelf.y - tipH - 6
+    : padT + 96;
+  tipY = Math.max(padT + 88, Math.min(tipY, contentBottom() - tipH - 8));
+  // Prefer left near the can; clamp so the whole bubble stays in view.
+  let tipX = shelf ? shelf.x : margin;
+  if (tipX < margin) tipX = margin;
+  if (tipX + tipW > W - margin) tipX = W - margin - tipW;
+  if (tipX < margin) tipX = margin;
+  drawUiChrome(tipX, tipY, tipW, tipH, 4, { fill: '#dff4ff', alpha: 0.9, line: 1.6 });
+  drawUiText(tipMsg, tipX + tipW / 2, tipY + 18, {
+    font: tipFont, color: '#2a4858', halo: 0
   });
 }
 
