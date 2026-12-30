@@ -1,0 +1,248 @@
+{
+  "kit": "Haven's Garden Art Kit v1.1",
+  "coordinateNotes": "PNG sizes are pixel sizes. Anchors are local image coords (top-left origin).",
+  "assets": [
+    {
+      "file": "greenhouse/greenhouse-bg.png",
+      "size": [
+        390,
+        844
+      ],
+      "anchor": {
+        "x": 195,
+        "y": 844
+      },
+      "purpose": "greenhouse play background 1x"
+    },
+    {
+      "file": "greenhouse/greenhouse-bg@2x.png",
+      "size": [
+        780,
+        1688
+      ],
+      "anchor": {
+        "x": 390,
+        "y": 1688
+      },
+      "purpose": "greenhouse play background 2x"
+    },
+    {
+      "file": "greenhouse/beds.json",
+      "size": null,
+      "anchor": null,
+      "purpose": "raised bed rects/centers in 390x844 space"
+    },
+    {
+      "file": "market/stand.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "market cart base layer"
+    },
+    {
+      "file": "market/awning.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "market awning layer"
+    },
+    {
+      "file": "market/shopkeeper-ladybug.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "ladybug shopkeeper layer"
+    },
+    {
+      "file": "market/bouquet-sunflower.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "bouquet slot sunflower"
+    },
+    {
+      "file": "market/bouquet-purple.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "bouquet slot purple"
+    },
+    {
+      "file": "market/bouquet-daisy.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "bouquet slot white daisy"
+    },
+    {
+      "file": "market/coin-jar.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "coin jar full"
+    },
+    {
+      "file": "market/coin-jar-empty.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "coin jar empty"
+    },
+    {
+      "file": "market/market-composite.png",
+      "size": [
+        1024,
+        1024
+      ],
+      "anchor": {
+        "x": 512,
+        "y": 920
+      },
+      "purpose": "stacked market preview"
+    },
+    {
+      "file": "sprites/pot-empty.png",
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 460
+      },
+      "purpose": "plant growth: pot-empty"
+    },
+    {
+      "file": "sprites/pot-seed.png",
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 460
+      },
+      "purpose": "plant growth: pot-seed"
+    },
+    {
+      "file": "sprites/pot-sprout.png",
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 460
+      },
+      "purpose": "plant growth: pot-sprout"
+    },
+    {
+      "file": "sprites/pot-leafy.png",
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 460
+      },
+      "purpose": "plant growth: pot-leafy"
+    },
+    {
+      "file": "sprites/pot-bloom.png",
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 460
+      },
+      "purpose": "plant growth: pot-bloom"
+    },
+    {
+      "file": "butterflies/manifest.json",
+      "size": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 256,
+        "y": 246
+      },
+      "purpose": "butterfly layered flaps (nested manifest)"
+    }
+  ],
+  "version": "1.1",
+  "notes": "v1.1: plain greenhouse beds; locked pot rim/base; market layers snap to composite; detailed butterflies hinge (256,246)",
+  "butterflies": {
+    "hinge": [
+      256,
+      246
+    ],
+    "style": "detailed-open"
+  },
+  "market": {
+    "stack_equals_composite": true
+  },
+  "sprites": {
+    "pot_lock": {
+      "rim_width": 188,
+      "base_y": 454,
+      "anchor": {
+        "x": 256,
+        "y": 460
+      },
+      "canvas": 512
+    }
+  },
+  "market_stack_order": [
+    "stand.png",
+    "awning.png",
+    "shopkeeper-ladybug.png",
+    "bouquet-sunflower.png",
+    "bouquet-purple.png",
+    "bouquet-daisy.png",
+    "coin-jar.png"
+  ]
+}

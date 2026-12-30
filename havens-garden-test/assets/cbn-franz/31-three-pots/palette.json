@@ -1,0 +1,42 @@
+[
+  {
+    "n": 1,
+    "hex": "#A8DCF5",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun / flower center"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "cloud"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "leaf / stem"
+  },
+  {
+    "n": 6,
+    "hex": "#D4784A",
+    "name": "terracotta pot"
+  },
+  {
+    "n": 7,
+    "hex": "#8B5A2B",
+    "name": "soil"
+  },
+  {
+    "n": 8,
+    "hex": "#E87AB0",
+    "name": "flower petals"
+  }
+]
