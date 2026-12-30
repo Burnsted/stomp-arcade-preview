@@ -230,8 +230,8 @@ const AssetPaths = Object.assign({
   titleCoralSpider: 'assets/title/coral-spider.webp',
   titleMeadowBg: 'assets/title/meadow-bg.webp',
   // Ted O: optional head overlays — ship art later; missing files stay unloaded (no face redraw yet)
-  titleHavenHead: 'assets/title/haven-head.webp',
-  havenHead: 'assets/character/haven-head.webp',
+  titleHavenHead: 'assets/title/haven-head.png',
+  havenHead: 'assets/character/haven-head.png',
   // legacy Franz poses (fallback only)
   havenFront: 'assets/character/haven-front.png',
   havenThreeQuarter: 'assets/character/haven-three-quarter.png',
@@ -240,6 +240,13 @@ const AssetPaths = Object.assign({
   havenWalk03: 'assets/character/haven-walk-03.png',
   havenWalk04: 'assets/character/haven-walk-04.png',
   havenWater: 'assets/character/haven-water.png',
+  havenPoseWater: 'assets/character/haven-pose-water.png',
+  havenPosePick: 'assets/character/haven-pose-pick.png',
+  havenPosePlant: 'assets/character/haven-pose-plant.png',
+  havenPoseSell: 'assets/character/haven-pose-sell.png',
+  havenPoseCatch: 'assets/character/haven-pose-catch.png',
+  havenPoseBees: 'assets/character/haven-pose-bees.png',
+
   // bouquet stages (Franz)
   bouquet0: 'assets/bouquet/bouquet-0.png',
   bouquet1: 'assets/bouquet/bouquet-1.png',
@@ -668,19 +675,20 @@ const Assets = {
 
   pose(name) {
     // Franz matched set — same hair/outfit/proportions everywhere.
+    // Ted Q: approved standing fullbody (havenFront) preferred for stand/idleStand.
     const map = {
-      idle: 'havenSkip', stand: 'havenThreeQuarter', run: 'havenRun', jump: 'havenJump',
+      idle: 'havenSkip', stand: 'havenFront', run: 'havenRun', jump: 'havenJump',
       pick: 'havenPick', chase: 'havenChase', skip: 'havenSkip', plant: 'havenPlant',
       water: 'havenWater', front: 'havenFront', walk: 'havenWalk01'
     };
     const k = map[name] || 'havenSkip';
     if (name === 'stand' || name === 'idleStand') {
-      return this.get('havenThreeQuarter') || this.get('havenFront') || this.get('havenSkip');
+      return this.get('havenFront') || this.get('havenThreeQuarter') || this.get('havenSkip');
     }
     return this.get(k) || this.get('havenSkip') || this.get('havenRun');
   },
 
-  /** Calm standing sprite for nursery — matched three-quarter. */
+  /** Calm standing sprite — Ted-approved fullbody when present. */
   standPose() {
     return this.pose('stand');
   },

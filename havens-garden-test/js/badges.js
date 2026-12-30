@@ -340,7 +340,7 @@
 
   /** Master Grower expansion stage: 1 starter, 2 sunny (bronze/silver), 3 grand (gold).
    *  Journey map v1: completing World 1 Bug Book (world1BugGate) also opens stage 3 —
-   *  Grand Butterfly Botanical House. */
+   *  Butterfly Botanical House. */
   function greenhouseExpandStage(ex) {
     const b = ensureOnExtras(ex);
     const e = b.earned.greenhouse || {};
@@ -354,7 +354,7 @@
     if (s >= 3) {
       return {
         stage: 3,
-        name: 'Grand Butterfly Botanical House',
+        name: 'Butterfly Botanical House',
         beds: 16,
         blurb: 'All four rows of pots!'
       };
