@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.134-howto';
+const VER = 'v0.1.135-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -12750,7 +12750,8 @@ function activateHomePlace(id, opts) {
   }
   if (id === 'run') {
     SAVE.taughtHow = 1; persist();
-    startRunner(false, { worldId: currentRunWorldId(), journeyLevel: journeyLevelPick });
+    // Flower Run = Butterfly Meadow (not Flower Market shop world)
+    startRunner(false, { worldId: 'meadow', journeyLevel: journeyLevelPick });
     return;
   }
   if (id === 'greenhouse') {
@@ -12919,7 +12920,7 @@ function onUp(e) {
           journeyLevelPick = n;
           journeyFocusId = 'run';
           SAVE.taughtHow = 1; persist();
-          startRunner(false, { worldId: currentRunWorldId(), skipIntro: 1, journeyLevel: n });
+          startRunner(false, { worldId: 'meadow', skipIntro: 1, journeyLevel: n });
         } else {
           selectRunWorld(placeId);
           if (!stillLocked(placeId)) startRunner(false, { worldId: placeId, skipIntro: 1 });

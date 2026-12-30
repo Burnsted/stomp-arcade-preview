@@ -17,6 +17,10 @@ const HGRunner = (() => {
   /** Ted U: 5 skinned knees — each spider tickle / obstacle hit costs one. */
   const KNEES_MAX = 5;
   const OH_NO_SEC = 0.55;
+  /** Lost-knee pop (scale + spark) so the row change is obvious. */
+  const KNEE_POP_SEC = 0.55;
+  /** Bandage icon size — Ted: ≥28px, clear under the goal bar. */
+  const KNEE_ICON = 30;
   /** Slightly floaty jump — readable arc for little fingers. */
   const JUMP_DUR = 0.62;
   const DUCK_DUR = 0.48;
@@ -211,6 +215,9 @@ const HGRunner = (() => {
   let invulnT = 0;
   let kneesLeft = KNEES_MAX;
   let ohNoT = 0;
+  let kneePopT = 0;
+  let kneePopSlot = -1;
+  let goalHudBottom = 0;
   let pickFlash = 0;
   let runPhase = 0;
   let seed = 1;
@@ -571,6 +578,9 @@ const HGRunner = (() => {
     scrapeKneeT = 0;
     invulnT = 0;
     kneesLeft = KNEES_MAX;
+    kneePopT = 0;
+    kneePopSlot = -1;
+    goalHudBottom = 0;
     ohNoT = 0;
     pickFlash = 0;
     runPhase = 0;
@@ -697,7 +707,9 @@ const HGRunner = (() => {
   function loseKnee(reason) {
     if (ended || kneesLeft <= 0) return false;
     if (invulnT > 0.35 && reason === 'ob') return false;
+    kneePopSlot = Math.max(0, kneesLeft - 1); // the bandage that just went empty
     kneesLeft = Math.max(0, kneesLeft - 1);
+    kneePopT = KNEE_POP_SEC;
     ohNoT = OH_NO_SEC;
     scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR);
     invulnT = Math.max(invulnT, INVULN_DUR);
@@ -1315,6 +1327,7 @@ const HGRunner = (() => {
     if (stumbleT > 0) stumbleT = Math.max(0, stumbleT - dt);
     if (scrapeKneeT > 0) scrapeKneeT = Math.max(0, scrapeKneeT - dt);
     if (ohNoT > 0) ohNoT = Math.max(0, ohNoT - dt);
+    if (kneePopT > 0) kneePopT = Math.max(0, kneePopT - dt);
     if (invulnT > 0) invulnT = Math.max(0, invulnT - dt);
     if (pickFlash > 0) pickFlash = Math.max(0, pickFlash - dt);
     if (comboT > 0) {
@@ -2569,9 +2582,10 @@ const HGRunner = (() => {
   /** Bold overhead banner unique per world — pennants / garland / honey / glass roof. */
   function drawWorldBanner(cx, Assets) {
     const th = theme();
-    // Sit BELOW the Goal HUD panel (panel ends ~playTop+54)
-    const y0 = playTop + 54;
-    const y1 = playTop + 96;
+    // Sit BELOW the goal bar + knees row (Ted: knees must stay clear)
+    const kneesBand = KNEE_ICON + 14;
+    const y0 = Math.max(playTop + 54, (goalHudBottom || (playTop + 54)) + kneesBand);
+    const y1 = y0 + 42;
     if (th.banner === 'lanterns') {
       cx.strokeStyle = '#5a4030';
       cx.lineWidth = 3;
@@ -3522,51 +3536,104 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Ted U: 5 skinned-knee bandages in the HUD. Empty slots are soft outlines. */
+  /** Draw one bandage icon centered at (cx0, cy0). size = outer box px. */
+  function drawBandageIcon(cx, cx0, cy0, size, on, pop) {
+    const s = size * (pop || 1);
+    const hw = s * 0.48;
+    const hh = s * 0.34;
+    cx.save();
+    cx.translate(cx0, cy0);
+    if (on) {
+      // High-contrast cream patch + coral cross
+      cx.fillStyle = '#FFFDF6';
+      cx.strokeStyle = '#8B4518';
+      cx.lineWidth = Math.max(2.2, s * 0.08);
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(3, s * 0.12));
+      else cx.rect(-hw, -hh, hw * 2, hh * 2);
+      cx.fill();
+      cx.stroke();
+      // Soft pink fill so it reads as a bandage, not a blank box
+      cx.fillStyle = '#FFE0E6';
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw * 0.72, -hh * 0.55, hw * 1.44, hh * 1.1, 2);
+      else cx.rect(-hw * 0.72, -hh * 0.55, hw * 1.44, hh * 1.1);
+      cx.fill();
+      cx.strokeStyle = '#E23A5A';
+      cx.lineWidth = Math.max(2.4, s * 0.1);
+      cx.lineCap = 'round';
+      cx.beginPath();
+      cx.moveTo(-hw * 0.42, 0);
+      cx.lineTo(hw * 0.42, 0);
+      cx.moveTo(0, -hh * 0.42);
+      cx.lineTo(0, hh * 0.42);
+      cx.stroke();
+    } else {
+      cx.strokeStyle = 'rgba(90,64,48,0.45)';
+      cx.lineWidth = Math.max(2, s * 0.07);
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(3, s * 0.12));
+      else cx.rect(-hw, -hh, hw * 2, hh * 2);
+      cx.stroke();
+    }
+    cx.restore();
+  }
+
+  /**
+   * Ted: 5 large bandage icons in a clear row directly under the goal bar
+   * (≥28px each, high contrast). Lost knee pops visibly.
+   */
   function drawKneesHud(cx) {
     if (goalCard || ended) return;
-    const y = playTop + 72;
-    const x0 = 14;
-    const r = 9;
+    const size = Math.max(28, Math.min(KNEE_ICON, Math.floor((W - 40) / 6)));
+    const gap = Math.max(6, Math.round(size * 0.22));
+    const rowW = KNEES_MAX * size + (KNEES_MAX - 1) * gap;
+    const x0 = (W - rowW) / 2 + size / 2;
+    const y = (goalHudBottom || (playTop + 54)) + 6 + size / 2;
     cx.save();
+    // Soft cream pill behind the row so it never blends into pennants/sky
+    const padX = 10;
+    const padY = 6;
+    cx.fillStyle = 'rgba(255, 248, 231, 0.94)';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.2;
+    const bx = x0 - size / 2 - padX;
+    const by = y - size / 2 - padY;
+    const bw = rowW + padX * 2;
+    const bh = size + padY * 2;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(bx, by, bw, bh, 8);
+    else cx.rect(bx, by, bw, bh);
+    cx.fill();
+    cx.stroke();
+
     for (let i = 0; i < KNEES_MAX; i++) {
-      const x = x0 + i * (r * 2 + 6);
+      const x = x0 + i * (size + gap);
       const on = i < kneesLeft;
-      if (on) {
-        // Soft bandage patch
-        cx.fillStyle = '#fff6e8';
-        cx.strokeStyle = '#c07040';
-        cx.lineWidth = 2;
+      let pop = 1;
+      if (kneePopT > 0 && i === kneePopSlot) {
+        const u = kneePopT / KNEE_POP_SEC;
+        pop = 1 + Math.sin(u * Math.PI) * 0.55;
+        // Burst ring
+        cx.save();
+        cx.globalAlpha = Math.min(1, u * 1.2);
+        cx.strokeStyle = '#E23A5A';
+        cx.lineWidth = 3;
         cx.beginPath();
-        if (cx.roundRect) cx.roundRect(x - r, y - r * 0.7, r * 2, r * 1.4, 3);
-        else cx.rect(x - r, y - r * 0.7, r * 2, r * 1.4);
-        cx.fill();
+        cx.arc(x, y, size * (0.55 + (1 - u) * 0.7), 0, 7);
         cx.stroke();
-        cx.strokeStyle = '#e8a0a8';
-        cx.lineWidth = 2.2;
-        cx.beginPath();
-        cx.moveTo(x - r * 0.55, y);
-        cx.lineTo(x + r * 0.55, y);
-        cx.moveTo(x, y - r * 0.45);
-        cx.lineTo(x, y + r * 0.45);
-        cx.stroke();
-      } else {
-        cx.strokeStyle = 'rgba(90,64,48,0.35)';
-        cx.lineWidth = 1.8;
-        cx.beginPath();
-        if (cx.roundRect) cx.roundRect(x - r, y - r * 0.7, r * 2, r * 1.4, 3);
-        else cx.rect(x - r, y - r * 0.7, r * 2, r * 1.4);
-        cx.stroke();
+        cx.restore();
       }
+      drawBandageIcon(cx, x, y, size, on, pop);
     }
     // Short Oh no! bounce flash when a knee is lost
     if (ohNoT > 0) {
       const u = ohNoT / OH_NO_SEC;
       cx.globalAlpha = Math.min(1, u * 1.4);
       cx.fillStyle = '#c04040';
-      cx.font = '800 ' + Math.round(22 + (1 - u) * 10) + 'px Fredoka, system-ui, sans-serif';
+      cx.font = '800 ' + Math.round(24 + (1 - u) * 12) + 'px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center';
-      cx.fillText('Oh no!', W / 2, playTop + 118 + Math.sin(u * Math.PI) * 10);
+      cx.fillText('Oh no!', W / 2, y + size * 0.85 + Math.sin(u * Math.PI) * 12);
     }
     cx.restore();
   }
@@ -3578,8 +3645,8 @@ const HGRunner = (() => {
     cx.textAlign = 'center';
     const tw = Math.max(80, cx.measureText(name).width + 16);
     const x = W / 2 - tw / 2;
-    // Below the banner
-    const y = playTop + 126;
+    // Below goal + knees + banner
+    const y = Math.max(playTop + 126, (goalHudBottom || (playTop + 54)) + KNEE_ICON + 58);
     cx.fillStyle = 'rgba(255,248,231,0.92)';
     cx.fillRect(x, y, tw, 22);
     cx.strokeStyle = '#2A2218';
@@ -3765,12 +3832,11 @@ const HGRunner = (() => {
       if (i) cx.lineTo(px, py); else cx.moveTo(px, py);
     }
     cx.closePath(); cx.fill(); cx.stroke();
-    // Ted: clean face — no flowers on the face. Tiny daisies only on the lower body fluff.
-    [[-14, -20], [14, -19], [27, -40], [-28, -38]].forEach((p) => drawDaisy(cx, p[0], p[1], 5, '#fff8ee'));
+    // Ted: clean face — NO flowers on face/cheeks/hat. Soft blush only.
     // Face
     for (let side = -1; side <= 1; side += 2) {
-      cx.fillStyle = 'rgba(255, 214, 190, 0.75)';
-      cx.beginPath(); cx.ellipse(side * 20, -35, 6, 4, 0, 0, 7); cx.fill();
+      cx.fillStyle = 'rgba(255, 190, 170, 0.7)';
+      cx.beginPath(); cx.ellipse(side * 16, -38, 5.5, 3.5, 0, 0, 7); cx.fill();
       if (o.happy) {
         cx.strokeStyle = '#3a2620'; cx.lineWidth = 3;
         cx.beginPath(); cx.arc(side * 10, -46, 7, Math.PI * 1.1, Math.PI * 1.9); cx.stroke();
@@ -3785,18 +3851,12 @@ const HGRunner = (() => {
     }
     cx.fillStyle = '#a33a50'; cx.strokeStyle = '#3a2620'; cx.lineWidth = 2;
     cx.beginPath(); cx.arc(0, -34, o.happy ? 9 : 7, 0, Math.PI); cx.closePath(); cx.fill(); cx.stroke();
-    // Straw sun hat with a daisy
+    // Plain straw sun hat (no daisy / flowers)
     cx.fillStyle = '#f2cf7a'; cx.strokeStyle = '#8a5f22'; cx.lineWidth = 2;
     cx.beginPath(); cx.ellipse(0, -69, 31, 7.5, 0, 0, 7); cx.fill(); cx.stroke();
     cx.beginPath(); cx.moveTo(-17, -70); cx.quadraticCurveTo(-15, -91, 0, -91); cx.quadraticCurveTo(15, -91, 17, -70); cx.closePath(); cx.fill(); cx.stroke();
     cx.strokeStyle = '#3f9a6a'; cx.lineWidth = 4;
     cx.beginPath(); cx.moveTo(-15.5, -74); cx.quadraticCurveTo(0, -70, 15.5, -74); cx.stroke();
-    cx.fillStyle = '#ffffff';
-    for (let i = 0; i < 7; i++) {
-      const a = i * Math.PI * 2 / 7;
-      cx.beginPath(); cx.arc(11 + Math.cos(a) * 4.4, -76 + Math.sin(a) * 4.4, 2.9, 0, 7); cx.fill();
-    }
-    cx.fillStyle = '#ffc928'; cx.beginPath(); cx.arc(11, -76, 3, 0, 7); cx.fill();
     cx.restore();
   }
 
@@ -3959,6 +4019,7 @@ const HGRunner = (() => {
       }
     } catch (e) {}
     const ph = nextLine ? 64 : 50;
+    goalHudBottom = py + ph;
     // Warm storybook panel — square corners (NO-PILLS)
     cx.fillStyle = 'rgba(244, 235, 224, 0.94)';
     cx.fillRect(px, py, panelW, ph);
@@ -4719,6 +4780,17 @@ const HGRunner = (() => {
     debugLoseKnee: function () {
       invulnT = 0; scrapeKneeT = 0; stumbleT = 0;
       return loseKnee('tickle');
+    },
+    /** Bring the tickle spider into a clear mid-near shot for art audits. */
+    debugForceChase: function (gap) {
+      chase.on = 1;
+      chase.caught = 0;
+      chase.tickleT = 0;
+      chase.gap = gap != null ? gap : 0.22;
+      chase.show = chase.gap;
+      chase.x = laneX;
+      chase.warned = 1;
+      return { gap: chase.gap, x: chase.x };
     },
     SPECIES, OB_KINDS, RUN_SEC, ART, HAVEN_H_RATIO, BOOST_EVERY, BOOST_COINS, WIN_COINS, RUN_FRAME_DT, KNEES_MAX,
     drawTickleSpider, drawTickleMosquito, drawFirefly, drawStartCard, drawEndCard, drawPrize, drawCoin,
