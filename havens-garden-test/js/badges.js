@@ -338,11 +338,13 @@
     });
   }
 
-  /** Master Grower expansion stage: 1 starter, 2 sunny (bronze/silver), 3 grand (gold). */
+  /** Master Grower expansion stage: 1 starter, 2 sunny (bronze/silver), 3 grand (gold).
+   *  Journey map v1: completing World 1 Bug Book (world1BugGate) also opens stage 3 —
+   *  Grand Butterfly Botanical House. */
   function greenhouseExpandStage(ex) {
     const b = ensureOnExtras(ex);
     const e = b.earned.greenhouse || {};
-    if (e.gold) return 3;
+    if (ex.world1BugGate || e.gold) return 3;
     if (e.silver || e.bronze) return 2;
     return 1;
   }

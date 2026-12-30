@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.123-howto';
+const VER = 'v0.1.124-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -2744,7 +2744,8 @@ function resolveWaterFocus() {
   // Stand just outside the wood so the water-pose spout ( ~+0.12h ) reaches into soil
   const soilMin = bedMinX + Math.max(28, bedW * 0.22);
   const soilMax = bedMaxX - Math.max(28, bedW * 0.22);
-  const minMargin = h * 0.12;
+  // Need ~0.35h clear so Haven's body stays on-screen (not clipped at the phone edge)
+  const minMargin = h * 0.35;
   let face = 1;
   // Prefer left of bed (face right) so water-pose spout pours into soil
   let standX = soilMin - h * 0.1 - Math.max(6, bedW * 0.03);
@@ -4956,21 +4957,17 @@ function world1BugsFound() {
   return n;
 }
 
-/** Journey map v1: when World 1 bugs hit 12 / 12, open the next gate (Butterfly Meadow). */
+/** Journey map v1: when World 1 bugs hit 12 / 12, open Grand Butterfly Botanical House. */
 function openWorld1BugGate() {
   const ex = EX();
   if (ex.world1BugGate) return false;
   ex.world1BugGate = 1;
   HGUnlocks.opened(ex);
-  if (!ex.opened.meadow) {
-    ex.opened.meadow = 1;
-    showToast('Gate open! Butterfly Meadow!');
-  } else if (!ex.opened.butterflies) {
-    ex.opened.butterflies = 1;
-    showToast('Gate open!');
-  } else {
-    showToast('World 1 bugs — gate open!');
-  }
+  // Bug Book is the overall World 1 goal — completing it expands to the Botanical House
+  ex.ghExpandStage = Math.max(ex.ghExpandStage | 0, 3);
+  syncGhExpandStage();
+  if (!ex.opened.greenhouse) ex.opened.greenhouse = 1;
+  showToast('Gate open! Grand Butterfly Botanical House!');
   persist('bugGate');
   claimBadges({});
   return true;
@@ -5632,8 +5629,8 @@ function drawBugBookScene() {
   });
   if (world1Done) {
     openWorld1BugGate();
-    drawUiText('Gate open!', W / 2, bookY + 78, {
-      font: '800 16px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0
+    drawUiText('Gate open — Botanical House!', W / 2, bookY + 78, {
+      font: '800 15px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: bookW - 24
     });
   }
 
