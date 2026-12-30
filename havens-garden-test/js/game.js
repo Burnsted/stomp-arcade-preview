@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.124-howto';
+const VER = 'v0.1.125-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5624,14 +5624,26 @@ function drawBugBookScene() {
   const world1Goal = (window.HGBadges && HGBadges.WORLD1_BUG_GOAL) || WORLD1_BUG_GOAL || 12;
   const world1Have = Math.min(world1Goal, world1BugsFound());
   const world1Done = world1Have >= world1Goal;
+  // Keep Garden Explorer badge progress in sync with the World 1 counter
+  ensureBadges();
+  if (EX().badges && EX().badges.counters) {
+    EX().badges.counters.bugsFound = Math.max(EX().badges.counters.bugsFound | 0, world1Have);
+  }
   drawUiText('World 1 bugs: ' + world1Have + ' / ' + world1Goal, W / 2, bookY + 58, {
     font: '800 18px Fredoka, system-ui, sans-serif', color: world1Done ? '#2A6A38' : '#5a4030', halo: 0
   });
+  let headerBot = bookY + 72;
   if (world1Done) {
     openWorld1BugGate();
     drawUiText('Gate open — Botanical House!', W / 2, bookY + 78, {
       font: '800 15px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: bookW - 24
     });
+    headerBot = bookY + 96;
+  } else if (window.HGBadges) {
+    // Journey map: count + next Explorer badge on the book
+    const chipW = Math.min(220, bookW - 40);
+    drawNextBadgeChip('bugbook', W / 2 - chipW / 2, bookY + 72, chipW);
+    headerBot = bookY + 100;
   }
 
   // Critterpedia: butterfly kinds (discovered vs locked) + other garden bugs
@@ -5645,7 +5657,7 @@ function drawBugBookScene() {
   ];
   const cards = kinds.concat(otherBugs);
   const discovered = EX().discoveredButterflies || {};
-  const gridTop = bookY + (world1Done ? 92 : 72);
+  const gridTop = headerBot;
   const gridBot = bookY + bookH - 12;
   const cols = W >= 900 ? 3 : 2;
   const rows = Math.ceil(cards.length / cols);
