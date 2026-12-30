@@ -1,0 +1,306 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 313.0,
+    "y": 231.8,
+    "area": 291429.6,
+    "role": "sky"
+  },
+  {
+    "id": "shallow_water_1",
+    "n": 5,
+    "x": 94.7,
+    "y": 680.1,
+    "area": 184469.3,
+    "role": "water_light"
+  },
+  {
+    "id": "deep_water_2",
+    "n": 4,
+    "x": 910.9,
+    "y": 910.7,
+    "area": 144119.7,
+    "role": "water"
+  },
+  {
+    "id": "pad",
+    "n": 6,
+    "x": 495.6,
+    "y": 741.0,
+    "area": 59251.8,
+    "role": "lily_pad"
+  },
+  {
+    "id": "deep_water",
+    "n": 4,
+    "x": 868.7,
+    "y": 465.4,
+    "area": 48481.8,
+    "role": "water"
+  },
+  {
+    "id": "deep_water_1",
+    "n": 4,
+    "x": 58.0,
+    "y": 500.8,
+    "area": 43553.3,
+    "role": "water"
+  },
+  {
+    "id": "bank",
+    "n": 3,
+    "x": 673.7,
+    "y": 362.7,
+    "area": 34247.7,
+    "role": "bank"
+  },
+  {
+    "id": "head",
+    "n": 7,
+    "x": 479.8,
+    "y": 479.9,
+    "area": 22290.5,
+    "role": "frog_head"
+  },
+  {
+    "id": "body",
+    "n": 7,
+    "x": 576.2,
+    "y": 550.5,
+    "area": 21983.0,
+    "role": "frog_body"
+  },
+  {
+    "id": "cloud_a",
+    "n": 2,
+    "x": 163.6,
+    "y": 98.8,
+    "area": 14323.0,
+    "role": "cloud"
+  },
+  {
+    "id": "belly_3_1_1",
+    "n": 9,
+    "x": 480.0,
+    "y": 599.8,
+    "area": 13867.3,
+    "role": "belly"
+  },
+  {
+    "id": "hind_r",
+    "n": 3,
+    "x": 684.0,
+    "y": 563.6,
+    "area": 11294.5,
+    "role": "leg"
+  },
+  {
+    "id": "hind_l",
+    "n": 3,
+    "x": 276.0,
+    "y": 563.7,
+    "area": 11293.2,
+    "role": "leg"
+  },
+  {
+    "id": "reed_1",
+    "n": 3,
+    "x": 152.3,
+    "y": 363.9,
+    "area": 7146.1,
+    "role": "reed"
+  },
+  {
+    "id": "pad_small",
+    "n": 6,
+    "x": 837.3,
+    "y": 814.4,
+    "area": 6641.9,
+    "role": "lily_pad_small"
+  },
+  {
+    "id": "reed_0",
+    "n": 3,
+    "x": 71.8,
+    "y": 372.6,
+    "area": 6353.8,
+    "role": "reed"
+  },
+  {
+    "id": "df_w_ul",
+    "n": 2,
+    "x": 470.0,
+    "y": 70.0,
+    "area": 5987.6,
+    "role": "wings"
+  },
+  {
+    "id": "df_w_ur",
+    "n": 2,
+    "x": 620.3,
+    "y": 68.0,
+    "area": 5985.8,
+    "role": "wings"
+  },
+  {
+    "id": "flower_petals",
+    "n": 2,
+    "x": 766.1,
+    "y": 730.5,
+    "area": 5699.1,
+    "role": "flower_petals"
+  },
+  {
+    "id": "stone_0",
+    "n": 9,
+    "x": 159.9,
+    "y": 880.0,
+    "area": 5431.3,
+    "role": "stone"
+  },
+  {
+    "id": "reed_2",
+    "n": 3,
+    "x": 942.2,
+    "y": 382.4,
+    "area": 5327.9,
+    "role": "reed"
+  },
+  {
+    "id": "df_w_ll",
+    "n": 2,
+    "x": 475.0,
+    "y": 200.0,
+    "area": 5257.7,
+    "role": "wings"
+  },
+  {
+    "id": "df_w_lr",
+    "n": 2,
+    "x": 623.9,
+    "y": 203.0,
+    "area": 4967.1,
+    "role": "wings"
+  },
+  {
+    "id": "eye_r",
+    "n": 2,
+    "x": 545.0,
+    "y": 405.0,
+    "area": 4745.9,
+    "role": "eye"
+  },
+  {
+    "id": "eye_l",
+    "n": 2,
+    "x": 415.0,
+    "y": 405.0,
+    "area": 4745.9,
+    "role": "eye"
+  },
+  {
+    "id": "stone_1",
+    "n": 9,
+    "x": 299.9,
+    "y": 920.0,
+    "area": 4544.9,
+    "role": "stone"
+  },
+  {
+    "id": "cattail_2",
+    "n": 8,
+    "x": 943.9,
+    "y": 301.1,
+    "area": 3997.6,
+    "role": "cattail"
+  },
+  {
+    "id": "cattail_0",
+    "n": 8,
+    "x": 73.9,
+    "y": 281.1,
+    "area": 3997.4,
+    "role": "cattail"
+  },
+  {
+    "id": "cattail_1",
+    "n": 8,
+    "x": 153.9,
+    "y": 266.1,
+    "area": 3997.4,
+    "role": "cattail"
+  },
+  {
+    "id": "foot_r_1_1",
+    "n": 3,
+    "x": 686.4,
+    "y": 684.7,
+    "area": 3384.6,
+    "role": "leg"
+  },
+  {
+    "id": "foot_l",
+    "n": 3,
+    "x": 273.4,
+    "y": 684.7,
+    "area": 3380.1,
+    "role": "leg"
+  },
+  {
+    "id": "leg_fr_1_1_1",
+    "n": 3,
+    "x": 565.2,
+    "y": 683.5,
+    "area": 2653.2,
+    "role": "leg"
+  },
+  {
+    "id": "leg_fl_1_1",
+    "n": 3,
+    "x": 394.8,
+    "y": 683.6,
+    "area": 2649.0,
+    "role": "leg"
+  },
+  {
+    "id": "shallow_water",
+    "n": 5,
+    "x": 721.4,
+    "y": 646.8,
+    "area": 2028.6,
+    "role": "water_light"
+  },
+  {
+    "id": "flower_center",
+    "n": 9,
+    "x": 800.0,
+    "y": 750.0,
+    "area": 1763.9,
+    "role": "flower_center"
+  },
+  {
+    "id": "df_tail_1",
+    "n": 10,
+    "x": 651.5,
+    "y": 140.0,
+    "area": 9627.0,
+    "role": "dragonfly"
+  },
+  {
+    "id": "df_thorax",
+    "n": 10,
+    "x": 551.9,
+    "y": 135.3,
+    "area": 3548.6,
+    "role": "dragonfly"
+  },
+  {
+    "id": "df_head",
+    "n": 10,
+    "x": 490.0,
+    "y": 130.0,
+    "area": 2997.4,
+    "role": "df_head"
+  }
+]

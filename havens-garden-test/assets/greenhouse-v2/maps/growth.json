@@ -1,0 +1,694 @@
+{
+  "anchor": [
+    112,
+    208
+  ],
+  "canvas": [
+    224,
+    224
+  ],
+  "sprites": [
+    {
+      "species": "daisy",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/daisy-0-seedling.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "daisy",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/daisy-1-leaves.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "daisy",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/daisy-2-bud.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "daisy",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/daisy-3-bloom.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "tulip",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/tulip-0-seedling.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "tulip",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/tulip-1-leaves.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "tulip",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/tulip-2-bud.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "tulip",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/tulip-3-bloom.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "sunflower",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/sunflower-0-seedling.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "sunflower",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/sunflower-1-leaves.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "sunflower",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/sunflower-2-bud.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "sunflower",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/sunflower-3-bloom.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "bluebell",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/bluebell-0-seedling.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "bluebell",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/bluebell-1-leaves.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "bluebell",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/bluebell-2-bud.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "bluebell",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/bluebell-3-bloom.png",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkdaisy",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/daisy-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkdaisy",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/daisy-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkdaisy",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/pinkdaisy-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkdaisy",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/pinkdaisy-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "yellowtulip",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/tulip-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "yellowtulip",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/tulip-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "yellowtulip",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/yellowtulip-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "yellowtulip",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/yellowtulip-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "purpletulip",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/tulip-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "purpletulip",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/tulip-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "purpletulip",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/purpletulip-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "purpletulip",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/purpletulip-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "redsunflower",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/sunflower-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "redsunflower",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/sunflower-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "redsunflower",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/redsunflower-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "redsunflower",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/redsunflower-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkbell",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/bluebell-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkbell",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/bluebell-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkbell",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/pinkbell-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pinkbell",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/pinkbell-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "rose",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/sunflower-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "rose",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/sunflower-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "rose",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/rose-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "rose",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/rose-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "poppy",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/daisy-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "poppy",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/daisy-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "poppy",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/poppy-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "poppy",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/poppy-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pansy",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/daisy-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pansy",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/daisy-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pansy",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/pansy-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "pansy",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/pansy-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "lavender",
+      "stage": 0,
+      "stageName": "seedling",
+      "file": "growth/bluebell-0-seedling.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "lavender",
+      "stage": 1,
+      "stageName": "leaves",
+      "file": "growth/bluebell-1-leaves.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "lavender",
+      "stage": 2,
+      "stageName": "bud",
+      "file": "growth/lavender-2-bud.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    },
+    {
+      "species": "lavender",
+      "stage": 3,
+      "stageName": "bloom",
+      "file": "growth/lavender-3-bloom.webp",
+      "canvas": [
+        224,
+        224
+      ],
+      "rootX": 112,
+      "rootY": 208,
+      "suggestedPlateScale": 0.48
+    }
+  ],
+  "accents": {
+    "daisy": "#ffd23c",
+    "tulip": "#f05a6e",
+    "sunflower": "#ffb000",
+    "bluebell": "#6a8cff"
+  }
+}
