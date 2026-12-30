@@ -2734,36 +2734,27 @@ function resolveWaterFocus() {
 
   const g = gardenGirl();
   const h = g.h;
-  // Prefer LEFT of bed + face right — water pose can/spout pour into that bed
-  const sideGap = Math.max(44, bedW * 0.42 + h * 0.10);
-  const minMargin = h * 0.22;
-  let standX = spot.x - sideGap;
+  // Stand just outside the wood so the water-pose spout ( ~+0.12h ) reaches into soil
+  const soilMin = bedMinX + Math.max(28, bedW * 0.22);
+  const soilMax = bedMaxX - Math.max(28, bedW * 0.22);
+  const minMargin = h * 0.12;
   let face = 1;
+  // Prefer left of bed (face right) so water-pose spout pours into soil
+  let standX = soilMin - h * 0.1 - Math.max(6, bedW * 0.03);
   if (standX < minMargin) {
-    standX = Math.max(minMargin, spot.x - Math.max(32, bedW * 0.38));
-  }
-  // Only flip to the right if she'd still be standing on the soil
-  if (standX > spot.x - Math.max(24, bedW * 0.22)) {
-    standX = spot.x + Math.max(44, bedW * 0.42 + h * 0.10);
+    // No room on the left — stand in the aisle to the right, face left into the bed
     face = -1;
+    standX = soilMax + h * 0.1 + Math.max(6, bedW * 0.03);
     if (standX > W - minMargin) standX = W - minMargin;
   }
   const standY = spot.y + Math.max(8, (spot.hitH || 44) * 0.15);
-  // haven-water.png: rose ~+0.12h, baked stream ends ~+0.14h (near-edge plant in sprite)
-  // Keep blue FX under that stream tip — inside THIS bed's soil, never grass/rim/other bed
+  // haven-water.png rose/stream tip — glue FX to that tip inside THIS bed's soil
   const spoutX = standX + face * h * 0.12;
   const spoutY = standY - h * 0.38;
-  let aimX = standX + face * h * 0.14;
-  let aimY = standY - h * 0.28;
-  // Inset past the wood lip so FX lands in soil (isometric rims read as grass if too close)
-  const soilPad = Math.max(36, bedW * 0.28);
-  const soilMin = bedMinX + soilPad;
-  const soilMax = bedMaxX - soilPad;
+  let aimX = standX + face * h * 0.145;
+  let aimY = standY - h * 0.27;
   aimX = Math.max(soilMin, Math.min(soilMax, aimX));
-  // Prefer the near-edge soil under the spout (not bed center)
-  if (face > 0) aimX = Math.min(Math.max(aimX, soilMin), soilMin + Math.max(16, bedW * 0.1));
-  else aimX = Math.max(Math.min(aimX, soilMax), soilMax - Math.max(16, bedW * 0.1));
-  aimY = Math.min(Math.max(aimY, spoutY + h * 0.06), landY + 2);
+  aimY = Math.min(Math.max(aimY, spoutY + h * 0.08), landY + 2);
   const splashHalf = Math.max(8, h * 0.035);
   return {
     x: standX, y: standY, h, face, idx, outdoor: outdoor ? 1 : 0,
