@@ -5356,35 +5356,34 @@ function drawHavenDressPatterns(feetX, feetY, h) {
   cx.restore();
 }
 
-/** Framed Color Book pictures on the greenhouse glass wall. */
+/** Framed Color Book pictures on the greenhouse glass wall (screen space). */
 function drawCbnGalleryWall(lim) {
   cbnEnsureArtStickers();
   const wall = EX().cbnGalleryWall || [];
-  if (!wall.length || !lim) return;
-  const slots = Math.min(12, wall.length);
+  if (!wall.length) return;
+  const slots = Math.min(8, wall.length);
   const cols = 4;
-  const frameW = lim.pw * 0.13;
-  const frameH = lim.ph * 0.11;
-  const x0 = lim.pw * 0.08;
-  const y0 = lim.ph * 0.12;
-  const gapX = lim.pw * 0.16;
-  const gapY = lim.ph * 0.14;
+  const frameW = Math.min(72, W * 0.16);
+  const frameH = frameW * 0.85;
+  const gap = 8;
+  const rowW = cols * frameW + (cols - 1) * gap;
+  const x0 = (W - rowW) / 2;
+  const y0 = padT + 168; // below seed tray / progress; still on the glass
   for (let i = 0; i < slots; i++) {
     const col = i % cols;
     const row = (i / cols) | 0;
-    const fx = -gardenCam.panX + x0 + col * gapX;
-    const fy = -gardenCam.panY + y0 + row * gapY;
-    // Wood frame + cream mat so kids can spot the wall
+    const fx = x0 + col * (frameW + gap);
+    const fy = y0 + row * (frameH + gap);
+    if (fy + frameH > H * 0.42) break; // stay on the glass, above Haven/beds
     cx.fillStyle = '#6b4428';
-    cx.fillRect(fx - 6, fy - 6, frameW + 12, frameH + 12);
+    cx.fillRect(fx - 4, fy - 4, frameW + 8, frameH + 8);
     cx.strokeStyle = '#2A2218';
     cx.lineWidth = 2;
-    cx.strokeRect(fx - 6, fy - 6, frameW + 12, frameH + 12);
+    cx.strokeRect(fx - 4, fy - 4, frameW + 8, frameH + 8);
     cx.fillStyle = '#fff8e7';
     cx.fillRect(fx, fy, frameW, frameH);
     const page = HGSystems.CBN_PAGES[HGSystems.pageIndexById(wall[i])];
     if (page) {
-      // Ensure finished pages have fill so the frame shows color, not blank line-art
       try {
         const fill = EX().cbnFill[page.id];
         if ((!fill || !Object.keys(fill).length) && (EX().cbnDone || []).indexOf(page.id) >= 0) {
@@ -9347,12 +9346,13 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
     cx.drawImage(plate, dx, dy, dw, dh);
   }
   cx.drawImage(plate, -gardenCam.panX, -gardenCam.panY, lim.pw, lim.ph);
-  // Color Book gallery wall — framed finished pictures fill up along the glass
-  if (!outdoorFlag) drawCbnGalleryWall(lim);
   cx.restore();
   bgKey = 'ghv3-' + sz.key;
   bgTo = plate;
   bgBlend = 1;
+
+  // Gallery wall in screen space (above beds, on the glass) so pan/clip never hides it
+  if (!outdoorFlag) drawCbnGalleryWall(lim);
 
   // While watering, draw Haven after beds so she stands beside the bed (not under blooms)
   const deferHaven = !!(nurseryMode === 'water' && wateringHeld);
