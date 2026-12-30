@@ -173,40 +173,63 @@ const HGCoach = (function () {
     cx.restore();
   }
 
-  /** Cartoon finger / hand demo for the gesture. */
-  function drawFinger(cx, x, y, gesture, age) {
+  /** Cartoon finger / hand demo for the gesture. opts.scale grows the hand (start-card row). */
+  function drawFinger(cx, x, y, gesture, age, opts) {
+    const sc = (opts && opts.scale) || 1;
     const u = Math.min(1, age / 0.25);
-    const bob = Math.sin(age * 7) * 6;
     let fx = x;
-    let fy = y + bob;
+    let fy = y;
+    // Clear move demos: swipe L/R, tap press, slide jar, hold-then-drag
     if (gesture === 'swipe') {
-      fx = x + Math.sin(age * 4) * 36;
-      fy = y;
+      fx = x + Math.sin(age * 3.6) * 48 * sc;
+      fy = y + Math.sin(age * 7.2) * 2 * sc;
     } else if (gesture === 'drag') {
-      fx = x + Math.sin(age * 3.2) * 42;
-      fy = y + Math.cos(age * 2.4) * 10;
+      fx = x + Math.sin(age * 2.8) * 52 * sc;
+      fy = y + Math.cos(age * 2.2) * 8 * sc;
     } else if (gesture === 'hold') {
-      fy = y + 4;
+      const press = 0.5 + 0.5 * Math.sin(age * 2.2);
+      fy = y + 6 * sc + press * 10 * sc;
+      fx = x + Math.sin(age * 1.6) * 18 * sc * press;
+    } else {
+      // tap: bounce down onto the target
+      const tap = Math.abs(Math.sin(age * 6.5));
+      fy = y + tap * 14 * sc;
+      fx = x;
     }
     cx.save();
     cx.globalAlpha = u;
-    // soft touch ring
-    cx.fillStyle = 'rgba(255, 248, 200, 0.45)';
+    // soft touch ring / press glow
+    const ring = (22 + (gesture === 'tap' ? Math.abs(Math.sin(age * 8)) * 8 : 4)) * sc;
+    cx.fillStyle = 'rgba(255, 248, 200, 0.5)';
     cx.beginPath();
-    cx.arc(fx, fy - 8, 22 + (gesture === 'tap' ? Math.abs(Math.sin(age * 8)) * 6 : 0), 0, 7);
+    cx.arc(fx, fy - 8 * sc, ring, 0, 7);
     cx.fill();
-    // simple hand: palm + pointing finger
+    // Motion ticks (not a solid bar — that read as a progress meter)
+    if (gesture === 'swipe' || gesture === 'drag') {
+      cx.fillStyle = 'rgba(60, 110, 170, 0.4)';
+      for (let i = -2; i <= 2; i++) {
+        if (i === 0) continue;
+        const tx = x + i * 16 * sc;
+        cx.beginPath();
+        cx.moveTo(tx, fy - 10 * sc);
+        cx.lineTo(tx + (i > 0 ? 6 : -6) * sc, fy - 6 * sc);
+        cx.lineTo(tx, fy - 2 * sc);
+        cx.closePath();
+        cx.fill();
+      }
+    }
+    // palm + pointing finger (scaled)
     cx.fillStyle = '#f6d4a8';
     cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.2;
+    cx.lineWidth = 2.2 * Math.max(1, sc * 0.85);
     cx.beginPath();
-    cx.ellipse(fx + 6, fy + 10, 14, 16, 0.2, 0, 7);
+    cx.ellipse(fx + 6 * sc, fy + 10 * sc, 14 * sc, 16 * sc, 0.2, 0, 7);
     cx.fill();
     cx.stroke();
     cx.beginPath();
-    cx.moveTo(fx - 2, fy + 2);
-    cx.quadraticCurveTo(fx - 4, fy - 28, fx - 1, fy - 34);
-    cx.quadraticCurveTo(fx + 6, fy - 36, fx + 5, fy - 8);
+    cx.moveTo(fx - 2 * sc, fy + 2 * sc);
+    cx.quadraticCurveTo(fx - 4 * sc, fy - 28 * sc, fx - 1 * sc, fy - 34 * sc);
+    cx.quadraticCurveTo(fx + 6 * sc, fy - 36 * sc, fx + 5 * sc, fy - 8 * sc);
     cx.closePath();
     cx.fill();
     cx.stroke();

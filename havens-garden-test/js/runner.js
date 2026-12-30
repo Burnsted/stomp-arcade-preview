@@ -3932,59 +3932,160 @@ const HGRunner = (() => {
   }
 
   /**
+   * Tiny 1-2-3 picture steps (Color Book style): art callbacks + chevrons.
+   * steps = [{ art(x, y, size) }, ...] — up to 3.
+   */
+  function drawPictureSteps(cx, steps, x, y, w, k) {
+    if (!steps || !steps.length) return 0;
+    const n = Math.min(3, steps.length);
+    const gap = 8 * k;
+    const cell = (w - gap * (n - 1)) / n;
+    const icon = Math.min(46 * k, cell * 0.72);
+    for (let i = 0; i < n; i++) {
+      const cx0 = x + i * (cell + gap) + cell / 2;
+      // Number badge
+      cx.beginPath();
+      cx.arc(cx0 - cell * 0.34, y + 10 * k, 10 * k, 0, 7);
+      cx.fillStyle = '#5ecf7a';
+      cx.fill();
+      cx.strokeStyle = '#3a6a38';
+      cx.lineWidth = 1.6 * k;
+      cx.stroke();
+      txt(cx, String(i + 1), cx0 - cell * 0.34, y + 14 * k, 13 * k, '#1e1814');
+      steps[i].art(cx0, y + 22 * k + icon * 0.55, icon);
+      if (i < n - 1) {
+        txt(cx, '›', cx0 + cell / 2 + gap * 0.15, y + 22 * k + icon * 0.35, 24 * k, '#8a7058');
+      }
+    }
+    return 78 * k;
+  }
+
+  /**
+   * How-to row: big animated finger actually doing the move + short line beside it.
+   * Lives between the goal/steps row and the coin / "Next to open" block.
+   */
+  function drawHowtoRow(cx, o, x, y, w, k, t) {
+    const tip = o.tipLine || '';
+    // Tall enough for a big finger; extra bottom pad so palm never hangs into Win / Next to open
+    const rowH = 100 * k;
+    const fx = x + 56 * k;
+    const fy = y + 38 * k;
+    cx.save();
+    cx.beginPath();
+    cx.rect(x - 4 * k, y, w + 8 * k, rowH - 6 * k);
+    cx.clip();
+    if (window.HGCoach && HGCoach.drawFinger) {
+      HGCoach.drawFinger(cx, fx, fy, o.gesture || 'tap', t, { scale: 1.35 * Math.max(0.85, k) });
+    } else {
+      cx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 7);
+      cx.fillStyle = 'rgba(255,248,200,0.85)';
+      cx.beginPath(); cx.arc(fx, fy, 22 * k, 0, 7); cx.fill();
+    }
+    cx.restore();
+    if (tip) {
+      // Fit tip to the right of the finger so it never piles on coins / "Next to open"
+      const tx = x + 118 * k;
+      const maxW = w - 130 * k;
+      let size = 22 * k;
+      cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+      if (cx.measureText(tip).width > maxW) size *= maxW / Math.max(1, cx.measureText(tip).width);
+      txt(cx, tip, tx, y + 42 * k, size, '#2a4868', 'left');
+    }
+    return rowH;
+  }
+
+  /**
    * The card every game opens with, so she always knows the goal, the reward and what opens next.
-   * o = { title, level, verb, count, pick(i, x, y, size), who(x, y, size), tip, coins, prize }
+   * o = { title, level, verb, count, pick(i, x, y, size), who(x, y, size), tip, tipLine, gesture,
+   *       steps: [{ art(x,y,s) }], stepsLabel, coins, prize }
    * With o.tiers = { goal, list: [{ text, earned, art(x, y, w, h) }], next: [lines] } it shows the trophies instead.
    */
   function drawStartCard(cx, view, t, o) {
     const W = view.W, H = view.H, playTop = view.top;
     const u = Math.min(1, t / 0.2);
-    const k = Math.max(0.86, Math.min(1.45, Math.min((W - 28) / 340, (H - playTop - 24) / (o.tiers ? 590 : 505))));
+    const hasSteps = !!(o.steps && o.steps.length);
+    const hasHowto = !!(o.gesture || o.tipLine);
+    const hasTipWho = !o.tiers && !hasSteps && !!(o.who || o.tip);
+    // Design-unit height so how-to has its own row and never sits on "Next to open"
+    let designH = 72; // title + level
+    const tipAboveSteps = !!(hasSteps && o.tip && o.tip !== o.tipLine);
+    if (o.tiers) {
+      designH += 280 + (hasSteps ? 88 : 0) + (tipAboveSteps ? 24 : 0) + (hasHowto ? 82 : 0) + 36;
+    } else {
+      designH += 100; // goal (pick + verb/count)
+      if (hasSteps) designH += 96 + (tipAboveSteps ? 24 : 0) + (o.stepsLabel ? 20 : 0);
+      else if (hasTipWho) designH += 88;
+      if (hasHowto) designH += 118;
+      designH += 44; // win coins
+      if (o.prize) designH += 90;
+    }
+    designH += 78; // Go!
+    const k = Math.max(0.78, Math.min(1.35, Math.min((W - 28) / 340, (H - playTop - 16) / designH)));
     const w = 340 * k;
-    const h = ((o.prize ? 520 : 428) + (o.tiers ? 84 : 0)) * k;
+    const h = designH * k;
     const x = (W - w) / 2;
-    const y = playTop + Math.max(8, (H - playTop - h) / 2) + (1 - u) * 30;
+    const y = playTop + Math.max(4, (H - playTop - h) / 2) + (1 - u) * 30;
     cx.save();
     cx.globalAlpha = u;
     cx.fillStyle = 'rgba(20,18,28,0.4)';
     cx.fillRect(0, 0, W, H);
     card(cx, x, y, w, h);
-    txt(cx, o.title, W / 2, y + 38 * k, 24 * k);
-    txt(cx, 'Level ' + o.level, W / 2, y + 62 * k, 17 * k, '#6a5848');
-    if (o.tiers) drawTiers(cx, o.tiers, x, y + 72 * k, w, k);
-    // This many
-    const row = y + 82 * k;
-    if (!o.tiers) for (let i = 0; i < 3; i++) o.pick(i, x + (52 + i * 34) * k, row + (72 + (i % 2) * 6) * k, 66 * k);
-    if (!o.tiers) txt(cx, o.verb, x + 236 * k, row + 24 * k, 20 * k, '#5a4030');
-    if (!o.tiers) txt(cx, String(o.count), x + 236 * k, row + 74 * k, 56 * k, '#2A6A38');
-    // Who is there, and what to do about it
-    const r2 = row + 92 * k;
-    if (!o.tiers) o.who(x + 62 * k, r2 + 70 * k, 66 * k);
-    if (!o.tiers) txt(cx, o.tip, x + 212 * k, r2 + 44 * k, 21 * k, '#a33a2c');
-    // Win this
-    const r3 = r2 + (o.tiers ? 172 : 88) * k;
-    drawCoin(cx, x + 118 * k, r3 + 18 * k, 17 * k);
-    txt(cx, 'Win ' + o.coins + '!', x + 146 * k, r3 + 27 * k, 26 * k, '#1e1814', 'left');
-    if (o.prize) drawPrize(cx, o.prize, x + 24 * k, r3 + 48 * k, w - 48 * k, 74 * k);
-    // Animated how-to finger ON the start card (show, don't tell)
-    if (o.gesture || o.showDemo !== 0) {
-      const tip = o.tipLine || o.tip || '';
-      if (tip && o.tipLine) txt(cx, tip, W / 2, r3 + (o.prize ? 130 : 56) * k, 20 * k, '#2a4868');
-      const gx = W / 2 + 90 * k, gy = y + h - 110 * k;
-      if (window.HGCoach && HGCoach.drawFinger) {
-        HGCoach.drawFinger(cx, gx, gy, o.gesture || 'tap', t);
-      } else {
-        // Tiny fallback tap ring
-        cx.save();
-        cx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 7);
-        cx.fillStyle = 'rgba(255,248,200,0.85)';
-        cx.beginPath(); cx.arc(gx, gy, 18 * k, 0, 7); cx.fill();
-        cx.restore();
+    txt(cx, o.title, W / 2, y + 34 * k, 24 * k);
+    txt(cx, 'Level ' + o.level, W / 2, y + 56 * k, 16 * k, '#6a5848');
+
+    let cursor = y + 68 * k;
+    if (o.tiers) {
+      drawTiers(cx, o.tiers, x, cursor, w, k);
+      cursor += 268 * k;
+      if (hasSteps) {
+        if (o.stepsLabel) txt(cx, o.stepsLabel, W / 2, cursor + 14 * k, 15 * k, '#5a4030');
+        cursor += (o.stepsLabel ? 22 : 4) * k;
+        cursor += drawPictureSteps(cx, o.steps, x + 18 * k, cursor, w - 36 * k, k);
+      }
+      if (hasHowto) cursor += drawHowtoRow(cx, o, x + 16 * k, cursor, w - 32 * k, k, t);
+    } else {
+      // Goal row: this many
+      const row = cursor;
+      if (o.pick) for (let i = 0; i < 3; i++) o.pick(i, x + (52 + i * 34) * k, row + (68 + (i % 2) * 6) * k, 60 * k);
+      txt(cx, o.verb, x + 236 * k, row + 22 * k, 19 * k, '#5a4030');
+      txt(cx, String(o.count), x + 236 * k, row + 68 * k, 50 * k, '#2A6A38');
+      cursor = row + 96 * k;
+
+      if (hasSteps) {
+        // Optional story tip above the pictures (e.g. Butterfly → greenhouse) — not the how-to line
+        if (o.tip && o.tip !== o.tipLine) {
+          txt(cx, o.tip, W / 2, cursor + 14 * k, 17 * k, '#a33a2c');
+          cursor += 24 * k;
+        }
+        if (o.stepsLabel) txt(cx, o.stepsLabel, W / 2, cursor + 12 * k, 15 * k, '#5a4030');
+        cursor += (o.stepsLabel ? 20 : 2) * k;
+        cursor += drawPictureSteps(cx, o.steps, x + 18 * k, cursor, w - 36 * k, k);
+      } else if (hasTipWho) {
+        // Hazard / tip row (Flower Run spider, etc.)
+        if (o.who) o.who(x + 62 * k, cursor + 64 * k, 60 * k);
+        if (o.tip) txt(cx, o.tip, x + 212 * k, cursor + 40 * k, 20 * k, '#a33a2c');
+        cursor += 84 * k;
+      }
+
+      // How-to row — own band, above coins / Next to open
+      if (hasHowto) {
+        cursor += drawHowtoRow(cx, o, x + 16 * k, cursor, w - 32 * k, k, t);
+        cursor += 10 * k; // clear air before Win / Next to open
+      }
+
+      // Win this
+      drawCoin(cx, x + 118 * k, cursor + 14 * k, 15 * k);
+      txt(cx, 'Win ' + o.coins + '!', x + 146 * k, cursor + 22 * k, 22 * k, '#1e1814', 'left');
+      cursor += 34 * k;
+      if (o.prize) {
+        drawPrize(cx, o.prize, x + 24 * k, cursor, w - 48 * k, 68 * k);
+        cursor += 76 * k;
       }
     }
+
     const pulse = 1 + 0.025 * Math.sin(t * 6);
-    const bw = 220 * k * pulse, bh = 58 * k * pulse;
-    bigButton(cx, 'Go!', W / 2 - bw / 2, y + h - 45 * k - bh / 2, bw, bh, '#5ecf7a', 30 * k);
+    const bw = 220 * k * pulse, bh = 54 * k * pulse;
+    bigButton(cx, 'Go!', W / 2 - bw / 2, y + h - 40 * k - bh / 2, bw, bh, '#5ecf7a', 28 * k);
     cx.restore();
   }
 
