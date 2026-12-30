@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.129-howto';
+const VER = 'v0.1.130-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -756,11 +756,16 @@ function journeyNextIndex() {
 }
 
 function journeyFocusStop() {
+  const n = journeyNextIndex();
   if (journeyFocusId) {
     const i = JOURNEY_STOPS.findIndex((s) => s.id === journeyFocusId);
-    if (i >= 0 && !journeyStopLocked(i)) return JOURNEY_STOPS[i];
+    if (i >= 0 && !journeyStopLocked(i)) {
+      // 5yo path: when the focused stop is already finished, show the glowing Next
+      // (Firefly → one Night button; other modes → their Level 1/2/3).
+      if (n >= 0 && journeyStopDone(journeyFocusId) && n !== i) return JOURNEY_STOPS[n];
+      return JOURNEY_STOPS[i];
+    }
   }
-  const n = journeyNextIndex();
   if (n >= 0) return JOURNEY_STOPS[n];
   return JOURNEY_STOPS[0];
 }
@@ -781,17 +786,21 @@ function journeyModeWins(id) {
   return 0;
 }
 
+/** Firefly Night: six nights (Ted / Claude); party on the sixth. */
+const FIREFLY_NIGHTS = 6;
+
 function journeyLevelState(id) {
   const wins = journeyModeWins(id);
-  // Level N done when wins >= N; next = wins+1 (capped 3); later locked
-  const levels = [1, 2, 3].map((n) => {
+  // Firefly: Night 1..6 (not Level 1/2/3)
+  const cap = id === 'night' ? FIREFLY_NIGHTS : 3;
+  const levels = [];
+  for (let n = 1; n <= cap; n++) {
     const done = wins >= n;
     const unlocked = wins >= (n - 1);
     const next = unlocked && !done && wins + 1 === n;
-    return { n, done, unlocked, next };
-  });
-  // If all done, keep Level 3 replayable as "next" glow optional — pick highest
-  if (wins >= 3) levels[2].next = false;
+    levels.push({ n, done, unlocked, next });
+  }
+  if (wins >= cap) levels[cap - 1].next = false;
   return levels;
 }
 
@@ -6110,18 +6119,27 @@ function enterFireflies(opts) {
   state = ST.FIREFLY;
   pushNav('night');
   setFireflyView();
-  const level = 1 + (((EX().worlds.wins || {}).night) | 0);
+  // Progress from wins: Night 1..6, then party replays (level 7+)
+  syncJourneyLevelPick('night');
+  const wins = (((EX().worlds.wins || {}).night) | 0);
+  const level = 1 + wins;
   HGFireflies.start(level, EX().lanternsLit | 0);
   fireflyWinOpen = 0;
   coinsBefore = flowerPoints();
   const left = HGFireflies.LANTERNS - HGFireflies.lit;
+  const partyNight = level >= FIREFLY_NIGHTS;
+  const nightLabel = Math.min(FIREFLY_NIGHTS, level);
   {
     const steps = cardStepsFor('night') || {};
     // Same start-card pattern as Bee / Butterfly: 1-2-3 how-to steps
     gameCard = opts.card && !fireflyWinOpen ? {
-      t: 0, title: 'Firefly Night', level, verb: 'Light', count: left,
+      t: 0,
+      title: partyNight ? 'Firefly Party' : 'Firefly Night',
+      level: nightLabel,
+      verb: 'Light', count: left,
       tip: 'Slide the jar to catch fireflies!',
-      tipLine: '', gesture: null,
+      tipLine: partyNight ? 'Wake every friend — then dance!' : '',
+      gesture: null,
       coins: 0, prize: null,
       steps: steps.steps, stepsLabel: steps.stepsLabel,
       pick: null
@@ -6131,7 +6149,7 @@ function enterFireflies(opts) {
   if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('night'); }
   setCue('');
   clearToasts();
-  announce('Firefly Night');
+  announce(partyNight ? 'Firefly Party' : 'Firefly Night');
   AudioFX.night();
   snapshotRuntime();
 }
@@ -6188,10 +6206,14 @@ function drawFirefliesScene() {
     }
     return;
   }
+  const peek = HGFireflies.peek && HGFireflies.peek();
+  const partyEnd = !!(peek && peek.party);
   const at = HGRunner.drawEndCard(cx, { W, H, top: padT + 50 }, {
-    title: 'The garden glows!', won: true,
+    title: partyEnd ? 'The Firefly Party!' : 'The garden glows!', won: true,
     art: (x, y, w, h) => { for (let i = 0; i < 4; i++) HGRunner.drawFirefly(cx, x + w * (0.14 + i * 0.24), y + h * 0.5, h * 0.42, i % 2 ? -1 : 1); },
-    coins: flowerPoints() - coinsBefore, line: 'You lit every lantern!', prize: nextPrize(), main: 'Play again', second: 'Home'
+    coins: flowerPoints() - coinsBefore,
+    line: partyEnd ? 'Every friend is glowing!' : 'You lit every lantern!',
+    prize: nextPrize(), main: 'Play again', second: 'Home'
   });
   hit.fireflyAgain = at.main; hit.fireflyHome = at.second;
 }
@@ -10568,8 +10590,9 @@ function drawMenu() {
   ];
   const gatePos = { u: 0.82, v: 0.92 };
   const nextIdx = journeyNextIndex();
-  if (!journeyFocusId) {
-    journeyFocusId = (nextIdx >= 0 ? stops[nextIdx].id : stops[0].id);
+  // Stick the home focus on the glowing Next when the old focus is already finished
+  if (!journeyFocusId || (nextIdx >= 0 && journeyStopDone(journeyFocusId))) {
+    journeyFocusId = nextIdx >= 0 ? stops[nextIdx].id : (journeyFocusId || stops[0].id);
     syncJourneyLevelPick(journeyFocusId);
   }
 
@@ -10759,51 +10782,93 @@ function drawMenu() {
     }
   }
 
-  // Level 1 / 2 / 3 bar
+  // Level / Night bar under the path
   const focus = journeyFocusStop();
   syncJourneyLevelPick(focus.id);
   const levels = journeyLevelState(focus.id);
   const barY = contentBottom() - levelBarH;
   const barPad = wide ? 24 : 14;
   const gap = wide ? 14 : 10;
-  const btnW = (W - barPad * 2 - gap * 2) / 3;
   const btnH = levelBarH - 10;
   hit.journeyLevels = [];
-  levels.forEach((lv, i) => {
-    const x = barPad + i * (btnW + gap);
+  if (focus.id === 'night') {
+    // Ted: one highlighted Next night — not six equal option buttons
+    const wins = journeyModeWins('night');
+    const nextN = Math.min(FIREFLY_NIGHTS, wins + 1);
+    const partyReady = wins >= FIREFLY_NIGHTS;
     const y = barY + 4;
-    let fill = '#d8d0c4';
-    if (lv.done) fill = '#c8e8a8';
-    else if (lv.next || (lv.unlocked && lv.n === journeyLevelPick)) fill = '#FFE27A';
-    else if (lv.unlocked) fill = '#FFF8E7';
-    drawUiChrome(x, y, btnW, btnH, 4, { fill, alpha: 0.97, line: lv.next || lv.n === journeyLevelPick ? 3 : 2.2 });
-    drawUiText('Level ' + lv.n, x + btnW / 2, y + (wide ? 28 : 24), {
-      font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif',
-      color: lv.unlocked ? '#1e1814' : '#7a6a5a', halo: 0
-    });
-    if (lv.done) {
-      drawCbnCheck(x + btnW - 28, y + 8, wide ? 24 : 20);
-    } else if (!lv.unlocked) {
-      drawPadlock(x + btnW / 2, y + btnH * 0.62, 22);
-    } else if (lv.next || lv.n === journeyLevelPick) {
-      // play triangle
-      cx.fillStyle = '#1e1814';
-      const px = x + btnW / 2 - 4;
-      const py = y + btnH * 0.62;
+    // Tiny night pips (done / next / locked) — not equal tap targets
+    const pipGap = 6;
+    const pipR = wide ? 7 : 6;
+    const pipRowW = FIREFLY_NIGHTS * (pipR * 2) + (FIREFLY_NIGHTS - 1) * pipGap;
+    const pipX0 = (W - pipRowW) / 2;
+    for (let i = 0; i < FIREFLY_NIGHTS; i++) {
+      const n = i + 1;
+      const cx0 = pipX0 + pipR + i * (pipR * 2 + pipGap);
+      const cy0 = y + 10;
+      const done = wins >= n;
+      const isNext = !partyReady && n === nextN;
       cx.beginPath();
-      cx.moveTo(px - 6, py - 10);
-      cx.lineTo(px + 10, py);
-      cx.lineTo(px - 6, py + 10);
-      cx.closePath();
+      cx.arc(cx0, cy0, pipR, 0, 7);
+      cx.fillStyle = done ? '#3fae52' : (isNext ? '#FFE27A' : '#c8c0b4');
       cx.fill();
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = isNext ? 2.4 : 1.6;
+      cx.stroke();
     }
-    hit.journeyLevels.push({
-      n: lv.n, x, y, w: btnW, h: btnH,
-      unlocked: lv.unlocked ? 1 : 0,
-      done: lv.done ? 1 : 0,
-      stopId: focus.id
+    const label = partyReady ? 'Firefly Party!' : ('Night ' + nextN + ' of ' + FIREFLY_NIGHTS);
+    const bx = barPad;
+    const bw = W - barPad * 2;
+    const by = y + 20;
+    const bh = btnH - 22;
+    drawUiChrome(bx, by, bw, bh, 4, { fill: '#FFE27A', alpha: 0.97, line: 3 });
+    drawUiText(label, W / 2, by + bh * 0.42, {
+      font: '800 ' + (wide ? 22 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
     });
-  });
+    drawUiText(partyReady ? 'Play the party again' : 'Next — tap to play!', W / 2, by + bh * 0.78, {
+      font: '800 ' + (wide ? 14 : 12) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+    });
+    hit.journeyLevels.push({
+      n: nextN, x: bx, y: by, w: bw, h: bh,
+      unlocked: 1, done: partyReady ? 1 : 0, stopId: 'night'
+    });
+  } else {
+    const btnW = (W - barPad * 2 - gap * 2) / 3;
+    levels.forEach((lv, i) => {
+      const x = barPad + i * (btnW + gap);
+      const y = barY + 4;
+      let fill = '#d8d0c4';
+      if (lv.done) fill = '#c8e8a8';
+      else if (lv.next || (lv.unlocked && lv.n === journeyLevelPick)) fill = '#FFE27A';
+      else if (lv.unlocked) fill = '#FFF8E7';
+      drawUiChrome(x, y, btnW, btnH, 4, { fill, alpha: 0.97, line: lv.next || lv.n === journeyLevelPick ? 3 : 2.2 });
+      drawUiText('Level ' + lv.n, x + btnW / 2, y + (wide ? 28 : 24), {
+        font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif',
+        color: lv.unlocked ? '#1e1814' : '#7a6a5a', halo: 0
+      });
+      if (lv.done) {
+        drawCbnCheck(x + btnW - 28, y + 8, wide ? 24 : 20);
+      } else if (!lv.unlocked) {
+        drawPadlock(x + btnW / 2, y + btnH * 0.62, 22);
+      } else if (lv.next || lv.n === journeyLevelPick) {
+        cx.fillStyle = '#1e1814';
+        const px = x + btnW / 2 - 4;
+        const py = y + btnH * 0.62;
+        cx.beginPath();
+        cx.moveTo(px - 6, py - 10);
+        cx.lineTo(px + 10, py);
+        cx.lineTo(px - 6, py + 10);
+        cx.closePath();
+        cx.fill();
+      }
+      hit.journeyLevels.push({
+        n: lv.n, x, y, w: btnW, h: btnH,
+        unlocked: lv.unlocked ? 1 : 0,
+        done: lv.done ? 1 : 0,
+        stopId: focus.id
+      });
+    });
+  }
 
   // Keep hamburger from chrome — do not clear navPlaces
   hit.navBack = hit.navHome = null;

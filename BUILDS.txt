@@ -1,4 +1,4 @@
 boulder-dodge d7cc03d (rollback)
 terrain-park 259b6ce (faster pace, new rider)
 havens-garden 1602d320 (v0.1.91-water-tip)
-havens-garden-test  v0.1.129-howto  (sell/bees Haven poses; test only)
+havens-garden-test  v0.1.130-howto  (six Firefly nights + party; Next-night home UI; test only)

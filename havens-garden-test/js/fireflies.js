@@ -3,18 +3,42 @@
  * Firefly Night (Ted, Dec 27: calm, nothing like Flower Run). One job: slide the jar to the
  * fireflies. A full jar flies off to the next lantern, and the garden around it lights up.
  * Nothing chases her and she can not lose. A tap works too: the jar slides to where she taps.
+ * Six nights (Ted, Dec 30): each night she wins wakes one friend in the garden, who glows from then on.
+ * When all six glow, the night ends with the Firefly Party, and so does every night after it.
  */
 const HGFireflies = (() => {
   const PW = 585, PH = 1266, HORIZON = 400;   // the meadow picture, and where its hills begin
   const FLIES = 7, LANTERNS = 6;
   /** Across (part of the width), down (part of the height), size. Nearest first. */
   const POSTS = [[0.32, 0.72, 1.12], [0.84, 0.74, 1.12], [0.24, 0.57, 0.88], [0.77, 0.58, 0.88], [0.35, 0.455, 0.66], [0.66, 0.46, 0.66]];
+  /** The friends, in the order they wake: picture, name, across, foot (part of the height), size, and whether they can hop. */
+  const FRIENDS = [['animal-bunny', 'bunny', 0.63, 0.875, 1.12, 1], ['mommy-hen-nest', 'hen', 0.55, 0.7, 0.92, 1], ['animal-sheep', 'sheep', 0.5, 0.575, 0.84, 1],
+    ['cottage-garden', 'cottage', 0.88, 0.5, 1.3, 0], ['animal-cow', 'cow', 0.9, 0.655, 1.02, 1], ['barn-red', 'barn', 0.13, 0.485, 1.15, 0]];
+  const PARTY = 9, BANNER = 3.4;
   let W = 390, H = 844, k = 1, ox = 0, oy = 0, top = 170, bottom = 800;
   let flies = [], lit = 0, inJar = 0, perLamp = 3, pace = 1, shy = 0, clock = 0, rested = 9, doneT = 0, done = 0, hop = 0;
-  let jar = { x: 0, y: 0, tx: 0, ty: 0 }, holding = 0, guided = null, glow = [], pools = [], poolKey = '';
+  let jar = { x: 0, y: 0, tx: 0, ty: 0 }, holding = 0, guided = null, glow = [], nights = 0, awake = [], hello = 0, dancers = [], pools = [], poolKey = '';
 
   const ART = {};
   ['jar-back', 'jar-front', 'jar-glow', 'jar-back-s', 'jar-front-s', 'lantern-off', 'lantern-on'].forEach((n) => { ART[n] = new Image(); ART[n].src = './assets/firefly/' + n + '.webp'; });
+  const PALS = {};                              // each friend by day, and the same picture asleep in the dark
+  function wakePals() {
+    FRIENDS.forEach(([file]) => {
+      if (PALS[file]) return;
+      const im = PALS[file] = new Image();
+      im.onload = () => {
+        const c = document.createElement('canvas'), x = c.getContext('2d');
+        c.width = im.naturalWidth; c.height = im.naturalHeight;
+        x.drawImage(im, 0, 0);
+        x.globalCompositeOperation = 'source-atop';
+        x.fillStyle = 'rgba(30,42,100,0.6)'; x.fillRect(0, 0, c.width, c.height);
+        im.asleep = c;
+      };
+      im.src = './assets/storybook/' + file + '.png';
+    });
+  }
+  const tonight = () => (nights < FRIENDS.length ? nights : -1);        // the friend she is waking, or -1 once all are awake
+  const partyNight = () => nights >= FRIENDS.length - 1;                // this win fills the garden, or it is full already
   function paint(cx, name, x, y, w, h) { if (ART[name].naturalWidth) cx.drawImage(ART[name], x, y, w, h); }
 
   const unit = () => Math.max(0.62, Math.min(1.15, Math.min(W, H) / 760));
@@ -43,6 +67,8 @@ const HGFireflies = (() => {
     shy = Math.min(0.75, 0.12 + (lv - 1) * 0.13);      // they dodge the jar a little, more each night
     lit = clamp(already | 0, 0, LANTERNS - 1); inJar = 0; clock = 0; rested = 9; doneT = 0; done = 0; hop = 0; holding = 0; guided = null;
     glow = POSTS.map((p, i) => (i < lit ? 1 : 0));
+    nights = Math.min(FRIENDS.length, lv - 1); hello = BANNER; dancers = []; wakePals();
+    awake = FRIENDS.map((f, i) => (i < nights ? 1 : 0));
     jar = { x: W * 0.58, y: H * 0.72 }; jar.tx = jar.x; jar.ty = jar.y;
     flies = [];
     for (let i = 0; i < FLIES; i++) flies.push(newFly(0));
@@ -78,7 +104,12 @@ const HGFireflies = (() => {
 
   function update(dt) {
     const ev = [];
-    dt = Math.min(dt, 0.05); clock += dt; rested += dt; hop = Math.max(0, hop - dt);
+    dt = Math.min(dt, 0.05); clock += dt; rested += dt; hop = Math.max(0, hop - dt); hello = Math.max(0, hello - dt);
+    FRIENDS.forEach((f, i) => {
+      const want = i < nights ? 1 : i === nights ? (lit >= LANTERNS ? 1 : lit / LANTERNS * 0.5) : 0;
+      awake[i] += (want - awake[i]) * Math.min(1, dt * 1.6);
+    });
+    if (doneT > 0 && partyNight() && hop <= 0) hop = 0.6;                // she dances all through the party
     for (let i = 0; i < lit; i++) glow[i] = Math.min(1, glow[i] + dt * 1.4);
     if (doneT > 0) { doneT -= dt; if (doneT <= 0) { done = 1; ev.push({ type: 'done' }); } }
     // The jar glides after her finger, or to where she tapped
@@ -100,7 +131,7 @@ const HGFireflies = (() => {
         f.turn = to.x > f.x0 ? 1 : -1;
         if (u >= 1) {
           f.mode = 'gone';
-          if (f.last) { lit = f.lamp + 1; hop = 0.6; ev.push({ type: 'lantern', lit }); if (lit >= LANTERNS) doneT = 2.6; }
+          if (f.last) { lit = f.lamp + 1; hop = 0.6; ev.push({ type: 'lantern', lit }); if (lit >= LANTERNS) finish(); }
         }
         return;
       }
@@ -128,6 +159,11 @@ const HGFireflies = (() => {
     }
     return ev;
   }
+  /** Every lantern is lit: tonight's friend wakes up, and when all six are awake there is a party. */
+  function finish() {
+    doneT = partyNight() ? PARTY : BANNER;
+    if (partyNight()) dancers = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * 6.283, ph: i * 1.7, turn: i % 2 ? -1 : 1 }));
+  }
   /** Jarfuls that are on their way to a lantern right now. */
   function leaving() { return new Set(flies.filter((f) => f.mode === 'go').map((f) => f.lamp)).size; }
   function sendOff() {
@@ -148,14 +184,72 @@ const HGFireflies = (() => {
     cx.fillStyle = 'rgba(12,18,60,0.42)'; cx.fillRect(0, 0, W, H);
     drawStars(cx);
     if (day) drawLight(cx, day);
-    for (let i = LANTERNS - 1; i >= 0; i--) drawLantern(cx, post(i), glow[i]);
+    // Far things first, so the near ones stand in front
+    POSTS.map((p, i) => ({ y: p[1] + 0.05, go: () => drawLantern(cx, post(i), glow[i]) }))
+      .concat(FRIENDS.map((f, i) => ({ y: f[3], go: () => drawFriend(cx, i) })))
+      .sort((a, b) => a.y - b.y).forEach((q) => q.go());
+    const party = (doneT > 0 || done) && partyNight();
+    if (party) drawStringLights(cx);
     drawHaven(cx, A);
     const size = flySize(), free = flies.filter((f) => f.mode !== 'in'), inside = flies.filter((f) => f.mode === 'in');
+    if (party) dancers.forEach((d) => drawDancer(cx, d, size));
     if (done) { free.forEach((f) => drawFly(cx, f, size, f.turn)); return; }
     const g = showWay && guide();
     if (g) HGHive.drawWay(cx, jar.x, jar.y - jarH() * 0.3, g.x, g.y, jarW() * 0.5, size, clock, '#ffb52e');
-    drawJar(cx, jar.x, jar.y, jarW(), () => inside.forEach((f) => drawFly(cx, f, size * 0.8, f.seat % 2 ? -1 : 1)), 0.3 + 0.2 * inJar);
+    if (doneT <= 0) drawJar(cx, jar.x, jar.y, jarW(), () => inside.forEach((f) => drawFly(cx, f, size * 0.8, f.seat % 2 ? -1 : 1)), 0.3 + 0.2 * inJar);
     free.forEach((f) => drawFly(cx, f, size, f.turn));
+    drawBanner(cx, showWay);
+  }
+  /** One friend, asleep in the dark or awake in warm light. Tonight's friend shimmers a little, so she knows who is waiting. */
+  function drawFriend(cx, i) {
+    const [file, , fx, fy, size, hops] = FRIENDS[i], im = PALS[file];
+    if (!im || !im.asleep) return;
+    const h = 122 * unit() * size, w = h * im.naturalWidth / im.naturalHeight, on = awake[i], party = (doneT > 0 || done) && partyNight();
+    const x = clamp(fx * W, w * 0.52, W - w * 0.52), beat = hops && on > 0.9 ? Math.abs(Math.sin(clock * (party ? 5 : 1.3) + i)) : 0;
+    const y = fy * H - beat * h * (party ? 0.16 : 0.03), was = cx.globalAlpha;
+    const shimmer = i === tonight() ? 0.22 + 0.12 * Math.sin(clock * 2.4) : 0;
+    if (on > 0 || shimmer) shine(cx, x, y - h * 0.45, h * 1.05, Math.min(0.8, on * 0.7 + shimmer));
+    if (on < 0.98) cx.drawImage(im.asleep, x - w / 2, y - h, w, h);
+    if (on > 0.02) { cx.globalAlpha = was * Math.min(1, on); cx.drawImage(im, x - w / 2, y - h, w, h); cx.globalAlpha = was; }
+  }
+  /** Colored bulbs on a rope across the sky, for the party. */
+  function drawStringLights(cx) {
+    const y0 = top + 8, dip = 46 * unit(), n = W < 600 ? 2 : 3, each = W < 600 ? 5 : 6, seg = W / n, r = 8 * unit();
+    const colors = ['255,226,110', '255,168,130', '140,214,255', '178,240,140'];
+    cx.strokeStyle = '#33241a'; cx.lineWidth = 2.6; cx.beginPath(); cx.moveTo(0, y0);
+    for (let s = 0; s < n; s++) cx.quadraticCurveTo((s + 0.5) * seg, y0 + dip * 2, (s + 1) * seg, y0);
+    cx.stroke();
+    for (let i = 0; i < n * each; i++) {
+      const u = (i % each + 0.5) / each, x = (Math.floor(i / each) + u) * seg, y = y0 + 4 * dip * u * (1 - u) + r * 1.1, c = colors[i % 4];
+      shine(cx, x, y, r * (3.6 + Math.sin(clock * 5 + i * 1.6)), 0.75, c);
+      cx.fillStyle = 'rgb(' + c + ')'; cx.strokeStyle = '#33241a'; cx.lineWidth = 1.8;
+      cx.beginPath(); cx.ellipse(x, y, r * 0.8, r * 1.1, 0, 0, 7); cx.fill(); cx.stroke();
+    }
+  }
+  /** Party fireflies go round and round the garden together. */
+  function drawDancer(cx, d, size) {
+    const a = d.a + clock * 0.7, x = W * 0.5 + Math.cos(a) * W * 0.4, y = (top + bottom) / 2 + Math.sin(a) * (bottom - top) * 0.32 + Math.sin(clock * 4 + d.ph) * 12;
+    drawFly(cx, { x, y, ph: d.ph }, size * 0.9, Math.sin(a) > 0 ? -1 : 1);
+  }
+  /** A short message on a cream sign: who is waiting tonight, and who just woke up. */
+  function drawBanner(cx, playing) {
+    const t = tonight(), over = doneT > 0;
+    if (!over && !(playing && hello > 0 && lit === 0 && !inJar)) return;
+    const full = partyNight() && over, name = t >= 0 ? FRIENDS[t][1] : '';
+    const big = full ? 'The Firefly Party!' : over ? 'The ' + name + ' is glowing!' : t >= 0 ? (FRIENDS[t][5] ? 'Wake up the ' : 'Light up the ') + name + '!' : 'Light up the party!';
+    const small = full ? 'The whole garden is glowing!' : over ? (t + 1) + ' of ' + FRIENDS.length + ' are glowing' : 'Night ' + (Math.min(nights, FRIENDS.length) + 1);
+    const q = clamp(W / 700, 0.62, 1.1), w = Math.min(W - 24, 470 * q), h = 100 * q, x = W / 2, y = top + (full ? 74 * unit() : 14);
+    const pal = t >= 0 && !full ? PALS[FRIENDS[t][0]] : null, ph = h * 0.86, pw = pal && pal.naturalWidth ? ph * pal.naturalWidth / pal.naturalHeight : 0;
+    const tx = x + (pw ? pw / 2 + 4 : 0), room = w - pw - (pw ? 34 : 20);
+    const left = over ? doneT : hello, was = cx.globalAlpha;
+    cx.globalAlpha = was * clamp(left / 0.4, 0, 1);
+    cx.fillStyle = '#FFF8E7'; cx.strokeStyle = '#33241a'; cx.lineWidth = 2.8;
+    cx.beginPath(); cx.roundRect(x - w / 2, y, w, h, 11); cx.fill(); cx.stroke();
+    if (pw) cx.drawImage(pal, x - w / 2 + 12, y + h * 0.07, pw, ph);           // she can see who it is without reading
+    cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
+    cx.fillStyle = '#2A6A38'; cx.font = '800 ' + Math.round(38 * q) + 'px Fredoka, system-ui, sans-serif'; cx.fillText(big, tx, y + h * 0.46, room);
+    cx.fillStyle = '#5a3214'; cx.font = '800 ' + Math.round(26 * q) + 'px Fredoka, system-ui, sans-serif'; cx.fillText(small, tx, y + h * 0.82, room);
+    cx.globalAlpha = was;
   }
   /** Stars in the bit of sky above the hills. */
   function drawStars(cx) {
@@ -192,7 +286,7 @@ const HGFireflies = (() => {
       cx.globalAlpha = glow[i] * (0.94 + 0.06 * Math.sin(clock * 1.7 + i));
       cx.drawImage(p.c, p.x, p.y, p.w, p.w);
     });
-    const all = done ? 1 : doneT > 0 ? clamp((2.6 - doneT) / 1.6, 0, 1) : 0;   // every lantern lit: the whole garden glows
+    const all = done ? 1 : doneT > 0 ? clamp(((partyNight() ? PARTY : BANNER) - doneT) / 1.6, 0, 1) : 0;   // every lantern lit: the whole garden glows
     if (all > 0) {
       cx.globalAlpha = all * 0.5;
       cx.drawImage(day, ox, oy, PW * k, PH * k);
@@ -270,6 +364,7 @@ const HGFireflies = (() => {
     LANTERNS, setView, start, press, drag, release, update, draw, drawJar, drawCount, drawLantern,
     get lit() { return lit; }, get perLamp() { return perLamp; }, get done() { return !!done; },
     peek: () => ({ lit, inJar, perLamp, pace, done: !!done, top, bottom, jar: { x: jar.x, y: jar.y, w: jarW(), h: jarH() }, arrow: !!guide(),
+      nights, tonight: tonight() < 0 ? '' : FRIENDS[tonight()][1], party: (doneT > 0 || !!done) && partyNight(), awake: awake.map((a) => +a.toFixed(2)),
       flies: flies.map((f) => ({ x: f.x, y: f.y, mode: f.mode })), lanterns: POSTS.map((p, i) => flame(i)) })
   };
 })();
