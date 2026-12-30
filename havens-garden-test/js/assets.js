@@ -386,7 +386,7 @@ const SCENE_KEYS = {
     'int_small_empty', 'int_medium_empty', 'int_large_empty',
     'int_small_grown', 'int_medium_grown', 'int_large_grown'
   ],
-  hive: ['plateHive', 'hivePlay', 'hiveJarsEmpty', 'hive', 'jarFull', 'jarEmpty', 'bugBee', 'bee01', 'bee02'],
+  hive: ['plateHive', 'hivePlay', 'hiveJarsEmpty', 'hive', 'jarFull', 'jarEmpty', 'bugBee', 'bee01', 'bee02', 'havenPoseBees', 'havenFront'],
   shop: [
     'sbMarketCart', 'sbMarketLadybug', 'bugLadybug',
     'plateShop', 'kitMarketComposite', 'shovelBig', 'multiPickBasket', 'basket',
@@ -394,7 +394,8 @@ const SCENE_KEYS = {
     'kitMarketShopkeeper', 'kitMarketBouquetDaisy', 'kitMarketBouquetPurple',
     'kitMarketBouquetSunflower', 'kitMarketCoinJar', 'kitMarketCoinJarEmpty',
     'bouquet2', 'bouquet3', 'jarFull',
-    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
+    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
+    'havenPoseSell', 'havenFront'
   ],
   cbn: [], // soft sky wash — pages load via ensureCbnPage on enter
   runner: RUNNER_FILES.map(runnerAssetKey).concat([

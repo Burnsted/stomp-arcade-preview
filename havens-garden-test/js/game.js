@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.128-howto';
+const VER = 'v0.1.129-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5269,6 +5269,22 @@ function enterBugBook() {
   snapshotRuntime();
 }
 
+/** Ted Q — draw an approved Haven pose (feet at y). Prefers pose-sheet crop, else standing fullbody. */
+function drawHavenPose(poseKey, feetX, feetY, h) {
+  const img = (Assets.get && (Assets.get(poseKey) || Assets.get('havenFront') || Assets.get('havenThreeQuarter'))) || null;
+  if (!(img && img.width) || !(h > 0)) return false;
+  const b = (Assets.contentBounds && Assets.contentBounds(img)) || null;
+  const vh = b ? b.vh : img.height;
+  const scale = h / Math.max(1, vh);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  const y1 = b ? b.y1 : img.height;
+  const dx = feetX - dw / 2;
+  const dy = feetY - y1 * scale;
+  cx.drawImage(img, dx, dy, dw, dh);
+  return true;
+}
+
 /** Ladybug shopkeeper — storybook keeper first; feet at y (grass). Never on the cart roof. */
 function drawLadybugShopkeeper(x, y, s) {
   const sb = Assets.get && Assets.get('sbMarketLadybug');
@@ -5468,6 +5484,12 @@ function drawMarketScene() {
     } else {
       drawLadybugShopkeeper(Math.max(40, cartX - 70), cartFloor - 8, Math.min(120, cartH * 0.55));
     }
+    // Ted Q: Haven selling at the cart (right side) — standing, bouquet in hand
+    {
+      const hh = Math.min(cartH * 0.78, wideMarket ? 200 : 150);
+      const hx = Math.min(W - 24, cartX + cartW + hh * 0.28);
+      drawHavenPose('havenPoseSell', hx, cartFloor, hh);
+    }
   } else {
     const kitComp = Assets.kitMarket && Assets.kitMarket('composite');
     const kitBack = Assets.kitMarket && Assets.kitMarket('back');
@@ -5493,6 +5515,7 @@ function drawMarketScene() {
       }
       // Storybook/fallback ladybug on the grass beside the cart — never on the awning
       drawLadybugShopkeeper(standX + standW * 0.18, cartFloor - 8, 96);
+      drawHavenPose('havenPoseSell', standX + standW * 0.88, cartFloor, Math.min(160, standH * 0.7));
     } else {
       cx.fillStyle = '#8B5A3C';
       cx.fillRect(standX + 10, top + 70, 14, 210);
@@ -5515,6 +5538,7 @@ function drawMarketScene() {
       standY = top + 28;
       standH = Math.min(250, cartFloor - standY);
       drawLadybugShopkeeper(standX + standW * 0.22, cartFloor - 8, 96);
+      drawHavenPose('havenPoseSell', standX + standW * 0.86, cartFloor, 140);
     }
   }
 
@@ -6042,6 +6066,11 @@ function drawGoalSigns(goal, tip) {
 function drawHiveScene() {
   HGHive.setView(W, H);
   HGHive.draw(cx, Assets, !gameCard && !hiveWinOpen);
+  // Ted Q: Haven pointing at bees (standing) — left edge, clear of jar taps
+  if (!gameCard && !hiveWinOpen) {
+    const big = Math.min(W, H) >= 700;
+    drawHavenPose('havenPoseBees', big ? 90 : 58, contentBottom() - 8, big ? 200 : 150);
+  }
   hit.hiveSell = hit.hiveHomeBtn = null;
   if (gameCard) { drawGameCard(); return; }
   if (!hiveWinOpen) {
