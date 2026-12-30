@@ -218,6 +218,8 @@ const HGRunner = (() => {
   let kneePopT = 0;
   let kneePopSlot = -1;
   let goalHudBottom = 0;
+  /** Bottom of the "Butterfly Meadow · Level N" chip — Oh no! draws below this. */
+  let worldLabelBottom = 0;
   let pickFlash = 0;
   let runPhase = 0;
   let seed = 1;
@@ -581,6 +583,7 @@ const HGRunner = (() => {
     kneePopT = 0;
     kneePopSlot = -1;
     goalHudBottom = 0;
+    worldLabelBottom = 0;
     ohNoT = 0;
     pickFlash = 0;
     runPhase = 0;
@@ -715,7 +718,7 @@ const HGRunner = (() => {
     invulnT = Math.max(invulnT, INVULN_DUR);
     jumpT = 0; duckT = 0; jumpCoyoteT = 0;
     stumbleT = Math.max(stumbleT, STUMBLE_LOCK);
-    callout('Oh no!');
+    // Oh no! is drawn under the world-name chip in drawKneesHud (not callout — avoids overlap)
     burstSparks(laneX, havenFootY() - H * 0.15, 8, '#ffb0c0');
     chaseEvent(reason === 'tickle' ? 'tickle' : 'knee');
     if (kneesLeft <= 0) {
@@ -2928,12 +2931,17 @@ const HGRunner = (() => {
       runPhase = 5;
     } else if (jumpT > 0) poseKey = ART.jump;
     else if (scraping) {
-      poseKey = ART.stumble;
-      gy = havenFootY() + havenH * 0.02;
+      // Ted: standing oops only — never kneel/crouch (stumble/duck art kneel)
+      poseKey = ART.leanR;
+      runPhase = 0;
       cryShake = Math.sin(performance.now() / 90) * 1.2;
     } else if (duckT > 0) poseKey = ART.duck;
-    else if (stumbleT > 0) poseKey = ART.stumble;
-    else {
+    else if (stumbleT > 0) {
+      // Standing oops after a bump — arms-out lean, not the kneeling stumble plate
+      poseKey = ART.leanL;
+      runPhase = 0;
+      cryShake = Math.sin(performance.now() / 100) * 0.8;
+    } else {
       // Picks never stop her: she keeps running and the flower hops into the basket
       if (Math.abs(laneDx) > 12) {
         poseKey = laneDx > 0 ? ART.leanR : ART.leanL;
@@ -2993,9 +3001,12 @@ const HGRunner = (() => {
     }
     cx.globalAlpha = 1;
 
-    // Scraped-knee: tears while clutching (hands are in the stumble art)
+    // Scraped-knee / Oh no!: standing oops — hand on knee + soft tears (never kneel)
     if (scrapeKneeT > 0 && flightT <= 0) {
+      drawStandingOopsHand(cx, hxDraw, gy, drawH);
       drawScrapeTears(cx, hxDraw, gy, drawH);
+    } else if (stumbleT > 0 && flightT <= 0 && jumpT <= 0 && duckT <= 0) {
+      drawStandingOopsArms(cx, hxDraw, gy, drawH);
     }
     // World hair / outfit accent — skip during jetpack (head redraw already clean)
     if (!tickled && goalCelebrateT <= 0 && flightT <= 0) {
@@ -3341,22 +3352,26 @@ const HGRunner = (() => {
     const canvas = hinge.canvas || 512;
     const hx = hinge.x;
     const hy = hinge.y;
-    const contentH = 300;
     const jet = flightT > 0;
-    // Scale so wing tips reach past her feet; hinge sits just under chin
-    const targetH = drawH * (jet ? 1.12 : 0.55);
-    const sc = targetH / contentH;
-    const scX = sc * (jet ? 1.18 : 1.05);
-    const scY = sc;
-    const hingeY = gy - drawH * (jet ? 0.76 : 0.74);
+    // Ted 6:39: clear TOP wing edge at the neck — head + pigtails sit fully above it
+    const neckY = gy - drawH * 0.74; // wing top / neck line (body below fully covered)
+    // Use mostly the LOWER half of the wing art so the silhouette's top edge is at the hinge
+    const belowHinge = Math.max(100, canvas - hy + 20);
+    const needBelow = (gy + drawH * 0.08) - neckY;
+    const scY = needBelow / belowHinge;
+    const scX = scY * (jet ? 1.18 : 1.0);
+    const hingeY = neckY;
     const flap = jet
-      ? (0.990 + 0.010 * Math.sin(performance.now() / 140))
+      ? (0.992 + 0.008 * Math.sin(performance.now() / 140))
       : (0.84 + 0.16 * Math.sin(performance.now() / 75));
     cx.save();
     cx.translate(gx, hingeY);
     if (leanTilt) cx.rotate(leanTilt * 0.2);
-    // Strong pull so opaque wing panels overlap into one shield at the spine
-    const pull = jet ? 55 : 0;
+    // Hard clip: nothing of the wing may rise above the neck line
+    cx.beginPath();
+    cx.rect(-drawH * 1.4, 0, drawH * 2.8, drawH * 1.7);
+    cx.clip();
+    const pull = jet ? 62 : 0;
     cx.save();
     cx.scale(scX * flap, scY);
     cx.translate(-hx + pull, -hy);
@@ -3367,13 +3382,12 @@ const HGRunner = (() => {
     cx.translate(-hx - pull, -hy);
     cx.drawImage(right, 0, 0, canvas, canvas);
     cx.restore();
-    // One-wing center blot (same left panel, clipped) — closes the seam without a face/body
     if (jet) {
       cx.save();
       cx.beginPath();
-      cx.ellipse(0, drawH * 0.28, drawH * 0.16, drawH * 0.55, 0, 0, 7);
+      cx.ellipse(0, drawH * 0.38, drawH * 0.18, drawH * 0.58, 0, 0, 7);
       cx.clip();
-      cx.scale(scX * 1.05, scY);
+      cx.scale(scX * 1.06, scY);
       cx.translate(-hx + 80, -hy);
       cx.drawImage(left, 0, 0, canvas, canvas);
       cx.restore();
@@ -3382,7 +3396,7 @@ const HGRunner = (() => {
   }
 
   /**
-   * Soft-clipped head + pigtails only — never a square crop, never shoulders/dress.
+   * Soft-clipped head + pigtails sitting ABOVE the wing top edge (Ted 6:39).
    */
   function drawJetpackHead(cx, gx, gy, drawH, himg) {
     if (!(himg && himg.width)) return;
@@ -3390,17 +3404,20 @@ const HGRunner = (() => {
     const scale = havenWorldScale(drawH);
     const contentTop = b.y0 != null ? b.y0 : 0;
     const contentH = Math.max(8, b.vh || himg.height);
-    const srcH = Math.max(10, contentH * 0.24);
+    // Head + hair only — stop before shoulders
+    const srcH = Math.max(10, contentH * 0.22);
     const srcY = contentTop;
     const srcW = himg.width;
-    const dw = srcW * scale;
-    const dh = srcH * scale;
-    const topY = gy - drawH * 0.99;
+    const dw = srcW * scale * 1.08;
+    const dh = srcH * scale * 1.12;
+    // Same neck line as wings — head sits entirely above it with a small air gap
+    const neckY = gy - drawH * 0.74;
+    const topY = neckY - dh - drawH * 0.02;
     const cx0 = gx;
     const cy0 = topY + dh * 0.55;
     cx.save();
     cx.beginPath();
-    cx.ellipse(cx0, cy0, dw * 0.42, dh * 0.58, 0, 0, 7);
+    cx.ellipse(cx0, cy0, dw * 0.42, dh * 0.55, 0, 0, 7);
     cx.clip();
     cx.drawImage(himg, 0, srcY, srcW, srcH, gx - dw / 2, topY, dw, dh);
     cx.restore();
@@ -3626,14 +3643,21 @@ const HGRunner = (() => {
       }
       drawBandageIcon(cx, x, y, size, on, pop);
     }
-    // Short Oh no! bounce flash when a knee is lost
+    // Oh no! — always below the world-name chip (never covers Butterfly Meadow · Level)
     if (ohNoT > 0) {
-      const u = ohNoT / OH_NO_SEC;
-      cx.globalAlpha = Math.min(1, u * 1.4);
-      cx.fillStyle = '#c04040';
-      cx.font = '800 ' + Math.round(24 + (1 - u) * 12) + 'px Fredoka, system-ui, sans-serif';
+      const u = Math.min(1, ohNoT / Math.max(0.01, OH_NO_SEC));
+      const labelBot = worldLabelBottom || (y + size / 2 + 40);
+      // Font ~28–38px + stroke — keep a clear gap under the chip
+      const oy = labelBot + 58 + Math.sin(u * Math.PI) * 6;
+      cx.globalAlpha = Math.min(1, u * 1.5);
+      cx.font = '800 ' + Math.round(28 + (1 - Math.min(1, u)) * 10) + 'px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center';
-      cx.fillText('Oh no!', W / 2, y + size * 0.85 + Math.sin(u * Math.PI) * 12);
+      cx.lineJoin = 'round';
+      cx.lineWidth = 7;
+      cx.strokeStyle = '#5a3820';
+      cx.fillStyle = '#fff3b0';
+      cx.strokeText('Oh no!', W / 2, oy);
+      cx.fillText('Oh no!', W / 2, oy);
     }
     cx.restore();
   }
@@ -3641,19 +3665,21 @@ const HGRunner = (() => {
   function drawWorldNameHud(cx) {
     const name = theme().name + ' · Level ' + level;
     cx.save();
-    cx.font = '800 14px Fredoka, system-ui, sans-serif';
+    cx.font = '800 15px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    const tw = Math.max(80, cx.measureText(name).width + 16);
+    const tw = Math.max(80, cx.measureText(name).width + 18);
     const x = W / 2 - tw / 2;
-    // Below goal + knees + banner
-    const y = Math.max(playTop + 126, (goalHudBottom || (playTop + 54)) + KNEE_ICON + 58);
-    cx.fillStyle = 'rgba(255,248,231,0.92)';
-    cx.fillRect(x, y, tw, 22);
+    // Directly under the knees cream row (above banner / swipe tip)
+    const kneesBot = (goalHudBottom || (playTop + 54)) + 6 + KNEE_ICON + 8;
+    const y = kneesBot + 4;
+    cx.fillStyle = 'rgba(255,248,231,0.96)';
+    cx.fillRect(x, y, tw, 24);
     cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2;
-    cx.strokeRect(x, y, tw, 22);
+    cx.lineWidth = 2.2;
+    cx.strokeRect(x, y, tw, 24);
     cx.fillStyle = '#1e1814';
-    cx.fillText(name, W / 2, y + 16);
+    cx.fillText(name, W / 2, y + 17);
+    worldLabelBottom = y + 24;
     cx.restore();
   }
 
@@ -3662,7 +3688,7 @@ const HGRunner = (() => {
     // Tips help at the start, or when a log is coming; then they get out of the way
     const logAhead = (duskT < 25 || jumpHintT > 0) && jumpT <= 0 && flightT <= 0
       && entities.some((e) => e.kind === 'ob' && e.mode === 'jump' && !e.hit && e.lane === lane && e.z < 1.5 && e.z > 0.2);
-    if (calloutT > 0 || goalCelebrateT > 0 || ended) return;
+    if (calloutT > 0 || goalCelebrateT > 0 || ended || ohNoT > 0) return;
     if (!logAhead && duskT > 6) return;
     const msg = logAhead ? 'Swipe up to jump!' : (isNight() ? 'Catch fireflies!' : 'Swipe! Pick flowers!');
     cx.save();
@@ -3671,8 +3697,8 @@ const HGRunner = (() => {
     const tw = Math.min(W - 48, Math.max(150, cx.measureText(msg).width + 24));
     const th = 28;
     const x = (W - tw) / 2;
-    // Sun bar ~playTop+8; pennants ~+54–100; world title ~+108–130
-    const y = playTop + 152;
+    // Below world-name chip so "Butterfly Meadow · Level N" stays readable
+    const y = Math.max(playTop + 152, (worldLabelBottom || (playTop + 130)) + 10);
     cx.fillStyle = 'rgba(255,248,231,0.96)';
     cx.fillRect(x, y, tw, th);
     cx.strokeStyle = '#2A2218';
@@ -3685,8 +3711,15 @@ const HGRunner = (() => {
 
   function drawCallout(cx) {
     if (calloutT <= 0 || ended || goalCelebrateT > 0) return;
+    // Knee hits own their "Oh no!" under the world label — skip duplicate callout
+    if (ohNoT > 0 && /oh no/i.test(String(calloutText || ''))) return;
     const inU = Math.min(1, (1.5 - calloutT) / 0.16);
     const size = Math.round(26 * tallScale() * (0.6 + 0.4 * inU) + 2 * Math.sin(performance.now() / 90));
+    // Sit below world-name chip when present
+    const baseY = Math.max(
+      playTop + 178 + (tallScale() - 1) * 40,
+      (worldLabelBottom || (playTop + 150)) + 40
+    );
     cx.save();
     cx.globalAlpha = Math.min(1, calloutT / 0.3);
     cx.font = '800 ' + size + 'px Fredoka, system-ui, sans-serif';
@@ -3695,8 +3728,8 @@ const HGRunner = (() => {
     cx.lineWidth = 7;
     cx.strokeStyle = '#5a3820';
     cx.fillStyle = '#fff3b0';
-    cx.strokeText(calloutText, W / 2, playTop + 178 + (tallScale() - 1) * 40);
-    cx.fillText(calloutText, W / 2, playTop + 178 + (tallScale() - 1) * 40);
+    cx.strokeText(calloutText, W / 2, baseY);
+    cx.fillText(calloutText, W / 2, baseY);
     cx.restore();
   }
 
@@ -3796,28 +3829,48 @@ const HGRunner = (() => {
     cx.lineCap = 'round';
     cx.fillStyle = 'rgba(40, 28, 14, 0.25)';
     cx.beginPath(); cx.ellipse(0, 0, 44, 8, 0, 0, 7); cx.fill();
-    // Legs: three pairs run, the front pair reaches out to tickle
+    // Legs: thin → taper to a sharp tip with a small knee bend (Ted 6:39) — no round feet
     for (let side = -1; side <= 1; side += 2) {
       for (let i = 0; i < 3; i++) {
         const st = Math.sin(o.phase + i * 2.1 + (side > 0 ? Math.PI : 0));
-        const fx = side * (22 + i * 14 + st * 5);
-        const fy = -Math.max(0, st) * 11 - i * 2;
-        const kx = side * (31 + i * 13);
-        cx.strokeStyle = line; cx.lineWidth = 9;
-        cx.beginPath(); cx.moveTo(side * 20, -34 - bob); cx.quadraticCurveTo(kx, -46 - i * 5 - bob, fx, fy - 7); cx.stroke();
-        cx.strokeStyle = '#ffc9a8'; cx.lineWidth = 5.5;
-        cx.beginPath(); cx.moveTo(side * 20, -34 - bob); cx.quadraticCurveTo(kx, -46 - i * 5 - bob, fx, fy - 7); cx.stroke();
-        cx.fillStyle = '#d9473f'; cx.strokeStyle = '#7c2620'; cx.lineWidth = 1.6;
-        cx.beginPath(); cx.ellipse(fx + side * 2, fy - 4, 8, 5.4, 0, 0, 7); cx.fill(); cx.stroke();
+        const hipX = side * (16 + i * 3);
+        const hipY = -36 - bob;
+        const kneeX = side * (30 + i * 12 + st * 2);
+        const kneeY = -28 - i * 3 - bob + Math.max(0, st) * 4;
+        const tipX = side * (26 + i * 16 + st * 6);
+        const tipY = 6 - Math.max(0, st) * 8 - i * 1.5;
+        // Filled taper polygon: thick at hip → point at tip
+        const drawLeg = (fill, strokeW, strokeCol) => {
+          cx.beginPath();
+          cx.moveTo(hipX - side * 3.2, hipY);
+          cx.quadraticCurveTo(kneeX - side * 2.4, kneeY - 2, tipX, tipY);
+          cx.quadraticCurveTo(kneeX + side * 1.2, kneeY + 2, hipX + side * 3.2, hipY + 2);
+          cx.closePath();
+          cx.fillStyle = fill;
+          cx.fill();
+          if (strokeW) {
+            cx.strokeStyle = strokeCol; cx.lineWidth = strokeW; cx.lineJoin = 'round';
+            cx.stroke();
+          }
+        };
+        drawLeg('#7a3a30', 0, null);
+        drawLeg('#ffc9a8', 1.4, '#7c2620');
+        // Sharp tip accent
+        cx.strokeStyle = '#5a2818'; cx.lineWidth = 1.8; cx.lineCap = 'round';
+        cx.beginPath();
+        cx.moveTo(tipX - side * 1.2, tipY - 5);
+        cx.lineTo(tipX, tipY + 1.5);
+        cx.stroke();
       }
+      // Front tickle arms — soft pads (hands), not walking feet
       const wig = Math.sin(o.phase * (o.happy ? 1.7 : 1) + side) * (o.happy ? 11 : 5);
       const hx = side * (40 + wig * 0.3), hy = -80 - bob + wig;
-      cx.strokeStyle = line; cx.lineWidth = 9;
+      cx.strokeStyle = line; cx.lineWidth = 6; cx.lineCap = 'round';
       cx.beginPath(); cx.moveTo(side * 24, -46 - bob); cx.quadraticCurveTo(side * 46, -48 - bob, hx, hy); cx.stroke();
-      cx.strokeStyle = '#ffc9a8'; cx.lineWidth = 5.5;
+      cx.strokeStyle = '#ffc9a8'; cx.lineWidth = 3.6;
       cx.beginPath(); cx.moveTo(side * 24, -46 - bob); cx.quadraticCurveTo(side * 46, -48 - bob, hx, hy); cx.stroke();
-      cx.fillStyle = '#fff8ee'; cx.strokeStyle = line; cx.lineWidth = 1.8;
-      cx.beginPath(); cx.arc(hx, hy, 6, 0, 7); cx.fill(); cx.stroke();
+      cx.fillStyle = '#fff8ee'; cx.strokeStyle = line; cx.lineWidth = 1.5;
+      cx.beginPath(); cx.ellipse(hx, hy, 4.5, 3.8, 0, 0, 7); cx.fill(); cx.stroke();
     }
     // Fluffy round body
     cx.translate(0, -bob);
@@ -3965,26 +4018,53 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Hands holding the scraped knee while crouched. */
-  function drawScrapeKneeHold(cx, gx, gy, havenH) {
-    const kneeY = gy - havenH * 0.22;
-    const kneeX = gx + havenH * 0.06;
+  /** Standing oops: one hand resting on the knee (Ted: never kneel). */
+  function drawStandingOopsHand(cx, gx, gy, havenH) {
+    const kneeY = gy - havenH * 0.28;
+    const kneeX = gx + havenH * 0.10;
     cx.save();
-    // Pink scrape mark on knee
-    cx.globalAlpha = 0.7;
+    // Soft pink scrape mark
+    cx.globalAlpha = 0.65;
     cx.fillStyle = '#ff8a9a';
     cx.beginPath();
-    cx.ellipse(kneeX, kneeY, 8, 6, 0.15, 0, 7);
+    cx.ellipse(kneeX, kneeY, 7, 5.5, 0.1, 0, 7);
     cx.fill();
-    // Both hands on the knee
+    // One standing hand on the knee
     cx.globalAlpha = 0.95;
     cx.fillStyle = '#f0c8a8';
-    cx.beginPath(); cx.ellipse(kneeX - 10, kneeY - 4, 7, 5.5, -0.4, 0, 7); cx.fill();
-    cx.beginPath(); cx.ellipse(kneeX + 9, kneeY - 2, 7, 5.5, 0.35, 0, 7); cx.fill();
+    cx.strokeStyle = '#7a4a38';
+    cx.lineWidth = 1.4;
+    cx.beginPath();
+    cx.ellipse(kneeX - 2, kneeY - 6, 8, 6.5, -0.55, 0, 7);
+    cx.fill();
+    cx.stroke();
     cx.restore();
   }
 
-  /** Tears during the scraped-knee crouch beat. */
+  /** Standing oops: both arms out a little after a bump. */
+  function drawStandingOopsArms(cx, gx, gy, havenH) {
+    const shoulderY = gy - havenH * 0.58;
+    cx.save();
+    cx.strokeStyle = '#f0c8a8';
+    cx.lineWidth = Math.max(5, havenH * 0.045);
+    cx.lineCap = 'round';
+    for (let side = -1; side <= 1; side += 2) {
+      cx.beginPath();
+      cx.moveTo(gx + side * havenH * 0.12, shoulderY);
+      cx.quadraticCurveTo(
+        gx + side * havenH * 0.28, shoulderY + havenH * 0.02,
+        gx + side * havenH * 0.30, shoulderY + havenH * 0.14
+      );
+      cx.stroke();
+      cx.fillStyle = '#f0c8a8';
+      cx.beginPath();
+      cx.arc(gx + side * havenH * 0.30, shoulderY + havenH * 0.14, havenH * 0.035, 0, 7);
+      cx.fill();
+    }
+    cx.restore();
+  }
+
+  /** Tears during the standing Oh no! beat. */
   function drawScrapeTears(cx, gx, gy, havenH) {
     const faceY = gy - havenH * 0.72;
     const tearPulse = 0.7 + 0.3 * Math.sin(performance.now() / 90);
@@ -4609,7 +4689,8 @@ const HGRunner = (() => {
     jumpT = 0;
     duckT = 0;
     scrapeKneeT = sec != null ? Math.max(0.2, sec) : SCRAPE_DUR;
-    stumbleT = scrapeKneeT;
+    stumbleT = 0; // standing oops uses scrape pose — don't also queue stumble
+    ohNoT = Math.max(scrapeKneeT, OH_NO_SEC); // keep callout visible with the pose
     invulnT = INVULN_DUR;
   }
   /** Test helpers for the chaser. */

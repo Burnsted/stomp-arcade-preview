@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.135-howto';
+const VER = 'v0.1.137-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -10983,30 +10983,69 @@ function drawHomeBadgeProgress(modeId, x, y, w) {
   });
 }
 
-function drawMenu() {
-  // Ted 6:10: plain soft cream home — no meadow, path, flowers, or scenery
-  {
-    const g = cx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#F7FBFF');
-    g.addColorStop(0.45, '#FFF6E5');
-    g.addColorStop(1, '#FFEFD4');
-    cx.fillStyle = g;
-    cx.fillRect(0, 0, W, H);
+/** Soft cream home wallpaper: tiny pastel flowers / leaves / butterflies (no meadow scene). */
+function drawHomeCreamPattern() {
+  const g = cx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#F7FBFF');
+  g.addColorStop(0.45, '#FFF6E5');
+  g.addColorStop(1, '#FFEFD4');
+  cx.fillStyle = g;
+  cx.fillRect(0, 0, W, H);
+  // Deterministic low-contrast pastel sprinkles — never red/pink alerts
+  const cols = ['#C8E6C0', '#B8D4E8', '#E8D9A8', '#D4C8E8', '#A8C8B8', '#C8D8E8'];
+  cx.save();
+  for (let i = 0; i < 48; i++) {
+    const u = ((i * 73 + 19) % 97) / 97;
+    const v = ((i * 41 + 7) % 89) / 89;
+    const x = 8 + u * (W - 16);
+    const y = 8 + v * (H - 16);
+    const kind = i % 5;
+    const s = 4 + (i % 4);
+    cx.globalAlpha = 0.22 + (i % 3) * 0.06;
+    cx.fillStyle = cols[i % cols.length];
+    if (kind === 0) {
+      // tiny 5-petal flower
+      for (let p = 0; p < 5; p++) {
+        const a = p * Math.PI * 2 / 5;
+        cx.beginPath();
+        cx.ellipse(x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, s * 0.45, s * 0.28, a, 0, 7);
+        cx.fill();
+      }
+      cx.fillStyle = '#E8D98A';
+      cx.beginPath(); cx.arc(x, y, s * 0.28, 0, 7); cx.fill();
+    } else if (kind === 1 || kind === 2) {
+      // soft leaf
+      cx.beginPath();
+      cx.ellipse(x, y, s * 1.1, s * 0.45, (i % 2 ? 0.6 : -0.5), 0, 7);
+      cx.fill();
+    } else {
+      // tiny butterfly silhouette
+      cx.beginPath();
+      cx.ellipse(x - s * 0.45, y, s * 0.55, s * 0.35, -0.4, 0, 7);
+      cx.ellipse(x + s * 0.45, y, s * 0.55, s * 0.35, 0.4, 0, 7);
+      cx.fill();
+    }
   }
+  cx.restore();
+}
+
+function drawMenu() {
+  // Ted 6:39: soft decorative cream pattern — lively, calm, no meadow scene
+  drawHomeCreamPattern();
 
   const wide = W >= 900;
   const landscape = W > H * 1.05;
-  const pad = landscape ? (wide ? 24 : 14) : (wide ? 28 : 16);
-  const pathTop = padT + TOP_NAV + (landscape ? 4 : 8);
-  // Ted audit: drop bare Level 1/2/3 home bar — levels live inside each game
-  const pathBot = contentBottom() - (landscape ? 8 : 12);
+  const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
+  const pathTop = padT + TOP_NAV + (landscape ? 2 : 4);
+  // Leave clear room for the coach "?" (44px) so tiles never cover it
+  const pathBot = contentBottom() - (landscape ? 52 : 56);
 
-  // Bugs N / 12 counter
+  // Bugs N / 12 counter under top bar
   const bugsHave = Math.min(WORLD1_BUG_GOAL, world1BugsFound());
   const bugsDone = bugsHave >= WORLD1_BUG_GOAL;
   if (bugsDone) openWorld1BugGate();
-  const chipW = landscape ? Math.min(150, W * 0.22) : (wide ? 168 : 142);
-  const chipH = landscape ? 28 : (wide ? 36 : 32);
+  const chipW = landscape ? Math.min(140, W * 0.2) : (wide ? 160 : 136);
+  const chipH = landscape ? 26 : (wide ? 32 : 28);
   const chipX = landscape ? pad : (W - chipW) / 2;
   const chipY = pathTop;
   drawUiChrome(chipX, chipY, chipW, chipH, 10, { fill: '#FFF8E7', alpha: 0.98, line: 2.2 });
@@ -11016,59 +11055,36 @@ function drawMenu() {
     const bw = bh * (bugImg.width / bugImg.height);
     cx.drawImage(bugImg, chipX + 8, chipY + (chipH - bh) / 2, bw, bh);
   }
-  drawUiText('Bugs ' + bugsHave + ' / ' + WORLD1_BUG_GOAL, chipX + chipW / 2 + (landscape ? 6 : 8), chipY + chipH * 0.68, {
-    font: '800 ' + (landscape ? 13 : (wide ? 18 : 15)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  drawUiText('Bugs ' + bugsHave + ' / ' + WORLD1_BUG_GOAL, chipX + chipW / 2 + 6, chipY + chipH * 0.68, {
+    font: '800 ' + (landscape ? 12 : (wide ? 16 : 14)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
-
-  // World title
   if (!landscape) {
-    drawUiText('World 1: Sunny Meadow', W / 2, chipY + chipH + (wide ? 22 : 18), {
-      font: '800 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+    drawUiText('World 1: Sunny Meadow', W / 2, chipY + chipH + (wide ? 18 : 15), {
+      font: '800 ' + (wide ? 15 : 12) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
     });
   } else {
-    drawUiText('World 1: Sunny Meadow', chipX + chipW + 12, chipY + chipH * 0.68, {
-      font: '800 13px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, align: 'left'
+    drawUiText('World 1: Sunny Meadow', chipX + chipW + 10, chipY + chipH * 0.68, {
+      font: '800 12px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, align: 'left'
     });
   }
 
-  const mapTop = landscape ? (chipY + chipH + 10) : (chipY + chipH + (wide ? 36 : 30));
-  const mapH = pathBot - mapTop;
+  // Ted 6:39: 8 equal tiles fill the page — portrait 2×4, landscape 4×2
+  const tiles = JOURNEY_STOPS.map((s) => ({ kind: 'stop', stop: s }))
+    .concat([{ kind: 'gate', stop: null }]);
+  const cols = landscape ? 4 : 2;
+  const rows = landscape ? 2 : 4;
+  const mapTop = landscape ? (chipY + chipH + 8) : (chipY + chipH + (wide ? 28 : 22));
+  const mapBot = pathBot;
+  const mapH = Math.max(120, mapBot - mapTop);
   const mapX = pad;
   const mapW = W - pad * 2;
-
-  // Tidy grid of round picture buttons (Ted 6:10): portrait ~2 cols, landscape ~4 cols
-  const stops = JOURNEY_STOPS;
-  const cols = landscape ? 4 : 2;
-  const rows = Math.ceil(stops.length / cols);
-  // Reserve bottom strip for gate + left corner for Haven
-  const havenReserve = landscape ? (wide ? 0.14 : 0.10) : 0.16;
-  const gateReserve = landscape ? 0.18 : 0.20;
-  const gridX = mapX + mapW * havenReserve;
-  const gridW = mapW * (1 - havenReserve);
-  const gridH = mapH * (1 - gateReserve);
-  const cellW = gridW / cols;
-  const cellH = gridH / rows;
-  const nodeR = landscape
-    ? Math.min(wide ? 34 : 26, cellW * 0.28, cellH * 0.28)
-    : Math.min(wide ? 40 : 30, cellW * 0.28, cellH * 0.26);
-
-  const layout = stops.map((_, i) => {
-    const c = i % cols;
-    const r = (i / cols) | 0;
-    return {
-      x: gridX + (c + 0.5) * cellW,
-      y: mapTop + (r + 0.42) * cellH
-    };
-  });
-  // Gate sits centered under the grid
-  const gatePos = {
-    x: mapX + mapW * 0.5,
-    y: mapTop + gridH + mapH * gateReserve * 0.55
-  };
+  const gap = landscape ? (wide ? 10 : 7) : (wide ? 10 : 8);
+  const cellW = (mapW - gap * (cols - 1)) / cols;
+  const cellH = (mapH - gap * (rows - 1)) / rows;
 
   const nextIdx = journeyNextIndex();
   if (!journeyFocusId || (nextIdx >= 0 && journeyStopDone(journeyFocusId))) {
-    journeyFocusId = nextIdx >= 0 ? stops[nextIdx].id : (journeyFocusId || stops[0].id);
+    journeyFocusId = nextIdx >= 0 ? JOURNEY_STOPS[nextIdx].id : (journeyFocusId || JOURNEY_STOPS[0].id);
     syncJourneyLevelPick(journeyFocusId);
   }
 
@@ -11079,155 +11095,137 @@ function drawMenu() {
   hit.journeyLevels = [];
   hit.journeyGate = null;
 
-  stops.forEach((stop, i) => {
-    const pos = layout[i];
-    const locked = journeyStopLocked(i);
-    const done = !locked && journeyStopDone(stop.id);
-    const isNext = i === nextIdx;
-    const r = nodeR;
+  tiles.forEach((tile, i) => {
+    const c = i % cols;
+    const r = (i / cols) | 0;
+    const x = mapX + c * (cellW + gap);
+    const y = mapTop + r * (cellH + gap);
+    const isGate = tile.kind === 'gate';
+    const stop = tile.stop;
+    const locked = isGate
+      ? !((EX().world1BugGate) || bugsDone)
+      : journeyStopLocked(JOURNEY_STOPS.indexOf(stop));
+    const done = !isGate && !locked && journeyStopDone(stop.id);
+    const isNext = !isGate && JOURNEY_STOPS.indexOf(stop) === nextIdx;
+    const openGate = isGate && !locked;
+
+    // Tile chrome
+    cx.save();
+    cx.fillStyle = locked ? 'rgba(232,226,216,0.92)' : 'rgba(255,248,231,0.96)';
+    cx.strokeStyle = isNext ? '#E8B923' : '#2A2218';
+    cx.lineWidth = isNext ? 3.2 : 2.2;
+    if (cx.roundRect) {
+      cx.beginPath();
+      cx.roundRect(x, y, cellW, cellH, landscape ? 10 : 12);
+      cx.fill();
+      cx.stroke();
+    } else {
+      cx.fillRect(x, y, cellW, cellH);
+      cx.strokeRect(x + 0.5, y + 0.5, cellW - 1, cellH - 1);
+    }
+    cx.restore();
 
     if (isNext) {
       const t = performance.now() / 500;
+      const cx0 = x + cellW / 2, cy0 = y + cellH * 0.42;
+      const rr = Math.min(cellW, cellH) * 0.36;
       for (let k = 3; k >= 1; k--) {
         cx.beginPath();
-        cx.arc(pos.x, pos.y, r + 4 + k * (landscape ? 5 : 7) + Math.sin(t + k) * 2, 0, 7);
-        cx.strokeStyle = 'rgba(255, 210, 60, ' + (0.55 - k * 0.12) + ')';
-        cx.lineWidth = landscape ? 3 : 4;
+        cx.arc(cx0, cy0, rr + k * (landscape ? 4 : 5) + Math.sin(t + k) * 1.5, 0, 7);
+        cx.strokeStyle = 'rgba(255, 210, 60, ' + (0.5 - k * 0.1) + ')';
+        cx.lineWidth = 3;
         cx.stroke();
       }
-    }
-
-    cx.save();
-    if (locked) cx.globalAlpha = 0.55;
-    cx.fillStyle = locked ? '#d6cfc4' : '#FFF8E7';
-    cx.strokeStyle = isNext ? '#E8B923' : '#2A2218';
-    cx.lineWidth = isNext ? 3.5 : 2.4;
-    cx.beginPath();
-    cx.arc(pos.x, pos.y, r, 0, 7);
-    cx.fill();
-    cx.stroke();
-
-    const artPad = landscape ? 4 : 6;
-    const artS = (r - artPad) * 2;
-    drawPlaceStoryScene(stop.icon, pos.x - artS / 2, pos.y - artS / 2, artS, artS);
-    cx.beginPath();
-    cx.arc(pos.x, pos.y, r - 1, 0, 7);
-    cx.strokeStyle = 'rgba(40,28,16,0.25)';
-    cx.lineWidth = 1.5;
-    cx.stroke();
-    cx.restore();
-
-    if (locked) {
-      drawPadlock(pos.x + r * 0.55, pos.y + r * 0.55, r * 0.7);
-    } else if (done) {
-      const cs = landscape ? 16 : (wide ? 22 : 18);
-      drawCbnCheck(pos.x + r * 0.45, pos.y - r - 2, cs);
-    }
-
-    // Cream label under each stop
-    {
-      const labFont = '800 ' + (landscape ? 12 : (wide ? 15 : 13)) + 'px Fredoka, system-ui, sans-serif';
-      cx.save();
-      cx.font = labFont;
-      const tw = Math.max(40, cx.measureText(stop.label).width + 16);
-      cx.restore();
-      const th = landscape ? 18 : (wide ? 22 : 20);
-      const ly = pos.y + r + (landscape ? 5 : 7);
-      drawUiChrome(pos.x - tw / 2, ly, tw, th, 4, { fill: '#FFF8E7', alpha: 0.98, line: 1.6 });
-      drawUiText(stop.label, pos.x, ly + th * 0.72, {
-        font: labFont,
-        color: locked ? '#7a6a5a' : '#1e1814', halo: 0
-      });
-    }
-
-    if (isNext) {
-      // One glowing Next arrow
-      const ax = pos.x - r - (landscape ? 54 : (wide ? 72 : 60));
-      const ay = pos.y;
+      // Next arrow tucked at tile's left edge
+      const ax = x + 6, ay = cy0;
       cx.save();
       cx.fillStyle = '#FF9A2A';
       cx.beginPath();
-      cx.moveTo(ax + 46, ay);
-      cx.lineTo(ax + 16, ay - 16);
-      cx.lineTo(ax + 16, ay - 7);
-      cx.lineTo(ax, ay - 7);
-      cx.lineTo(ax, ay + 7);
-      cx.lineTo(ax + 16, ay + 7);
-      cx.lineTo(ax + 16, ay + 16);
+      cx.moveTo(ax + 34, ay);
+      cx.lineTo(ax + 12, ay - 12);
+      cx.lineTo(ax + 12, ay - 5);
+      cx.lineTo(ax, ay - 5);
+      cx.lineTo(ax, ay + 5);
+      cx.lineTo(ax + 12, ay + 5);
+      cx.lineTo(ax + 12, ay + 12);
       cx.closePath();
+      cx.fill();
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 1.8;
+      cx.stroke();
+      drawUiText('Next', ax + 18, ay + 3, {
+        font: '800 ' + (landscape ? 10 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+      });
+      cx.restore();
+    }
+
+    // Picture fills most of the tile
+    const labH = landscape ? Math.max(20, cellH * 0.18) : Math.max(24, cellH * 0.16);
+    const artPad = landscape ? 8 : 10;
+    const artBox = Math.min(cellW - artPad * 2, cellH - labH - artPad * 2 - 4);
+    const artX = x + (cellW - artBox) / 2;
+    const artY = y + artPad + (isNext ? 2 : 0);
+
+    if (isGate) {
+      // Gate picture: wooden arch + star
+      const gx = artX + artBox / 2, gy = artY + artBox * 0.78;
+      const gw = artBox * 0.62, gh = artBox * 0.7;
+      cx.fillStyle = openGate ? '#c48a4a' : '#9a7a55';
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 2;
+      cx.fillRect(gx - gw / 2, gy - gh + 6, 8, gh);
+      cx.fillRect(gx + gw / 2 - 8, gy - gh + 6, 8, gh);
+      cx.fillRect(gx - gw / 2, gy - gh + 6, gw, 10);
+      cx.strokeRect(gx - gw / 2 + 0.5, gy - gh + 6.5, gw - 1, gh - 7);
+      drawAchieveStar(gx, gy - gh - 2, openGate ? 10 : 8, openGate);
+      if (locked) drawPadlock(gx, gy - gh / 2 + 4, Math.min(22, artBox * 0.22));
+    } else {
+      cx.save();
+      if (locked) cx.globalAlpha = 0.55;
+      // Round picture well
+      const rr = artBox * 0.48;
+      const cx0 = artX + artBox / 2, cy0 = artY + artBox / 2;
+      cx.beginPath();
+      cx.arc(cx0, cy0, rr, 0, 7);
+      cx.fillStyle = '#FFF8E7';
       cx.fill();
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 2;
       cx.stroke();
-      drawUiText('Next', ax + 24, ay + 4, {
-        font: '800 ' + (landscape ? 12 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-      });
+      cx.save();
+      cx.beginPath();
+      cx.arc(cx0, cy0, rr - 1, 0, 7);
+      cx.clip();
+      drawPlaceStoryScene(stop.icon, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       cx.restore();
+      cx.restore();
+      if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(20, rr * 0.55));
+      else if (done) drawCbnCheck(cx0 + rr * 0.4, cy0 - rr - 2, landscape ? 16 : 20);
+      if (stop.id === 'color' && !locked && cbnDailyPending()) {
+        drawCbnDailyChip(cx0 + rr * 0.75, cy0 - rr * 0.75);
+      }
     }
 
-    if (stop.id === 'color' && !locked && cbnDailyPending()) {
-      drawCbnDailyChip(pos.x + r * 0.85, pos.y - r * 0.85);
-    }
+    // Name label along the bottom of the tile
+    const label = isGate ? 'Botanical House' : stop.label;
+    const labFont = '800 ' + (landscape ? 12 : (wide ? 14 : 13)) + 'px Fredoka, system-ui, sans-serif';
+    drawUiText(label, x + cellW / 2, y + cellH - labH * 0.32, {
+      font: labFont, color: locked ? '#7a6a5a' : '#1e1814', halo: 0
+    });
 
-    const labH = landscape ? 22 : 28;
     const rect = {
-      id: stop.id, x: pos.x - r - 4, y: pos.y - r - 4,
-      w: r * 2 + 8, h: r * 2 + 8 + labH,
-      journey: 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
+      id: isGate ? 'gate' : stop.id,
+      x, y, w: cellW, h: cellH,
+      journey: isGate ? 0 : 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
     };
-    hit.menuPlaces.push(rect);
-    if (stop.id === 'run') hit.play = rect;
-    if (stop.id === 'greenhouse') hit.nursery = rect;
-  });
-
-  // Gate — Butterfly Botanical House at the end of the grid
-  {
-    const g = gatePos;
-    const gw = landscape ? (wide ? 56 : 44) : (wide ? 70 : 56);
-    const gh = landscape ? (wide ? 48 : 40) : (wide ? 64 : 52);
-    const open = !!(EX().world1BugGate) || bugsDone;
-    cx.fillStyle = open ? '#c48a4a' : '#9a7a55';
-    cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2.4;
-    cx.fillRect(g.x - gw / 2, g.y - gh + 8, 10, gh);
-    cx.fillRect(g.x + gw / 2 - 10, g.y - gh + 8, 10, gh);
-    cx.fillRect(g.x - gw / 2, g.y - gh + 8, gw, 12);
-    cx.strokeRect(g.x - gw / 2 + 0.5, g.y - gh + 8.5, gw - 1, gh - 9);
-    drawAchieveStar(g.x, g.y - gh - 2, open ? 11 : 9, open);
-    const sw = landscape ? (wide ? 110 : 90) : (wide ? 120 : 100);
-    const sh = landscape ? (wide ? 36 : 30) : (wide ? 44 : 38);
-    const signY = g.y + 10;
-    const signX = g.x - sw / 2;
-    drawUiChrome(signX, signY, sw, sh, 4, { fill: '#E8D2A8', alpha: 0.98, line: 2 });
-    drawUiText('Butterfly', g.x, signY + sh * 0.38, {
-      font: '800 ' + (landscape ? 11 : (wide ? 13 : 11)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-    });
-    drawUiText('Botanical House', g.x, signY + sh * 0.72, {
-      font: '800 ' + (landscape ? 10 : (wide ? 12 : 10)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-    });
-    if (!open) drawPadlock(g.x, g.y - gh / 2 + 6, landscape ? 16 : 22);
-    hit.journeyGate = {
-      x: Math.min(g.x - gw / 2, signX) - 4,
-      y: g.y - gh - 4,
-      w: Math.max(gw, sw) + 8,
-      h: (signY + sh) - (g.y - gh) + 8,
-      open: open ? 1 : 0
-    };
-  }
-
-  // Standing Haven in the left corner
-  {
-    const img = Assets.get('havenFront') || Assets.get('havenThreeQuarter');
-    if (img && img.width) {
-      const hh = landscape
-        ? Math.min(mapH * 0.7, wide ? 160 : 120)
-        : Math.min(mapH * 0.38, wide ? 200 : 150);
-      const hw = hh * (img.width / img.height);
-      const hx = mapX + hw * 0.42;
-      const hy = mapTop + mapH * (landscape ? 0.92 : 0.88);
-      cx.drawImage(img, hx - hw / 2, hy - hh, hw, hh);
+    if (isGate) {
+      hit.journeyGate = Object.assign({}, rect, { open: openGate ? 1 : 0 });
+    } else {
+      hit.menuPlaces.push(rect);
+      if (stop.id === 'run') hit.play = rect;
+      if (stop.id === 'greenhouse') hit.nursery = rect;
     }
-  }
+  });
 
   syncJourneyLevelPick(journeyFocusStop().id);
   hit.journeyLevels = [];
