@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.137-howto';
+const VER = 'v0.1.138-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -10991,43 +10991,59 @@ function drawHomeCreamPattern() {
   g.addColorStop(1, '#FFEFD4');
   cx.fillStyle = g;
   cx.fillRect(0, 0, W, H);
-  // Deterministic low-contrast pastel sprinkles — never red/pink alerts
-  const cols = ['#C8E6C0', '#B8D4E8', '#E8D9A8', '#D4C8E8', '#A8C8B8', '#C8D8E8'];
+  // Soft pastels clearly readable on phone (~30–35% opacity) — never red/pink alerts
+  const cols = ['#5A9A48', '#4A8AB0', '#B09028', '#7A62B0', '#3E8A68', '#5A8CB0', '#9A8430'];
   cx.save();
-  for (let i = 0; i < 48; i++) {
+  const n = Math.max(110, Math.round((W * H) / 5500));
+  for (let i = 0; i < n; i++) {
     const u = ((i * 73 + 19) % 97) / 97;
     const v = ((i * 41 + 7) % 89) / 89;
-    const x = 8 + u * (W - 16);
-    const y = 8 + v * (H - 16);
+    const x = 4 + u * (W - 8);
+    const y = 4 + v * (H - 8);
     const kind = i % 5;
-    const s = 4 + (i % 4);
-    cx.globalAlpha = 0.22 + (i % 3) * 0.06;
+    const s = 10 + (i % 5) * 2.0;
+    cx.globalAlpha = 0.30 + (i % 3) * 0.025; // ~0.30–0.35
     cx.fillStyle = cols[i % cols.length];
     if (kind === 0) {
-      // tiny 5-petal flower
+      // small 5-petal flower
       for (let p = 0; p < 5; p++) {
         const a = p * Math.PI * 2 / 5;
         cx.beginPath();
-        cx.ellipse(x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, s * 0.45, s * 0.28, a, 0, 7);
+        cx.ellipse(x + Math.cos(a) * s * 0.62, y + Math.sin(a) * s * 0.62, s * 0.5, s * 0.32, a, 0, 7);
         cx.fill();
       }
-      cx.fillStyle = '#E8D98A';
-      cx.beginPath(); cx.arc(x, y, s * 0.28, 0, 7); cx.fill();
+      cx.fillStyle = '#D4BC55';
+      cx.beginPath(); cx.arc(x, y, s * 0.32, 0, 7); cx.fill();
     } else if (kind === 1 || kind === 2) {
       // soft leaf
       cx.beginPath();
-      cx.ellipse(x, y, s * 1.1, s * 0.45, (i % 2 ? 0.6 : -0.5), 0, 7);
+      cx.ellipse(x, y, s * 1.35, s * 0.55, (i % 2 ? 0.65 : -0.55), 0, 7);
       cx.fill();
     } else {
       // tiny butterfly silhouette
       cx.beginPath();
-      cx.ellipse(x - s * 0.45, y, s * 0.55, s * 0.35, -0.4, 0, 7);
-      cx.ellipse(x + s * 0.45, y, s * 0.55, s * 0.35, 0.4, 0, 7);
+      cx.ellipse(x - s * 0.55, y, s * 0.7, s * 0.42, -0.4, 0, 7);
+      cx.ellipse(x + s * 0.55, y, s * 0.7, s * 0.42, 0.4, 0, 7);
+      cx.fill();
+      cx.beginPath();
+      cx.ellipse(x, y + s * 0.1, s * 0.2, s * 0.32, 0, 0, 7);
       cx.fill();
     }
   }
   cx.restore();
 }
+
+/** Soft pastel tile fills — one color per stop; locked stays colored, just dimmed. */
+const HOME_TILE_PASTELS = [
+  '#C8ECA0', // mint — Flowers
+  '#FFE078', // butter — Greenhouse
+  '#B0DCFA', // sky — Butterflies
+  '#F0D878', // warm honey — Bees
+  '#D8C0F5', // lilac — Colors
+  '#FFC898', // peach — Market
+  '#A8D8E8', // cool mist — Fireflies
+  '#D8D0B8'  // soft stone — Botanical House gate
+];
 
 function drawMenu() {
   // Ted 6:39: soft decorative cream pattern — lively, calm, no meadow scene
@@ -11109,9 +11125,11 @@ function drawMenu() {
     const isNext = !isGate && JOURNEY_STOPS.indexOf(stop) === nextIdx;
     const openGate = isGate && !locked;
 
-    // Tile chrome
+    // Soft pastel fill per tile — locked stays colored, slightly dimmed
+    const pastel = HOME_TILE_PASTELS[i % HOME_TILE_PASTELS.length];
     cx.save();
-    cx.fillStyle = locked ? 'rgba(232,226,216,0.92)' : 'rgba(255,248,231,0.96)';
+    cx.globalAlpha = locked ? 0.78 : 1;
+    cx.fillStyle = pastel;
     cx.strokeStyle = isNext ? '#E8B923' : '#2A2218';
     cx.lineWidth = isNext ? 3.2 : 2.2;
     if (cx.roundRect) {
@@ -11125,10 +11143,18 @@ function drawMenu() {
     }
     cx.restore();
 
+    // Picture circle fills most of the tile; label tucked at the bottom
+    const labH = landscape ? Math.max(15, cellH * 0.11) : Math.max(18, cellH * 0.10);
+    const artPad = 2;
+    const artBox = Math.min(cellW - artPad * 2, cellH - labH);
+    const artX = x + (cellW - artBox) / 2;
+    const artY = y + 1;
+    const rr = artBox * 0.5;
+    const cx0 = artX + artBox / 2;
+    const cy0 = artY + artBox / 2;
+
     if (isNext) {
       const t = performance.now() / 500;
-      const cx0 = x + cellW / 2, cy0 = y + cellH * 0.42;
-      const rr = Math.min(cellW, cellH) * 0.36;
       for (let k = 3; k >= 1; k--) {
         cx.beginPath();
         cx.arc(cx0, cy0, rr + k * (landscape ? 4 : 5) + Math.sin(t + k) * 1.5, 0, 7);
@@ -11159,32 +11185,29 @@ function drawMenu() {
       cx.restore();
     }
 
-    // Picture fills most of the tile
-    const labH = landscape ? Math.max(20, cellH * 0.18) : Math.max(24, cellH * 0.16);
-    const artPad = landscape ? 8 : 10;
-    const artBox = Math.min(cellW - artPad * 2, cellH - labH - artPad * 2 - 4);
-    const artX = x + (cellW - artBox) / 2;
-    const artY = y + artPad + (isNext ? 2 : 0);
-
     if (isGate) {
-      // Gate picture: wooden arch + star
-      const gx = artX + artBox / 2, gy = artY + artBox * 0.78;
-      const gw = artBox * 0.62, gh = artBox * 0.7;
-      cx.fillStyle = openGate ? '#c48a4a' : '#9a7a55';
+      // Gate picture: wooden arch + star inside the big circle
+      cx.save();
+      if (locked) cx.globalAlpha = 0.78;
+      cx.beginPath();
+      cx.arc(cx0, cy0, rr, 0, 7);
+      cx.fillStyle = '#FFF8E7';
+      cx.fill();
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 2;
-      cx.fillRect(gx - gw / 2, gy - gh + 6, 8, gh);
-      cx.fillRect(gx + gw / 2 - 8, gy - gh + 6, 8, gh);
-      cx.fillRect(gx - gw / 2, gy - gh + 6, gw, 10);
-      cx.strokeRect(gx - gw / 2 + 0.5, gy - gh + 6.5, gw - 1, gh - 7);
-      drawAchieveStar(gx, gy - gh - 2, openGate ? 10 : 8, openGate);
-      if (locked) drawPadlock(gx, gy - gh / 2 + 4, Math.min(22, artBox * 0.22));
+      cx.stroke();
+      const gw = artBox * 0.42, gh = artBox * 0.48;
+      cx.fillStyle = openGate ? '#c48a4a' : '#9a7a55';
+      cx.fillRect(cx0 - gw / 2, cy0 - gh * 0.35, 8, gh * 0.85);
+      cx.fillRect(cx0 + gw / 2 - 8, cy0 - gh * 0.35, 8, gh * 0.85);
+      cx.fillRect(cx0 - gw / 2, cy0 - gh * 0.35, gw, 10);
+      cx.strokeRect(cx0 - gw / 2 + 0.5, cy0 - gh * 0.35 + 0.5, gw - 1, gh * 0.85 - 1);
+      drawAchieveStar(cx0, cy0 - gh * 0.55, openGate ? 11 : 9, openGate);
+      cx.restore();
+      if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(22, rr * 0.5));
     } else {
       cx.save();
-      if (locked) cx.globalAlpha = 0.55;
-      // Round picture well
-      const rr = artBox * 0.48;
-      const cx0 = artX + artBox / 2, cy0 = artY + artBox / 2;
+      if (locked) cx.globalAlpha = 0.78;
       cx.beginPath();
       cx.arc(cx0, cy0, rr, 0, 7);
       cx.fillStyle = '#FFF8E7';
@@ -11199,7 +11222,7 @@ function drawMenu() {
       drawPlaceStoryScene(stop.icon, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       cx.restore();
       cx.restore();
-      if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(20, rr * 0.55));
+      if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(22, rr * 0.5));
       else if (done) drawCbnCheck(cx0 + rr * 0.4, cy0 - rr - 2, landscape ? 16 : 20);
       if (stop.id === 'color' && !locked && cbnDailyPending()) {
         drawCbnDailyChip(cx0 + rr * 0.75, cy0 - rr * 0.75);
@@ -11209,8 +11232,8 @@ function drawMenu() {
     // Name label along the bottom of the tile
     const label = isGate ? 'Botanical House' : stop.label;
     const labFont = '800 ' + (landscape ? 12 : (wide ? 14 : 13)) + 'px Fredoka, system-ui, sans-serif';
-    drawUiText(label, x + cellW / 2, y + cellH - labH * 0.32, {
-      font: labFont, color: locked ? '#7a6a5a' : '#1e1814', halo: 0
+    drawUiText(label, x + cellW / 2, y + cellH - labH * 0.28, {
+      font: labFont, color: locked ? '#5a4a3a' : '#1e1814', halo: 0
     });
 
     const rect = {
