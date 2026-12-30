@@ -1,4 +1,4 @@
 boulder-dodge d7cc03d (rollback)
 terrain-park 259b6ce (faster pace, new rider)
 havens-garden 1602d320 (v0.1.91-water-tip)
-havens-garden-test  v0.1.131-howto  (CBN Level 1/2/3 ladder + Firefly six nights; test only)
+havens-garden-test  v0.1.134-howto  (cream home grid + Ted audit 134; test only)
