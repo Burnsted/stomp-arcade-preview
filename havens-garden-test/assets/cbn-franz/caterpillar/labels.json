@@ -1,0 +1,274 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 273.2,
+    "y": 199.3,
+    "area": 257151.1,
+    "role": "sky"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 460.2,
+    "y": 878.9,
+    "area": 456451.1,
+    "role": "lawn"
+  },
+  {
+    "id": "leaf_light",
+    "n": 6,
+    "x": 792.2,
+    "y": 678.7,
+    "area": 66537.5,
+    "role": "leaf"
+  },
+  {
+    "id": "far_hill",
+    "n": 5,
+    "x": 869.9,
+    "y": 334.6,
+    "area": 40019.5,
+    "role": "far_hill"
+  },
+  {
+    "id": "legs",
+    "n": 10,
+    "x": 490.8,
+    "y": 663.3,
+    "area": 13477.9,
+    "role": "caterpillar_leg"
+  },
+  {
+    "id": "cloud_a",
+    "n": 3,
+    "x": 422.1,
+    "y": 76.6,
+    "area": 12625.6,
+    "role": "cloud"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 140.0,
+    "y": 90.0,
+    "area": 11240.3,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_b",
+    "n": 3,
+    "x": 761.9,
+    "y": 97.2,
+    "area": 8746.7,
+    "role": "cloud"
+  },
+  {
+    "id": "fl_0_petals",
+    "n": 9,
+    "x": 119.8,
+    "y": 779.8,
+    "area": 4315.9,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_1_petals",
+    "n": 9,
+    "x": 299.8,
+    "y": 899.8,
+    "area": 4315.9,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_2_petals",
+    "n": 9,
+    "x": 719.8,
+    "y": 909.8,
+    "area": 4315.9,
+    "role": "flower_petals"
+  },
+  {
+    "id": "fl_3_petals",
+    "n": 9,
+    "x": 879.8,
+    "y": 799.8,
+    "area": 4315.9,
+    "role": "flower_petals"
+  },
+  {
+    "id": "bf_wu_l",
+    "n": 9,
+    "x": 569.8,
+    "y": 154.8,
+    "area": 2904.4,
+    "role": "butterfly"
+  },
+  {
+    "id": "bf_wu_r",
+    "n": 9,
+    "x": 670.8,
+    "y": 155.2,
+    "area": 2903.1,
+    "role": "butterfly"
+  },
+  {
+    "id": "fl_2_stemleaf",
+    "n": 5,
+    "x": 720.0,
+    "y": 966.6,
+    "area": 2858.4,
+    "role": "stem"
+  },
+  {
+    "id": "fl_3_stemleaf",
+    "n": 5,
+    "x": 880.0,
+    "y": 856.6,
+    "area": 2858.4,
+    "role": "stem"
+  },
+  {
+    "id": "fl_0_stemleaf",
+    "n": 5,
+    "x": 120.0,
+    "y": 836.6,
+    "area": 2858.4,
+    "role": "stem"
+  },
+  {
+    "id": "fl_1_stemleaf",
+    "n": 5,
+    "x": 300.0,
+    "y": 956.6,
+    "area": 2858.4,
+    "role": "stem"
+  },
+  {
+    "id": "tuft_1",
+    "n": 5,
+    "x": 929.7,
+    "y": 538.8,
+    "area": 2613.9,
+    "role": "reed"
+  },
+  {
+    "id": "tuft_0",
+    "n": 5,
+    "x": 69.7,
+    "y": 518.8,
+    "area": 2613.9,
+    "role": "reed"
+  },
+  {
+    "id": "bf_wl_l",
+    "n": 9,
+    "x": 587.1,
+    "y": 198.8,
+    "area": 2237.3,
+    "role": "butterfly"
+  },
+  {
+    "id": "bf_wl_r",
+    "n": 9,
+    "x": 653.1,
+    "y": 199.1,
+    "area": 2233.6,
+    "role": "butterfly"
+  },
+  {
+    "id": "seg_0_1",
+    "n": 7,
+    "x": 220.8,
+    "y": 601.4,
+    "area": 9394.7,
+    "role": "caterpillar_head"
+  },
+  {
+    "id": "seg_1_1_1_1",
+    "n": 7,
+    "x": 286.4,
+    "y": 599.1,
+    "area": 6640.1,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "seg_2",
+    "n": 7,
+    "x": 344.9,
+    "y": 579.7,
+    "area": 8893.9,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "seg_3",
+    "n": 7,
+    "x": 413.8,
+    "y": 587.5,
+    "area": 8802.9,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "seg_4",
+    "n": 7,
+    "x": 483.1,
+    "y": 587.1,
+    "area": 8807.1,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "seg_5",
+    "n": 7,
+    "x": 552.4,
+    "y": 578.5,
+    "area": 8861.6,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "seg_6",
+    "n": 7,
+    "x": 621.3,
+    "y": 567.3,
+    "area": 8876.0,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "seg_7",
+    "n": 7,
+    "x": 729.8,
+    "y": 552.0,
+    "area": 15198.0,
+    "role": "caterpillar_seg"
+  },
+  {
+    "id": "eye_l",
+    "n": 3,
+    "x": 222.2,
+    "y": 545.9,
+    "area": 2569.1,
+    "role": "eye"
+  },
+  {
+    "id": "eye_r",
+    "n": 3,
+    "x": 276.0,
+    "y": 543.0,
+    "area": 2622.7,
+    "role": "eye"
+  },
+  {
+    "id": "antenna_l",
+    "n": 8,
+    "x": 187.8,
+    "y": 407.1,
+    "area": 4640.7,
+    "role": "antenna"
+  },
+  {
+    "id": "antenna_r",
+    "n": 8,
+    "x": 307.6,
+    "y": 404.8,
+    "area": 4640.5,
+    "role": "antenna"
+  }
+]

@@ -1,0 +1,163 @@
+{
+  "coordinateSpace": {
+    "width": 390,
+    "height": 844,
+    "origin": "top-left"
+  },
+  "notes": "Raised wooden soil beds \u2014 keep clear for pot placement. Hanging baskets and wall shelves are decoration only.",
+  "beds": [
+    {
+      "id": "bed_back_left",
+      "rect": {
+        "x": 60,
+        "y": 512,
+        "w": 100,
+        "h": 55
+      },
+      "row": "back",
+      "side": "left",
+      "center": {
+        "x": 110.0,
+        "y": 539.5
+      }
+    },
+    {
+      "id": "bed_back_right",
+      "rect": {
+        "x": 228,
+        "y": 512,
+        "w": 100,
+        "h": 55
+      },
+      "row": "back",
+      "side": "right",
+      "center": {
+        "x": 278.0,
+        "y": 539.5
+      }
+    },
+    {
+      "id": "bed_mid_left",
+      "rect": {
+        "x": 28,
+        "y": 590,
+        "w": 112,
+        "h": 70
+      },
+      "row": "mid",
+      "side": "left",
+      "center": {
+        "x": 84.0,
+        "y": 625.0
+      }
+    },
+    {
+      "id": "bed_mid_right",
+      "rect": {
+        "x": 250,
+        "y": 590,
+        "w": 112,
+        "h": 70
+      },
+      "row": "mid",
+      "side": "right",
+      "center": {
+        "x": 306.0,
+        "y": 625.0
+      }
+    },
+    {
+      "id": "bed_front",
+      "rect": {
+        "x": 112,
+        "y": 700,
+        "w": 160,
+        "h": 95
+      },
+      "row": "front",
+      "side": "center",
+      "center": {
+        "x": 192.0,
+        "y": 747.5
+      }
+    }
+  ],
+  "@2xScale": 2,
+  "beds@2x": [
+    {
+      "id": "bed_back_left",
+      "rect": {
+        "x": 120,
+        "y": 1024,
+        "w": 200,
+        "h": 110
+      },
+      "row": "back",
+      "side": "left",
+      "center": {
+        "x": 220.0,
+        "y": 1079.0
+      }
+    },
+    {
+      "id": "bed_back_right",
+      "rect": {
+        "x": 456,
+        "y": 1024,
+        "w": 200,
+        "h": 110
+      },
+      "row": "back",
+      "side": "right",
+      "center": {
+        "x": 556.0,
+        "y": 1079.0
+      }
+    },
+    {
+      "id": "bed_mid_left",
+      "rect": {
+        "x": 56,
+        "y": 1180,
+        "w": 224,
+        "h": 140
+      },
+      "row": "mid",
+      "side": "left",
+      "center": {
+        "x": 168.0,
+        "y": 1250.0
+      }
+    },
+    {
+      "id": "bed_mid_right",
+      "rect": {
+        "x": 500,
+        "y": 1180,
+        "w": 224,
+        "h": 140
+      },
+      "row": "mid",
+      "side": "right",
+      "center": {
+        "x": 612.0,
+        "y": 1250.0
+      }
+    },
+    {
+      "id": "bed_front",
+      "rect": {
+        "x": 224,
+        "y": 1400,
+        "w": 320,
+        "h": 190
+      },
+      "row": "front",
+      "side": "center",
+      "center": {
+        "x": 384.0,
+        "y": 1495.0
+      }
+    }
+  ]
+}

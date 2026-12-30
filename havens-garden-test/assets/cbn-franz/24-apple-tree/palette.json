@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#8EC8EF",
+    "name": "sky blue"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE28A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "white"
+  },
+  {
+    "n": 4,
+    "hex": "#5FAE4A",
+    "name": "grass"
+  },
+  {
+    "n": 5,
+    "hex": "#3E9A32",
+    "name": "crown green"
+  },
+  {
+    "n": 6,
+    "hex": "#7ED957",
+    "name": "leaf light"
+  },
+  {
+    "n": 7,
+    "hex": "#8B5A2B",
+    "name": "trunk brown"
+  },
+  {
+    "n": 8,
+    "hex": "#E23A3A",
+    "name": "apple red"
+  },
+  {
+    "n": 9,
+    "hex": "#C4A574",
+    "name": "basket tan"
+  },
+  {
+    "n": 10,
+    "hex": "#6B3E2E",
+    "name": "handle / weave"
+  }
+]

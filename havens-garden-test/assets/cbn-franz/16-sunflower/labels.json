@@ -1,0 +1,322 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 201.4,
+    "y": 361.4,
+    "area": 472432.3,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 145.0,
+    "y": 135.0,
+    "area": 10121.1,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a",
+    "n": 8,
+    "x": 827.3,
+    "y": 89.3,
+    "area": 5314.9,
+    "role": "cloud"
+  },
+  {
+    "id": "cloud_b",
+    "n": 8,
+    "x": 766.4,
+    "y": 124.4,
+    "area": 4041.9,
+    "role": "cloud"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 621.6,
+    "y": 860.4,
+    "area": 288825.4,
+    "role": "lawn"
+  },
+  {
+    "id": "rail_l",
+    "n": 9,
+    "x": 212.0,
+    "y": 610.0,
+    "area": 2974.9,
+    "role": "fence"
+  },
+  {
+    "id": "rail_l_1",
+    "n": 9,
+    "x": 102.0,
+    "y": 610.0,
+    "area": 2974.9,
+    "role": "fence"
+  },
+  {
+    "id": "picket_l_0",
+    "n": 9,
+    "x": 40.0,
+    "y": 609.1,
+    "area": 7172.8,
+    "role": "fence"
+  },
+  {
+    "id": "picket_l_1",
+    "n": 9,
+    "x": 150.0,
+    "y": 609.1,
+    "area": 7172.8,
+    "role": "fence"
+  },
+  {
+    "id": "picket_l_2",
+    "n": 9,
+    "x": 260.0,
+    "y": 609.1,
+    "area": 7172.8,
+    "role": "fence"
+  },
+  {
+    "id": "rail_r",
+    "n": 9,
+    "x": 912.0,
+    "y": 610.0,
+    "area": 2974.9,
+    "role": "fence"
+  },
+  {
+    "id": "rail_r_1",
+    "n": 9,
+    "x": 802.0,
+    "y": 610.0,
+    "area": 2974.9,
+    "role": "fence"
+  },
+  {
+    "id": "picket_r_0",
+    "n": 9,
+    "x": 740.0,
+    "y": 609.1,
+    "area": 7172.8,
+    "role": "fence"
+  },
+  {
+    "id": "picket_r_1",
+    "n": 9,
+    "x": 850.0,
+    "y": 609.1,
+    "area": 7172.8,
+    "role": "fence"
+  },
+  {
+    "id": "picket_r_2",
+    "n": 9,
+    "x": 960.0,
+    "y": 609.1,
+    "area": 7172.8,
+    "role": "fence"
+  },
+  {
+    "id": "petals_outer",
+    "n": 2,
+    "x": 404.3,
+    "y": 283.8,
+    "area": 31091.6,
+    "role": "petal"
+  },
+  {
+    "id": "petals_inner",
+    "n": 3,
+    "x": 478.1,
+    "y": 262.4,
+    "area": 12802.6,
+    "role": "petal"
+  },
+  {
+    "id": "seed_outer",
+    "n": 6,
+    "x": 456.3,
+    "y": 330.0,
+    "area": 6446.7,
+    "role": "center"
+  },
+  {
+    "id": "seed_core",
+    "n": 3,
+    "x": 500.0,
+    "y": 330.0,
+    "area": 2997.4,
+    "role": "center"
+  },
+  {
+    "id": "leaf_l",
+    "n": 5,
+    "x": 441.5,
+    "y": 506.7,
+    "area": 9523.7,
+    "role": "leaf"
+  },
+  {
+    "id": "leaf_r",
+    "n": 5,
+    "x": 557.5,
+    "y": 520.9,
+    "area": 9050.7,
+    "role": "leaf"
+  },
+  {
+    "id": "stem_1_1_1",
+    "n": 5,
+    "x": 498.4,
+    "y": 455.5,
+    "area": 8602.9,
+    "role": "stem"
+  },
+  {
+    "id": "mound",
+    "n": 9,
+    "x": 500.0,
+    "y": 709.9,
+    "area": 9446.1,
+    "role": "path"
+  },
+  {
+    "id": "bush_l",
+    "n": 5,
+    "x": 156.9,
+    "y": 822.7,
+    "area": 20835.8,
+    "role": "bush"
+  },
+  {
+    "id": "bush_r",
+    "n": 5,
+    "x": 850.0,
+    "y": 810.8,
+    "area": 17413.6,
+    "role": "bush"
+  },
+  {
+    "id": "mini_petals_0",
+    "n": 2,
+    "x": 93.7,
+    "y": 716.7,
+    "area": 1743.6,
+    "role": "petal"
+  },
+  {
+    "id": "mini_center_0",
+    "n": 6,
+    "x": 95.0,
+    "y": 745.0,
+    "area": 1690.4,
+    "role": "center"
+  },
+  {
+    "id": "mini_petals_1",
+    "n": 2,
+    "x": 187.9,
+    "y": 711.2,
+    "area": 1741.7,
+    "role": "petal"
+  },
+  {
+    "id": "mini_center_1",
+    "n": 6,
+    "x": 160.0,
+    "y": 720.0,
+    "area": 1690.4,
+    "role": "center"
+  },
+  {
+    "id": "mini_petals_2",
+    "n": 2,
+    "x": 252.9,
+    "y": 741.2,
+    "area": 1739.5,
+    "role": "petal"
+  },
+  {
+    "id": "mini_center_2",
+    "n": 6,
+    "x": 225.0,
+    "y": 750.0,
+    "area": 1690.4,
+    "role": "center"
+  },
+  {
+    "id": "bee_body",
+    "n": 10,
+    "x": 855.0,
+    "y": 310.6,
+    "area": 3646.0,
+    "role": "bug"
+  },
+  {
+    "id": "bee_body_front",
+    "n": 10,
+    "x": 771.4,
+    "y": 325.2,
+    "area": 3624.1,
+    "role": "bug"
+  },
+  {
+    "id": "bee_body_rear",
+    "n": 10,
+    "x": 937.0,
+    "y": 308.0,
+    "area": 3100.2,
+    "role": "bug"
+  },
+  {
+    "id": "bee_stripe_a",
+    "n": 7,
+    "x": 814.0,
+    "y": 310.0,
+    "area": 3722.3,
+    "role": "bug_spot"
+  },
+  {
+    "id": "bee_stripe_b",
+    "n": 7,
+    "x": 896.0,
+    "y": 308.0,
+    "area": 2781.6,
+    "role": "bug_spot"
+  },
+  {
+    "id": "bee_head",
+    "n": 7,
+    "x": 743.0,
+    "y": 317.8,
+    "area": 1919.0,
+    "role": "bug"
+  },
+  {
+    "id": "bee_eye",
+    "n": 8,
+    "x": 714.3,
+    "y": 307.0,
+    "area": 1690.4,
+    "role": "bug"
+  },
+  {
+    "id": "bee_wing_l",
+    "n": 8,
+    "x": 783.5,
+    "y": 245.1,
+    "area": 2884.1,
+    "role": "wings"
+  },
+  {
+    "id": "bee_wing_r",
+    "n": 8,
+    "x": 868.5,
+    "y": 246.8,
+    "area": 2879.0,
+    "role": "wings"
+  }
+]
