@@ -16,7 +16,8 @@
       title: 'Flower Runner',
       icon: 'flower',
       modeKey: 'run',
-      bronze: { goal: 1, label: 'Fill 1 basket', unit: 'baskets' },
+      // Journey map v1: Bronze 20 flowers in one run, Silver 3 baskets, Gold 10 baskets (or chick)
+      bronze: { goal: 20, label: 'Pick 20 flowers in one run', unit: 'runFlowers' },
       silver: { goal: 3, label: 'Fill 3 baskets', unit: 'baskets' },
       gold: { goal: 10, label: 'Fill 10 baskets', unit: 'baskets' }
     },
@@ -70,16 +71,22 @@
       title: 'Garden Explorer',
       icon: 'bug',
       modeKey: 'bugbook',
-      bronze: { goal: 2, label: 'Find 2 bugs', unit: 'bugs' },
-      silver: { goal: 4, label: 'Find 4 bugs', unit: 'bugs' },
-      gold: { goal: 6, label: 'Find all 6 bugs', unit: 'bugs' }
+      // Journey map v1: World 1 bugs N / 12 — gate opens when all found
+      bronze: { goal: 5, label: 'Find 5 World 1 bugs', unit: 'bugs' },
+      silver: { goal: 8, label: 'Find 8 World 1 bugs', unit: 'bugs' },
+      gold: { goal: 12, label: 'Find all 12 World 1 bugs', unit: 'bugs' }
     }
   ];
 
-  /** The six pictures in the Bug Book: two crawlers, plus every butterfly kind. */
-  const BUG_BOOK_KINDS = ['ladybug', 'bee'];
+  /** World 1 Bug Book goal (approved journey map v1). */
+  const WORLD1_BUG_GOAL = 12;
+  /** Crawlers + every World 1 butterfly kind counted toward the book. */
+  const BUG_BOOK_KINDS = ['ladybug', 'bee', 'grasshopper'];
   const FLOWER_TYPES = ['daisy', 'tulip', 'sunflower', 'bluebell'];
-  const BUTTERFLY_KINDS = ['monarch', 'morpho', 'swallowtail', 'meadow'];
+  const BUTTERFLY_KINDS = [
+    'monarch', 'morpho', 'swallowtail', 'meadow',
+    'copper', 'cloud', 'lilac', 'dusk', 'ember'
+  ];
 
   function freshBadgeState() {
     const earned = {};
@@ -228,7 +235,12 @@
     let have = 0;
     const need = t.goal;
     switch (t.unit) {
-      case 'baskets': have = c.fullBaskets | 0; break;
+      case 'baskets':
+        have = c.fullBaskets | 0;
+        // Journey map: Gold also opens if a lost chick was brought home
+        if (mode === 'runner' && tier === 'gold' && (c.chicksHome | 0) > 0) have = Math.max(have, need);
+        break;
+      case 'runFlowers': have = c.bestRunFlowers | 0; break;
       case 'grown': have = c.flowersGrown | 0; break;
       case 'caught': have = c.butterfliesCaught | 0; break;
       case 'pics': have = c.cbnDone | 0; break;
@@ -376,6 +388,7 @@
 
   window.HGBadges = {
     TIERS, TIER_LABEL, TIER_COLOR, MODES, BUG_BOOK_KINDS, FLOWER_TYPES, BUTTERFLY_KINDS,
+    WORLD1_BUG_GOAL,
     freshBadgeState, migrateBadges, ensureOnExtras, syncCounters,
     progressFor, evaluate, nextBadge, boardRows,
     greenhouseExpandStage, expandMeta, modeIdForPlace

@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.122-howto';
+const VER = 'v0.1.123-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -670,8 +670,15 @@ const BUTTERFLY_CATCH_KINDS = [
   { id: 'morpho', name: 'Sky Morpho', kit: 'blue', col: '#3A9CFF', col2: '#A8DCFF' },
   { id: 'swallowtail', name: 'Sunny Swallowtail', kit: 'yellow', col: '#FFD400', col2: '#FFF6A0' },
   // Ted: no pink matching Haven's dress — teal meadow wings instead
-  { id: 'meadow', name: 'Teal Meadow', kit: 'blue', col: '#2EC4B6', col2: '#A8F0E8' }
+  { id: 'meadow', name: 'Teal Meadow', kit: 'blue', col: '#2EC4B6', col2: '#A8F0E8' },
+  // World 1 Bug Book expands to 12 (9 butterflies + ladybug, bee, grasshopper)
+  { id: 'copper', name: 'Copper Wing', kit: 'orange', col: '#D4782A', col2: '#FFD09A' },
+  { id: 'cloud', name: 'Cloud Tip', kit: 'blue', col: '#8EC5FF', col2: '#EEF6FF' },
+  { id: 'lilac', name: 'Lilac Skipper', kit: 'yellow', col: '#B59BDF', col2: '#EDE0FF' },
+  { id: 'dusk', name: 'Dusk Flutter', kit: 'blue', col: '#5B6DB5', col2: '#C5CEF0' },
+  { id: 'ember', name: 'Ember Skip', kit: 'orange', col: '#E85D3A', col2: '#FFC4A8' }
 ];
+const WORLD1_BUG_GOAL = 12;
 /** Water FX — falling drops + bed splash (replaces plant/water confetti). */
 let waterDrops = [];
 let doorOpen = 0; // 0 closed / 1 open — dissolve via plate crossfade (panes differ)
@@ -4840,6 +4847,7 @@ function noteButterflyCaught(id) {
     EX().discoveredButterflies[id] = 1;
     newButterfly = { id, name: butterflyKindMeta(id).name, t: 2.4 };
   }
+  if (world1BugsFound() >= WORLD1_BUG_GOAL) openWorld1BugGate();
   if (HGField.caught.length > netPaid) { netPaid = HGField.caught.length; addFlowerPoints(1); }
   AudioFX.pick(Math.min(6, 2 + netSwings++ % 5));
   claimBadges({ butterflyCatch: 1, butterflyKind: id });
@@ -4938,13 +4946,45 @@ function drawButterflyHud() {
   }
 }
 
-/** A ladybug or honey bee she met: it goes in the Bug Book. */
+/** Unique World 1 bugs found (butterflies + crawlers) toward the N / 12 goal. */
+function world1BugsFound() {
+  const bugs = (EX().bugs) || {};
+  const seen = EX().discoveredButterflies || {};
+  let n = 0;
+  BUTTERFLY_CATCH_KINDS.forEach((k) => { if (seen[k.id]) n++; });
+  ['ladybug', 'bee', 'grasshopper'].forEach((k) => { if ((bugs[k] | 0) > 0) n++; });
+  return n;
+}
+
+/** Journey map v1: when World 1 bugs hit 12 / 12, open the next gate (Butterfly Meadow). */
+function openWorld1BugGate() {
+  const ex = EX();
+  if (ex.world1BugGate) return false;
+  ex.world1BugGate = 1;
+  HGUnlocks.opened(ex);
+  if (!ex.opened.meadow) {
+    ex.opened.meadow = 1;
+    showToast('Gate open! Butterfly Meadow!');
+  } else if (!ex.opened.butterflies) {
+    ex.opened.butterflies = 1;
+    showToast('Gate open!');
+  } else {
+    showToast('World 1 bugs — gate open!');
+  }
+  persist('bugGate');
+  claimBadges({});
+  return true;
+}
+
+/** A ladybug, honey bee, or grasshopper she met: it goes in the Bug Book. */
 function noteBugFound(kind) {
   if (!EX().bugs) EX().bugs = {};
   const first = !(EX().bugs[kind] | 0);
   EX().bugs[kind] = (EX().bugs[kind] | 0) + 1;
+  if (world1BugsFound() >= WORLD1_BUG_GOAL) openWorld1BugGate();
   if (!first) return;
-  showToast((kind === 'bee' ? 'Honey bee' : 'Ladybug') + ' for your Bug Book!');
+  const label = kind === 'bee' ? 'Honey bee' : (kind === 'grasshopper' ? 'Grasshopper' : 'Ladybug');
+  showToast(label + ' for your Bug Book!');
   persist('bugs');
   claimBadges({});
 }
@@ -5583,9 +5623,19 @@ function drawBugBookScene() {
   drawUiText('Bug Book', W / 2, bookY + 34, {
     font: '800 28px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
   });
-  drawUiText(KID_HINT.BUGBOOK, W / 2, bookY + 58, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  // Journey map v1: World 1 bugs: N / 12 — gate opens when all found
+  const world1Goal = (window.HGBadges && HGBadges.WORLD1_BUG_GOAL) || WORLD1_BUG_GOAL || 12;
+  const world1Have = Math.min(world1Goal, world1BugsFound());
+  const world1Done = world1Have >= world1Goal;
+  drawUiText('World 1 bugs: ' + world1Have + ' / ' + world1Goal, W / 2, bookY + 58, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: world1Done ? '#2A6A38' : '#5a4030', halo: 0
   });
+  if (world1Done) {
+    openWorld1BugGate();
+    drawUiText('Gate open!', W / 2, bookY + 78, {
+      font: '800 16px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0
+    });
+  }
 
   // Critterpedia: butterfly kinds (discovered vs locked) + other garden bugs
   const kinds = BUTTERFLY_CATCH_KINDS.map((k) => ({
@@ -5593,11 +5643,12 @@ function drawBugBookScene() {
   }));
   const otherBugs = [
     { id: 'ladybug', name: 'Ladybug', img: 'bugLadybug', tint: '#e23a3a' },
-    { id: 'bee', name: 'Honey bee', img: 'bugBee', tint: '#ffd24a' }
+    { id: 'bee', name: 'Honey bee', img: 'bugBee', tint: '#ffd24a' },
+    { id: 'grasshopper', name: 'Grasshopper', img: 'bugGrasshopper', tint: '#6aa84f' }
   ];
   const cards = kinds.concat(otherBugs);
   const discovered = EX().discoveredButterflies || {};
-  const gridTop = bookY + 68;
+  const gridTop = bookY + (world1Done ? 92 : 72);
   const gridBot = bookY + bookH - 12;
   const cols = W >= 900 ? 3 : 2;
   const rows = Math.ceil(cards.length / cols);

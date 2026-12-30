@@ -3814,7 +3814,17 @@ const HGRunner = (() => {
     const panelW = Math.min(W - 28, 340);
     const px = (W - panelW) / 2;
     const py = playTop + 4;
-    const ph = 50;
+    // Journey map v1: Goal + next Flower Runner badge on the same HUD
+    let nextLine = '';
+    try {
+      if (window.HGBadges && window.HavensGarden && HavensGarden.SAVE) {
+        const ex = HavensGarden.SAVE.extras || {};
+        const nb = HGBadges.nextBadge('runner', ex);
+        if (nb && nb.complete) nextLine = 'Flower Runner complete!';
+        else if (nb && nb.tierLabel) nextLine = 'Next: ' + nb.tierLabel + ' Flower Runner';
+      }
+    } catch (e) {}
+    const ph = nextLine ? 64 : 50;
     // Warm storybook panel — square corners (NO-PILLS)
     cx.fillStyle = 'rgba(244, 235, 224, 0.94)';
     cx.fillRect(px, py, panelW, ph);
@@ -3850,8 +3860,11 @@ const HGRunner = (() => {
       cx.fillStyle = n <= boostsWon * BOOST_EVERY ? '#ffffff' : '#5a4030';
       cx.fillRect(barX + barW * n / winFlowers - 1, barY, 2, barH);
     }
-    // Ted v0.1.83: no Bronze Runner x/y chip under Goal HUD (Badge Board keeps trophies)
-    // No start prompt here: the goal bar says the number, and the swipe tip sits below the sunflowers
+    if (nextLine) {
+      cx.fillStyle = '#5a4030';
+      cx.font = '700 13px Fredoka, system-ui, sans-serif';
+      cx.fillText(nextLine, W / 2, py + 54);
+    }
   }
 
   /** Basket-full celebration overlay — butterflies only (never confetti). */
