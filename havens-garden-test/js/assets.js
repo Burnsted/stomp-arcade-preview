@@ -225,6 +225,10 @@ const AssetPaths = Object.assign({
   havenChase: 'assets/character/haven-chase.png',
   havenSkip: 'assets/character/haven-skip.png',
   havenPlant: 'assets/character/haven-plant.png',
+  // Opening title presentation layers (lazy — not cold CORE; Ted v2 Dec 30)
+  titleHavenWave: 'assets/title/haven-wave.webp',
+  titleCoralSpider: 'assets/title/coral-spider.webp',
+  titleMeadowBg: 'assets/title/meadow-bg.webp',
   // legacy Franz poses (fallback only)
   havenFront: 'assets/character/haven-front.png',
   havenThreeQuarter: 'assets/character/haven-three-quarter.png',
@@ -400,7 +404,14 @@ const SCENE_KEYS = {
   ]),
   firefly: ['meadowNight', 'meadowDay', 'havenFront'],
   butterflies: [],
-  howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01']
+  howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01'],
+  // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
+  title: [
+    'titleHavenWave', 'titleCoralSpider', 'titleMeadowBg',
+    'havenSkip', 'havenThreeQuarter',
+    'bee01', 'bee02', 'butterfly01', 'butterfly02', 'butterfly03',
+    'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
+  ]
 };
 
 // Greenhouse / butterfly scenes pull kit pots + layered butterflies (not cold boot)

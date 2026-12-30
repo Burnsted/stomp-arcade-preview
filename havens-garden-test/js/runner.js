@@ -1352,7 +1352,8 @@ const HGRunner = (() => {
     if (chase.tickleT > 0) scroll *= 0.22;
     dist += scroll * dt;
 
-    if (jumpT <= 0 && duckT <= 0 && stumbleT <= 0) {
+    // Ted: while jetpack-flying, freeze the run cycle (no dangling run legs)
+    if (flightT <= 0 && jumpT <= 0 && duckT <= 0 && stumbleT <= 0) {
       // Her steps speed up with the ground, up to a cap so legs never blur
       runPhase += (dt / RUN_FRAME_DT) * Math.min(1.6, 0.35 + scroll / 125);
     }
@@ -2875,7 +2876,11 @@ const HGRunner = (() => {
     let cryShake = 0;
     let leanTilt = 0; // code tilt — lean sprites barely differ from neutral
     const laneDx = xs[lane] - laneX;
-    if (jumpT > 0) poseKey = ART.jump;
+    if (flightT > 0) {
+      // Jetpack flight: freeze one rear frame (no run-leg cycle); big wings cover her back
+      poseKey = ART.run(0);
+      leanTilt = 0;
+    } else if (jumpT > 0) poseKey = ART.jump;
     else if (scraping) {
       poseKey = ART.stumble;
       gy = havenFootY() + havenH * 0.02;
@@ -3263,8 +3268,9 @@ const HGRunner = (() => {
   }
 
   /**
-   * Kit butterfly wings, drawn before Haven so her body, basket and hair stay in front.
-   * About as wide as her arms: she wears the wings, they do not hide the path.
+   * Kit butterfly wings, drawn before Haven so her body stays readable up front —
+   * but while flying they grow into a jetpack that fully covers her back (Ted).
+   * Still the realistic kit wing PNGs — never oval fallbacks.
    */
   function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
     const kit = 'kitBfly' + COSTUMES[worldId].kit;
@@ -3285,13 +3291,17 @@ const HGRunner = (() => {
     const canvas = hinge.canvas || 512;
     const hx = hinge.x;
     const hy = hinge.y;
-    // Kit art: content is 346px tall
+    // Kit art: content is 346px tall — jetpack scale fully covers her back (Ted)
     const contentH = 346;
-    const scY = (drawH * 0.62) / contentH;
-    const scX = (drawH * 0.68) / contentH;
-    const wingTopY = gy - drawH * 0.76;
+    const jet = flightT > 0;
+    const scY = (drawH * (jet ? 1.55 : 0.62)) / contentH;
+    const scX = (drawH * (jet ? 1.72 : 0.68)) / contentH;
+    const wingTopY = gy - drawH * (jet ? 0.94 : 0.76);
     const hingeY = wingTopY - (40 - hy) * scY;
-    const flap = 0.84 + 0.16 * Math.sin(performance.now() / 75);
+    // Softer flap when huge so the jetpack still reads as one solid pair
+    const flap = jet
+      ? (0.94 + 0.06 * Math.sin(performance.now() / 95))
+      : (0.84 + 0.16 * Math.sin(performance.now() / 75));
     cx.save();
     cx.translate(gx, hingeY);
     if (leanTilt) cx.rotate(leanTilt * 0.28);
@@ -3621,8 +3631,8 @@ const HGRunner = (() => {
       if (i) cx.lineTo(px, py); else cx.moveTo(px, py);
     }
     cx.closePath(); cx.fill(); cx.stroke();
-    // The same little white daisies as Haven's dress
-    [[-23, -56], [23, -58], [-14, -20], [14, -19], [27, -40], [-28, -38]].forEach((p) => drawDaisy(cx, p[0], p[1], 5, '#fff8ee'));
+    // Ted: clean face — no flowers on the face. Tiny daisies only on the lower body fluff.
+    [[-14, -20], [14, -19], [27, -40], [-28, -38]].forEach((p) => drawDaisy(cx, p[0], p[1], 5, '#fff8ee'));
     // Face
     for (let side = -1; side <= 1; side += 2) {
       cx.fillStyle = 'rgba(255, 214, 190, 0.75)';
@@ -3933,18 +3943,15 @@ const HGRunner = (() => {
     txt(cx, Math.min(prize.have, prize.need) + '/' + prize.need, tx + bw + h * 0.32, by + bh * 0.85, h * 0.2, '#3a2a18', 'left');
   }
 
-  /** Before a run: how many to pick, who is coming, and what she wins. One tap starts it. */
+  /** Before a run: one tip + swipe/slide finger demo + Go (Ted: keep it simple). */
   function drawGoalCard(cx, Assets) {
-    const names = isNight() ? ['firefly', 'firefly', 'firefly'] : ['daisy', 'tulip', 'sunflower'];
     drawStartCard(cx, { W, H, top: playTop }, goalCardT, {
       title: theme().name, level, verb: isNight() ? 'Catch' : 'Pick', count: winFlowers,
-      pick: (i, x, y, s) => drawPick(cx, Assets, names[i], x, y, s),
-      who: (x, y, s) => chaser().draw(cx, x, y, s, { phase: goalCardT * 7, lookX: 1, happy: false }),
-      tip: "Don't get tickled!",
+      pick: null, who: null, prize: null, coins: 0,
+      tip: isNight() ? 'Catch fireflies before night falls!' : 'Pick flowers — don’t get tickled!',
       tipLine: isNight() ? 'Slide the jar!' : 'Swipe to run!',
       gesture: isNight() ? 'drag' : 'swipe',
-      coins: winCoinsHere() + (Math.ceil(winFlowers / BOOST_EVERY) - 1) * BOOST_COINS,
-      prize: goalCard.prize
+      steps: null
     });
   }
 
@@ -4012,97 +4019,76 @@ const HGRunner = (() => {
   }
 
   /**
-   * The card every game opens with, so she always knows the goal, the reward and what opens next.
-   * o = { title, level, verb, count, pick(i, x, y, size), who(x, y, size), tip, tipLine, gesture,
-   *       steps: [{ art(x,y,s) }], stepsLabel, coins, prize }
-   * With o.tiers = { goal, list: [{ text, earned, art(x, y, w, h) }], next: [lines] } it shows the trophies instead.
+   * Start card (Ted: keep phone portrait simple — ~4 visual elements).
+   * Layout: title · one short tip · (1-2-3 steps OR finger, never both) · Go!
+   * Win N / Next to open moved off the card (finish screen / prize strip in-mode).
+   * o = { title, level, verb, count, pick, who, tip, tipLine, gesture,
+   *       steps, stepsLabel, coins, prize, tiers }
    */
   function drawStartCard(cx, view, t, o) {
     const W = view.W, H = view.H, playTop = view.top;
     const u = Math.min(1, t / 0.2);
+    const phone = H >= W || W < 700;
     const hasSteps = !!(o.steps && o.steps.length);
-    const hasHowto = !!(o.gesture || o.tipLine);
-    const hasTipWho = !o.tiers && !hasSteps && !!(o.who || o.tip);
-    // Design-unit height so how-to has its own row and never sits on "Next to open"
-    let designH = 72; // title + level
-    const tipAboveSteps = !!(hasSteps && o.tip && o.tip !== o.tipLine);
-    if (o.tiers) {
-      designH += 280 + (hasSteps ? 88 : 0) + (tipAboveSteps ? 24 : 0) + (hasHowto ? 82 : 0) + 36;
-    } else {
-      designH += 100; // goal (pick + verb/count)
-      if (hasSteps) designH += 96 + (tipAboveSteps ? 24 : 0) + (o.stepsLabel ? 20 : 0);
-      else if (hasTipWho) designH += 88;
-      if (hasHowto) designH += 118;
-      designH += 44; // win coins
-      if (o.prize) designH += 90;
-    }
-    designH += 78; // Go!
-    const k = Math.max(0.78, Math.min(1.35, Math.min((W - 28) / 340, (H - playTop - 16) / designH)));
-    const w = 340 * k;
+    // Ted: steps OR finger — not both stacked (finger ring was flickering under flowers)
+    const showHowto = !hasSteps && !!(o.gesture || o.tipLine);
+    const tipLine = o.tipLine || o.tip || '';
+    // One clear goal tip (prefer story tip, else tipLine)
+    const goalTip = (o.tip && o.tip !== o.tipLine) ? o.tip
+      : (tipLine || (o.verb ? (o.verb + (o.count != null ? ' ' + o.count : '')) : ''));
+
+    let designH = 56; // title
+    if (goalTip) designH += 36;
+    if (hasSteps) designH += 100 + (o.stepsLabel && !phone ? 18 : 0);
+    else if (showHowto) designH += 100;
+    else if (o.who) designH += 80;
+    designH += 72; // Go!
+    const k = Math.max(0.82, Math.min(1.35, Math.min((W - 28) / 340, (H - playTop - 16) / designH)));
+    const w = Math.min(340 * k, W - 24);
     const h = designH * k;
     const x = (W - w) / 2;
-    const y = playTop + Math.max(4, (H - playTop - h) / 2) + (1 - u) * 30;
+    const y = playTop + Math.max(4, (H - playTop - h) / 2) + (1 - u) * 24;
     cx.save();
     cx.globalAlpha = u;
     cx.fillStyle = 'rgba(20,18,28,0.4)';
     cx.fillRect(0, 0, W, H);
     card(cx, x, y, w, h);
-    txt(cx, o.title, W / 2, y + 34 * k, 24 * k);
-    txt(cx, 'Level ' + o.level, W / 2, y + 56 * k, 16 * k, '#6a5848');
+    txt(cx, o.title, W / 2, y + 32 * k, phone ? 22 * k : 24 * k);
 
-    let cursor = y + 68 * k;
+    let cursor = y + 52 * k;
+    if (goalTip) {
+      // ONE short line — what she does
+      let size = phone ? 17 * k : 18 * k;
+      cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+      const maxW = w - 36 * k;
+      if (cx.measureText(goalTip).width > maxW) {
+        size *= maxW / Math.max(1, cx.measureText(goalTip).width);
+      }
+      txt(cx, goalTip, W / 2, cursor + 16 * k, size, '#3a342c');
+      cursor += 34 * k;
+    }
+
     if (o.tiers) {
       drawTiers(cx, o.tiers, x, cursor, w, k);
       cursor += 268 * k;
-      if (hasSteps) {
-        if (o.stepsLabel) txt(cx, o.stepsLabel, W / 2, cursor + 14 * k, 15 * k, '#5a4030');
-        cursor += (o.stepsLabel ? 22 : 4) * k;
-        cursor += drawPictureSteps(cx, o.steps, x + 18 * k, cursor, w - 36 * k, k);
+    } else if (hasSteps) {
+      if (o.stepsLabel && !phone) {
+        txt(cx, o.stepsLabel, W / 2, cursor + 12 * k, 14 * k, '#5a4030');
+        cursor += 20 * k;
       }
-      if (hasHowto) cursor += drawHowtoRow(cx, o, x + 16 * k, cursor, w - 32 * k, k, t);
-    } else {
-      // Goal row: this many
-      const row = cursor;
-      if (o.pick) for (let i = 0; i < 3; i++) o.pick(i, x + (52 + i * 34) * k, row + (68 + (i % 2) * 6) * k, 60 * k);
-      txt(cx, o.verb, x + 236 * k, row + 22 * k, 19 * k, '#5a4030');
-      txt(cx, String(o.count), x + 236 * k, row + 68 * k, 50 * k, '#2A6A38');
-      cursor = row + 96 * k;
-
-      if (hasSteps) {
-        // Optional story tip above the pictures (e.g. Butterfly → greenhouse) — not the how-to line
-        if (o.tip && o.tip !== o.tipLine) {
-          txt(cx, o.tip, W / 2, cursor + 14 * k, 17 * k, '#a33a2c');
-          cursor += 24 * k;
-        }
-        if (o.stepsLabel) txt(cx, o.stepsLabel, W / 2, cursor + 12 * k, 15 * k, '#5a4030');
-        cursor += (o.stepsLabel ? 20 : 2) * k;
-        cursor += drawPictureSteps(cx, o.steps, x + 18 * k, cursor, w - 36 * k, k);
-      } else if (hasTipWho) {
-        // Hazard / tip row (Flower Run spider, etc.)
-        if (o.who) o.who(x + 62 * k, cursor + 64 * k, 60 * k);
-        if (o.tip) txt(cx, o.tip, x + 212 * k, cursor + 40 * k, 20 * k, '#a33a2c');
-        cursor += 84 * k;
-      }
-
-      // How-to row — own band, above coins / Next to open
-      if (hasHowto) {
-        cursor += drawHowtoRow(cx, o, x + 16 * k, cursor, w - 32 * k, k, t);
-        cursor += 10 * k; // clear air before Win / Next to open
-      }
-
-      // Win this
-      drawCoin(cx, x + 118 * k, cursor + 14 * k, 15 * k);
-      txt(cx, 'Win ' + o.coins + '!', x + 146 * k, cursor + 22 * k, 22 * k, '#1e1814', 'left');
-      cursor += 34 * k;
-      if (o.prize) {
-        drawPrize(cx, o.prize, x + 24 * k, cursor, w - 48 * k, 68 * k);
-        cursor += 76 * k;
-      }
+      cursor += drawPictureSteps(cx, o.steps, x + 18 * k, cursor, w - 36 * k, k);
+    } else if (showHowto) {
+      cursor += drawHowtoRow(cx, Object.assign({}, o, { tipLine: tipLine }), x + 16 * k, cursor, w - 32 * k, k, t);
+    } else if (o.who) {
+      o.who(W / 2, cursor + 50 * k, 56 * k);
+      cursor += 72 * k;
     }
 
-    const pulse = 1 + 0.025 * Math.sin(t * 6);
-    const bw = 220 * k * pulse, bh = 54 * k * pulse;
-    bigButton(cx, 'Go!', W / 2 - bw / 2, y + h - 40 * k - bh / 2, bw, bh, '#5ecf7a', 28 * k);
+    // Soft Go pulse (no other looping anims on the card → no flicker under flowers)
+    const pulse = phone ? 1 : (1 + 0.02 * Math.sin(t * 5));
+    const bw = Math.min(220 * k, w - 40 * k) * pulse;
+    const bh = 52 * k * pulse;
+    bigButton(cx, 'Go!', W / 2 - bw / 2, y + h - 36 * k - bh / 2, bw, bh, '#5ecf7a', 26 * k);
     cx.restore();
   }
 
@@ -4532,6 +4518,8 @@ const HGRunner = (() => {
     minObPickupZGap,
     measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
+    /** QA / artifacts: put on jetpack wings mid-flight (tucked legs + big wings). */
+    debugForceFlight: function () { startFlight(); jumpT = 0; duckT = 0; scrapeKneeT = 0; stumbleT = 0; },
     SPECIES, OB_KINDS, RUN_SEC, ART, HAVEN_H_RATIO, BOOST_EVERY, BOOST_COINS, WIN_COINS, RUN_FRAME_DT,
     drawTickleSpider, drawTickleMosquito, drawFirefly, drawStartCard, drawEndCard, drawPrize, drawCoin,
     get WIN_FLOWERS() { return winFlowers; }, GOAL_STEPS, debugChase, debugNoChase, debugTickle,

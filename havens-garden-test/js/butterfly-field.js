@@ -14,7 +14,8 @@ const HGField = (() => {
     { id: 'monarch', kit: 'orange', speed: 120 },
     { id: 'morpho', kit: 'blue', speed: 150 },
     { id: 'swallowtail', kit: 'yellow', speed: 135 },
-    { id: 'meadow', kit: 'pink', speed: 105 }
+    // Ted: no dress-pink butterflies — teal instead of pink kit
+    { id: 'meadow', kit: 'blue', speed: 105 }
   ];
   const FLOWER_IDS = ['daisy', 'tulip', 'bluebell', 'sunflower'];
   const HER_SPEED = 330;       // px a second at the front of the field

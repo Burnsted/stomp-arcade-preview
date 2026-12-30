@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.116-howto';
+const VER = 'v0.1.118-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -127,7 +127,7 @@ const SPECIES_ALIAS = {
 };
 
 const ST = {
-  BOOT: 'BOOT', MENU: 'MENU', HOWTO: 'HOWTO', MEADOW: 'MEADOW', RUNNER: 'RUNNER',
+  BOOT: 'BOOT', TITLE: 'TITLE', MENU: 'MENU', HOWTO: 'HOWTO', MEADOW: 'MEADOW', RUNNER: 'RUNNER',
   RUN_RESULTS: 'RUN_RESULTS', BUTTERFLY: 'BUTTERFLY',
   GREENHOUSE: 'GREENHOUSE',
   HIVE: 'HIVE', FIREFLY: 'FIREFLY', SHOP: 'SHOP', MARKET: 'MARKET', BUGBOOK: 'BUGBOOK',
@@ -191,7 +191,7 @@ function kidHintText() {
 function drawKidHint(forceMsg) {
   const msg = forceMsg || kidHintText();
   if (!msg) return;
-  if (state === ST.BOOT || state === ST.BACKUPS) return;
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) return;
   // Badge Board owns its own title + subtitle — never stack a second banner
   if (state === ST.BADGES && !forceMsg) return;
   // Runner already has sun timer + world banner — keep hint compact below chrome
@@ -625,6 +625,10 @@ let newButterfly = null; // { id, name, t } — banner the first time she meets 
 let grassTufts = [];     // world-space grass patches for motion
 let cam = { x: FIELD_W * 0.5, y: FIELD_H * 0.55 };
 let titleDrift = 0;
+/** Opening title presentation clock (seconds) — bees / butterflies / sway. */
+let titleT = 0;
+/** Soft fade-in after studio splash. */
+let titleEnterT = 0;
 let netSwing = 0;
 let cbnSelected = 1;
 /** Per-page CBN paint cache: idBuf (Uint16), fill canvas, filled set signature. */
@@ -665,7 +669,8 @@ const BUTTERFLY_CATCH_KINDS = [
   { id: 'monarch', name: 'Monarch', kit: 'orange', col: '#FF8A3A', col2: '#FFE08A' },
   { id: 'morpho', name: 'Sky Morpho', kit: 'blue', col: '#3A9CFF', col2: '#A8DCFF' },
   { id: 'swallowtail', name: 'Sunny Swallowtail', kit: 'yellow', col: '#FFD400', col2: '#FFF6A0' },
-  { id: 'meadow', name: 'Meadow Wing', kit: 'pink', col: '#FF6BA8', col2: '#FFB4E0' }
+  // Ted: no pink matching Haven's dress — teal meadow wings instead
+  { id: 'meadow', name: 'Teal Meadow', kit: 'blue', col: '#2EC4B6', col2: '#A8F0E8' }
 ];
 /** Water FX — falling drops + bed splash (replaces plant/water confetti). */
 let waterDrops = [];
@@ -978,7 +983,7 @@ function drawTrophyCelebration() {
   // so title / trophy / name stay fully readable (never cover them)
   ensureCelebButterflyArt();
   drawCelebButterfliesAround(gcx, gcy, trophyBox * 0.72, trophyCelebPulse,
-    ['orange', 'blue', 'yellow', 'pink'],
+    ['orange', 'blue', 'yellow', 'teal', 'purple'],
     { s: Math.max(34, Math.min(46, trophyBox * 0.28)) });
 
   drawStorybookBadgeMedal(
@@ -1031,7 +1036,7 @@ function drawUnlockCard(n) {
   cx.lineWidth = 3;
   cx.strokeRect(px, py, s, s);
   ensureCelebButterflyArt();
-  drawCelebButterfliesAround(W / 2, y + 184 * k, s * 0.66, trophyCelebPulse, ['orange', 'blue', 'yellow', 'pink'], { s: 36 * k });
+  drawCelebButterfliesAround(W / 2, y + 184 * k, s * 0.66, trophyCelebPulse, ['orange', 'blue', 'yellow', 'teal', 'purple'], { s: 36 * k });
   const bw = w - 56 * k, bx = x + 28 * k;
   drawUiChrome(bx, y + 294 * k, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
   say('Play!', y + 334 * k, 28, '#1e1814');
@@ -1059,7 +1064,10 @@ const CELEB_BFLY_TINT = {
   orange: '#e87820',
   blue: '#4a8adf',
   yellow: '#f0c030',
-  pink: '#f078be'
+  teal: '#2ec4b6',
+  purple: '#8b6adf',
+  // keep pink key mapped away from dress pink — use purple
+  pink: '#8b6adf'
 };
 const celebBflyTintCache = Object.create(null);
 
@@ -1132,7 +1140,7 @@ function drawOpenCelebButterfly(x, y, span, colorName, pulse, i) {
  * opts.mode 'beside' = left/right (Worlds C); else corner slots clear of title/trophy/name.
  */
 function drawCelebButterfliesAround(cx0, cy0, r, pulse, cols, opts) {
-  cols = cols || ['orange', 'blue', 'yellow', 'pink'];
+  cols = cols || ['orange', 'blue', 'yellow', 'teal', 'purple'];
   opts = opts || {};
   const n = cols.length;
   const s = opts.s || Math.max(34, Math.min(46, r * 0.4));
@@ -3344,15 +3352,12 @@ function startButterflyChase(opts) {
     const steps = cardStepsFor('butterflies') || {};
     gameCard = opts && opts.card ? {
       t: 0, title: 'Butterfly Catch', level, verb: 'Catch', count: HGField.goal,
-      tip: 'Take them to the greenhouse!',
-      tipLine: 'Hold to run!',
-      gesture: 'hold',
-      coins: HGField.goal + netBonus(level),
+      tip: 'Catch butterflies — take them to the greenhouse!',
+      tipLine: '', gesture: null,
+      coins: 0, prize: null,
       steps: steps.steps,
       stepsLabel: steps.stepsLabel,
-      pick: (i, x, y, s) => HGField.drawButterfly(cx, Assets, ['orange', 'blue', 'pink'][i], x, y - s * 0.5, s * 0.62, gameCard.t * 9 + i, 0),
-      // Spider stays as hazard art only when steps are missing; with steps, tip carries the greenhouse line
-      who: steps.steps ? null : ((x, y, s) => HGRunner.drawTickleSpider(cx, x, y, s, { phase: gameCard.t * 7, lookX: 1, happy: false }))
+      pick: null, who: null
     } : null;
   }
   nurseryMode = 'look';
@@ -3497,7 +3502,8 @@ function enterGreenhouse(mode) {
   } else if (nurseryMode === 'water') {
     setCue('Water the pots!');
     teach = 0;
-    waterPtr = { x: W * 0.5, y: H * 0.58 };
+    waterPtr = null; // can lives in Haven's hand until finger is down
+ 
   } else if (nurseryMode === 'growing') {
     setCue('Watch them grow!');
     teach = 0;
@@ -3526,12 +3532,12 @@ function enterGreenhouse(mode) {
       goal: {
         title: 'Greenhouse',
         verb: 'Grow',
-        tip: '', // tip once — lives on how-to row as tipLine
-        tipLine: 'Tap a pot!',
-        gesture: 'tap',
+        tip: 'Plant a seed, water it, pick the flowers!',
+        tipLine: '',
+        gesture: null,
         info,
-        coins: 3,
-        prize: nextPrize(),
+        coins: 0,
+        prize: null,
         steps: steps.steps,
         stepsLabel: steps.stepsLabel
       }
@@ -3713,7 +3719,8 @@ function finishPlant() {
     SAVE.step = 'water';
     nurseryMode = 'water';
     cue = 'Water the beds';
-    waterPtr = { x: W * 0.5, y: H * 0.58 };
+    waterPtr = null; // can lives in Haven's hand until finger is down
+ 
   }
   snapshotRuntime('plant');
 }
@@ -3984,12 +3991,12 @@ function goThroughGardenDoor() {
       goal: {
         title: 'Flower beds',
         verb: 'Fill',
-        tip: '',
-        tipLine: 'Tap a bed!',
-        gesture: 'tap',
+        tip: 'Plant outside, then send blooms to market!',
+        tipLine: '',
+        gesture: null,
         info: { level: 1, need: 6 },
-        coins: 3,
-        prize: nextPrize(),
+        coins: 0,
+        prize: null,
         steps: steps.steps,
         stepsLabel: steps.stepsLabel
       }
@@ -4000,12 +4007,12 @@ function goThroughGardenDoor() {
       goal: {
         title: 'Greenhouse',
         verb: 'Grow',
-        tip: '',
-        tipLine: 'Tap a pot!',
-        gesture: 'tap',
+        tip: 'Plant a seed, water it, pick the flowers!',
+        tipLine: '',
+        gesture: null,
         info: ghLevelInfo(),
-        coins: 3,
-        prize: nextPrize(),
+        coins: 0,
+        prize: null,
         steps: steps.steps,
         stepsLabel: steps.stepsLabel
       }
@@ -4456,19 +4463,11 @@ function cardStepsFor(id) {
   }
   if (id === 'market') {
     return {
-      stepsLabel: 'Bring flowers → Sell all → coins!',
+      stepsLabel: '',
       steps: [
         { art: cardArt('bouquetFull') },
         { art: cardArt('sbMarketLadybug', (x, y, s) => cardArt('bugLadybug')(x, y, s)) },
-        { art: (x, y, s) => {
-          if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, x, y - s * 0.25, s * 0.32);
-          // Tiny lock hint — coins open the next place
-          cx.strokeStyle = '#5a4030';
-          cx.lineWidth = 2;
-          cx.beginPath();
-          cx.arc(x + s * 0.28, y - s * 0.55, s * 0.12, 0, 7);
-          cx.stroke();
-        } }
+        { art: (x, y, s) => { if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, x, y - s * 0.25, s * 0.32); } }
       ]
     };
   }
@@ -4515,9 +4514,11 @@ function bindCoachHost() {
         const info = o.info || {};
         const modeId = (window.HGCoach && HGCoach.peek && HGCoach.peek().mode) || coachModeId;
         const modeSteps = o.steps ? { steps: o.steps, stepsLabel: o.stepsLabel } : (cardStepsFor(modeId) || {});
-        // Tip once: prefer tipLine (how-to row). Don't repeat the same words on the hazard row.
-        const tipLine = o.tipLine || (o.tip && !modeSteps.steps ? o.tip : null) || tipForModeLine(modeId);
-        const tip = (o.tip && o.tip !== tipLine) ? o.tip : '';
+        const hasSteps = !!(modeSteps.steps && modeSteps.steps.length);
+        // Ted: one tip line + (steps OR finger). Don't force tipLine/gesture when steps exist.
+        const tip = o.tip || (!hasSteps ? tipForModeLine(modeId) : '') || '';
+        const tipLine = hasSteps ? '' : (o.tipLine || tipForModeLine(modeId) || '');
+        const gesture = hasSteps ? null : (o.gesture || tipForModeGesture(modeId));
         HGRunner.drawStartCard(cx0, view, age, {
           title: o.title || 'Greenhouse',
           level: info.level || 1,
@@ -4525,21 +4526,12 @@ function bindCoachHost() {
           count: info.need || 6,
           tip,
           tipLine,
-          gesture: o.gesture || tipForModeGesture(modeId),
-          coins: o.coins != null ? o.coins : 3,
-          prize: o.prize || nextPrize(),
+          gesture,
+          coins: 0,
+          prize: null,
           steps: modeSteps.steps,
           stepsLabel: modeSteps.stepsLabel,
-          pick: o.pick || ((i, x, y, s) => {
-            const names = ['daisy', 'tulip', 'sunflower'];
-            const img = Assets.get('flower' + names[i % 3].charAt(0).toUpperCase() + names[i % 3].slice(1))
-              || Assets.get('flower-' + names[i % 3]) || Assets.get(names[i % 3]);
-            if (img) cx0.drawImage(img, x - s * 0.4, y - s * 0.7, s * 0.8, s * 0.8);
-            else {
-              cx0.fillStyle = ['#fff8e0', '#f6a0c8', '#f0d050'][i % 3];
-              cx0.beginPath(); cx0.arc(x, y - s * 0.2, s * 0.28, 0, 7); cx0.fill();
-            }
-          }),
+          pick: null,
           who: o.who || null
         });
         // Full-card go (kid taps anywhere); finger is drawn by drawStartCard
@@ -4552,7 +4544,7 @@ function bindCoachHost() {
 
 function tipForModeLine(id) {
   const map = {
-    greenhouse: 'Tap a pot!', outdoor: 'Tap a bed!', market: 'Tap to sell!',
+    greenhouse: 'Tap a pot!', outdoor: 'Tap a bed!', market: 'Tap Sell all!',
     hive: 'Tap a bee!', butterflies: 'Hold to run!', night: 'Slide the jar!',
     run: 'Swipe to run!', color: 'Tap to color!', menu: 'Tap a place!'
   };
@@ -4579,9 +4571,9 @@ function coachHowtoPoint(id) {
     }
     return { x: W * 0.5, y: H * 0.58 };
   }
-  if (id === 'market' && hit.sellBouquet) {
-    const r = hit.sellBouquet;
-    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  if (id === 'market') {
+    const r = (hit.market && hit.market.sellAll) || hit.sellAll;
+    if (r) return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
   }
   if (id === 'hive') return { x: W * 0.55, y: H * 0.45 };
   if (id === 'night') return { x: W * 0.5, y: H * 0.62 };
@@ -4602,22 +4594,25 @@ function coachIdleGlowTarget() {
   if (!window.HGCoach || !HGCoach.idleReady()) return null;
   const id = coachModeId;
   if (id === 'greenhouse' || id === 'outdoor') {
-    if (hit.ghRowSigns && hit.ghRowSigns.length) {
-      const s = hit.ghRowSigns[hit.ghRowSigns.length - 1];
-      return { x: s.x, y: s.y, w: s.w, h: s.h };
-    }
+    // Prefer the actual next job bed in the visible yard (never a stray mid-bed dot)
     const guide = typeof ghGuideSpot === 'function' ? ghGuideSpot() : null;
     if (guide && hit.spots) {
-      const s = hit.spots.find((q) => q.i === guide.i && !!q.outdoor === !!guide.outdoor);
+      const wantOut = !!(gardenCam && gardenCam.outdoor);
+      const s = hit.spots.find((q) => q.i === guide.i && !!q.outdoor === !!guide.outdoor
+        && !!q.outdoor === wantOut);
       if (s) return { x: s.x, y: s.y, w: s.w, h: s.h };
     }
     if (hit.ghWaterShelf && ghTipShows()) return Object.assign({}, hit.ghWaterShelf);
     if (hit.seedlings && hit.seedlings[0]) return Object.assign({}, hit.seedlings[0]);
+    // Row signs last — only when no bed job (avoids glowing a sign while beds need work)
+    if (hit.ghRowSigns && hit.ghRowSigns.length) {
+      const s = hit.ghRowSigns[hit.ghRowSigns.length - 1];
+      return { x: s.x, y: s.y, w: s.w, h: s.h };
+    }
   }
   if (id === 'market') {
-    for (const k of ['sellBouquet', 'sellJar', 'sellFlower']) {
-      if (hit[k]) return Object.assign({}, hit[k]);
-    }
+    const r = hit.market && hit.market.sellAll;
+    if (r) return Object.assign({}, r);
   }
   if (id === 'hive' && hit.hiveBee) return Object.assign({}, hit.hiveBee);
   if (id === 'night' && hit.fireflyJar) return Object.assign({}, hit.fireflyJar);
@@ -4872,16 +4867,9 @@ function enterHive(opts) {
     // Start card: 1-2-3 how-to + finger (tiers stay on the Badge Board)
     gameCard = opts && opts.card && !hiveWinOpen ? {
       t: 0, title: 'Bee Garden', level, verb: 'Fill jars', count: Math.max(1, HGHive.JARS - hiveShelf.length),
-      tip: '', tipLine: 'Tap a bee!', gesture: 'tap',
-      coins: (HGHive.JARS - hiveShelf.length) * 3 + 3,
-      steps: steps.steps, stepsLabel: steps.stepsLabel,
-      pick: (i, x, y, s) => {
-        const jar = Assets.get(i ? 'jarFull' : 'jarEmpty') || Assets.get('jarFull');
-        if (jar && jar.width) {
-          const h = s * 0.9, w = h * jar.width / jar.height;
-          cx.drawImage(jar, x - w / 2, y - h, w, h);
-        }
-      }
+      tip: 'Tap a bee to fill a honey jar!', tipLine: '', gesture: null,
+      coins: 0, prize: null,
+      steps: steps.steps, stepsLabel: steps.stepsLabel
     } : null;
   }
   setCue('');
@@ -4954,20 +4942,16 @@ function enterMarket() {
   snapshotRuntime();
   {
     const steps = cardStepsFor('market') || {};
-    const next = HGUnlocks.next(EX());
-    const tip = next
-      ? ('Coins open ' + next.label + '!')
-      : 'Coins open new places!';
     beginModeCoach('market', {
       goal: {
         title: 'Flower Market',
         verb: 'Sell',
-        tip,
-        tipLine: 'Tap Sell all!',
-        gesture: 'tap',
-        info: { level: 1, need: Math.max(1, (EX().marketBouquets || []).length + (bouquet.length | 0) + (hiveShelf.length | 0)) },
-        coins: window.HGLoop ? HGLoop.sellAllPreview(EX(), bouquet, hiveShelf.length) : 5,
-        prize: nextPrize(),
+        tip: 'Sell your flowers to the ladybug!',
+        tipLine: '',
+        gesture: null,
+        info: { level: 1, need: 1 },
+        coins: 0,
+        prize: null,
         steps: steps.steps,
         stepsLabel: steps.stepsLabel
       }
@@ -5784,11 +5768,12 @@ function enterFireflies(opts) {
   {
     const steps = cardStepsFor('night') || {};
     gameCard = opts.card ? {
-      t: 0, title: 'Firefly Night', level, verb: 'Light', count: left, tip: '',
-      tipLine: 'Slide the jar!', gesture: 'drag',
-      coins: left * LANTERN_COINS + GARDEN_COINS,
+      t: 0, title: 'Firefly Night', level, verb: 'Light', count: left,
+      tip: 'Slide the jar to catch fireflies!',
+      tipLine: '', gesture: null,
+      coins: 0, prize: null,
       steps: steps.steps, stepsLabel: steps.stepsLabel,
-      pick: (i, x, y, s) => HGRunner.drawFirefly(cx, x, y - s * 0.45, s * 0.4, 1)
+      pick: null
     } : null;
   }
   coachModeId = 'night';
@@ -6963,8 +6948,8 @@ function drawMeadowBG(mode) {
   mode = mode || 'day';
   if (!grassTufts.length) seedGrassTufts();
   const driftCam = { x: cam.x, y: cam.y };
-  if (state === ST.MENU || state === ST.HOWTO || state === ST.BOOT) {
-    titleDrift += 0.35;
+  if (state === ST.MENU || state === ST.HOWTO || state === ST.BOOT || state === ST.TITLE) {
+    titleDrift += quiet ? 0 : 0.35;
     cam.x = FIELD_W * 0.5 + Math.sin(titleDrift / 90) * 220;
     cam.y = FIELD_H * 0.52 + Math.cos(titleDrift / 110) * 80;
     if (!meadowCritters.length) {
@@ -6972,7 +6957,7 @@ function drawMeadowBG(mode) {
       ensureMeadowCritters();
     }
     drawLivingField(mode, { drift: titleDrift });
-    drawMeadowCritters();
+    if (state !== ST.TITLE) drawMeadowCritters();
     cam.x = driftCam.x; cam.y = driftCam.y;
   } else {
     drawLivingField(mode, {});
@@ -7218,7 +7203,7 @@ function drawChrome() {
   // Sound lives in the hamburger menu (Ted) — not a separate top-bar button.
   const hasPause = state === ST.MEADOW || state === ST.PAUSED || state === ST.BUTTERFLY
     || state === ST.RUNNER;
-  const showTopNav = state !== ST.BOOT && state !== ST.MENU;
+  const showTopNav = state !== ST.BOOT && state !== ST.MENU && state !== ST.TITLE;
   drawUiChrome(10, padT, W - 20, 48, 4, { fill: '#f4ebe0', alpha: 0.32 });
 
   const sz = TOP_NAV;
@@ -7341,7 +7326,7 @@ function drawChrome() {
   cx.restore();
 
   // Home / Share sheets already show the brand — skip chrome title to avoid a double name
-  const skipChromeTitle = state === ST.MENU || state === ST.SHARE || state === ST.HOMEGUIDE
+  const skipChromeTitle = state === ST.MENU || state === ST.TITLE || state === ST.SHARE || state === ST.HOMEGUIDE
     || state === ST.CBN || state === ST.CBNMAP;
   if (!skipChromeTitle) {
     const titleRoom2 = Math.max(24, chipX - titleGap - titleX);
@@ -8981,53 +8966,32 @@ function drawInterior() {
   // Ted v0.1.72: no visiting ladybug at outdoor boxes — shopkeeper stays beside the cart only.
 
   if (nurseryMode === 'water') {
-    // Watering can follows finger — keep it OFF Haven's head (side/spout-down)
-    let wx = waterPtr ? waterPtr.x : W * 0.62;
-    let wy = waterPtr ? waterPtr.y : H * 0.58;
-    // Nudge away from Haven's torso if the pointer is on her
-    if (Math.hypot(wx - gardenGirl().x, wy - gardenGirl().y) < H * 0.16) {
-      wx = W * 0.66;
-      wy = Math.min(wy, H * 0.62);
-    }
-    const can = Assets.get('wateringCan');
-    const size = WATER_CAN_CSS * 1.15;
-    cx.save();
-    cx.globalAlpha = 0.98;
-    if (can) {
-      const aspect = can.width / Math.max(1, can.height);
-      const cw = size;
-      const ch = size / aspect;
-      // Draw can with spout angled down so falling drops read clearly
-      cx.translate(wx, wy);
-      cx.rotate(0.35);
-      cx.drawImage(can, -cw * 0.45, -ch * 0.35, cw, ch);
-      cx.rotate(-0.35);
-      cx.translate(-wx, -wy);
-    } else {
-      cx.fillStyle = '#5ecf7a';
-      cx.beginPath(); cx.arc(wx, wy, 22, 0, 7); cx.fill();
-    }
-    cx.restore();
-    const spark = 0.5 + 0.5 * Math.sin(loopGuidePulse * 5);
-    cx.save();
-    cx.globalAlpha = 0.4 + 0.35 * spark;
-    cx.fillStyle = '#fff8c0';
-    cx.beginPath();
-    cx.arc(wx + 14, wy - 20, 5 + spark * 4, 0, 7);
-    cx.fill();
-    cx.restore();
-    drawWaterDrops();
+    // Ted: Haven's water pose already holds the can — never park an orange can mid-bed.
+    // Show the follow-finger can ONLY while the finger is down.
     hit.waterCan = null;
-    let need = SAVE.beds.findIndex((b) => b && !b.watered);
-    let outdoor = 0;
-    if (need < 0) {
-      need = SAVE.outdoorBeds.findIndex((b) => b && !b.watered);
-      outdoor = 1;
+    if (wateringHeld && waterPtr) {
+      const wx = waterPtr.x;
+      const wy = waterPtr.y;
+      const can = Assets.get('wateringCan');
+      const size = WATER_CAN_CSS * 1.15;
+      cx.save();
+      cx.globalAlpha = 0.98;
+      if (can) {
+        const aspect = can.width / Math.max(1, can.height);
+        const cw = size;
+        const ch = size / aspect;
+        cx.translate(wx, wy);
+        cx.rotate(0.35);
+        cx.drawImage(can, -cw * 0.45, -ch * 0.35, cw, ch);
+      } else {
+        cx.fillStyle = '#5ecf7a';
+        cx.beginPath(); cx.arc(wx, wy, 22, 0, 7); cx.fill();
+      }
+      cx.restore();
     }
-    if (need >= 0 && !wateringHeld) {
-      const p = spotXY(need, outdoor);
-      drawFinger(p.x + 10, p.y - 8 + Math.sin(performance.now() / 350) * 8, 0.85);
-    }
+    drawWaterDrops();
+    // Idle guide: glow the next unwatered bed in THIS yard only (no stray grey finger blob)
+    // Finger demo removed — it parked as a pale circle mid-bed when coords mismatched.
   }
 
   // Plant teach: seedling tray label covers the cue — no grey finger blob over pots
@@ -10736,6 +10700,209 @@ function drawProblems() {
   }
 }
 
+/**
+ * Ted-approved opening title (before Home / name). Layered meadow presentation:
+ * meadow + greenhouse, wordmark (all letters same style), Haven, bees, butterflies,
+ * swaying flowers, coral spider, rectangular Play! — motion respects quiet/reduced-motion.
+ */
+function drawTitlePresentation() {
+  hit.titlePlay = null;
+  const wide = W >= 900;
+  const tallPhone = H > W && W < 700;
+  const motion = quiet ? 0 : 1;
+  const t = titleT;
+
+  // Full-bleed meadow + distant greenhouse (Ted v2 plate) — cover without letterbox crop of Play
+  {
+    const bg = Assets.get && Assets.get('titleMeadowBg');
+    if (bg && bg.width) {
+      const scale = Math.max(W / bg.width, H / bg.height);
+      const bw = bg.width * scale;
+      const bh = bg.height * scale;
+      const drift = motion ? Math.sin(t * 0.25) * 8 : 0;
+      cx.drawImage(bg, (W - bw) / 2 + drift, (H - bh) / 2, bw, bh);
+    } else {
+      drawMeadowBG('day');
+    }
+  }
+
+  // Wordmark — every letter the SAME coral-pink style (Ted v2: H must not differ)
+  {
+    const title = "Haven's Garden";
+    const size = wide ? Math.min(64, W * 0.07) : (tallPhone ? Math.min(42, W * 0.11) : Math.min(48, W * 0.09));
+    const ty = padT + (tallPhone ? 52 : (wide ? 58 : 48));
+    cx.save();
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.font = '800 ' + size + 'px Fredoka, system-ui, sans-serif';
+    cx.lineJoin = 'round';
+    // Soft green shadow for popped storybook look (same on every letter)
+    cx.strokeStyle = 'rgba(60,110,50,0.35)';
+    cx.lineWidth = Math.max(8, size * 0.2);
+    cx.strokeText(title, W / 2, ty + 3);
+    cx.strokeStyle = '#FFF8F0';
+    cx.lineWidth = Math.max(6, size * 0.16);
+    cx.strokeText(title, W / 2, ty);
+    cx.fillStyle = '#F0789A';
+    cx.fillText(title, W / 2, ty);
+    const daisy = Assets.get && Assets.get('flowerDaisy');
+    if (daisy && daisy.width) {
+      const tw = cx.measureText(title).width;
+      const ds = size * 0.45;
+      const bob = Math.sin(t * 1.2) * 2 * motion;
+      cx.drawImage(daisy, W / 2 - tw / 2 - ds * 0.85, ty - ds * 0.55 + bob, ds, ds);
+      cx.drawImage(daisy, W / 2 + tw / 2 - ds * 0.15, ty - ds * 0.55 - bob, ds, ds);
+    }
+    cx.restore();
+  }
+
+  // Haven — eye-level short pigtails + true pink dress (Ted K/M).
+  // Drawn as one sprite for now; asset key stays swappable so a future head layer can replace the face (Ted O).
+  {
+    const haven = (Assets.get && (Assets.get('titleHavenWave') || Assets.get('havenSkip') || Assets.get('havenThreeQuarter')));
+    if (haven && haven.width) {
+      const hh = Math.min(H * (tallPhone ? 0.52 : 0.58), wide ? 420 : 360);
+      const hw = hh * (haven.width / haven.height);
+      const hx = W * (wide ? 0.34 : 0.38) - hw / 2;
+      const hy = H * (tallPhone ? 0.32 : 0.28) + Math.sin(t * 1.1) * 5 * motion;
+      // Optional future head overlay: Assets.get('titleHavenHead') drawn on top of body crop
+      const head = Assets.get && Assets.get('titleHavenHead');
+      if (head && head.width) {
+        // Body full sprite underneath; head swap sits on upper third
+        cx.drawImage(haven, hx, hy, hw, hh);
+        const headH = hh * 0.38;
+        const headW = headH * (head.width / head.height);
+        cx.drawImage(head, hx + (hw - headW) / 2, hy + hh * 0.02, headW, headH);
+      } else {
+        cx.drawImage(haven, hx, hy, hw, hh);
+      }
+    }
+  }
+
+  // Bees — little looping buzz paths across the sky
+  {
+    const bees = [
+      Assets.get && Assets.get('bee01'),
+      Assets.get && Assets.get('bee02'),
+      Assets.get && Assets.get('bee01')
+    ];
+    const paths = [
+      { y: 0.18, amp: 0.06, spd: 0.55, sz: 0.07, phase: 0 },
+      { y: 0.26, amp: 0.05, spd: 0.42, sz: 0.06, phase: 2.1 },
+      { y: 0.22, amp: 0.07, spd: 0.68, sz: 0.055, phase: 4.0 }
+    ];
+    for (let i = 0; i < paths.length; i++) {
+      const img = bees[i];
+      if (!(img && img.width)) continue;
+      const p = paths[i];
+      const u = ((t * p.spd + p.phase) % (Math.PI * 2));
+      const nx = 0.08 + ((Math.sin(u) + 1) / 2) * 0.84;
+      const ny = p.y + Math.sin(u * 2 + p.phase) * p.amp * (motion || 0.15);
+      const bh = H * p.sz;
+      const bw = bh * (img.width / img.height);
+      const flip = Math.cos(u) < 0;
+      cx.save();
+      cx.translate(nx * W, ny * H);
+      if (flip) cx.scale(-1, 1);
+      cx.drawImage(img, -bw / 2, -bh / 2, bw, bh);
+      cx.restore();
+    }
+  }
+
+  // Butterflies — each a different non-dress color (Ted: no pink matching Haven)
+  {
+    const tintCols = ['orange', 'blue', 'yellow', 'teal', 'purple'];
+    const spots = [
+      { x: 0.72, y: 0.30, spd: 1.4, drift: 0.8, col: 0 },
+      { x: 0.55, y: 0.24, spd: 1.1, drift: 1.2, col: 1 },
+      { x: 0.22, y: 0.34, spd: 1.6, drift: 0.9, col: 2 },
+      { x: 0.82, y: 0.38, spd: 1.25, drift: 1.0, col: 3 }
+    ];
+    for (let i = 0; i < spots.length; i++) {
+      const s = spots[i];
+      const tinted = getTintedHomeButterfly(tintCols[s.col % tintCols.length]);
+      const frame = tinted || (Assets.get && (Assets.get('butterfly01') || Assets.get('bugButterfly')));
+      if (!(frame && frame.width)) continue;
+      const flap = motion ? (0.92 + 0.08 * Math.sin(t * s.spd * 6)) : 1;
+      const dx = Math.sin(t * s.drift + i) * 18 * motion;
+      const dy = Math.cos(t * (s.drift * 0.7) + i * 1.3) * 12 * motion;
+      const bh = H * 0.055 * flap;
+      const bw = bh * (frame.width / frame.height);
+      cx.drawImage(frame, s.x * W + dx - bw / 2, s.y * H + dy - bh / 2, bw, bh);
+    }
+  }
+
+  // Foreground flowers — gentle sway
+  {
+    const fl = [
+      { key: 'flowerTulip', x: 0.08, y: 0.78, s: 0.16, phase: 0.2 },
+      { key: 'flowerSunflower', x: 0.18, y: 0.82, s: 0.18, phase: 1.1 },
+      { key: 'flowerDaisy', x: 0.88, y: 0.80, s: 0.14, phase: 2.0 },
+      { key: 'flowerSunflower', x: 0.78, y: 0.84, s: 0.17, phase: 2.8 }
+    ];
+    fl.forEach((f) => {
+      const img = Assets.get && Assets.get(f.key);
+      if (!(img && img.width)) return;
+      const fh = H * f.s;
+      const fw = fh * (img.width / img.height);
+      const sway = Math.sin(t * 1.3 + f.phase) * 0.06 * motion;
+      cx.save();
+      cx.translate(f.x * W, f.y * H);
+      cx.rotate(sway);
+      cx.drawImage(img, -fw / 2, -fh, fw, fh);
+      cx.restore();
+    });
+  }
+
+  // Coral spider — bottom-left beside the flowers
+  {
+    const spider = Assets.get && Assets.get('titleCoralSpider');
+    const sh = Math.min(H * 0.18, wide ? 150 : 120);
+    if (spider && spider.width) {
+      const sw = sh * (spider.width / spider.height);
+      const sx = W * 0.06;
+      const sy = H * 0.72 + Math.sin(t * 1.5) * 4 * motion;
+      cx.drawImage(spider, sx, sy, sw, sh);
+    }
+  }
+
+  // Rectangular Play! (no pills) — bottom-right / centered on phone
+  {
+    const bw = Math.min(wide ? 220 : 180, W - 40);
+    const bh = wide ? 64 : 56;
+    const bx = wide ? (W - bw - 36) : (W - bw) / 2;
+    const by = Math.min(H - padB - bh - 18, H * 0.88);
+    const pulse = 1 + 0.015 * Math.sin(t * 3) * motion;
+    cx.save();
+    cx.translate(bx + bw / 2, by + bh / 2);
+    cx.scale(pulse, pulse);
+    cx.translate(-(bx + bw / 2), -(by + bh / 2));
+    cx.fillStyle = '#3DBA5A';
+    cx.fillRect(bx, by, bw, bh);
+    cx.strokeStyle = '#1E6A32';
+    cx.lineWidth = 4;
+    cx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
+    drawUiText('Play!', bx + bw / 2, by + bh / 2 + 8, {
+      font: '800 ' + (wide ? 30 : 26) + 'px Fredoka, system-ui, sans-serif',
+      color: '#FFFDF8', halo: 0
+    });
+    cx.restore();
+    hit.titlePlay = { x: bx, y: by, w: bw, h: bh };
+  }
+
+  // Soft fade-in
+  if (titleEnterT < 0.45) {
+    cx.fillStyle = 'rgba(150,205,240,' + (1 - Math.min(1, titleEnterT / 0.45)) + ')';
+    cx.fillRect(0, 0, W, H);
+  }
+}
+
+function leaveTitleToHome() {
+  AudioFX.ui();
+  goTitleHome();
+  if (askNameOnStart()) askKidName(false);
+}
+
 function drawBoot() {
   const plate = Assets.meadow('day');
   if (plate) drawFullPlate(plate, 1);
@@ -10810,6 +10977,14 @@ function update(dt) {
   updateButterflies(dt);
   if (cascadeFx) updateCascadeWow(dt);
   if (coinFly.length) updateCoinFly(dt);
+  if (marketSaleFX) {
+    marketSaleFX.t += dt;
+    if (marketSaleFX.t >= marketSaleFX.life) marketSaleFX = null;
+  }
+  if (state === ST.TITLE) {
+    titleT += dt;
+    titleEnterT += dt;
+  }
   if (stickerSpark.length) {
     stickerSpark.forEach((s) => { s.t += dt; });
     stickerSpark = stickerSpark.filter((s) => s.t < s.life);
@@ -11179,6 +11354,11 @@ function onDown(e) {
   }
   if (state === ST.BOOT) return;
 
+  if (state === ST.TITLE) {
+    if (inRect(p, hit.titlePlay)) leaveTitleToHome();
+    return;
+  }
+
   if (state === ST.BACKUPS) {
     if (inRect(p, hit.backupClose)) {
       state = ST.MENU;
@@ -11393,79 +11573,26 @@ function onDown(e) {
   }
   if (state === ST.MARKET) {
     const m = hit.market || {};
-    if (m.sellBouquet && inRect(p, m.sellBouquet) && m.sellBouquet.on) {
-      const r = HGLoop.sellBouquet(EX(), addFlowerPoints);
-      if (r.ok) {
-        const cx0 = m.sellBouquet.x + m.sellBouquet.w / 2;
-        const cy0 = m.sellBouquet.y + m.sellBouquet.h / 2;
-        burstCoinFly(cx0, cy0, 6);
-        burstButterflies(8, cx0, cy0);
-        showToast('+' + r.gained + ' ✿');
-        AudioFX.ui();
-        persist('market');
-        claimBadges({ bouquetSold: 1 });
-      }
-      return;
-    }
-    if (m.sellJar && inRect(p, m.sellJar) && m.sellJar.on) {
-      const r = HGLoop.sellJar(EX(), hiveShelf.length, (n) => {
+    if (m.sellAll && inRect(p, m.sellAll) && m.sellAll.on) {
+      const hadBq = ((EX().marketBouquets || []).length | 0) > 0;
+      const r = HGLoop.sellAll(EX(), bouquet, hiveShelf.length, (n) => {
         while (hiveShelf.length > n) hiveShelf.pop();
-        EX().jarsFull = hiveShelf.length; // or a sold jar comes back at the Hive
+        EX().jarsFull = hiveShelf.length;
       }, addFlowerPoints);
-      if (r.ok) {
-        const cx0 = m.sellJar.x + m.sellJar.w / 2;
-        const cy0 = m.sellJar.y + m.sellJar.h / 2;
-        burstCoinFly(cx0, cy0, 5);
-        burstButterflies(7, cx0, cy0);
-        showToast('+' + r.gained + ' ✿');
-        AudioFX.ui();
-        persist('market');
-      }
-      return;
-    }
-    if (m.sellFlower && inRect(p, m.sellFlower) && m.sellFlower.on) {
-      const r = HGLoop.sellFlower(EX(), bouquet, addFlowerPoints);
-      if (r.ok) {
+      if (r && r.ok) {
         SAVE.bouquet = bouquet.slice();
-        const cx0 = m.sellFlower.x + m.sellFlower.w / 2;
-        const cy0 = m.sellFlower.y + m.sellFlower.h / 2;
-        burstCoinFly(cx0, cy0, 5);
-        burstButterflies(7, cx0, cy0);
-        showToast('+' + r.gained + ' ✿');
+        const cx0 = m.sellAll.x + m.sellAll.w / 2;
+        const cy0 = m.sellAll.y + m.sellAll.h / 2;
+        // Fun coin shower sized to the haul
+        const shower = Math.min(28, 8 + Math.floor(r.gained / 2));
+        burstCoinFly(cx0, cy0, shower);
+        burstButterflies(10, cx0, cy0);
+        beginMarketSaleFX(r.gained);
+        showToast('+' + r.gained + ' coins!');
         AudioFX.ui();
         persist('market');
+        if (hadBq || (r.bouquets | 0) > 0) claimBadges({ bouquetSold: Math.max(1, r.bouquets | 0) });
       }
-      return;
-    }
-    if (m.sellBar && inRect(p, m.sellBar) && m.sellBar.on) {
-      // One clear Sell tap: bouquet → jar → flower (same FX as slot taps)
-      const trySell = (key, run) => {
-        if (!m[key] || !m[key].on) return false;
-        const r = run();
-        if (!r || !r.ok) return false;
-        const cx0 = m[key].x + m[key].w / 2;
-        const cy0 = m[key].y + m[key].h / 2;
-        burstCoinFly(cx0, cy0, 6);
-        burstButterflies(8, cx0, cy0);
-        showToast('+' + r.gained + ' ✿');
-        AudioFX.ui();
-        persist('market');
-        return true;
-      };
-      if (trySell('sellBouquet', () => {
-        const r = HGLoop.sellBouquet(EX(), addFlowerPoints);
-        if (r && r.ok) claimBadges({ bouquetSold: 1 });
-        return r;
-      })) return;
-      if (trySell('sellJar', () => HGLoop.sellJar(EX(), hiveShelf.length, (n) => {
-        while (hiveShelf.length > n) hiveShelf.pop();
-        EX().jarsFull = hiveShelf.length; // or a sold jar comes back at the Hive
-      }, addFlowerPoints))) return;
-      if (trySell('sellFlower', () => {
-        const r = HGLoop.sellFlower(EX(), bouquet, addFlowerPoints);
-        if (r && r.ok) SAVE.bouquet = bouquet.slice();
-        return r;
-      })) return;
       return;
     }
     return;
@@ -11924,12 +12051,13 @@ function onUp(e) {
     gardenCam.dragging = 0;
     gardenCam.panning = 0;
     wateringHeld = 0;
+    waterPtr = null; // Ted: no parked mid-bed can after lift
     pointerId = null; lastPtr = null; dragging = 0;
     if (!wasPan) handleGreenhouseTap(p);
     gardenCam.moved = 0;
     return;
   }
-  pointerId = null; lastPtr = null; dragging = 0; wateringHeld = 0;
+  pointerId = null; lastPtr = null; dragging = 0; wateringHeld = 0; waterPtr = null;
 }
 
 cv.addEventListener('pointerdown', onDown, { passive: false });
@@ -12025,7 +12153,8 @@ function tryResumeFromSave() {
       beginGrowing();
     } else if (SAVE.step === 'water') {
       nurseryMode = 'water'; nurseryView = 'inside'; setCue('Water!'); doorOpen = 1; ghEnterT = -1;
-      waterPtr = { x: W * 0.5, y: H * 0.58 };
+      waterPtr = null; // can lives in Haven's hand until finger is down
+ 
     } else {
       nurseryMode = 'plant'; nurseryView = 'inside'; setCue(KID_HINT.GREENHOUSE); doorOpen = 1; ghEnterT = -1;
     }
@@ -12158,6 +12287,7 @@ function frame(now) {
   // One scene draw error must not skip chrome / kill taps next frame
   try {
     if (state === ST.BOOT) drawBoot();
+    else if (state === ST.TITLE) drawTitlePresentation();
     else if (state === ST.MENU) drawMenu();
     else if (state === ST.BADGES) drawBadgeBoard();
     else if (state === ST.HOWTO) drawHowTo();
@@ -12201,7 +12331,7 @@ function frame(now) {
   }
   try {
     // Color Book gets the same Back / Home chrome as How to play
-    if (state !== ST.BOOT && state !== ST.BACKUPS) drawChrome();
+    if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS) drawChrome();
     if (state === ST.CBN || state === ST.CBNMAP) drawCbnExitNav();
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
@@ -12217,6 +12347,13 @@ function applyShot(name) {
   const n = bedCount();
   while (SAVE.beds.length < n) SAVE.beds.push(null);
   switch (name) {
+    case 'title':
+      state = ST.TITLE;
+      titleT = 1.2;
+      titleEnterT = 1;
+      try { Assets.ensureScene('title'); } catch (e) {}
+      cue = '';
+      break;
     case 'meadow':
       startMeadow(true);
       cue = 'Pick!';
@@ -12532,9 +12669,17 @@ async function boot() {
     }
   } else {
     const resumed = tryResumeFromSave();
-    if (!resumed) state = ST.MENU;
     await runOpeningSplash();
-    if (askNameOnStart()) askKidName(false);
+    if (!resumed) {
+      // Opening title before Home / name (Ted-approved presentation)
+      state = ST.TITLE;
+      titleT = 0;
+      titleEnterT = 0;
+      try { await Assets.ensureScene('title'); } catch (eTitle) {}
+      pushNav('title');
+    } else if (askNameOnStart()) {
+      askKidName(false);
+    }
   }
 
   try {
@@ -12550,7 +12695,10 @@ async function boot() {
       );
     }
   } catch (eProb) {}
-  if (!shot) pushNav(state === ST.MENU ? 'home' : (state === ST.MEADOW ? 'meadow' : 'greenhouse'));
+  if (!shot) {
+    if (state === ST.TITLE) {/* nav already pushed */}
+    else pushNav(state === ST.MENU ? 'home' : (state === ST.MEADOW ? 'meadow' : 'greenhouse'));
+  }
 }
 
 /** Parent-only reset: requires adultGate string (e.g. year) — never kid-reachable UI. */
@@ -12909,10 +13057,11 @@ window.HavensGarden = {
     boardScrollY = Math.max(0, Math.min(boardScrollMax | 0, y | 0));
   },
   getMarketHits: () => ({
-    sellBouquet: hit.market && hit.market.sellBouquet ? Object.assign({}, hit.market.sellBouquet) : null,
-    sellJar: hit.market && hit.market.sellJar ? Object.assign({}, hit.market.sellJar) : null,
-    sellFlower: hit.market && hit.market.sellFlower ? Object.assign({}, hit.market.sellFlower) : null,
-    sellBar: hit.market && hit.market.sellBar ? Object.assign({}, hit.market.sellBar) : null
+    sellAll: hit.market && hit.market.sellAll ? Object.assign({}, hit.market.sellAll) : null,
+    sellBouquet: null,
+    sellJar: null,
+    sellFlower: null,
+    sellBar: hit.market && hit.market.sellAll ? Object.assign({}, hit.market.sellAll) : null
   }),
   getCbnMapUi: () => ({
     mine: hit.cbnMine ? Object.assign({}, hit.cbnMine) : null,
