@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.120-howto';
+const VER = 'v0.1.121-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -175,7 +175,7 @@ const KID_HINT = {
 
 function kidHintText() {
   if (state === ST.GREENHOUSE) {
-    if (nurseryMode === 'water') return 'Water the pots!';
+    if (nurseryMode === 'water') return gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!';
     if (nurseryMode === 'growing' || growAnim) return 'Watch them grow!';
     return KID_HINT.GREENHOUSE;
   }
@@ -2672,6 +2672,7 @@ function burstWaterDrops(x, y, n) {
 /**
  * While the finger is down in water mode, park Haven beside the bed under the
  * pointer and aim the spout at that bed's soil (Ted H: can in hand, pour into bed).
+ * Prefer standing LEFT (face=1) so the water-pose spout pours right into the bed.
  */
 function resolveWaterFocus() {
   if (!(state === ST.GREENHOUSE && nurseryMode === 'water' && wateringHeld && waterPtr)) {
@@ -2682,7 +2683,7 @@ function resolveWaterFocus() {
   const spots = outdoor ? outdoorSpots() : plantSpots();
   if (idx < 0 && spots.length) {
     let best = null;
-    let bestD = 110;
+    let bestD = 120;
     for (const s of spots) {
       const d = Math.hypot(waterPtr.x - s.x, waterPtr.y - s.y);
       if (d < bestD) { bestD = d; best = s; }
@@ -2690,29 +2691,68 @@ function resolveWaterFocus() {
     if (best) idx = best.i;
   }
   if (idx < 0) return null;
-  const spot = spots.find((s) => s.i === idx) || spots[idx];
+  let spot = spots.find((s) => s.i === idx) || spots[idx];
   if (!spot) return null;
+
+  // Outdoor: treat the whole planter box as one bed (not a single soil hole)
+  let bedMinX;
+  let bedMaxX;
+  let landX;
+  let landY;
+  let bedW;
+  if (outdoor && spot.planter != null) {
+    const same = spots.filter((s) => s.planter === spot.planter);
+    const lefts = same.map((s) => (s.hitX != null ? s.hitX : s.x - (s.hitW || 44) / 2));
+    const rights = same.map((s) => (s.hitX != null ? s.hitX + (s.hitW || 44) : s.x + (s.hitW || 44) / 2));
+    bedMinX = Math.min.apply(null, lefts);
+    bedMaxX = Math.max.apply(null, rights);
+    landX = (bedMinX + bedMaxX) / 2;
+    landY = same.reduce((a, s) => a + s.y, 0) / same.length - 6;
+    bedW = Math.max(44, bedMaxX - bedMinX);
+    spot = {
+      i: spot.i, planter: spot.planter, row: spot.row,
+      x: landX, y: landY + 6,
+      hitW: bedW, hitH: spot.hitH || 44,
+      hitX: bedMinX, hitY: landY - (spot.hitH || 44) * 0.5
+    };
+  } else {
+    bedW = spot.hitW || 44;
+    bedMinX = spot.hitX != null ? spot.hitX : spot.x - bedW / 2;
+    bedMaxX = bedMinX + bedW;
+    landX = spot.x;
+    landY = spot.y - Math.max(8, (spot.hitH || 44) * 0.12);
+  }
+
   const g = gardenGirl();
   const h = g.h;
-  // Stand clearly beside the bed (not behind blooms) — wider gap, feet near bed front
-  const sideGap = Math.max(58, (spot.hitW || 44) * 1.35 + h * 0.18);
+  // Prefer LEFT of bed + face right — water pose can/spout pour into that bed
+  const sideGap = Math.max(44, bedW * 0.42 + h * 0.10);
+  const minMargin = h * 0.22;
   let standX = spot.x - sideGap;
   let face = 1;
-  if (standX < h * 0.28) {
-    standX = spot.x + sideGap;
-    face = -1;
+  if (standX < minMargin) {
+    standX = Math.max(minMargin, spot.x - Math.max(32, bedW * 0.38));
   }
-  const standY = spot.y + Math.max(10, (spot.hitH || 44) * 0.2);
-  // Spout on the bed-facing side of the water-pose can
-  const spoutX = standX + face * h * 0.30;
-  const spoutY = standY - h * 0.42;
-  const landX = spot.x;
-  const landY = spot.y - Math.max(8, (spot.hitH || 44) * 0.12);
-  const halfW = Math.max(18, (spot.hitW || 44) * 0.42);
+  // Only flip to the right if she'd still be standing on the soil
+  if (standX > spot.x - Math.max(24, bedW * 0.22)) {
+    standX = spot.x + Math.max(44, bedW * 0.42 + h * 0.10);
+    face = -1;
+    if (standX > W - minMargin) standX = W - minMargin;
+  }
+  const standY = spot.y + Math.max(8, (spot.hitH || 44) * 0.15);
+  // Spout toward the bed (water-pose can sits on the bed-facing side)
+  const spoutX = standX + face * h * 0.28;
+  const spoutY = standY - h * 0.44;
+  // Land along the spout arc just inside THIS bed (not bed-center vs spout mismatch)
+  const pourX = spoutX + face * Math.max(36, h * 0.22);
+  const aimX = Math.max(bedMinX + 12, Math.min(bedMaxX - 12, pourX));
+  const aimY = landY;
   return {
     x: standX, y: standY, h, face, idx, outdoor: outdoor ? 1 : 0,
-    spoutX, spoutY, landX, landY,
-    bedMinX: spot.x - halfW, bedMaxX: spot.x + halfW, landMaxY: landY + 10,
+    spoutX, spoutY, landX: aimX, landY: aimY,
+    bedMinX: Math.min(aimX - 16, Math.max(bedMinX + 4, aimX - 22)),
+    bedMaxX: Math.max(aimX + 16, Math.min(bedMaxX - 4, aimX + 22)),
+    landMaxY: aimY + 12,
     spot
   };
 }
@@ -3579,7 +3619,7 @@ function enterGreenhouse(mode) {
     SAVE.step = 'plant';
     if (!SAVE.taughtPlant) teach = 1;
   } else if (nurseryMode === 'water') {
-    setCue('Water the pots!');
+    setCue(gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!');
     teach = 0;
     waterPtr = null; // can lives in Haven's hand until finger is down
  
@@ -4294,7 +4334,7 @@ function goBackNav() {
     if (prev === 'meadow') {
       if (state === ST.GREENHOUSE) {
         if (nurseryMode === 'water' || nurseryMode === 'growing' || plantingInProgress()) {
-          setCue(nurseryMode === 'plant' ? KID_HINT.GREENHOUSE : (nurseryMode === 'water' ? 'Water the pots!' : 'Watch them grow!'));
+          setCue(nurseryMode === 'plant' ? KID_HINT.GREENHOUSE : (nurseryMode === 'water' ? (gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!') : 'Watch them grow!'));
           AudioFX.rustle();
           navStack.push('greenhouse');
           return;
