@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.119-howto';
+const VER = 'v0.1.120-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1582,7 +1582,7 @@ function gardenBedsNativeBounds(sz) {
 
 /**
  * Live canvas scale — fit EVERY active bed inside the viewport (Ted: no scroll to tend).
- * Portrait and landscape phone/tablet all use the same rule.
+ * Also cover the full canvas so portrait phones never get a stretched grass strip.
  */
 function gardenScale(sz) {
   if (!sz) return W / DW;
@@ -1590,7 +1590,11 @@ function gardenScale(sz) {
   const b = gardenBedsNativeBounds(sz);
   const bw = Math.max(48, b.maxX - b.minX);
   const bh = Math.max(48, b.maxY - b.minY);
-  return Math.max(0.18, Math.min(play.w / bw, play.h / bh));
+  const bedFit = Math.max(0.18, Math.min(play.w / bw, play.h / bh));
+  const plateW = (sz && sz.plateSize && sz.plateSize[0]) || DW;
+  const plateH = (sz && sz.plateSize && sz.plateSize[1]) || DH;
+  const cover = Math.max(W / Math.max(1, plateW), H / Math.max(1, plateH));
+  return Math.max(bedFit, cover);
 }
 
 /** Pan that centers the bed cluster in the play rect at the current fit scale. */
@@ -1611,12 +1615,20 @@ function gardenPanLimits(sz) {
   const fit = gardenFitPan(sz);
   const plateW = (sz && sz.plateSize && sz.plateSize[0]) || DW;
   const plateH = (sz && sz.plateSize && sz.plateSize[1]) || DH;
+  const pw = plateW * fit.scale;
+  const ph = plateH * fit.scale;
+  // Prefer bed-centered pan, but clamp so a cover-sized plate never leaves a strip gap
+  let panX = fit.x;
+  let panY = fit.y;
+  if (pw >= W) panX = Math.max(0, Math.min(pw - W, panX));
+  else panX = (pw - W) / 2;
+  if (ph >= H) panY = Math.max(0, Math.min(ph - H, panY));
+  else panY = (ph - H) / 2;
   // Locked pan — every bed stays fully on screen; dragging cannot scroll pots away
   return {
-    minX: fit.x, maxX: fit.x,
-    minY: fit.y, maxY: fit.y,
-    pw: plateW * fit.scale,
-    ph: plateH * fit.scale,
+    minX: panX, maxX: panX,
+    minY: panY, maxY: panY,
+    pw, ph,
     scale: fit.scale,
     locked: 1
   };
@@ -2656,23 +2668,77 @@ function burstWaterDrops(x, y, n) {
     });
   }
 }
-/** Drops falling from the watering-can spout while held. */
-function emitCanWaterDrops(wx, wy, dt) {
-  // Dense stream so preschool eyes clearly see water leaving the can
-  const n = Math.max(1, Math.round(dt * 42));
+
+/**
+ * While the finger is down in water mode, park Haven beside the bed under the
+ * pointer and aim the spout at that bed's soil (Ted H: can in hand, pour into bed).
+ */
+function resolveWaterFocus() {
+  if (!(state === ST.GREENHOUSE && nurseryMode === 'water' && wateringHeld && waterPtr)) {
+    return null;
+  }
+  const outdoor = !!gardenCam.outdoor;
+  let idx = pickSpotExclusive(waterPtr, outdoor, { allowOccupied: 1 });
+  const spots = outdoor ? outdoorSpots() : plantSpots();
+  if (idx < 0 && spots.length) {
+    let best = null;
+    let bestD = 110;
+    for (const s of spots) {
+      const d = Math.hypot(waterPtr.x - s.x, waterPtr.y - s.y);
+      if (d < bestD) { bestD = d; best = s; }
+    }
+    if (best) idx = best.i;
+  }
+  if (idx < 0) return null;
+  const spot = spots.find((s) => s.i === idx) || spots[idx];
+  if (!spot) return null;
+  const g = gardenGirl();
+  const h = g.h;
+  // Stand clearly beside the bed (not behind blooms) — wider gap, feet near bed front
+  const sideGap = Math.max(58, (spot.hitW || 44) * 1.35 + h * 0.18);
+  let standX = spot.x - sideGap;
+  let face = 1;
+  if (standX < h * 0.28) {
+    standX = spot.x + sideGap;
+    face = -1;
+  }
+  const standY = spot.y + Math.max(10, (spot.hitH || 44) * 0.2);
+  // Spout on the bed-facing side of the water-pose can
+  const spoutX = standX + face * h * 0.30;
+  const spoutY = standY - h * 0.42;
+  const landX = spot.x;
+  const landY = spot.y - Math.max(8, (spot.hitH || 44) * 0.12);
+  const halfW = Math.max(18, (spot.hitW || 44) * 0.42);
+  return {
+    x: standX, y: standY, h, face, idx, outdoor: outdoor ? 1 : 0,
+    spoutX, spoutY, landX, landY,
+    bedMinX: spot.x - halfW, bedMaxX: spot.x + halfW, landMaxY: landY + 10,
+    spot
+  };
+}
+
+/** Drops from Haven's spout into the focused bed only — never past the soil. */
+function emitCanWaterDrops(focus, dt) {
+  if (!focus) return;
+  const n = Math.max(1, Math.round(dt * 48));
+  const dx = focus.landX - focus.spoutX;
+  const dy = focus.landY - focus.spoutY;
+  const dist = Math.max(24, Math.hypot(dx, dy));
   for (let i = 0; i < n && waterDrops.length < 100; i++) {
-    const spoutX = wx + X(14);
-    const spoutY = wy + Y(14);
+    const speed = 150 + Math.random() * 50;
     waterDrops.push({
-      x: spoutX + (Math.random() - 0.5) * 8,
-      y: spoutY,
-      vx: (Math.random() - 0.5) * 22,
-      vy: 90 + Math.random() * 70,
+      x: focus.spoutX + (Math.random() - 0.5) * 6,
+      y: focus.spoutY + (Math.random() - 0.5) * 4,
+      vx: (dx / dist) * speed * 0.55 + (Math.random() - 0.5) * 16,
+      vy: Math.max(50, (dy / dist) * speed),
       t: 0,
-      life: 0.7 + Math.random() * 0.35,
-      r: 2.8 + Math.random() * 2.6,
+      life: Math.min(0.55, dist / speed + 0.1),
+      r: 2.6 + Math.random() * 2.4,
       sparkle: 0,
-      fromCan: 1
+      fromCan: 1,
+      bedMinX: focus.bedMinX,
+      bedMaxX: focus.bedMaxX,
+      landMaxY: focus.landMaxY
     });
   }
 }
@@ -2681,7 +2747,16 @@ function updateWaterDrops(dt) {
     d.t += dt;
     d.x += d.vx * dt;
     d.y += d.vy * dt;
-    d.vy += 220 * dt;
+    d.vy += (d.fromCan ? 160 : 220) * dt;
+    if (d.landMaxY != null && d.y > d.landMaxY) {
+      d.y = d.landMaxY;
+      d.vy *= 0.15;
+      d.vx *= 0.55;
+      d.life = Math.min(d.life, d.t + 0.1);
+    }
+    if (d.bedMinX != null) {
+      d.x = Math.max(d.bedMinX, Math.min(d.bedMaxX, d.x));
+    }
   });
   waterDrops = waterDrops.filter((d) => d.t < d.life);
 }
@@ -7040,12 +7115,12 @@ function drawGirl(x, y, walking) {
   const visFrac = prod ? 1.12 : 1;
   const h = state === ST.GREENHOUSE ? gardenGirl().h : H * girlFrameFrac() * visFrac;
   let pose = girlPoseT > 0 ? girlPose : (walking ? 'walk' : 'idle');
-  // Nursery: calm standing — never plant/pick kneel (dug-dirt sprite) in the aisle
+  // Nursery: calm standing — never plant/pick kneel (dug-dirt sprite) in the aisle.
+  // Water mode always uses the water pose (can in hands) — never skip/basket + floating can.
   if (state === ST.GREENHOUSE) {
-    if (pose === 'plant' || pose === 'pick' || plantAnim) pose = greenhouseStandPose();
-    else if ((pose === 'idle' || !girlPoseT) && !walking) {
-      pose = (nurseryMode === 'water') ? 'water' : greenhouseStandPose();
-    }
+    if (nurseryMode === 'water') pose = 'water';
+    else if (pose === 'plant' || pose === 'pick' || plantAnim) pose = greenhouseStandPose();
+    else if ((pose === 'idle' || !girlPoseT) && !walking) pose = greenhouseStandPose();
   }
   if (netSwing > 0.2) pose = 'chase';
   if (pose === 'jump' && girlPoseT > 0) pose = 'celebrate';
@@ -8655,21 +8730,32 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
   gardenCam.panX = c.x;
   gardenCam.panY = c.y;
 
-  // Draw zoomed plate crop (NOT whole-scene cover fit)
+  // Bed-aligned plate; if pan leaves a gap, cover-fit underlay fills it (no stretched smear strip)
   cx.save();
   cx.beginPath();
   cx.rect(0, 0, W, H);
   cx.clip();
+  const topY = -gardenCam.panY;
+  const botY = topY + lim.ph;
+  const leftX = -gardenCam.panX;
+  const rightX = leftX + lim.pw;
+  if (topY > 1 || botY < H - 1 || leftX > 1 || rightX < W - 1) {
+    const ir = plate.width / Math.max(1, plate.height);
+    const cr = W / Math.max(1, H);
+    let dw; let dh; let dx; let dy;
+    if (cr > ir) { dw = W; dh = W / ir; dx = 0; dy = (H - dh) / 2; }
+    else { dh = H; dw = H * ir; dx = (W - dw) / 2; dy = 0; }
+    cx.drawImage(plate, dx, dy, dw, dh);
+  }
   cx.drawImage(plate, -gardenCam.panX, -gardenCam.panY, lim.pw, lim.ph);
-  // Extra tall phones: carry the ground on to the bottom edge instead of a strip of sky
-  const short = H - (lim.ph - gardenCam.panY);
-  if (short > 0) cx.drawImage(plate, 0, plate.height * 0.985, plate.width, plate.height * 0.015, -gardenCam.panX, H - short - 1, lim.pw, short + 1);
   cx.restore();
   bgKey = 'ghv3-' + sz.key;
   bgTo = plate;
   bgBlend = 1;
 
-  drawGardenHaven();
+  // While watering, draw Haven after beds so she stands beside the bed (not under blooms)
+  const deferHaven = !!(nurseryMode === 'water' && wateringHeld);
+  if (!deferHaven) drawGardenHaven();
   if (outdoorFlag) drawBouquetGaps();
   const spots = (outdoorFlag ? outdoorSpots() : plantSpots()).slice().sort((a, b) => a.y - b.y);
   const plantReady = hasPlantableSource() && (
@@ -8708,15 +8794,21 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
       i: s.i, outdoor: outdoorFlag ? 1 : 0, planter: s.planter, row: s.row
     });
   });
+  if (deferHaven) drawGardenHaven();
   return true;
 }
 
 /** Haven stands in the picture, behind the flowers in front of her, with her shadow on the ground. */
 function drawGardenHaven() {
+  const focus = resolveWaterFocus();
   const g = gardenGirl();
+  const x = focus ? focus.x : g.x;
+  const y = focus ? focus.y : g.y;
+  const h = focus ? focus.h : g.h;
+  if (focus) girl.face = focus.face;
   cx.fillStyle = gardenCam.outdoor ? 'rgba(30, 50, 10, 0.28)' : 'rgba(70, 36, 8, 0.32)';
-  cx.beginPath(); cx.ellipse(g.x, g.y - 1, g.h * 0.2, g.h * 0.045, 0, 0, 7); cx.fill();
-  drawGirl(g.x, g.y, false);
+  cx.beginPath(); cx.ellipse(x, y - 1, h * 0.2, h * 0.045, 0, 0, 7); cx.fill();
+  drawGirl(x, y, false);
 }
 /** Soft holes that show how many flowers a bouquet still needs, and a bow when it is done. */
 function drawBouquetGaps() {
@@ -8752,8 +8844,9 @@ function drawBouquetTray() {
   if (kinds.length) {
     drawKindTray(kinds, { y, maxW: Math.min(W - 24, 640), center: 1 }, 'Tap a flower, then a bed!', 1);
     drawDraggedFlower();
-  } else if (!ghAllRowActions(1).length) {
+  } else if (!ghAllRowActions(1).length && nurseryMode !== 'water') {
     // Goal when outdoor opens with nothing to place: clear next step
+    // Hide during water mode so the pour + beds stay readable (Ted H)
     const w = Math.min(W - 24, 320), x = (W - w) / 2;
     drawUiChrome(x, y + 8, w, 72, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
     drawUiText('Make a bouquet!', W / 2, y + 34, { font: '800 20px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0 });
@@ -8970,32 +9063,9 @@ function drawInterior() {
   // Ted v0.1.72: no visiting ladybug at outdoor boxes — shopkeeper stays beside the cart only.
 
   if (nurseryMode === 'water') {
-    // Ted: Haven's water pose already holds the can — never park an orange can mid-bed.
-    // Show the follow-finger can ONLY while the finger is down.
+    // Ted H: can stays in Haven's water-pose hands — never a floating mid-bed prop.
     hit.waterCan = null;
-    if (wateringHeld && waterPtr) {
-      const wx = waterPtr.x;
-      const wy = waterPtr.y;
-      const can = Assets.get('wateringCan');
-      const size = WATER_CAN_CSS * 1.15;
-      cx.save();
-      cx.globalAlpha = 0.98;
-      if (can) {
-        const aspect = can.width / Math.max(1, can.height);
-        const cw = size;
-        const ch = size / aspect;
-        cx.translate(wx, wy);
-        cx.rotate(0.35);
-        cx.drawImage(can, -cw * 0.45, -ch * 0.35, cw, ch);
-      } else {
-        cx.fillStyle = '#5ecf7a';
-        cx.beginPath(); cx.arc(wx, wy, 22, 0, 7); cx.fill();
-      }
-      cx.restore();
-    }
     drawWaterDrops();
-    // Idle guide: glow the next unwatered bed in THIS yard only (no stray grey finger blob)
-    // Finger demo removed — it parked as a pale circle mid-bed when coords mismatched.
   }
 
   // Plant teach: seedling tray label covers the cue — no grey finger blob over pots
@@ -10761,7 +10831,7 @@ function drawTitlePresentation() {
   }
 
   // Haven — eye-level short pigtails + true pink dress (Ted K/M).
-  // Drawn as one sprite for now; asset key stays swappable so a future head layer can replace the face (Ted O).
+  // Body sprite now; optional titleHavenHead overlays when approved face art ships (Ted O).
   {
     const haven = (Assets.get && (Assets.get('titleHavenWave') || Assets.get('havenSkip') || Assets.get('havenThreeQuarter')));
     if (haven && haven.width) {
@@ -10769,17 +10839,8 @@ function drawTitlePresentation() {
       const hw = hh * (haven.width / haven.height);
       const hx = W * (wide ? 0.34 : 0.38) - hw / 2;
       const hy = H * (tallPhone ? 0.32 : 0.28) + Math.sin(t * 1.1) * 5 * motion;
-      // Optional future head overlay: Assets.get('titleHavenHead') drawn on top of body crop
-      const head = Assets.get && Assets.get('titleHavenHead');
-      if (head && head.width) {
-        // Body full sprite underneath; head swap sits on upper third
-        cx.drawImage(haven, hx, hy, hw, hh);
-        const headH = hh * 0.38;
-        const headW = headH * (head.width / head.height);
-        cx.drawImage(head, hx + (hw - headW) / 2, hy + hh * 0.02, headW, headH);
-      } else {
-        cx.drawImage(haven, hx, hy, hw, hh);
-      }
+      cx.drawImage(haven, hx, hy, hw, hh);
+      if (Assets.drawOptionalHead) Assets.drawOptionalHead(cx, 'titleHavenWave', hx, hy, hw, hh);
     }
   }
 
@@ -11101,16 +11162,28 @@ function update(dt) {
   }
 
   if (state === ST.GREENHOUSE) {
-    // Keep Haven planted on the aisle; lock squat during plant — no hop/float
-    girl.x = gardenGirl().x;
-    girl.y = gardenGirl().y;
+    // Keep Haven planted on the aisle (or beside the bed she's watering)
+    const waterFocus = resolveWaterFocus();
+    const gPos = gardenGirl();
+    girl.x = waterFocus ? waterFocus.x : gPos.x;
+    girl.y = waterFocus ? waterFocus.y : gPos.y;
+    if (waterFocus) girl.face = waterFocus.face;
     girl.tx = girl.x; girl.ty = girl.y;
     girl.walking = 0;
-    if (!plantAnim && girlPoseT <= 0) girlPose = greenhouseStandPose();
+    if (!plantAnim && girlPoseT <= 0) {
+      girlPose = nurseryMode === 'water' ? 'water' : greenhouseStandPose();
+    }
+    if (nurseryMode === 'water' && wateringHeld) {
+      girlPose = 'water';
+      girlPoseT = Math.max(girlPoseT, 0.2);
+    }
     if (window.HavenAnim) {
       girlGait = 'idle';
-      const poseNow = greenhouseActionPose(plantAnim ? 'stand' : (girlPoseT > 0 ? girlPose : 'stand'));
-      const busy = plantAnim || (girlPoseT > 0 && poseNow !== 'stand' && poseNow !== 'idle');
+      const poseNow = nurseryMode === 'water'
+        ? 'water'
+        : greenhouseActionPose(plantAnim ? 'stand' : (girlPoseT > 0 ? girlPose : 'stand'));
+      const busy = plantAnim || nurseryMode === 'water'
+        || (girlPoseT > 0 && poseNow !== 'stand' && poseNow !== 'idle');
       HavenAnim.STATE.idleKind = 0; // no look-flip / hop while standing in nursery
       HavenAnim.STATE.hopT = 0;
       if (plantAnim) HavenAnim.STATE.bob *= Math.max(0, 1 - dt * 10);
@@ -11152,7 +11225,7 @@ function update(dt) {
   }
   if (state === ST.FIREFLY) updateFireflies(dt);
   if (state === ST.GREENHOUSE && nurseryMode === 'water' && wateringHeld && waterPtr) {
-    emitCanWaterDrops(waterPtr.x, waterPtr.y, dt);
+    emitCanWaterDrops(resolveWaterFocus(), dt);
   }
   updateWaterDrops(dt);
 
@@ -11762,14 +11835,14 @@ function handleGreenhouseTap(p) {
     AudioFX.ui();
     return;
   }
-  if (gardenCam.outdoor) { putInBouquet(bouquetBedAt(p), null); return; }
   if (nurseryMode === 'water') {
     waterPtr = { x: p.x, y: p.y };
-    const outdoor = 0;
+    const outdoor = gardenCam.outdoor ? 1 : 0;
     const idx = pickSpotExclusive(p, outdoor, { allowOccupied: 1 });
     if (idx >= 0) { doWaterAt(idx, outdoor); return; }
     return;
   }
+  if (gardenCam.outdoor) { putInBouquet(bouquetBedAt(p), null); return; }
   if (nurseryMode === 'plant' && nurseryView === 'inside') {
     const outdoor = 0;
     // Prefer empty pot plant; else water / harvest occupied

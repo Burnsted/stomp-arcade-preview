@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-achievements-m55';
+const ASSET_VER = 'ted-water-h120';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -229,6 +229,9 @@ const AssetPaths = Object.assign({
   titleHavenWave: 'assets/title/haven-wave.webp',
   titleCoralSpider: 'assets/title/coral-spider.webp',
   titleMeadowBg: 'assets/title/meadow-bg.webp',
+  // Ted O: optional head overlays — ship art later; missing files stay unloaded (no face redraw yet)
+  titleHavenHead: 'assets/title/haven-head.webp',
+  havenHead: 'assets/character/haven-head.webp',
   // legacy Franz poses (fallback only)
   havenFront: 'assets/character/haven-front.png',
   havenThreeQuarter: 'assets/character/haven-three-quarter.png',
@@ -365,7 +368,8 @@ const SCENE_KEYS = {
   ],
   greenhouse: [
     'plateGreenhouse',
-    'havenPlant', 'havenThreeQuarter', 'havenFront', 'havenWalk01',
+    // Water pose must load here — otherwise pose('water') falls back to skip+basket
+    'havenPlant', 'havenWater', 'havenThreeQuarter', 'havenFront', 'havenSkip', 'havenWalk01',
     'wateringCan', 'basket', 'shovelBig',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
     // Prefer current size empty interiors; Franz may drop distinct S/L/outdoor later
@@ -407,8 +411,8 @@ const SCENE_KEYS = {
   howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01'],
   // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
   title: [
-    'titleHavenWave', 'titleCoralSpider', 'titleMeadowBg',
-    'havenSkip', 'havenThreeQuarter',
+    'titleHavenWave', 'titleCoralSpider', 'titleMeadowBg', 'titleHavenHead',
+    'havenSkip', 'havenThreeQuarter', 'havenHead',
     'bee01', 'bee02', 'butterfly01', 'butterfly02', 'butterfly03',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
   ]
@@ -494,7 +498,9 @@ const Assets = {
       results.forEach((res, j) => {
         const key = slice[j];
         if (res.ok) this.map[key] = res.img;
-        else if (!(key && /^kit(Market|Pot|Bfly|Butterfly)/.test(key))) {
+        else if (key && /^(titleHavenHead|havenHead)$/.test(key)) {
+          // Ted O head swap — quiet until approved face art lands
+        } else if (!(key && /^kit(Market|Pot|Bfly|Butterfly)/.test(key))) {
           // Optional haven-kit layers stay quiet until Franz drops them
           this.missing.push(res.src);
         }
@@ -554,6 +560,21 @@ const Assets = {
 
   get(key) {
     return this.map[key] || null;
+  },
+
+  /**
+   * Ted O — draw optional head overlay on a full-body Haven sprite.
+   * Body stays as-is until approved face art lands in titleHavenHead / havenHead.
+   * Anchor: head sits on the upper ~38% of the drawn sprite, centered.
+   */
+  drawOptionalHead(cx, bodyKey, dx, dy, dw, dh) {
+    const headKey = bodyKey === 'titleHavenWave' ? 'titleHavenHead' : 'havenHead';
+    const head = this.get(headKey);
+    if (!(head && head.width && dw > 0 && dh > 0)) return false;
+    const headH = dh * 0.38;
+    const headW = headH * (head.width / Math.max(1, head.height));
+    cx.drawImage(head, dx + (dw - headW) / 2, dy + dh * 0.02, headW, headH);
+    return true;
   },
 
   flowerKey(id) {

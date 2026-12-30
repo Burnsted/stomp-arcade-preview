@@ -280,6 +280,8 @@ const HavenAnim = (() => {
       const dx = -dw / 2;
       const dy = -y1 * scale;
       cx.drawImage(img, dx, dy, dw, dh);
+      // Ted O: optional havenHead overlay — no-op until approved face art is dropped in
+      if (Assets.drawOptionalHead) Assets.drawOptionalHead(cx, 'haven', dx, dy, dw, dh);
     } else {
       cx.fillStyle = '#fad2b4';
       cx.beginPath(); cx.arc(0, -h * 0.72, h * 0.12, 0, 7); cx.fill();
