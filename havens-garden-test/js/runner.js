@@ -3924,6 +3924,8 @@ const HGRunner = (() => {
       pick: (i, x, y, s) => drawPick(cx, Assets, names[i], x, y, s),
       who: (x, y, s) => chaser().draw(cx, x, y, s, { phase: goalCardT * 7, lookX: 1, happy: false }),
       tip: "Don't get tickled!",
+      tipLine: isNight() ? 'Slide the jar!' : 'Swipe to run!',
+      gesture: isNight() ? 'drag' : 'swipe',
       coins: winCoinsHere() + (Math.ceil(winFlowers / BOOST_EVERY) - 1) * BOOST_COINS,
       prize: goalCard.prize
     });
@@ -3939,7 +3941,7 @@ const HGRunner = (() => {
     const u = Math.min(1, t / 0.2);
     const k = Math.max(0.86, Math.min(1.45, Math.min((W - 28) / 340, (H - playTop - 24) / (o.tiers ? 590 : 505))));
     const w = 340 * k;
-    const h = ((o.prize ? 500 : 408) + (o.tiers ? 84 : 0)) * k;
+    const h = ((o.prize ? 520 : 428) + (o.tiers ? 84 : 0)) * k;
     const x = (W - w) / 2;
     const y = playTop + Math.max(8, (H - playTop - h) / 2) + (1 - u) * 30;
     cx.save();
@@ -3964,6 +3966,22 @@ const HGRunner = (() => {
     drawCoin(cx, x + 118 * k, r3 + 18 * k, 17 * k);
     txt(cx, 'Win ' + o.coins + '!', x + 146 * k, r3 + 27 * k, 26 * k, '#1e1814', 'left');
     if (o.prize) drawPrize(cx, o.prize, x + 24 * k, r3 + 48 * k, w - 48 * k, 74 * k);
+    // Animated how-to finger ON the start card (show, don't tell)
+    if (o.gesture || o.showDemo !== 0) {
+      const tip = o.tipLine || o.tip || '';
+      if (tip && o.tipLine) txt(cx, tip, W / 2, r3 + (o.prize ? 130 : 56) * k, 20 * k, '#2a4868');
+      const gx = W / 2 + 90 * k, gy = y + h - 110 * k;
+      if (window.HGCoach && HGCoach.drawFinger) {
+        HGCoach.drawFinger(cx, gx, gy, o.gesture || 'tap', t);
+      } else {
+        // Tiny fallback tap ring
+        cx.save();
+        cx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 7);
+        cx.fillStyle = 'rgba(255,248,200,0.85)';
+        cx.beginPath(); cx.arc(gx, gy, 18 * k, 0, 7); cx.fill();
+        cx.restore();
+      }
+    }
     const pulse = 1 + 0.025 * Math.sin(t * 6);
     const bw = 220 * k * pulse, bh = 58 * k * pulse;
     bigButton(cx, 'Go!', W / 2 - bw / 2, y + h - 45 * k - bh / 2, bw, bh, '#5ecf7a', 30 * k);

@@ -95,6 +95,7 @@ const HGSystems = (() => {
       badges: null,
       ghExpandStage: 1,
       cbnHowtoSeen: 0,
+      howtoSeen: {},
       shelfFills: 0,
       discoveredButterflies: {}
     };
@@ -139,6 +140,7 @@ const HGSystems = (() => {
     e.ghSeedCursor = Math.max(0, e.ghSeedCursor | 0);
     e.ghExpandStage = Math.max(1, Math.min(3, (e.ghExpandStage | 0) || 1));
     e.cbnHowtoSeen = e.cbnHowtoSeen ? 1 : 0;
+    if (!e.howtoSeen || typeof e.howtoSeen !== 'object') e.howtoSeen = {};
     e.shelfFills = Math.max(0, e.shelfFills | 0);
     if (!e.discoveredButterflies || typeof e.discoveredButterflies !== 'object') {
       e.discoveredButterflies = {};

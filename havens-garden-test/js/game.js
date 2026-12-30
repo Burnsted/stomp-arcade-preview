@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.110-firefly-jar';
+const VER = 'v0.1.113-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -3176,6 +3176,13 @@ function startRunner(resetBouquet, opts) {
     showToast('Swipe ←→ · hop ↑ · grab flowers!');
     persist();
   }
+  coachModeId = 'run';
+  if (window.HGCoach) {
+    bindCoachHost();
+    HGCoach.noteInput();
+    // Runner already has a goal card; finger how-to once after Go / when skipped
+    if (opts.skipCard || opts.skipIntro) HGCoach.maybeAutoHowto('run');
+  }
 }
 
 function dismissRunIntro(remember) {
@@ -3247,7 +3254,10 @@ function startButterflyChase(opts) {
   HGField.start({ level });
   netPaid = 0; netSwings = 0; netOverT = 0; coinsBefore = flowerPoints();
   gameCard = opts && opts.card ? {
-    t: 0, title: 'Butterfly Catch', level, verb: 'Catch', count: HGField.goal, tip: "Don't get tickled!",
+    t: 0, title: 'Butterfly Catch', level, verb: 'Catch', count: HGField.goal,
+    tip: 'Take them to the greenhouse!',
+    tipLine: 'Hold to run!',
+    gesture: 'hold',
     coins: HGField.goal + netBonus(level),
     pick: (i, x, y, s) => HGField.drawButterfly(cx, Assets, ['orange', 'blue', 'pink'][i], x, y - s * 0.5, s * 0.62, gameCard.t * 9 + i, 0),
     who: (x, y, s) => HGRunner.drawTickleSpider(cx, x, y, s, { phase: gameCard.t * 7, lookX: 1, happy: false })
@@ -3257,6 +3267,8 @@ function startButterflyChase(opts) {
   announce('Butterfly catch');
   AudioFX.ui();
   snapshotRuntime();
+  coachModeId = 'butterflies';
+  if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('butterflies'); }
 }
 
 /** Open/closed greenhouse plates differ (esp. medium windows) — dissolve, don't tween panes. */
@@ -3413,6 +3425,21 @@ function enterGreenhouse(mode) {
     resetGardenCam(outdoor);
   }
   snapshotRuntime();
+  // Kid coach: goal card first, then short finger how-to
+  {
+    const info = ghLevelInfo();
+    beginModeCoach('greenhouse', {
+      goal: {
+        title: 'Greenhouse',
+        verb: 'Grow',
+        tip: 'Tap a pot!',
+        info,
+        coins: 3,
+        prize: nextPrize()
+      }
+    });
+    ghCoachCard = 1;
+  }
 }
 
 /** Nursery from Places/Home — plant when basket has flowers + bed room. */
@@ -3845,6 +3872,7 @@ function sendOutdoorBloomsToMarket(rowId) {
 /** The door between the greenhouse and the beds outside. */
 function goThroughGardenDoor() {
   ensureOutdoorForFlowerBoxes();
+  const goingOut = !gardenCam.outdoor;
   resetGardenCam(gardenCam.outdoor ? 0 : 1);
   seedlingSel = ''; trayPage = 0;
   setCue('');
@@ -3852,6 +3880,30 @@ function goThroughGardenDoor() {
   ghFollowT = 20; // she chose where to be
   AudioFX.ui();
   snapshotRuntime();
+  if (goingOut) {
+    beginModeCoach('outdoor', {
+      goal: {
+        title: 'Flower beds',
+        verb: 'Fill',
+        tip: 'Tap a bed!',
+        tipLine: 'Tap a bed!',
+        info: { level: 1, need: 6 },
+        coins: 3,
+        prize: nextPrize()
+      }
+    });
+  } else {
+    beginModeCoach('greenhouse', {
+      goal: {
+        title: 'Greenhouse',
+        verb: 'Grow',
+        tip: 'Tap a pot!',
+        info: ghLevelInfo(),
+        coins: 3,
+        prize: nextPrize()
+      }
+    });
+  }
 }
 
 /** Indoor Pick! transplants the row outside. Outdoor sends blooms to the market cart.
@@ -4033,6 +4085,7 @@ function goTitleHome() {
   AudioFX.ui();
   // Snapshot after MENU so reload returns Home (not the previous place)
   snapshotRuntime();
+  beginModeCoach('menu', { howtoOnly: 1 });
 }
 
 function goBackNav() {
@@ -4213,6 +4266,161 @@ let bugWinOpen = 0; // every butterfly caught (1) or tickled with none left (2):
 let netPaid = 0, netSwings = 0, netOverT = 0;
 let coinsBefore = 0; // her coins when this game began, so the end card can say what she won
 let gameCard = null; // the goal card that opens Butterfly Catch and the Hive
+let ghCoachCard = 0; // greenhouse goal card (HGCoach) before first taps
+let coachModeId = ''; // which place the ? / idle glow belongs to
+
+function ensureHowtoSeen() {
+  if (!EX().howtoSeen || typeof EX().howtoSeen !== 'object') EX().howtoSeen = {};
+  return EX().howtoSeen;
+}
+
+function bindCoachHost() {
+  if (!window.HGCoach) return;
+  HGCoach.bind({
+    getSeen: () => ensureHowtoSeen(),
+    setSeen: (m) => { EX().howtoSeen = m || {}; persist('howto-seen'); },
+    onGoalGo: (id) => {
+      AudioFX.ui();
+      if (id === 'greenhouse') ghCoachCard = 0;
+    },
+    howtoPoint: (id) => coachHowtoPoint(id),
+    drawGoal: (cx0, view, age, opts) => {
+      // Reuse the shared storybook start card when available
+      if (window.HGRunner && HGRunner.drawStartCard) {
+        const o = opts || {};
+        const info = o.info || {};
+        HGRunner.drawStartCard(cx0, view, age, {
+          title: o.title || 'Greenhouse',
+          level: info.level || 1,
+          verb: o.verb || 'Grow',
+          count: info.need || 6,
+          tip: o.tip || 'Tap a pot!',
+          tipLine: o.tipLine || o.tip || 'Tap a pot!',
+          gesture: o.gesture || 'tap',
+          coins: o.coins != null ? o.coins : 3,
+          prize: o.prize || nextPrize(),
+          pick: o.pick || ((i, x, y, s) => {
+            const names = ['daisy', 'tulip', 'sunflower'];
+            const img = Assets.get('flower' + names[i % 3].charAt(0).toUpperCase() + names[i % 3].slice(1))
+              || Assets.get('flower-' + names[i % 3]) || Assets.get(names[i % 3]);
+            if (img) cx0.drawImage(img, x - s * 0.4, y - s * 0.7, s * 0.8, s * 0.8);
+            else {
+              cx0.fillStyle = ['#fff8e0', '#f6a0c8', '#f0d050'][i % 3];
+              cx0.beginPath(); cx0.arc(x, y - s * 0.2, s * 0.28, 0, 7); cx0.fill();
+            }
+          }),
+          who: o.who || ((x, y, s) => {
+            const can = Assets.get('wateringCan');
+            if (can) cx0.drawImage(can, x - s * 0.45, y - s * 0.55, s * 0.9, s * 0.9);
+          })
+        });
+        // Full-card go (kid taps anywhere); finger is drawn by drawStartCard
+        return { go: { x: 0, y: 0, w: view.W, h: view.H } };
+      }
+      return null;
+    }
+  });
+}
+
+function coachHowtoPoint(id) {
+  if (id === 'greenhouse' || id === 'outdoor') {
+    const guide = typeof ghGuideSpot === 'function' ? ghGuideSpot() : null;
+    if (guide) {
+      const p = spotXY(guide.i, guide.outdoor);
+      if (p) return { x: p.x, y: p.y - 20 };
+    }
+    if (hit.spots && hit.spots[0]) {
+      const s = hit.spots[0];
+      return { x: s.x + s.w / 2, y: s.y + s.h / 2 };
+    }
+    return { x: W * 0.5, y: H * 0.58 };
+  }
+  if (id === 'market' && hit.sellBouquet) {
+    const r = hit.sellBouquet;
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  }
+  if (id === 'hive') return { x: W * 0.55, y: H * 0.45 };
+  if (id === 'night') return { x: W * 0.5, y: H * 0.62 };
+  if (id === 'butterflies') return { x: W * 0.5, y: H * 0.55 };
+  if (id === 'color' && hit.cbnSpaces && hit.cbnSpaces[0]) {
+    const r = hit.cbnSpaces[0];
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  }
+  if (id === 'run') return { x: W * 0.55, y: H * 0.62 };
+  if (id === 'menu' && hit.menuPlaces && hit.menuPlaces[0]) {
+    const r = hit.menuPlaces[0];
+    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+  }
+  return { x: W * 0.5, y: H * 0.55 };
+}
+
+function coachIdleGlowTarget() {
+  if (!window.HGCoach || !HGCoach.idleReady()) return null;
+  const id = coachModeId;
+  if (id === 'greenhouse' || id === 'outdoor') {
+    if (hit.ghRowSigns && hit.ghRowSigns.length) {
+      const s = hit.ghRowSigns[hit.ghRowSigns.length - 1];
+      return { x: s.x, y: s.y, w: s.w, h: s.h };
+    }
+    const guide = typeof ghGuideSpot === 'function' ? ghGuideSpot() : null;
+    if (guide && hit.spots) {
+      const s = hit.spots.find((q) => q.i === guide.i && !!q.outdoor === !!guide.outdoor);
+      if (s) return { x: s.x, y: s.y, w: s.w, h: s.h };
+    }
+    if (hit.ghWaterShelf && ghTipShows()) return Object.assign({}, hit.ghWaterShelf);
+    if (hit.seedlings && hit.seedlings[0]) return Object.assign({}, hit.seedlings[0]);
+  }
+  if (id === 'market') {
+    for (const k of ['sellBouquet', 'sellJar', 'sellFlower']) {
+      if (hit[k]) return Object.assign({}, hit[k]);
+    }
+  }
+  if (id === 'hive' && hit.hiveBee) return Object.assign({}, hit.hiveBee);
+  if (id === 'night' && hit.fireflyJar) return Object.assign({}, hit.fireflyJar);
+  if (id === 'menu' && hit.menuPlaces && hit.menuPlaces[0]) return Object.assign({}, hit.menuPlaces[0]);
+  if (id === 'badges' && hit.badgeRows && hit.badgeRows[0]) return Object.assign({}, hit.badgeRows[0]);
+  return null;
+}
+
+let coachQuiet = 0; // tests set 1 so enter* does not auto-open cards
+
+function beginModeCoach(id, opts) {
+  coachModeId = id;
+  if (!window.HGCoach) return;
+  bindCoachHost();
+  HGCoach.noteInput();
+  if (coachQuiet) return;
+  if (opts && opts.goal) {
+    HGCoach.openGoal(id, opts.goal);
+  } else if (opts && opts.howtoOnly) {
+    HGCoach.maybeAutoHowto(id);
+  } else {
+    HGCoach.maybeAutoHowto(id);
+  }
+}
+
+function drawModeCoach() {
+  if (!window.HGCoach || !coachModeId) return;
+  bindCoachHost();
+  const view = { W, H, top: padT + 40, safeBot: padB, mode: coachModeId };
+  HGCoach.draw(cx, view);
+  const glow = coachIdleGlowTarget();
+  if (glow) HGCoach.drawGlow(cx, glow);
+  if (HGCoach.peek().help) hit.coachHelp = Object.assign({}, HGCoach.peek().help);
+  if (HGCoach.showingHowto()) hit.coachHowto = { x: 0, y: 0, w: W, h: H };
+  if (HGCoach.showingGoal()) hit.coachGoal = { x: 0, y: 0, w: W, h: H };
+}
+
+function handleCoachTap(p) {
+  if (!window.HGCoach) return false;
+  bindCoachHost();
+  if (HGCoach.handleTap(p)) {
+    AudioFX.ui();
+    return true;
+  }
+  return false;
+}
+
 
 function drawGameCard() {
   HGRunner.drawStartCard(cx, { W, H, top: padT + 50 }, gameCard.t, Object.assign({ prize: nextPrize() }, gameCard));
@@ -4220,7 +4428,12 @@ function drawGameCard() {
 /** A tap anywhere on the goal card starts the game. True while the card has the tap. */
 function tapGameCard() {
   if (!gameCard) return false;
-  if (gameCard.t > 0.35) { gameCard = null; AudioFX.ui(); }
+  if (gameCard.t > 0.35) {
+    gameCard = null;
+    AudioFX.ui();
+    // Finger demo was on the start card — mark how-to seen
+    if (window.HGCoach && coachModeId) HGCoach.markSeen(coachModeId);
+  }
   return true;
 }
 
@@ -4412,6 +4625,7 @@ function enterHive(opts) {
   coinsBefore = flowerPoints();
   gameCard = opts && opts.card && !hiveWinOpen ? {
     t: 0, title: 'Bee Garden', level, tiers: hiveTiers(),
+    tip: 'Tap a bee!', tipLine: 'Tap a bee!', gesture: 'tap',
     coins: (HGHive.JARS - hiveShelf.length) * 3 + 3,
   } : null;
   setCue('');
@@ -4419,6 +4633,8 @@ function enterHive(opts) {
   announce('Hive');
   AudioFX.ui();
   snapshotRuntime();
+  coachModeId = 'hive';
+  if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('hive'); }
 }
 
 function enterAchievements() {
@@ -4459,6 +4675,7 @@ function enterBadgeBoard() {
   announce('Badge Board');
   AudioFX.ui();
   snapshotRuntime();
+  beginModeCoach('badges', { howtoOnly: 1 });
 }
 
 /** Shop screen removed (Ted v0.1.73). Old nav / saves that ask for shop go Home. */
@@ -4479,6 +4696,16 @@ function enterMarket() {
   announce('Market');
   AudioFX.ui();
   snapshotRuntime();
+  beginModeCoach('market', {
+    goal: {
+      title: 'Flower Market',
+      verb: 'Sell',
+      tip: 'Tap to sell!',
+      info: { level: 1, need: 1 },
+      coins: 5,
+      prize: nextPrize()
+    }
+  });
 }
 
 function enterBugBook() {
@@ -4919,6 +5146,7 @@ function drawMarketScene() {
   drawCoinFly();
   drawButterflies();
   drawLoopGuide();
+  drawModeCoach();
 }
 
 /** Solid number box for market sell buttons (square edges, fully opaque). */
@@ -5198,6 +5426,7 @@ function enterCbnMap() {
   announce('Color Book');
   AudioFX.ui();
   snapshotRuntime();
+  beginModeCoach('color', { howtoOnly: 1 });
 }
 
 function openCbnPage(idx) {
@@ -5333,6 +5562,7 @@ function drawHiveScene() {
     coins: flowerPoints() - coinsBefore, line: 'Sell them for coins!', prize: nextPrize(), main: 'Sell the honey', second: 'Home'
   });
   hit.hiveSell = at.main; hit.hiveHomeBtn = at.second;
+  if (!gameCard && !hiveWinOpen) drawModeCoach();
 }
 
 /* ---------- Firefly Night: js/fireflies.js runs the garden; this opens it, counts and draws the cards ---------- */
@@ -5360,10 +5590,13 @@ function enterFireflies(opts) {
   const left = HGFireflies.LANTERNS - HGFireflies.lit;
   gameCard = opts.card ? {
     t: 0, title: 'Firefly Night', level, verb: 'Light lanterns', count: left, tip: 'Slide the jar!',
+    tipLine: 'Slide the jar!', gesture: 'drag',
     coins: left * LANTERN_COINS + GARDEN_COINS,
     pick: (i, x, y, s) => HGRunner.drawFirefly(cx, x, y - s * 0.45, s * 0.4, 1),
     who: (x, y, s) => HGFireflies.drawJar(cx, x, y - s * 0.42, s * 0.78, () => HGRunner.drawFirefly(cx, x, y - s * 0.36, s * 0.24, 1), 0.5)
   } : null;
+  coachModeId = 'night';
+  if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('night'); }
   setCue('');
   clearToasts();
   announce('Firefly Night');
@@ -5418,6 +5651,7 @@ function drawFirefliesScene() {
     coins: flowerPoints() - coinsBefore, line: 'You lit every lantern!', prize: nextPrize(), main: 'Play again', second: 'Home'
   });
   hit.fireflyAgain = at.main; hit.fireflyHome = at.second;
+  if (!gameCard && !fireflyWinOpen) drawModeCoach();
 }
 
 function tapFireflies(p) {
@@ -6044,6 +6278,7 @@ function drawCbnMap() {
     W / 2, contentBottom() - 12, {
       font: '700 11px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
     });
+  drawModeCoach();
 }
 
 /**
@@ -6685,7 +6920,10 @@ function cueStepDone(msg) {
   if (state === ST.GREENHOUSE && (msg === 'Run for flowers first!' || msg === 'Run again for flowers!')
       && (ghHasJob(0) || ghHasJob(1) || canStartPlant())) return true;
   if (state === ST.GREENHOUSE && nurseryMode === 'water') {
-    if (msg === 'Water!' && SAVE.beds && SAVE.beds.every(function (b) { return !b.mix || !b.mix.length || b.watered; })) return true;
+    // Beds array holds nulls for empty slots — never read .mix on null
+    if (msg === 'Water!' && SAVE.beds && SAVE.beds.every(function (b) {
+      return !b || !b.mix || !b.mix.length || b.watered;
+    })) return true;
   }
   return false;
 }
@@ -8229,12 +8467,18 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
     const wantPot = !outdoorFlag && slotLive && empty &&
       (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready');
     // M10: glow empty pots when a seed/flower is ready to plant
-    const potHl = !!(wantPot && plantReady && bedHasRoom(b) && isGuide);
-    if (wantPot) drawEmptyPot(s, { highlight: potHl });
+    const idleGlow = !!(window.HGCoach && HGCoach.idleReady() && isGuide);
+    const potHl = !!(wantPot && plantReady && bedHasRoom(b) && isGuide && idleGlow);
+    if (wantPot) drawEmptyPot(s, { highlight: potHl || (wantPot && plantReady && bedHasRoom(b) && isGuide && idleGlow) });
     let hl = (nurseryMode === 'water' && b && !b.watered) ||
       ((nurseryMode === 'ready' || nurseryMode === 'look') && b && (b.grown | 0) >= 3);
-    hl = hl && isGuide;
+    hl = hl && isGuide && idleGlow;
     drawBedHighlight(s, (hl && !wantPot) || potHl);
+    if (idleGlow && isGuide && window.HGCoach) {
+      const hx = s.hitX != null ? s.hitX : s.x - (s.hitW || 44) / 2;
+      const hy = s.hitY != null ? s.hitY : s.y - (s.hitH || 44) * 0.7;
+      HGCoach.drawGlow(cx, { x: hx, y: hy, w: s.hitW || 44, h: s.hitH || 44 });
+    }
     drawBedFlowers(s, b);
     // Stage pips stay indoor only — outdoors read as soil + full-size flowers (Ted still).
     if (!outdoorFlag) drawStagePips(s, b);
@@ -8290,18 +8534,41 @@ function drawBouquetTray() {
     drawKindTray(kinds, { y, maxW: Math.min(W - 24, 640), center: 1 }, 'Tap a flower, then a bed!', 1);
     drawDraggedFlower();
   } else if (!ghAllRowActions(1).length) {
-    const w = 260, x = (W - w) / 2;
-    drawUiChrome(x, y + 30, w, 48, 4, { fill: '#5ecf7a', alpha: 0.96, line: 2.2 });
-    drawUiText('Grow more flowers', W / 2, y + 61, { font: '800 20px Fredoka, system-ui, sans-serif', halo: 0 });
-    hit.seedTray = { x, y: y + 30, w, h: 48 };
-    hit.gardenDoor = hit.seedTray;
+    // Goal when outdoor opens with nothing to place: clear next step
+    const w = Math.min(W - 24, 320), x = (W - w) / 2;
+    drawUiChrome(x, y + 8, w, 72, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
+    drawUiText('Make a bouquet!', W / 2, y + 34, { font: '800 20px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0 });
+    drawUiText('Pick flowers in the greenhouse', W / 2, y + 58, { font: '700 14px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0 });
+    hit.seedTray = { x, y: y + 8, w, h: 72 };
+    hit.gardenDoor = hit.seedTray; // tap → back inside to grow/pick
   }
 }
-/** Door to the other half of the garden. */
+/** Door to the other half of the garden.
+ *  Keep it OFF the right-side Next Greenhouse card (Ted overlap fix). */
 function drawGardenDoor() {
   if (hit.gardenDoor) return;
-  const card = hit.ghExpandCard, w = 128, h = 44, x = W - w - 10;
-  const y = card ? card.y + card.h + 8 : padT + 62;
+  const w = 128, h = 44;
+  let x, y;
+  if (gardenCam.outdoor) {
+    // Outside: top-right is free (no expand card)
+    x = W - w - 10;
+    y = padT + 62;
+  } else {
+    // Inside: never share the Next Greenhouse row (phone was side-by-side cramped)
+    const shelf = hit.ghWaterShelf;
+    const sell = hit.ghToMarket;
+    const tipBot = ghTipShows() ? (padT + 188 + GH_TIP_H) : 0;
+    const card = hit.ghExpandCard;
+    const leftBot = Math.max(
+      shelf ? shelf.y + shelf.h : 0,
+      sell ? sell.y + sell.h : 0,
+      tipBot,
+      card ? card.y + card.h : 0,
+      padT + 188
+    );
+    x = 12;
+    y = leftBot + 12;
+  }
   drawUiChrome(x, y, w, h, 4, { fill: gardenCam.outdoor ? '#e8f4ff' : '#d8f0c0', alpha: 0.95, line: 2.2 });
   drawUiText(gardenCam.outdoor ? 'Greenhouse' : 'Flower beds', x + w / 2, y + 29, { font: '800 17px Fredoka, system-ui, sans-serif', halo: 0 });
   hit.gardenDoor = { x, y, w, h };
@@ -8668,6 +8935,8 @@ function drawRunnerScene() {
     cx.fillRect(0, 0, W, H);
     drawButterflies();
     HGRunner.drawResults(cx, Assets, W, H, playfieldTop(), { skipDim: 1, prize: nextPrize() });
+  } else if (!runIntroOpen) {
+    drawModeCoach();
   }
 }
 
@@ -8677,6 +8946,7 @@ function drawButterflyScene() {
   drawButterflyHud();
   if (bugWinOpen) drawBugWinOverlay();
   if (gameCard) drawGameCard();
+  else if (!bugWinOpen) drawModeCoach();
 }
 
 function drawBugWinOverlay() {
@@ -8770,11 +9040,10 @@ function drawGreenhouse() {
     drawGhExpandCard();
     drawGhStageDecor();
   }
-  if (nurseryView === 'inside' && !carrying && !growAnim) drawGardenDoor();
 
   hit.ghToMarket = null;
   if (nurseryView === 'inside' && !carrying && !outside && bouquet.length > 0 && !growAnim && !plantAnim) {
-    // Beside Haven, level with the expand card: at the bottom it sat on the planters and the Water signs
+    // Left column under water shelf — keep clear of Next Greenhouse on the right
     const card = hit.ghExpandCard;
     const mx = 12;
     const mw = Math.min(150, W * 0.35);
@@ -8787,6 +9056,8 @@ function drawGreenhouse() {
     });
     hit.ghToMarket = { x: mx, y: my, w: mw, h: 40 };
   }
+  // Door after left-stack hits exist so it can clear Next Greenhouse
+  if (nurseryView === 'inside' && !carrying && !growAnim) drawGardenDoor();
 
   const canLeave = !growAnim && !plantAnim && (nurseryMode === 'ready' || nurseryMode === 'look' ||
     (nurseryMode === 'upgrade' && !upgradeAnim && SAVE.step === 'ready'));
@@ -8818,6 +9089,12 @@ function drawGreenhouse() {
   if (nurseryView === 'inside') drawCarryCard();
   drawCoinFly();
   if (!carrying) drawLoopGuide();
+  // How-to / goal / ? / idle glow (above play, under homeCard)
+  if (!homeCard && !carrying) {
+    if (outside) coachModeId = 'outdoor';
+    else if (coachModeId === 'outdoor') coachModeId = 'greenhouse';
+    drawModeCoach();
+  }
   if (homeCard) drawHomeCard();
 }
 
@@ -9403,6 +9680,7 @@ function drawBadgeBoard() {
     cx.closePath();
     cx.fill();
   }
+  drawModeCoach();
 }
 
 function ghGuideSpot() {
@@ -9445,8 +9723,9 @@ function drawGhExpandCard() {
   const meta = HGBadges.expandMeta(stage);
   const next = HGBadges.nextBadge('greenhouse', EX());
   const big = Math.min(W, H) >= 700;
-  const cardW = big ? 230 : Math.min(148, W * 0.40);
-  const cardH = big ? 62 : 44; // shorter without Bronze chip (Ted v0.1.82)
+  const showNeed = !!(next && !next.complete && stage < 3);
+  const cardW = big ? 230 : Math.min(156, W * 0.42);
+  const cardH = big ? (showNeed ? 78 : 62) : (showNeed ? 58 : 44);
   const cx0 = W - cardW - 10;
   // Always sit BELOW the seed-tray band with ≥20px clear gap so borders never touch
   const tray = hit.seedTray;
@@ -9465,13 +9744,19 @@ function drawGhExpandCard() {
   }
   // Stage 1 → Sunny Conservatory; Stage 2 → Grand Butterfly Botanical House
   const nextName = stage < 3 ? HGBadges.expandMeta(stage + 1).name : meta.name;
-  drawUiText('Next Greenhouse', cx0 + cardW / 2, cy0 + (big ? 25 : 14), {
-    font: '800 ' + (big ? 20 : 10) + 'px Fredoka, system-ui, sans-serif', color: '#2a3848', halo: 0, fit: cardW - 12
+  drawUiText('Next Greenhouse', cx0 + cardW / 2, cy0 + (big ? 18 : 12), {
+    font: '800 ' + (big ? 18 : 10) + 'px Fredoka, system-ui, sans-serif', color: '#2a3848', halo: 0, fit: cardW - 12
   });
-  drawUiText(nextName, cx0 + cardW / 2, cy0 + (big ? 48 : 30), {
-    font: '700 ' + (big ? 18 : 8) + 'px Fredoka, system-ui, sans-serif', color: '#4a5048', halo: 0, fit: cardW - 12
+  drawUiText(nextName, cx0 + cardW / 2, cy0 + (big ? 40 : 26), {
+    font: '700 ' + (big ? 16 : 8) + 'px Fredoka, system-ui, sans-serif', color: '#4a5048', halo: 0, fit: cardW - 12
   });
-  // Ted v0.1.82: no Bronze chip on Next Greenhouse card (Badge Board keeps trophies)
+  if (showNeed) {
+    const left = Math.max(0, (next.need | 0) - (next.have | 0));
+    const line = left <= 0 ? 'Almost ready!' : ('Grow ' + left + ' more flower' + (left === 1 ? '' : 's'));
+    drawUiText(line, cx0 + cardW / 2, cy0 + (big ? 64 : 46), {
+      font: '700 ' + (big ? 14 : 9) + 'px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: cardW - 12
+    });
+  }
 }
 
 /** Stage 2+: the watering-can shelf. */
@@ -9920,6 +10205,7 @@ function drawMenu() {
   }
 
   hit.navBack = hit.navPlaces = hit.navHome = null;
+  drawModeCoach();
 }
 
 function drawHowTo() {
@@ -10299,6 +10585,7 @@ function update(dt) {
     stickerSpark = stickerSpark.filter((s) => s.t < s.life);
   }
   loopGuidePulse += dt;
+  if (window.HGCoach) HGCoach.update(dt);
   if (cbnHintPulse > 0) cbnHintPulse = Math.max(0, cbnHintPulse - dt);
   flowerPops.forEach((p) => { p.t += dt; });
   flowerPops = flowerPops.filter((p) => p.t < p.life);
@@ -10514,6 +10801,11 @@ function onDown(e) {
   e.preventDefault();
   AudioFX.ensure();
   const p = ptr(e);
+  // Coach overlays (goal / how-to / ?) eat taps first — except trophy celebrations
+  if (!trophyCeleb && window.HGCoach && (HGCoach.active() || (HGCoach.peek().help && inRect(p, HGCoach.peek().help)))) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    if (handleCoachTap(p)) return;
+  }
   // Ted v0.1.84: trophy celebration blocks the scene until Yay!
   if (trophyCeleb) {
     pointerId = p.id; lastPtr = p; dragging = 0;
@@ -10785,7 +11077,11 @@ function onDown(e) {
     }
     if (window.HGRunner) {
       const act = HGRunner.onPointerDown(p.x, p.y);
-      if (act === 'go') { AudioFX.ui(); return; }
+      if (act === 'go') {
+        AudioFX.ui();
+        if (window.HGCoach) { coachModeId = 'run'; HGCoach.markSeen('run'); }
+        return;
+      }
       if (act === 'tryagain') {
         const last = HGRunner.getState().results;
         bankFinishedRun(last);
@@ -10941,6 +11237,7 @@ function onDown(e) {
     return;
   }
   if (state === ST.GREENHOUSE) {
+    if (handleCoachTap(p)) return;
     if (homeCard) {
       if (inRect(p, hit.homeCardNext)) { homeCard = 0; startButterflyChase({ card: 1 }); }
       else if (inRect(p, hit.homeCardStay)) { homeCard = 0; AudioFX.ui(); }
@@ -10954,6 +11251,38 @@ function onDown(e) {
     if (hit.ghToMarket && inRect(p, hit.ghToMarket)) {
       enterMarket();
       AudioFX.ui();
+      return;
+    }
+    // Next Greenhouse card — show what it takes to unlock (tappable progress)
+    if (hit.ghExpandCard && inRect(p, hit.ghExpandCard)) {
+      AudioFX.ui();
+      const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
+      const meta = window.HGBadges ? HGBadges.expandMeta(Math.min(3, stage + 1)) : null;
+      const next = window.HGBadges ? HGBadges.nextBadge('greenhouse', EX()) : null;
+      const name = (meta && meta.name) || 'Bigger greenhouse';
+      if (stage >= 3 && next && next.complete) {
+        setCue('Grand house ready!');
+        showToast('Grand house ready!');
+      } else if (next && !next.complete) {
+        const left = Math.max(0, (next.need | 0) - (next.have | 0));
+        setCue('Grow ' + left + ' more for ' + name);
+        showToast('Grow ' + left + ' more flower' + (left === 1 ? '' : 's') + ' to open ' + name);
+      } else {
+        setCue('Next: ' + name);
+        showToast('Grow flowers for ' + name);
+      }
+      if (window.HGCoach) HGCoach.noteInput();
+      return;
+    }
+    // Watering-can shelf → switch to water mode so the can is clearly usable
+    if (hit.ghWaterShelf && inRect(p, hit.ghWaterShelf)) {
+      AudioFX.ui();
+      nurseryMode = 'water';
+      SAVE.step = 'water';
+      wateringHeld = 1;
+      waterPtr = { x: hit.ghWaterShelf.x + hit.ghWaterShelf.w / 2, y: hit.ghWaterShelf.y + hit.ghWaterShelf.h / 2 };
+      setCue('Tap a thirsty pot!');
+      HGCoach && HGCoach.noteInput();
       return;
     }
     if (plantAnim || growAnim || upgradeAnim) return;
@@ -10978,6 +11307,7 @@ function onDown(e) {
         if (s.next) { trayPage += 1; return; }
         seedlingSel = s.id;
         seedlingDrag = { id: s.id, x: p.x, y: p.y, ox: p.x, oy: p.y, seed: !!s.seed, cut: !!s.cut };
+        if (window.HGCoach) HGCoach.noteInput();
         if (!s.cut && nurseryMode !== 'plant' && hasPlantRoom()) { nurseryMode = 'plant'; SAVE.step = 'plant'; }
         gardenCam.dragging = 0;
         dragging = 1;
@@ -11041,7 +11371,29 @@ function handleGhRowSignTap(p) {
 
 function handleGreenhouseTap(p) {
   if (plantAnim || growAnim || upgradeAnim) return;
+  if (window.HGCoach && HGCoach.active()) return;
+  if (window.HGCoach) HGCoach.noteInput();
   if (handleGhRowSignTap(p)) return;
+  // Expand / shelf also resolve on tap-up (in case down was a tiny pan)
+  if (hit.ghExpandCard && inRect(p, hit.ghExpandCard)) {
+    AudioFX.ui();
+    const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
+    const meta = window.HGBadges ? HGBadges.expandMeta(Math.min(3, stage + 1)) : null;
+    const next = window.HGBadges ? HGBadges.nextBadge('greenhouse', EX()) : null;
+    const name = (meta && meta.name) || 'Bigger greenhouse';
+    if (next && !next.complete) {
+      const left = Math.max(0, (next.need | 0) - (next.have | 0));
+      setCue('Grow ' + left + ' more for ' + name);
+    } else setCue(stage >= 3 ? 'Grand house ready!' : ('Next: ' + name));
+    return;
+  }
+  if (hit.ghWaterShelf && inRect(p, hit.ghWaterShelf)) {
+    nurseryMode = 'water';
+    SAVE.step = 'water';
+    setCue('Tap a thirsty pot!');
+    AudioFX.ui();
+    return;
+  }
   if (gardenCam.outdoor) { putInBouquet(bouquetBedAt(p), null); return; }
   if (nurseryMode === 'water') {
     waterPtr = { x: p.x, y: p.y };
@@ -11555,7 +11907,9 @@ function frame(now) {
   last = now;
   hit = {};
   if (trophyCelebQueue.length) advanceTrophyCelebration(); // trophies held back during a run
-  update(dt);
+  try { update(dt); } catch (err) {
+    try { console.warn('[Haven] update', err); } catch (e0) {}
+  }
   // Runner fills to the bottom; avoid sky-blue clear / page-bg flashing as a seam
   const runnerChrome = isRunnerChrome();
   cx.fillStyle = runnerChrome ? '#5faa45' : '#96cdf0';
@@ -11564,50 +11918,59 @@ function frame(now) {
     const bg = runnerChrome ? '#5faa45' : '#96cdf0';
     if (document.body.style.background !== bg) document.body.style.background = bg;
   }
-  if (state === ST.BOOT) drawBoot();
-  else if (state === ST.MENU) drawMenu();
-  else if (state === ST.BADGES) drawBadgeBoard();
-  else if (state === ST.HOWTO) drawHowTo();
-  else if (state === ST.SHARE) drawShareFriend();
-  else if (state === ST.HOMEGUIDE) drawHomeGuide();
-  else if (state === ST.PROBLEMS) drawProblems();
-  else if (state === ST.GREENHOUSE) drawGreenhouse();
-  else if (state === ST.HIVE) drawHiveScene();
-  else if (state === ST.FIREFLY) drawFirefliesScene();
-  else if (state === ST.SHOP) { goTitleHome(); drawMenu(); } // shop removed (v0.1.73)
-  else if (state === ST.MARKET) drawMarketScene();
-  else if (state === ST.BUGBOOK) drawBugBookScene();
-  else if (state === ST.ACHIEVE) drawAchievementsScene();
-  else if (state === ST.CBNMAP || state === ST.CBN) {
-    if (cbnUsesFranz()) {
-      HGCbn.setViewport(W, H, padT, padB);
-      HGCbn.draw(cx);
-    } else if (state === ST.CBN) {
-      drawCbnPage();
-    } else {
-      drawCbnMap();
+  // One scene draw error must not skip chrome / kill taps next frame
+  try {
+    if (state === ST.BOOT) drawBoot();
+    else if (state === ST.MENU) drawMenu();
+    else if (state === ST.BADGES) drawBadgeBoard();
+    else if (state === ST.HOWTO) drawHowTo();
+    else if (state === ST.SHARE) drawShareFriend();
+    else if (state === ST.HOMEGUIDE) drawHomeGuide();
+    else if (state === ST.PROBLEMS) drawProblems();
+    else if (state === ST.GREENHOUSE) drawGreenhouse();
+    else if (state === ST.HIVE) drawHiveScene();
+    else if (state === ST.FIREFLY) drawFirefliesScene();
+    else if (state === ST.SHOP) { goTitleHome(); drawMenu(); } // shop removed (v0.1.73)
+    else if (state === ST.MARKET) drawMarketScene();
+    else if (state === ST.BUGBOOK) drawBugBookScene();
+    else if (state === ST.ACHIEVE) drawAchievementsScene();
+    else if (state === ST.CBNMAP || state === ST.CBN) {
+      if (cbnUsesFranz()) {
+        HGCbn.setViewport(W, H, padT, padB);
+        HGCbn.draw(cx);
+      } else if (state === ST.CBN) {
+        drawCbnPage();
+      } else {
+        drawCbnMap();
+      }
     }
-  }
-  else if (state === ST.BACKUPS) drawBackups();
-  else if (state === ST.BUTTERFLY) drawButterflyScene();
-  else if (state === ST.RUNNER || state === ST.RUN_RESULTS
-      || (state === ST.PAUSED && prevState === ST.RUNNER)) {
-    drawRunnerScene();
-    if (state === ST.PAUSED) {
-      cx.fillStyle = 'rgba(30,24,20,.35)'; cx.fillRect(0, 0, W, H);
-      drawUiChrome(W / 2 - 100, H * 0.4, 200, 100, 20, { fill: '#f4ebe0', alpha: 0.36 });
-      drawUiText('Paused', W / 2, H * 0.4 + 44, { font: '800 20px Fredoka, system-ui, sans-serif' });
-      drawUiText('Tap ▶ to play', W / 2, H * 0.4 + 72, {
-        font: '700 13px system-ui', color: '#3a342c', halo: 3.5
-      });
+    else if (state === ST.BACKUPS) drawBackups();
+    else if (state === ST.BUTTERFLY) drawButterflyScene();
+    else if (state === ST.RUNNER || state === ST.RUN_RESULTS
+        || (state === ST.PAUSED && prevState === ST.RUNNER)) {
+      drawRunnerScene();
+      if (state === ST.PAUSED) {
+        cx.fillStyle = 'rgba(30,24,20,.35)'; cx.fillRect(0, 0, W, H);
+        drawUiChrome(W / 2 - 100, H * 0.4, 200, 100, 20, { fill: '#f4ebe0', alpha: 0.36 });
+        drawUiText('Paused', W / 2, H * 0.4 + 44, { font: '800 20px Fredoka, system-ui, sans-serif' });
+        drawUiText('Tap ▶ to play', W / 2, H * 0.4 + 72, {
+          font: '700 13px system-ui', color: '#3a342c', halo: 3.5
+        });
+      }
     }
+    else drawMeadow();
+  } catch (err) {
+    try { console.warn('[Haven] draw', err); } catch (e0) {}
   }
-  else drawMeadow();
-  // Color Book gets the same Back / Home chrome as How to play
-  if (state !== ST.BOOT && state !== ST.BACKUPS) drawChrome();
-  if (state === ST.CBN || state === ST.CBNMAP) drawCbnExitNav();
-  // Trophy celebration draws above chrome so Yay! is always tappable
-  drawTrophyCelebration();
+  try {
+    // Color Book gets the same Back / Home chrome as How to play
+    if (state !== ST.BOOT && state !== ST.BACKUPS) drawChrome();
+    if (state === ST.CBN || state === ST.CBNMAP) drawCbnExitNav();
+    // Trophy celebration draws above chrome so Yay! is always tappable
+    drawTrophyCelebration();
+  } catch (err) {
+    try { console.warn('[Haven] chrome', err); } catch (e0) {}
+  }
 }
 requestAnimationFrame(frame);
 
@@ -12222,6 +12585,12 @@ window.HavensGarden = {
   getGhRowSigns: () => (hit.ghRowSigns || []).map((s) => Object.assign({}, s)),
   waterTipShows: () => ghTipShows(),
   shownCue: () => { const m = activeToastText(); return m && !cueStepDone(m) ? m : ''; },
+  /** Test helper: run cueStepDone without drawing (null-bed regression). */
+  debugCueStepDone: (msg) => {
+    try { return { ok: true, done: !!cueStepDone(msg) }; }
+    catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  },
+  setCueForTest: (msg) => { setCue(msg || ''); return activeToastText() || cue || ''; },
   getGhHudHits: () => ({
     seedTray: hit.seedTray ? Object.assign({}, hit.seedTray) : null,
     expandCard: hit.ghExpandCard ? Object.assign({}, hit.ghExpandCard) : null,
@@ -12250,6 +12619,20 @@ window.HavensGarden = {
   getNetCaught: () => HGField.caught.map((c) => c.kind),
   getNetGoal: () => HGField.goalFor(netLevel()),
   get gameCard() { return !!gameCard; },
+  getCoach: () => (window.HGCoach ? HGCoach.peek() : null),
+  replayHowto: (id) => { if (window.HGCoach) { coachModeId = id || coachModeId; return HGCoach.replayHowto(coachModeId); } return false; },
+  dismissCoach: () => {
+    if (!window.HGCoach) return;
+    if (HGCoach.showingGoal()) HGCoach.closeGoal();
+    else if (HGCoach.showingHowto()) HGCoach.closeHowto();
+  },
+  forceCoachIdle: (sec) => {
+    if (!window.HGCoach) return;
+    const n = sec != null ? sec : 5;
+    for (let i = 0; i < 30; i++) HGCoach.update(n / 30);
+  },
+  setCoachQuiet: (on) => { coachQuiet = on ? 1 : 0; },
+  getCoachQuiet: () => !!coachQuiet,
   debugCatchOne: () => {
     const id = HGField.debugCatch();
     if (id) noteButterflyCaught(id);
