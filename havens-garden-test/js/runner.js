@@ -707,7 +707,7 @@ const HGRunner = (() => {
         phase: rng() * 6,
         t: 0,
         life: 0.9 + rng() * 0.6,
-        color: ['#FF6BA8', '#FFD400', '#4DB7FF', '#A56BFF'][(rng() * 4) | 0]
+        color: ['#FFD400', '#4DB7FF', '#FF8A3A', '#A56BFF', '#2EC4B6'][(rng() * 5) | 0]
       });
     }
   }
@@ -2810,8 +2810,8 @@ const HGRunner = (() => {
             cx.fillStyle = '#c8a050';
             cx.beginPath(); cx.ellipse(x, y - fh * 0.35 - bob, fh * 0.22, fh * 0.3, 0.3, 0, 7); cx.fill();
           } else {
-            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#f078be' };
-            cx.fillStyle = cols[e.type] || '#ff6ba8';
+            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#4DB7FF' };
+            cx.fillStyle = cols[e.type] || '#FF8A3A';
             cx.beginPath(); cx.ellipse(x, y - fh * 0.4 - bob, fh * 0.32, fh * 0.22, 0, 0, 7); cx.fill();
           }
         }

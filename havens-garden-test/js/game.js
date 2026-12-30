@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.118-howto';
+const VER = 'v0.1.119-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1083,8 +1083,11 @@ function getTintedHomeButterfly(colorName) {
   const x = c.getContext('2d');
   x.drawImage(src, 0, 0);
   x.globalCompositeOperation = 'color';
-  x.fillStyle = CELEB_BFLY_TINT[key] || CELEB_BFLY_TINT.pink;
+  x.fillStyle = CELEB_BFLY_TINT[key] || CELEB_BFLY_TINT.purple;
   x.fillRect(0, 0, c.width, c.height);
+  // Restore alpha so tint never paints an opaque color box around the wings
+  x.globalCompositeOperation = 'destination-in';
+  x.drawImage(src, 0, 0);
   x.globalCompositeOperation = 'source-over';
   celebBflyTintCache[key] = c;
   return c;
@@ -2077,7 +2080,8 @@ function addSpark(x, y) {
     particles.push({ x, y, vx: (Math.random() - 0.5) * 90, vy: -50 - Math.random() * 70, t: 0, life: 0.4, col: '#fff6a0', r: 1.5 + Math.random() * 2.5, spark: 1 });
   }
 }
-const BUTTERFLY_COLS = ['#FF6BA8', '#FFD400', '#4DB7FF', '#FF8A3A', '#A56BFF', '#3DBE5A', '#FF9ECD', '#FFF56A'];
+// Ted L: varied palette — never dress pink / peach
+const BUTTERFLY_COLS = ['#FFD400', '#4DB7FF', '#FF8A3A', '#A56BFF', '#2EC4B6', '#3DBE5A', '#FFF56A', '#6B8CFF'];
 let butterflySparks = [];
 
 const MAX_GH_BUTTERFLIES = 6;
@@ -3027,7 +3031,7 @@ function drawMeadowCritters() {
     else img = Assets.get(flap ? 'butterfly02' : 'butterfly01');
     if (img) cx.drawImage(img, s.x - box / 2, s.y - box / 2, box, box);
     else {
-      cx.fillStyle = p.kind === 'bee' ? '#ffd23c' : '#f078be';
+      cx.fillStyle = p.kind === 'bee' ? '#ffd23c' : BUTTERFLY_COLS[((p.phase * 5) | 0) % BUTTERFLY_COLS.length];
       cx.beginPath(); cx.ellipse(s.x, s.y, 12, 9, 0, 0, 7); cx.fill();
     }
   });
@@ -8894,7 +8898,7 @@ function drawPollinators() {
         life: 1,
         bobPh: p.phase,
         bobAmp: 0,
-        col: '#FF6BA8'
+        col: BUTTERFLY_COLS[(p.phase * 3 | 0) % BUTTERFLY_COLS.length]
       };
       cx.save();
       cx.translate(p.x, p.y + bob);
@@ -8905,7 +8909,7 @@ function drawPollinators() {
       if (img) {
         cx.drawImage(img, p.x - box / 2, p.y + bob - box / 2, box, box);
       } else {
-        cx.fillStyle = '#f078be';
+        cx.fillStyle = BUTTERFLY_COLS[(p.phase * 3 | 0) % BUTTERFLY_COLS.length];
         cx.beginPath(); cx.ellipse(p.x, p.y + bob, 10, 7, 0, 0, 7); cx.fill();
       }
     }
@@ -11855,7 +11859,7 @@ function nextSlotInPlanter(planterId, outdoor) {
 function tapPollinator(pol) {
   // Calm released butterflies are non-interactive — ignore taps so they never block planting
   if (pol && pol.calm) return;
-  addPetals(pol.x, pol.y, pol.kind === 'bee' ? '#ffd23c' : '#f078be', 6);
+  addPetals(pol.x, pol.y, pol.kind === 'bee' ? '#ffd23c' : '#4DB7FF', 6);
   showToast(pol.kind === 'bee' ? 'Buzz!' : 'Flutter!');
   AudioFX.rustle();
 }

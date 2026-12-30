@@ -532,7 +532,8 @@ const HGCbn = (() => {
 
   function spawnButterflies() {
     butterflies = [];
-    const cols = ['#FF6BA8', '#FFD400', '#4DB7FF', '#A56BFF', '#FF6B4A', '#3DBE5A', '#FF9ECD', '#FFF56A'];
+    // Ted L: no dress-pink butterflies
+    const cols = ['#FFD400', '#4DB7FF', '#A56BFF', '#FF8A3A', '#2EC4B6', '#3DBE5A', '#6B8CFF', '#FFF56A'];
     const n = 8 + ((Math.random() * 5) | 0);
     for (let i = 0; i < n; i++) {
       butterflies.push({
