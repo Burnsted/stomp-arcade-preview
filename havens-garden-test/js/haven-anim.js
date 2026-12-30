@@ -280,9 +280,15 @@ const HavenAnim = (() => {
       const dx = -dw / 2;
       const dy = -y1 * scale;
       cx.drawImage(img, dx, dy, dw, dh);
-      // Ted Q: approved fullbody already has the correct face — overlay only on older poses
+      // Approved fullbody / water / plant / front already have the correct face —
+      // never stamp a square havenHead portrait on top (Ted water-pose fix)
       const front = Assets.get && Assets.get('havenFront');
-      if (Assets.drawOptionalHead && img !== front) {
+      const water = Assets.get && (Assets.get('havenWater') || Assets.get('havenPoseWater'));
+      const plant = Assets.get && (Assets.get('havenPlant') || Assets.get('havenPosePlant'));
+      const skipHead = img === front || img === water || img === plant
+        || pose === 'water' || pose === 'plant' || pose === 'pick'
+        || pose === 'stand' || pose === 'idleStand';
+      if (Assets.drawOptionalHead && !skipHead) {
         Assets.drawOptionalHead(cx, 'haven', dx, dy, dw, dh);
       }
     } else {

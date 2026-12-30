@@ -14,6 +14,9 @@ const HGRunner = (() => {
   /** Short blink after a bump: long enough to recover, not long enough to coast. */
   const INVULN_DUR = 1.6;
   const STUMBLE_LOCK = SCRAPE_DUR;
+  /** Ted U: 5 skinned knees — each spider tickle / obstacle hit costs one. */
+  const KNEES_MAX = 5;
+  const OH_NO_SEC = 0.55;
   /** Slightly floaty jump — readable arc for little fingers. */
   const JUMP_DUR = 0.62;
   const DUCK_DUR = 0.48;
@@ -53,8 +56,9 @@ const HGRunner = (() => {
    * Flower Run only — somewhat more obstacles; L1 still winnable for a 5yo
    * (~70% for a clumsy pretend player). From L2 the ramp is a bit steeper.
    */
+  // L1 retuned with 5 skinned-knees (Ted U): a bit busier chase so clumsy ~70% still holds
   const EASE_FLOWER = [
-    { rowSec: 2.55, gate: 0.02, busy: 0.22, restEvery: 3, creep: 0.02, bump: 0.1 },
+    { rowSec: 2.4, gate: 0.04, busy: 0.28, restEvery: 3, creep: 0.028, bump: 0.12 },
     { rowSec: 2.05, gate: 0.09, busy: 0.38, restEvery: 3, creep: 0.03, bump: 0.125 },
     { rowSec: 1.7, gate: 0.13, busy: 0.5, restEvery: 4, creep: 0.036, bump: 0.145 },
     { rowSec: 1.45, gate: 0.17, busy: 0.58, restEvery: 4, creep: 0.041, bump: 0.16 },
@@ -205,6 +209,8 @@ const HGRunner = (() => {
   let stumbleT = 0;
   let scrapeKneeT = 0;
   let invulnT = 0;
+  let kneesLeft = KNEES_MAX;
+  let ohNoT = 0;
   let pickFlash = 0;
   let runPhase = 0;
   let seed = 1;
@@ -564,6 +570,8 @@ const HGRunner = (() => {
     stumbleT = 0;
     scrapeKneeT = 0;
     invulnT = 0;
+    kneesLeft = KNEES_MAX;
+    ohNoT = 0;
     pickFlash = 0;
     runPhase = 0;
     seed = (opts.seed != null ? opts.seed : ((Date.now() & 0xffff) ^ 0x9e37)) >>> 0;
@@ -682,15 +690,44 @@ const HGRunner = (() => {
       && Math.abs(laneXs()[e.lane] - chase.x) < W * 0.12)) chase.hopT = 0.42;
   }
 
-  /** Caught: a giggly tickle, and then the run is over. She keeps the flowers she picked. */
+  /**
+   * Ted U: spider/mosquito catch costs one skinned knee + short "Oh no!" bounce.
+   * At 0 knees she gets a gentle Try again card (keeps flowers she picked).
+   */
+  function loseKnee(reason) {
+    if (ended || kneesLeft <= 0) return false;
+    if (invulnT > 0.35 && reason === 'ob') return false;
+    kneesLeft = Math.max(0, kneesLeft - 1);
+    ohNoT = OH_NO_SEC;
+    scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR);
+    invulnT = Math.max(invulnT, INVULN_DUR);
+    jumpT = 0; duckT = 0; jumpCoyoteT = 0;
+    stumbleT = Math.max(stumbleT, STUMBLE_LOCK);
+    callout('Oh no!');
+    burstSparks(laneX, havenFootY() - H * 0.15, 8, '#ffb0c0');
+    chaseEvent(reason === 'tickle' ? 'tickle' : 'knee');
+    if (kneesLeft <= 0) {
+      chase.caught = 1;
+      chase.tickleT = Math.max(chase.tickleT, 0.45);
+      chase.gap = 0;
+      return false;
+    }
+    return true;
+  }
+
+  /** Spider catch: lose a knee and bounce free — not an instant game-over. */
   function startTickle() {
-    chase.caught = 1;
-    chase.tickleT = TICKLE_SEC;
-    chase.gap = 0;
-    jumpT = 0; duckT = 0; stumbleT = 0; scrapeKneeT = 0;
-    callout(chaser().lines.caught);
-    spawnCeleButterflies(laneX, havenFootY() - H * 0.2, 6);
-    chaseEvent('tickle');
+    if (chase.tickleT > 0 || invulnT > 0.2) return;
+    const ok = loseKnee('tickle');
+    chase.tickleT = ok ? OH_NO_SEC : Math.max(0.45, chase.tickleT);
+    if (ok) {
+      // Give her space again after the bounce
+      chase.caught = 0;
+      chase.gap = Math.min(CHASE_GAP_MAX, Math.max(CHASE_GAP0 * 0.72, chase.gap + 0.28));
+      chase.show = chase.gap;
+      chase.warned = 0;
+    }
+    spawnCeleButterflies(laneX, havenFootY() - H * 0.2, 4);
   }
 
   function chaseEvent(type) {
@@ -1190,12 +1227,6 @@ const HGRunner = (() => {
 
   function stumble(hitType) {
     if (stumbleT > 0 || scrapeKneeT > 0 || invulnT > 0 || ended) return false;
-    stumbleT = STUMBLE_LOCK;
-    scrapeKneeT = SCRAPE_DUR;
-    invulnT = INVULN_DUR;
-    jumpT = 0;
-    duckT = 0;
-    jumpCoyoteT = 0;
     stumbles++;
     combo = 0;
     comboT = 0;
@@ -1206,9 +1237,9 @@ const HGRunner = (() => {
     const dropped = dropFlowers(BUMP_DROP);
     tumbleFlowers(dropped);
     lastHitType = hitType || lastHitType || 'ob';
-    burstSparks(laneX, havenFootY() - H * 0.15, 6, '#ffb0c0');
+    loseKnee('ob');
     if (typeof onHitCb === 'function') {
-      try { onHitCb({ type: lastHitType, stumbles: stumbles, dropped: dropped }); } catch (e) {}
+      try { onHitCb({ type: lastHitType, stumbles: stumbles, dropped: dropped, knees: kneesLeft }); } catch (e) {}
     }
     return true;
   }
@@ -1283,6 +1314,7 @@ const HGRunner = (() => {
     }
     if (stumbleT > 0) stumbleT = Math.max(0, stumbleT - dt);
     if (scrapeKneeT > 0) scrapeKneeT = Math.max(0, scrapeKneeT - dt);
+    if (ohNoT > 0) ohNoT = Math.max(0, ohNoT - dt);
     if (invulnT > 0) invulnT = Math.max(0, invulnT - dt);
     if (pickFlash > 0) pickFlash = Math.max(0, pickFlash - dt);
     if (comboT > 0) {
@@ -2852,16 +2884,15 @@ const HGRunner = (() => {
     // Haven — rear view; drawn BEFORE near-field logs so obstacles sit in front
     const havenH = H * HAVEN_H_RATIO;
     let bob = 0;
-    if (jumpT > 0) {
+    if (flightT > 0) {
+      // Jetpack: float only — never inherit run-leg bob
+      const up = Math.min(1, (COSTUME_SEC - flightT) / 0.35) * Math.min(1, flightT / 0.45);
+      bob = -havenH * 0.42 * Math.max(0, up) + Math.sin(performance.now() / 170) * 6 * up;
+    } else if (jumpT > 0) {
       const u = 1 - jumpT / JUMP_DUR;
       bob = -Math.sin(Math.min(1, u) * Math.PI) * (havenH * 0.42);
     } else if (duckT <= 0 && scrapeKneeT <= 0 && stumbleT <= 0) {
       bob = -Math.abs(Math.sin(runPhase * Math.PI / 3)) * RUN_BOB_PX;
-    }
-    if (flightT > 0) {
-      // Butterfly flight really flies: up off the path, wings out, gentle landing
-      const up = Math.min(1, (COSTUME_SEC - flightT) / 0.35) * Math.min(1, flightT / 0.45);
-      bob = Math.min(bob, -havenH * 0.42 * Math.max(0, up) + Math.sin(performance.now() / 170) * 6 * up);
     }
     // Exact lane-center X for the whole jump/duck/scrape arc (and while running, lerped laneX)
     const laneMid = xs[lane];
@@ -2877,9 +2908,10 @@ const HGRunner = (() => {
     let leanTilt = 0; // code tilt — lean sprites barely differ from neutral
     const laneDx = xs[lane] - laneX;
     if (flightT > 0) {
-      // Jetpack flight: freeze one rear frame (no run-leg cycle); big wings cover her back
-      poseKey = ART.run(0);
+      // Jetpack: freeze one rear frame (legs covered by wings anyway — Ted T)
+      poseKey = ART.run(5);
       leanTilt = 0;
+      runPhase = 5;
     } else if (jumpT > 0) poseKey = ART.jump;
     else if (scraping) {
       poseKey = ART.stumble;
@@ -2917,17 +2949,19 @@ const HGRunner = (() => {
     const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
     const squashY = duckT > 0 ? 0.68 : 1 - squash * 0.28;
     const squashX = duckT > 0 ? 1.08 : 1 + squash * 0.18;
-    // Wings only while the glowing butterfly's magic lasts
+    // Ted T: during jetpack, do NOT draw the body under the wings (dress peeks through
+    // transparent wing centers). One wing shield covers neck→feet; only head redrawn on top.
     const showWings = flightT > 0 && !tickledNow();
-    // Costume wings blink in the last second and a half, so landing is no surprise
-    if (showWings && !(flightT < 1.5 && ((flightT * 6) | 0) % 2 === 1)) {
-      drawMonarchRunnerWings(cx, gx + cryShake, gy, drawH, leanTilt);
-    }
+    const wingShield = showWings; // no blink — always one solid wing piece while flying
+    const hxDraw = gx + cryShake;
     if (laugh) {
-      drawSprite(cx, laugh, gx + cryShake, gy, drawH * 1.08);
+      drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
+    } else if (wingShield) {
+      drawMonarchRunnerWings(cx, hxDraw, gy, drawH, leanTilt);
+      drawJetpackHead(cx, hxDraw, gy, drawH, himg);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
-      cx.translate(gx + cryShake, gy);
+      cx.translate(hxDraw, gy);
       if (leanTilt) cx.rotate(leanTilt);
       if (squashY < 0.997) cx.scale(squashX, squashY);
       if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
@@ -2937,20 +2971,22 @@ const HGRunner = (() => {
         cx.fill();
       }
       cx.restore();
-    } else if (!drawHavenFrame(cx, himg, gx + cryShake, gy, drawH)) {
+    } else if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
       cx.fillStyle = 'rgba(45,36,28,0.9)';
       cx.beginPath();
-      cx.ellipse(gx + cryShake, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+      cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
       cx.fill();
     }
     cx.globalAlpha = 1;
 
     // Scraped-knee: tears while clutching (hands are in the stumble art)
-    if (scrapeKneeT > 0) {
-      drawScrapeTears(cx, gx + cryShake, gy, drawH);
+    if (scrapeKneeT > 0 && flightT <= 0) {
+      drawScrapeTears(cx, hxDraw, gy, drawH);
     }
-    // World hair / outfit accent on Haven
-    if (!tickled && goalCelebrateT <= 0) drawHavenAccent(cx, gx + cryShake, gy, drawH, theme().accent);
+    // World hair / outfit accent — skip during jetpack (head redraw already clean)
+    if (!tickled && goalCelebrateT <= 0 && flightT <= 0) {
+      drawHavenAccent(cx, hxDraw, gy, drawH, theme().accent);
+    }
     if (flightT > 0) {
       // Sparkles stream off her while she flies
       const now = performance.now();
@@ -3039,6 +3075,7 @@ const HGRunner = (() => {
       drawCallout(cx);
       if (calloutT <= 0) drawComboHud(cx); // same spot as the callout: one at a time
     }
+    drawKneesHud(cx);
     drawPowerHud(cx);
     drawChickHud(cx);
     if (goalCelebrateT > 0) drawGoalCelebrate(cx);
@@ -3268,20 +3305,19 @@ const HGRunner = (() => {
   }
 
   /**
-   * Kit butterfly wings, drawn before Haven so her body stays readable up front —
-   * but while flying they grow into a jetpack that fully covers her back (Ted).
-   * Still the realistic kit wing PNGs — never oval fallbacks.
+   * Ted T: one wing shield in FRONT covering her whole body (neck → feet).
+   * Left + right wings share a hinge and overlap at the spine (no cute butterfly
+   * face — that kit body faces the camera). Haven's body is not drawn underneath.
    */
   function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
     const kit = 'kitBfly' + COSTUMES[worldId].kit;
     const left = Assets && Assets.get && Assets.get(kit + 'Left');
     const right = Assets && Assets.get && Assets.get(kit + 'Right');
     if (!(left && left.width && right && right.width)) {
-      // Eager-load kit wings for the next frame; never fall back to oval art
       try {
         if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
         if (Assets && Assets.loadKeys) {
-          Assets.loadKeys([kit + 'Left', kit + 'Right']);
+          Assets.loadKeys([kit + 'Left', kit + 'Right', kit + 'Composite']);
         }
       } catch (e) {}
       return;
@@ -3291,24 +3327,68 @@ const HGRunner = (() => {
     const canvas = hinge.canvas || 512;
     const hx = hinge.x;
     const hy = hinge.y;
-    // Kit art: content is 346px tall — jetpack scale fully covers her back (Ted)
-    const contentH = 346;
+    const contentH = 300;
     const jet = flightT > 0;
-    const scY = (drawH * (jet ? 1.55 : 0.62)) / contentH;
-    const scX = (drawH * (jet ? 1.72 : 0.68)) / contentH;
-    const wingTopY = gy - drawH * (jet ? 0.94 : 0.76);
-    const hingeY = wingTopY - (40 - hy) * scY;
-    // Softer flap when huge so the jetpack still reads as one solid pair
+    // Scale so wing tips reach past her feet; hinge sits just under chin
+    const targetH = drawH * (jet ? 1.12 : 0.55);
+    const sc = targetH / contentH;
+    const scX = sc * (jet ? 1.18 : 1.05);
+    const scY = sc;
+    const hingeY = gy - drawH * (jet ? 0.76 : 0.74);
     const flap = jet
-      ? (0.94 + 0.06 * Math.sin(performance.now() / 95))
+      ? (0.990 + 0.010 * Math.sin(performance.now() / 140))
       : (0.84 + 0.16 * Math.sin(performance.now() / 75));
     cx.save();
     cx.translate(gx, hingeY);
-    if (leanTilt) cx.rotate(leanTilt * 0.28);
+    if (leanTilt) cx.rotate(leanTilt * 0.2);
+    // Strong pull so opaque wing panels overlap into one shield at the spine
+    const pull = jet ? 55 : 0;
+    cx.save();
     cx.scale(scX * flap, scY);
-    cx.translate(-hx, -hy);
+    cx.translate(-hx + pull, -hy);
     cx.drawImage(left, 0, 0, canvas, canvas);
+    cx.restore();
+    cx.save();
+    cx.scale(scX * flap, scY);
+    cx.translate(-hx - pull, -hy);
     cx.drawImage(right, 0, 0, canvas, canvas);
+    cx.restore();
+    // One-wing center blot (same left panel, clipped) — closes the seam without a face/body
+    if (jet) {
+      cx.save();
+      cx.beginPath();
+      cx.ellipse(0, drawH * 0.28, drawH * 0.16, drawH * 0.55, 0, 0, 7);
+      cx.clip();
+      cx.scale(scX * 1.05, scY);
+      cx.translate(-hx + 80, -hy);
+      cx.drawImage(left, 0, 0, canvas, canvas);
+      cx.restore();
+    }
+    cx.restore();
+  }
+
+  /**
+   * Soft-clipped head + pigtails only — never a square crop, never shoulders/dress.
+   */
+  function drawJetpackHead(cx, gx, gy, drawH, himg) {
+    if (!(himg && himg.width)) return;
+    const b = havenContentBounds(himg);
+    const scale = havenWorldScale(drawH);
+    const contentTop = b.y0 != null ? b.y0 : 0;
+    const contentH = Math.max(8, b.vh || himg.height);
+    const srcH = Math.max(10, contentH * 0.24);
+    const srcY = contentTop;
+    const srcW = himg.width;
+    const dw = srcW * scale;
+    const dh = srcH * scale;
+    const topY = gy - drawH * 0.99;
+    const cx0 = gx;
+    const cy0 = topY + dh * 0.55;
+    cx.save();
+    cx.beginPath();
+    cx.ellipse(cx0, cy0, dw * 0.42, dh * 0.58, 0, 0, 7);
+    cx.clip();
+    cx.drawImage(himg, 0, srcY, srcW, srcH, gx - dw / 2, topY, dw, dh);
     cx.restore();
   }
 
@@ -3387,52 +3467,106 @@ const HGRunner = (() => {
   }
 
   function drawChickHud(cx) {
+    // Ted: no bare "Home 2" debug chip — show a tiny chick icon row instead
     if (chicksCarried <= 0 && chicksRescuedRun <= 0) return;
     const y = playTop + 236;
+    const n = chicksCarried > 0 ? chicksCarried : chicksRescuedRun;
+    const rescued = chicksCarried <= 0;
     cx.save();
-    cx.font = '800 13px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
-    const label = chicksCarried > 0
-      ? ('Chicks ' + chicksCarried)
-      : ('Home ' + chicksRescuedRun);
-    const tw = Math.max(72, cx.measureText(label).width + 16);
-    cx.fillStyle = 'rgba(255,250,240,0.92)';
-    cx.fillRect(12, y, tw, 22);
-    cx.strokeStyle = '#1e1814';
-    cx.lineWidth = 2;
-    cx.strokeRect(12, y, tw, 22);
-    cx.fillStyle = '#1e1814';
-    cx.fillText(label, 18, y + 16);
+    for (let i = 0; i < n; i++) {
+      const x = 16 + i * 22;
+      cx.fillStyle = rescued ? '#ffe08a' : '#fff8e7';
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 1.8;
+      cx.beginPath();
+      cx.arc(x, y + 10, 9, 0, 7);
+      cx.fill();
+      cx.stroke();
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 11px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText('🐥', x, y + 14);
+    }
     cx.restore();
   }
 
   function drawPowerHud(cx) {
     if (magnetT <= 0 && flightT <= 0) return;
-    // Below the kid swipe tip
+    // Kid-friendly: colored timer pip only — no "Flying!" debug label
     const y = playTop + 208;
     cx.save();
-    cx.font = '800 13px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
     if (magnetT > 0) {
       cx.fillStyle = 'rgba(255,250,240,0.92)';
-      cx.fillRect(12, y, 132, 22);
-      cx.strokeStyle = '#1e1814';
-      cx.strokeRect(12, y, 132, 22);
-      cx.fillStyle = '#1e1814';
-      cx.fillText('Flower magnet ' + Math.ceil(magnetT), 18, y + 16);
-    }
-    if (flightT > 0) {
-      // The bar runs down while she flies: no number to read
-      const yy = magnetT > 0 ? y + 26 : y;
-      cx.fillStyle = 'rgba(255,250,240,0.92)';
-      cx.fillRect(12, yy, 118, 22);
-      cx.fillStyle = COSTUMES[worldId].dot;
-      cx.fillRect(14, yy + 2, 114 * (flightT / COSTUME_SEC), 18);
+      cx.fillRect(12, y, 118, 18);
+      cx.fillStyle = '#7ec8ff';
+      cx.fillRect(14, y + 2, 114 * Math.min(1, magnetT / 6), 14);
       cx.strokeStyle = '#1e1814';
       cx.lineWidth = 2;
-      cx.strokeRect(12, yy, 118, 22);
+      cx.strokeRect(12, y, 118, 18);
+    }
+    if (flightT > 0) {
+      const yy = magnetT > 0 ? y + 24 : y;
+      cx.fillStyle = 'rgba(255,250,240,0.92)';
+      cx.fillRect(12, yy, 118, 18);
+      cx.fillStyle = COSTUMES[worldId].dot;
+      cx.fillRect(14, yy + 2, 114 * (flightT / COSTUME_SEC), 14);
+      cx.strokeStyle = '#1e1814';
+      cx.lineWidth = 2;
+      cx.strokeRect(12, yy, 118, 18);
+      // Tiny wing pip so kids know what the bar is
       cx.fillStyle = '#1e1814';
-      cx.fillText('Flying!', 18, yy + 16);
+      cx.font = '800 12px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'left';
+      cx.fillText('🦋', 16, yy + 14);
+    }
+    cx.restore();
+  }
+
+  /** Ted U: 5 skinned-knee bandages in the HUD. Empty slots are soft outlines. */
+  function drawKneesHud(cx) {
+    if (goalCard || ended) return;
+    const y = playTop + 72;
+    const x0 = 14;
+    const r = 9;
+    cx.save();
+    for (let i = 0; i < KNEES_MAX; i++) {
+      const x = x0 + i * (r * 2 + 6);
+      const on = i < kneesLeft;
+      if (on) {
+        // Soft bandage patch
+        cx.fillStyle = '#fff6e8';
+        cx.strokeStyle = '#c07040';
+        cx.lineWidth = 2;
+        cx.beginPath();
+        if (cx.roundRect) cx.roundRect(x - r, y - r * 0.7, r * 2, r * 1.4, 3);
+        else cx.rect(x - r, y - r * 0.7, r * 2, r * 1.4);
+        cx.fill();
+        cx.stroke();
+        cx.strokeStyle = '#e8a0a8';
+        cx.lineWidth = 2.2;
+        cx.beginPath();
+        cx.moveTo(x - r * 0.55, y);
+        cx.lineTo(x + r * 0.55, y);
+        cx.moveTo(x, y - r * 0.45);
+        cx.lineTo(x, y + r * 0.45);
+        cx.stroke();
+      } else {
+        cx.strokeStyle = 'rgba(90,64,48,0.35)';
+        cx.lineWidth = 1.8;
+        cx.beginPath();
+        if (cx.roundRect) cx.roundRect(x - r, y - r * 0.7, r * 2, r * 1.4, 3);
+        else cx.rect(x - r, y - r * 0.7, r * 2, r * 1.4);
+        cx.stroke();
+      }
+    }
+    // Short Oh no! bounce flash when a knee is lost
+    if (ohNoT > 0) {
+      const u = ohNoT / OH_NO_SEC;
+      cx.globalAlpha = Math.min(1, u * 1.4);
+      cx.fillStyle = '#c04040';
+      cx.font = '800 ' + Math.round(22 + (1 - u) * 10) + 'px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText('Oh no!', W / 2, playTop + 118 + Math.sin(u * Math.PI) * 10);
     }
     cx.restore();
   }
@@ -4014,9 +4148,21 @@ const HGRunner = (() => {
     if (window.HGCoach && HGCoach.drawFinger) {
       HGCoach.drawFinger(cx, fx, fy, o.gesture || 'tap', t, { scale: 1.35 * Math.max(0.85, k) });
     } else {
-      cx.globalAlpha = 0.55 + 0.25 * Math.sin(t * 7);
-      cx.fillStyle = 'rgba(255,248,200,0.85)';
-      cx.beginPath(); cx.arc(fx, fy, 22 * k, 0, 7); cx.fill();
+      // Local pointing-hand fallback (never a beige circle-and-stick)
+      const sc = 1.2 * Math.max(0.85, k);
+      const hx = fx + Math.sin(t * 3.6) * 36 * sc;
+      cx.fillStyle = '#f2c49a';
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 2.2 * sc;
+      cx.beginPath();
+      cx.ellipse(hx + 2 * sc, fy + 6 * sc, 12 * sc, 14 * sc, 0.15, 0, 7);
+      cx.fill(); cx.stroke();
+      cx.beginPath();
+      cx.moveTo(hx - 2 * sc, fy - 4 * sc);
+      cx.quadraticCurveTo(hx - 3 * sc, fy - 30 * sc, hx, fy - 34 * sc);
+      cx.quadraticCurveTo(hx + 5 * sc, fy - 36 * sc, hx + 5 * sc, fy - 8 * sc);
+      cx.closePath();
+      cx.fill(); cx.stroke();
     }
     cx.restore();
     if (tip) {
@@ -4176,7 +4322,8 @@ const HGRunner = (() => {
     }
     cx.save();
     card(cx, x, y, w, h);
-    const title = caught ? 'Tickled!' : (results.won ? (night ? 'Jar Full!' : 'Basket Full!') : 'So close!');
+    // Ted U: gentle fail — "Try again!" not a harsh Tickled! / Game Over
+    const title = caught ? 'Try again!' : (results.won ? (night ? 'Jar Full!' : 'Basket Full!') : 'So close!');
     txt(cx, title, W0 / 2, y + 42 * k, 30 * k, results.won ? '#2A6A38' : '#1e1814');
 
     // What she picked, against the goal
@@ -4196,12 +4343,31 @@ const HGRunner = (() => {
     }
     if (prize) drawPrize(cx, prize, x + 24 * k, r2 + 42 * k, w - 48 * k, 74 * k);
 
-    // The next run is always one big tap away
+    // Ted audit: primary = home path's glowing Next; Level N! / Try again is secondary
     const bx = x + 24 * k;
     const bw = w - 48 * k;
-    const again = caught || !results.won ? 'Try again!' : results.level >= TOP_LEVEL ? 'Play again!' : ('Level ' + (results.level + 1) + '!');
-    tryAgainHit = bigButton(cx, again, bx, y + h - 134 * k, bw, 62 * k, '#5ecf7a', 26 * k);
-    continueHit = bigButton(cx, night ? 'Home' : 'Greenhouse', bx, y + h - 64 * k, bw, 48 * k, '#ffe08a', 19 * k);
+    const again = caught || !results.won
+      ? 'Try again!'
+      : (results.level >= TOP_LEVEL ? 'Play again!' : ('Level ' + (results.level + 1) + '!'));
+    let nextLab = null;
+    let nextId = null;
+    try {
+      if (window.HavensGarden) {
+        if (HavensGarden.journeyNextLabel) nextLab = HavensGarden.journeyNextLabel();
+        if (HavensGarden.journeyNextId) nextId = HavensGarden.journeyNextId();
+      }
+    } catch (e) {}
+    // After a won Flowers run, Next is usually Greenhouse — make that the big button
+    const preferNext = !!(results.won && !caught && !night && nextLab && nextId && nextId !== 'run');
+    // preferNext: primary → path Next (continue/Greenhouse), secondary → Level N (try again)
+    // else: primary → Try again / Level N / Play again, secondary → Home / Greenhouse
+    if (preferNext) {
+      continueHit = bigButton(cx, nextLab, bx, y + h - 134 * k, bw, 62 * k, '#5ecf7a', 24 * k);
+      tryAgainHit = bigButton(cx, again, bx, y + h - 64 * k, bw, 42 * k, '#ffe08a', 17 * k);
+    } else {
+      tryAgainHit = bigButton(cx, again, bx, y + h - 134 * k, bw, 62 * k, '#5ecf7a', 26 * k);
+      continueHit = bigButton(cx, night ? 'Home' : 'Greenhouse', bx, y + h - 64 * k, bw, 48 * k, '#ffe08a', 19 * k);
+    }
     goNurseryHit = continueHit;
     cx.restore();
     return continueHit;
@@ -4228,6 +4394,9 @@ const HGRunner = (() => {
       stumbles: stumbles,
       scrapeKneeT: scrapeKneeT,
       invulnT: invulnT,
+      kneesLeft: kneesLeft,
+      kneesMax: KNEES_MAX,
+      ohNoT: ohNoT,
       results: results,
       jumpT: jumpT,
       duckT: duckT,
@@ -4510,6 +4679,22 @@ const HGRunner = (() => {
     update(1 / 60);
   }
 
+  /** Test/shot helper: jetpack flight with wing shield covering body (Ted T). */
+  function debugForceFlight(sec) {
+    if (sec === 0) {
+      flightT = 0;
+      return { ok: true, flightT: 0, knees: kneesLeft };
+    }
+    if (!active) {
+      try { reset({ skipIntro: 1, skipCard: 1, worldId: worldId || 'market' }); } catch (e) {}
+    }
+    startFlight();
+    flightT = Math.max(2.5, sec != null ? sec : COSTUME_SEC);
+    runPhase = 5;
+    jumpT = 0; duckT = 0; scrapeKneeT = 0; stumbleT = 0; ohNoT = 0;
+    return { ok: true, flightT: flightT, knees: kneesLeft };
+  }
+
   return {
     reset, setViewport, update, draw, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
     onPointerDown, onPointerMove, onPointerUp,
@@ -4517,7 +4702,7 @@ const HGRunner = (() => {
     debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetEntities, debugSetCollected,
     debugAdvance, debugClearPowers, debugForceHit, debugClearScrape, debugHoldScrape,
     debugCollideObstacle, setOnHit, setOnPick,
-    debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, spawnMommyHen,
+    debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, debugForceFlight, spawnMommyHen,
     sceneryScreenBoxes, countSceneryOverlaps, countFenceOverlaps,
     fenceOuterLeftX, fenceOuterRightX, fenceOuterXAtY, sidePropLayout,
     minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
@@ -4531,9 +4716,11 @@ const HGRunner = (() => {
     minObPickupZGap,
     measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
-    /** QA / artifacts: put on jetpack wings mid-flight (tucked legs + big wings). */
-    debugForceFlight: function () { startFlight(); jumpT = 0; duckT = 0; scrapeKneeT = 0; stumbleT = 0; },
-    SPECIES, OB_KINDS, RUN_SEC, ART, HAVEN_H_RATIO, BOOST_EVERY, BOOST_COINS, WIN_COINS, RUN_FRAME_DT,
+    debugLoseKnee: function () {
+      invulnT = 0; scrapeKneeT = 0; stumbleT = 0;
+      return loseKnee('tickle');
+    },
+    SPECIES, OB_KINDS, RUN_SEC, ART, HAVEN_H_RATIO, BOOST_EVERY, BOOST_COINS, WIN_COINS, RUN_FRAME_DT, KNEES_MAX,
     drawTickleSpider, drawTickleMosquito, drawFirefly, drawStartCard, drawEndCard, drawPrize, drawCoin,
     get WIN_FLOWERS() { return winFlowers; }, GOAL_STEPS, debugChase, debugNoChase, debugTickle,
     SCROLL0, SCROLL_MAX, SCROLL_RAMP, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,

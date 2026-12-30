@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.131-howto';
+const VER = 'v0.1.134-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -182,7 +182,8 @@ function kidHintText() {
   if (state === ST.RUNNER || (state === ST.PAUSED && prevState === ST.RUNNER)) return KID_HINT.RUNNER;
   if (state === ST.BADGES) return KID_HINT.BADGES;
   if (state === ST.HIVE || state === ST.FIREFLY) return ''; // drawGoalSigns puts it under the goal
-  if (state === ST.CBNMAP && cbnShelf) return '';
+  // Color Book gallery owns "Color Book · Level N" — never stack "Pick a picture…" over it
+  if (state === ST.CBNMAP) return '';
   if (state === ST.CBN && cbnPageIsComplete(HGSystems.CBN_PAGES[EX().cbnPage | 0], cbnFillFor(HGSystems.CBN_PAGES[EX().cbnPage | 0]))) return ''; // nothing left to paint
   return KID_HINT[state] || '';
 }
@@ -1244,17 +1245,25 @@ function getTintedHomeButterfly(colorName) {
  */
 function drawOpenCelebButterfly(x, y, span, colorName, pulse, i) {
   const colors = (Assets.kitButterflyColors && Assets.kitButterflyColors()) || ['pink', 'yellow', 'blue', 'orange'];
-  const name = colorName || 'orange';
-  let idx = colors.indexOf(name);
-  if (idx < 0) idx = 0;
+  // Ted: trophy butterflies must never be dress-pink. Prefer named kit color; map
+  // teal/purple (and unknown) onto non-pink kit slots or tinted home art.
+  const want = colorName || 'orange';
+  const kitAlias = { teal: 'blue', purple: 'blue', pink: 'orange' };
+  const kitName = kitAlias[want] || want;
+  let idx = colors.indexOf(kitName);
+  if (idx < 0 || colors[idx] === 'pink') {
+    idx = Math.max(0, colors.indexOf('orange'));
+    if (colors[idx] === 'pink') idx = Math.max(0, colors.indexOf('yellow'));
+  }
   const bob = Math.sin((pulse || 0) * 3.1 + (i || 0) * 1.4) * 2.2;
   const tilt = Math.sin((pulse || 0) * 2.4 + (i || 0)) * 0.08;
   cx.save();
   cx.translate(x, y + bob);
   cx.rotate(tilt);
 
-  // 1) Franz kit composite — true open upper/lower wings in the right color
-  const kit = Assets.kitButterfly && Assets.kitButterfly(idx);
+  // 1) Franz kit composite — skip when named color isn't a non-pink kit slot
+  const useKit = colors.indexOf(kitName) >= 0 && colors[colors.indexOf(kitName)] !== 'pink';
+  const kit = useKit && Assets.kitButterfly && Assets.kitButterfly(idx);
   if (kit && kit.width) {
     const h = span;
     const w = h * (kit.width / kit.height);
@@ -1263,13 +1272,14 @@ function drawOpenCelebButterfly(x, y, span, colorName, pulse, i) {
     return;
   }
   // 2) Layered kit parts held nearly fully open
-  if (Assets.kitButterflyParts && Assets.kitButterflyParts(idx)) {
+  if (useKit && Assets.kitButterflyParts && Assets.kitButterflyParts(idx)) {
     drawButterflyKitParts({ sprite: idx }, span / 2.35, 0.95);
     cx.restore();
     return;
   }
-  // 3) Home Butterfly tile art, tinted to the celebration color
-  const tinted = getTintedHomeButterfly(name);
+  // 3) Home Butterfly tile art, tinted (pink key remaps to purple in CELEB_BFLY_TINT)
+  const tintName = want === 'pink' ? 'purple' : want;
+  const tinted = getTintedHomeButterfly(tintName);
   if (tinted && tinted.width) {
     const h = span * 0.92;
     const w = h * (tinted.width / tinted.height);
@@ -2765,6 +2775,8 @@ function drawLoopGuide() {
   if (!g || placesOpen || runIntroOpen) return;
   if (state === ST.RUNNER || state === ST.CBN || state === ST.CBNMAP) return;
   if (cascadeFx) return;
+  // Market: only the one big red ladybug stays — no glowing 🐞 loop chip (Ted audit S)
+  if (state === ST.MARKET) return;
   // Never point at the place she is already in
   if ((state === ST.MARKET && g.id === 'market') || (state === ST.BUGBOOK && g.id === 'bugbook')) return;
   const pulse = 0.55 + 0.45 * Math.sin(loopGuidePulse * 4);
@@ -3596,12 +3608,28 @@ function finishRunnerToNursery() {
   if (bouquet.length && hasPlantRoom()) {
     SAVE.step = 'plant';
     enterGreenhouse('plant');
+  } else if (bedsNeedWaterJob()) {
+    SAVE.step = 'water';
+    enterGreenhouse('water');
+    setCue(gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!');
   } else {
     enterGreenhouse('look');
     if (!bouquet.length) setCue('Run again for flowers!');
     else if (!hasPlantRoom()) setCue('Beds are full');
   }
   snapshotRuntime('runner');
+}
+
+/** Home path's one glowing Next stop — label for post-run primary button. */
+function journeyNextLabel() {
+  const i = journeyNextIndex();
+  if (i < 0) return null;
+  const stop = JOURNEY_STOPS[i];
+  return stop ? stop.label : null;
+}
+function journeyNextId() {
+  const i = journeyNextIndex();
+  return i >= 0 ? JOURNEY_STOPS[i].id : null;
 }
 
 /** Butterfly Catch: js/butterfly-field.js runs the field; this opens it. */
@@ -3663,6 +3691,8 @@ function resolveNurseryMode() {
   if (SAVE.step === 'water') return 'water';
   if (SAVE.step === 'growing') return 'growing';
   if (SAVE.step === 'upgrade') return 'upgrade';
+  // Water unfinished beds before planting more (Water again signs)
+  if (bedsNeedWaterJob()) return 'water';
   // Plant ONLY with a full ~20 bouquet and free bed slots — peeking stays look/ready
   if (SAVE.step === 'plant' || canStartPlant()) return 'plant';
   return 'look';
@@ -3750,8 +3780,12 @@ function enterGreenhouse(mode) {
     if (bouquet.length) nurseryMode = 'plant';
   }
   // Seeds available + empty pots → plant mode so tray + highlights show
+  // Prefer watering unfinished beds first (Water again) over planting more
   if ((nurseryMode === 'look' || nurseryMode === 'ready') && canStartPlant()) {
-    nurseryMode = 'plant';
+    nurseryMode = bedsNeedWaterJob() ? 'water' : 'plant';
+  }
+  if (bedsNeedWaterJob() && nurseryMode === 'plant' && !plantAnim) {
+    nurseryMode = 'water';
   }
   plantAnim = 0; plantAnimT = 0; plantSpot = -1; plantIsOutdoor = 0;
   plantFly = null;
@@ -4893,7 +4927,8 @@ function coachIdleGlowTarget() {
   }
   if (id === 'hive' && hit.hiveBee) return Object.assign({}, hit.hiveBee);
   if (id === 'night' && hit.fireflyJar) return Object.assign({}, hit.fireflyJar);
-  if (id === 'menu' && hit.menuPlaces && hit.menuPlaces[0]) return Object.assign({}, hit.menuPlaces[0]);
+  // Menu: Next rings already mark the stop — no soft grey/gold under-disc glow
+  if (id === 'menu') return null;
   if (id === 'badges' && hit.badgeRows && hit.badgeRows[0]) return Object.assign({}, hit.badgeRows[0]);
   return null;
 }
@@ -5585,7 +5620,7 @@ function drawMarketScene() {
     cx.drawImage(sbCart, cartX, cartY, cartW, cartH);
     standY = cartY;
     standH = cartH;
-    // Ladybug stands upright on the grass to the LEFT of the cart (never a bee)
+    // One big red ladybug keeper on the grass LEFT of the cart (Ted audit S)
     if (sbLady && sbLady.width) {
       const ladyH = Math.min(cartH * 0.72, 210);
       const ladyW = ladyH * (sbLady.width / sbLady.height);
@@ -5595,12 +5630,7 @@ function drawMarketScene() {
     } else {
       drawLadybugShopkeeper(Math.max(40, cartX - 70), cartFloor - 8, Math.min(120, cartH * 0.55));
     }
-    // Ted Q: Haven selling at the cart (right side) — standing, bouquet in hand
-    {
-      const hh = Math.min(cartH * 0.78, wideMarket ? 200 : 150);
-      const hx = Math.min(W - 24, cartX + cartW + hh * 0.28);
-      drawHavenPose('havenPoseSell', hx, cartFloor, hh);
-    }
+    // No Haven-sell pose here — that asset baked in a second ladybug + "Selling" label
   } else {
     const kitComp = Assets.kitMarket && Assets.kitMarket('composite');
     const kitBack = Assets.kitMarket && Assets.kitMarket('back');
@@ -5624,9 +5654,8 @@ function drawMarketScene() {
       } else {
         drawLayer(kitComp);
       }
-      // Storybook/fallback ladybug on the grass beside the cart — never on the awning
+      // One big red ladybug beside the cart — never a second seller / "Selling" cut-off
       drawLadybugShopkeeper(standX + standW * 0.18, cartFloor - 8, 96);
-      drawHavenPose('havenPoseSell', standX + standW * 0.88, cartFloor, Math.min(160, standH * 0.7));
     } else {
       cx.fillStyle = '#8B5A3C';
       cx.fillRect(standX + 10, top + 70, 14, 210);
@@ -5649,7 +5678,6 @@ function drawMarketScene() {
       standY = top + 28;
       standH = Math.min(250, cartFloor - standY);
       drawLadybugShopkeeper(standX + standW * 0.22, cartFloor - 8, 96);
-      drawHavenPose('havenPoseSell', standX + standW * 0.86, cartFloor, 140);
     }
   }
 
@@ -6054,7 +6082,7 @@ function enterCbnMap(opts) {
   state = ST.CBNMAP;
   cbnShelf = null;
   pushNav('color');
-  cue = KID_HINT.CBNMAP;
+  cue = ''; // Level title is drawn in drawCbnMap — tip must not cover it
   // Home Level 1/2/3 → band; never open locked levels
   const want = Math.max(1, Math.min(3, (opts.level | 0) || (journeyLevelPick | 0) || 1));
   cbnLadderLevel = Math.min(want, cbnPlayableLevel());
@@ -6422,6 +6450,9 @@ if (window.HGCbnEasy && window.HGSystems) {
   HGSystems.CBN_PAGES.forEach((page) => {
     const ez = cbnEasy(page);
     if (!ez) return;
+    // Claude retuned Level 1/2/3 + theme — copy onto the page the player sees
+    if (ez.level >= 1 && ez.level <= 3) page.level = ez.level | 0;
+    if (ez.theme) page.theme = ez.theme;
     if (ez.off) page.regions = page.regions.filter((r) => ez.off.indexOf(String(r.id)) < 0);   // specks that stay paper
     (ez.add || []).forEach((a) => {
       const at = ez.lab[a.id] || [0.5, 0.5, 0.05];
@@ -6436,7 +6467,7 @@ if (window.HGCbnEasy && window.HGSystems) {
       r.prefilled = false;                       // she colors all of it herself
       if (r.n === 9) r.hex = HGCbnEasy.hex[9];   // white areas get a real crayon
       if (ez.hex && ez.hex[r.n]) r.hex = ez.hex[r.n];   // a crayon of its own, such as black for ladybug spots
-      if (ez.link[r.id] != null) r.link = String(ez.link[r.id]);
+      if (ez.link && ez.link[r.id] != null) r.link = String(ez.link[r.id]);
     });
     [page.key, page.palette].forEach((m) => { if (m) Object.assign(m, ez.hex); });
   });
@@ -7810,6 +7841,19 @@ function drawBasketFlowers(bx, by, ids, flyingId, flowerScale) {
   }
 }
 
+/** True when a Water / Water again aisle sign is the current bed job. */
+function bedsNeedWaterJob() {
+  try {
+    const rows = ghAllRowActions(0) || [];
+    if (rows.some((a) => a && a.action === 'water')) return true;
+    if (SAVE && SAVE.outdoorUnlocked) {
+      const out = ghAllRowActions(1) || [];
+      if (out.some((a) => a && a.action === 'water')) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 function drawGirl(x, y, walking) {
   // Cartoon production sprites — field stays small; nursery uses NURSERY_GIRL_FRAC
   const prod = !!Assets.get('havenRun');
@@ -7817,9 +7861,10 @@ function drawGirl(x, y, walking) {
   const h = state === ST.GREENHOUSE ? gardenGirl().h : H * girlFrameFrac() * visFrac;
   let pose = girlPoseT > 0 ? girlPose : (walking ? 'walk' : 'idle');
   // Nursery: calm standing — never plant/pick kneel (dug-dirt sprite) in the aisle.
-  // Water mode always uses the water pose (can in hands) — never skip/basket + floating can.
+  // When watering is the task (Water / Water again signs), hold the can — even before first drag.
   if (state === ST.GREENHOUSE) {
-    if (nurseryMode === 'water') pose = 'water';
+    const waterJob = (nurseryMode === 'water' || bedsNeedWaterJob()) && !plantAnim;
+    if (waterJob) pose = 'water';
     else if (pose === 'plant' || pose === 'pick' || plantAnim) pose = greenhouseStandPose();
     else if ((pose === 'idle' || !girlPoseT) && !walking) pose = greenhouseStandPose();
   }
@@ -8687,10 +8732,20 @@ function drawPlaceTileIcon(kind, x, y, s) {
       cx.beginPath(); cx.arc(0, 0, box * 0.35, 0, 7); cx.fill();
     }
   } else if (kind === 'butter') {
-    const img = Assets.get('bugButterfly') || Assets.get('butterfly01') || Assets.get('butterfly02');
-    if (!drawArt(img, box)) {
-      cx.fillStyle = '#ff9ad4';
-      cx.beginPath(); cx.ellipse(-box * 0.2, 0, box * 0.22, box * 0.3, -0.3, 0, 7); cx.fill();
+    // Ted: trophy / Places butterfly must not be dress-pink — prefer orange kit, else teal tint
+    const kitColors = (Assets.kitButterflyColors && Assets.kitButterflyColors()) || [];
+    const orangeIx = kitColors.indexOf('orange');
+    const kitImg = orangeIx >= 0 && Assets.kitButterfly && Assets.kitButterfly(orangeIx);
+    if (kitImg && kitImg.width) {
+      drawArt(kitImg, box);
+    } else {
+      const tinted = getTintedHomeButterfly('orange') || getTintedHomeButterfly('teal');
+      if (!drawArt(tinted || Assets.get('bugButterfly') || Assets.get('butterfly01') || Assets.get('butterfly02'), box)) {
+        cx.fillStyle = '#2ec4b6'; // teal fallback — never pink
+        cx.beginPath(); cx.ellipse(-box * 0.2, 0, box * 0.22, box * 0.3, -0.3, 0, 7); cx.fill();
+        cx.fillStyle = '#e87820';
+        cx.beginPath(); cx.ellipse(box * 0.18, 0, box * 0.2, box * 0.28, 0.3, 0, 7); cx.fill();
+      }
     }
   } else if (kind === 'nursery') {
     // Pot + sprout from flower art
@@ -10929,107 +10984,92 @@ function drawHomeBadgeProgress(modeId, x, y, w) {
 }
 
 function drawMenu() {
-  drawMeadowBG('day');
+  // Ted 6:10: plain soft cream home — no meadow, path, flowers, or scenery
+  {
+    const g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#F7FBFF');
+    g.addColorStop(0.45, '#FFF6E5');
+    g.addColorStop(1, '#FFEFD4');
+    cx.fillStyle = g;
+    cx.fillRect(0, 0, W, H);
+  }
 
   const wide = W >= 900;
-  const pad = wide ? 22 : 12;
-  const pathTop = padT + TOP_NAV + (wide ? 8 : 6);
-  const levelBarH = wide ? 72 : 64;
-  const pathBot = contentBottom() - levelBarH - 10;
-  const pathH = Math.max(220, pathBot - pathTop);
+  const landscape = W > H * 1.05;
+  const pad = landscape ? (wide ? 24 : 14) : (wide ? 28 : 16);
+  const pathTop = padT + TOP_NAV + (landscape ? 4 : 8);
+  // Ted audit: drop bare Level 1/2/3 home bar — levels live inside each game
+  const pathBot = contentBottom() - (landscape ? 8 : 12);
 
   // Bugs N / 12 counter
   const bugsHave = Math.min(WORLD1_BUG_GOAL, world1BugsFound());
   const bugsDone = bugsHave >= WORLD1_BUG_GOAL;
   if (bugsDone) openWorld1BugGate();
-  const chipW = wide ? 168 : 142;
-  const chipH = wide ? 36 : 32;
-  const chipX = (W - chipW) / 2;
+  const chipW = landscape ? Math.min(150, W * 0.22) : (wide ? 168 : 142);
+  const chipH = landscape ? 28 : (wide ? 36 : 32);
+  const chipX = landscape ? pad : (W - chipW) / 2;
   const chipY = pathTop;
-  drawUiChrome(chipX, chipY, chipW, chipH, 10, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
+  drawUiChrome(chipX, chipY, chipW, chipH, 10, { fill: '#FFF8E7', alpha: 0.98, line: 2.2 });
   const bugImg = Assets.get('bugButterfly') || Assets.get('butterfly01');
   if (bugImg && bugImg.width) {
     const bh = chipH * 0.7;
     const bw = bh * (bugImg.width / bugImg.height);
-    cx.drawImage(bugImg, chipX + 10, chipY + (chipH - bh) / 2, bw, bh);
+    cx.drawImage(bugImg, chipX + 8, chipY + (chipH - bh) / 2, bw, bh);
   }
-  drawUiText('Bugs ' + bugsHave + ' / ' + WORLD1_BUG_GOAL, chipX + chipW / 2 + 8, chipY + chipH * 0.68, {
-    font: '800 ' + (wide ? 18 : 15) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  drawUiText('Bugs ' + bugsHave + ' / ' + WORLD1_BUG_GOAL, chipX + chipW / 2 + (landscape ? 6 : 8), chipY + chipH * 0.68, {
+    font: '800 ' + (landscape ? 13 : (wide ? 18 : 15)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
 
   // World title
-  drawUiText('World 1: Sunny Meadow', W / 2, chipY + chipH + (wide ? 22 : 18), {
-    font: '800 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
-  });
+  if (!landscape) {
+    drawUiText('World 1: Sunny Meadow', W / 2, chipY + chipH + (wide ? 22 : 18), {
+      font: '800 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+    });
+  } else {
+    drawUiText('World 1: Sunny Meadow', chipX + chipW + 12, chipY + chipH * 0.68, {
+      font: '800 13px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, align: 'left'
+    });
+  }
 
-  const mapTop = chipY + chipH + (wide ? 34 : 28);
+  const mapTop = landscape ? (chipY + chipH + 10) : (chipY + chipH + (wide ? 36 : 30));
   const mapH = pathBot - mapTop;
   const mapX = pad;
   const mapW = W - pad * 2;
 
-  // Winding path (S-curve) — tan trail over meadow
+  // Tidy grid of round picture buttons (Ted 6:10): portrait ~2 cols, landscape ~4 cols
   const stops = JOURNEY_STOPS;
-  // Normalized stop positions along the path (x 0..1, y 0..1 within map)
-  const layout = [
-    { u: 0.22, v: 0.08 },  // Flowers
-    { u: 0.72, v: 0.14 },  // Greenhouse
-    { u: 0.78, v: 0.34 },  // Butterflies
-    { u: 0.70, v: 0.50 },  // Bees
-    { u: 0.28, v: 0.52 },  // Colors
-    { u: 0.24, v: 0.70 },  // Market
-    { u: 0.68, v: 0.78 }   // Fireflies
-  ];
-  const gatePos = { u: 0.82, v: 0.92 };
+  const cols = landscape ? 4 : 2;
+  const rows = Math.ceil(stops.length / cols);
+  // Reserve bottom strip for gate + left corner for Haven
+  const havenReserve = landscape ? (wide ? 0.14 : 0.10) : 0.16;
+  const gateReserve = landscape ? 0.18 : 0.20;
+  const gridX = mapX + mapW * havenReserve;
+  const gridW = mapW * (1 - havenReserve);
+  const gridH = mapH * (1 - gateReserve);
+  const cellW = gridW / cols;
+  const cellH = gridH / rows;
+  const nodeR = landscape
+    ? Math.min(wide ? 34 : 26, cellW * 0.28, cellH * 0.28)
+    : Math.min(wide ? 40 : 30, cellW * 0.28, cellH * 0.26);
+
+  const layout = stops.map((_, i) => {
+    const c = i % cols;
+    const r = (i / cols) | 0;
+    return {
+      x: gridX + (c + 0.5) * cellW,
+      y: mapTop + (r + 0.42) * cellH
+    };
+  });
+  // Gate sits centered under the grid
+  const gatePos = {
+    x: mapX + mapW * 0.5,
+    y: mapTop + gridH + mapH * gateReserve * 0.55
+  };
+
   const nextIdx = journeyNextIndex();
-  // Stick the home focus on the glowing Next when the old focus is already finished
   if (!journeyFocusId || (nextIdx >= 0 && journeyStopDone(journeyFocusId))) {
     journeyFocusId = nextIdx >= 0 ? stops[nextIdx].id : (journeyFocusId || stops[0].id);
     syncJourneyLevelPick(journeyFocusId);
-  }
-
-  function xy(p) {
-    return { x: mapX + p.u * mapW, y: mapTop + p.v * mapH };
-  }
-
-  // Draw path ribbon
-  cx.save();
-  cx.strokeStyle = '#C9A66B';
-  cx.lineWidth = Math.max(18, Math.min(28, mapW * 0.07));
-  cx.globalAlpha = 0.92;
-  cx.beginPath();
-  const p0 = xy(layout[0]);
-  cx.moveTo(p0.x, p0.y);
-  for (let i = 1; i < layout.length; i++) {
-    const a = xy(layout[i - 1]);
-    const b = xy(layout[i]);
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    cx.quadraticCurveTo(a.x + (i % 2 ? 18 : -18), my, b.x, b.y);
-  }
-  const gxy = xy(gatePos);
-  const last = xy(layout[layout.length - 1]);
-  cx.quadraticCurveTo(last.x + 20, (last.y + gxy.y) / 2, gxy.x, gxy.y);
-  cx.stroke();
-  cx.strokeStyle = '#E8D2A8';
-  cx.lineWidth = Math.max(10, Math.min(18, mapW * 0.045));
-  cx.stroke();
-  cx.restore();
-
-  // Small direction chevrons
-  for (let i = 0; i < layout.length - 1; i++) {
-    const a = xy(layout[i]);
-    const b = xy(layout[i + 1]);
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2;
-    const ang = Math.atan2(b.y - a.y, b.x - a.x);
-    cx.save();
-    cx.translate(mx, my);
-    cx.rotate(ang);
-    cx.fillStyle = 'rgba(90,64,48,0.35)';
-    cx.beginPath();
-    cx.moveTo(6, 0); cx.lineTo(-5, -5); cx.lineTo(-5, 5); cx.closePath();
-    cx.fill();
-    cx.restore();
   }
 
   hit.menuPlaces = [];
@@ -11039,31 +11079,27 @@ function drawMenu() {
   hit.journeyLevels = [];
   hit.journeyGate = null;
 
-  const nodeR = wide ? 36 : 28;
   stops.forEach((stop, i) => {
-    const pos = xy(layout[i]);
+    const pos = layout[i];
     const locked = journeyStopLocked(i);
     const done = !locked && journeyStopDone(stop.id);
     const isNext = i === nextIdx;
-    const focused = journeyFocusId === stop.id;
     const r = nodeR;
 
     if (isNext) {
-      // Yellow glow rings
       const t = performance.now() / 500;
       for (let k = 3; k >= 1; k--) {
         cx.beginPath();
-        cx.arc(pos.x, pos.y, r + 6 + k * 7 + Math.sin(t + k) * 2, 0, 7);
+        cx.arc(pos.x, pos.y, r + 4 + k * (landscape ? 5 : 7) + Math.sin(t + k) * 2, 0, 7);
         cx.strokeStyle = 'rgba(255, 210, 60, ' + (0.55 - k * 0.12) + ')';
-        cx.lineWidth = 4;
+        cx.lineWidth = landscape ? 3 : 4;
         cx.stroke();
       }
     }
 
-    // Node circle
     cx.save();
     if (locked) cx.globalAlpha = 0.55;
-    cx.fillStyle = locked ? '#c8c0b4' : '#FFF8E7';
+    cx.fillStyle = locked ? '#d6cfc4' : '#FFF8E7';
     cx.strokeStyle = isNext ? '#E8B923' : '#2A2218';
     cx.lineWidth = isNext ? 3.5 : 2.4;
     cx.beginPath();
@@ -11071,11 +11107,9 @@ function drawMenu() {
     cx.fill();
     cx.stroke();
 
-    // Icon art inside
-    const artPad = 6;
+    const artPad = landscape ? 4 : 6;
     const artS = (r - artPad) * 2;
     drawPlaceStoryScene(stop.icon, pos.x - artS / 2, pos.y - artS / 2, artS, artS);
-    // clip to circle overlay edge
     cx.beginPath();
     cx.arc(pos.x, pos.y, r - 1, 0, 7);
     cx.strokeStyle = 'rgba(40,28,16,0.25)';
@@ -11086,187 +11120,117 @@ function drawMenu() {
     if (locked) {
       drawPadlock(pos.x + r * 0.55, pos.y + r * 0.55, r * 0.7);
     } else if (done) {
-      // Green check badge
-      const cs = wide ? 22 : 18;
+      const cs = landscape ? 16 : (wide ? 22 : 18);
       drawCbnCheck(pos.x + r * 0.45, pos.y - r - 2, cs);
     }
 
-    // Label
-    drawUiText(stop.label, pos.x, pos.y + r + (wide ? 18 : 14), {
-      font: '800 ' + (wide ? 15 : 12) + 'px Fredoka, system-ui, sans-serif',
-      color: locked ? '#7a6a5a' : '#1e1814', halo: 0
-    });
+    // Cream label under each stop
+    {
+      const labFont = '800 ' + (landscape ? 12 : (wide ? 15 : 13)) + 'px Fredoka, system-ui, sans-serif';
+      cx.save();
+      cx.font = labFont;
+      const tw = Math.max(40, cx.measureText(stop.label).width + 16);
+      cx.restore();
+      const th = landscape ? 18 : (wide ? 22 : 20);
+      const ly = pos.y + r + (landscape ? 5 : 7);
+      drawUiChrome(pos.x - tw / 2, ly, tw, th, 4, { fill: '#FFF8E7', alpha: 0.98, line: 1.6 });
+      drawUiText(stop.label, pos.x, ly + th * 0.72, {
+        font: labFont,
+        color: locked ? '#7a6a5a' : '#1e1814', halo: 0
+      });
+    }
 
     if (isNext) {
-      // Big Next arrow + finger
-      const ax = pos.x - r - (wide ? 78 : 64);
+      // One glowing Next arrow
+      const ax = pos.x - r - (landscape ? 54 : (wide ? 72 : 60));
       const ay = pos.y;
       cx.save();
       cx.fillStyle = '#FF9A2A';
       cx.beginPath();
-      cx.moveTo(ax + 52, ay);
-      cx.lineTo(ax + 18, ay - 22);
-      cx.lineTo(ax + 18, ay - 10);
-      cx.lineTo(ax, ay - 10);
-      cx.lineTo(ax, ay + 10);
-      cx.lineTo(ax + 18, ay + 10);
-      cx.lineTo(ax + 18, ay + 22);
+      cx.moveTo(ax + 46, ay);
+      cx.lineTo(ax + 16, ay - 16);
+      cx.lineTo(ax + 16, ay - 7);
+      cx.lineTo(ax, ay - 7);
+      cx.lineTo(ax, ay + 7);
+      cx.lineTo(ax + 16, ay + 7);
+      cx.lineTo(ax + 16, ay + 16);
       cx.closePath();
       cx.fill();
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 2;
       cx.stroke();
-      drawUiText('Next', ax + 28, ay + 5, {
-        font: '800 14px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+      drawUiText('Next', ax + 24, ay + 4, {
+        font: '800 ' + (landscape ? 12 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
       });
       cx.restore();
-      drawFinger(pos.x + r * 0.2, pos.y + r + 28 + Math.sin(performance.now() / 260) * 6, 0.95);
     }
 
-    // Picture of the day — small badge on Colors only (never a second glowing Next)
     if (stop.id === 'color' && !locked && cbnDailyPending()) {
       drawCbnDailyChip(pos.x + r * 0.85, pos.y - r * 0.85);
     }
 
-    const rect = { id: stop.id, x: pos.x - r - 4, y: pos.y - r - 4, w: r * 2 + 8, h: r * 2 + 8, journey: 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0 };
+    const labH = landscape ? 22 : 28;
+    const rect = {
+      id: stop.id, x: pos.x - r - 4, y: pos.y - r - 4,
+      w: r * 2 + 8, h: r * 2 + 8 + labH,
+      journey: 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
+    };
     hit.menuPlaces.push(rect);
     if (stop.id === 'run') hit.play = rect;
     if (stop.id === 'greenhouse') hit.nursery = rect;
   });
 
-  // Gate — Butterfly Botanical House
+  // Gate — Butterfly Botanical House at the end of the grid
   {
-    const g = xy(gatePos);
-    const gw = wide ? 70 : 56;
-    const gh = wide ? 64 : 52;
+    const g = gatePos;
+    const gw = landscape ? (wide ? 56 : 44) : (wide ? 70 : 56);
+    const gh = landscape ? (wide ? 48 : 40) : (wide ? 64 : 52);
     const open = !!(EX().world1BugGate) || bugsDone;
     cx.fillStyle = open ? '#c48a4a' : '#9a7a55';
     cx.strokeStyle = '#2A2218';
     cx.lineWidth = 2.4;
-    // posts
     cx.fillRect(g.x - gw / 2, g.y - gh + 8, 10, gh);
     cx.fillRect(g.x + gw / 2 - 10, g.y - gh + 8, 10, gh);
-    // beam
     cx.fillRect(g.x - gw / 2, g.y - gh + 8, gw, 12);
     cx.strokeRect(g.x - gw / 2 + 0.5, g.y - gh + 8.5, gw - 1, gh - 9);
-    // star
-    drawAchieveStar(g.x, g.y - gh - 2, open ? 12 : 10, open);
-    // sign
-    const sw = wide ? 120 : 100;
-    const sh = wide ? 44 : 38;
-    drawUiChrome(g.x - sw / 2, g.y - gh - sh - 8, sw, sh, 4, { fill: '#E8D2A8', alpha: 0.98, line: 2 });
-    drawUiText('Butterfly', g.x, g.y - gh - sh + (wide ? 14 : 12), {
-      font: '800 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    drawAchieveStar(g.x, g.y - gh - 2, open ? 11 : 9, open);
+    const sw = landscape ? (wide ? 110 : 90) : (wide ? 120 : 100);
+    const sh = landscape ? (wide ? 36 : 30) : (wide ? 44 : 38);
+    const signY = g.y + 10;
+    const signX = g.x - sw / 2;
+    drawUiChrome(signX, signY, sw, sh, 4, { fill: '#E8D2A8', alpha: 0.98, line: 2 });
+    drawUiText('Butterfly', g.x, signY + sh * 0.38, {
+      font: '800 ' + (landscape ? 11 : (wide ? 13 : 11)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
     });
-    drawUiText('Botanical House', g.x, g.y - gh - sh + (wide ? 30 : 26), {
-      font: '800 ' + (wide ? 12 : 10) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    drawUiText('Botanical House', g.x, signY + sh * 0.72, {
+      font: '800 ' + (landscape ? 10 : (wide ? 12 : 10)) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
     });
-    if (!open) drawPadlock(g.x, g.y - gh / 2 + 6, 22);
-    hit.journeyGate = { x: g.x - gw / 2 - 4, y: g.y - gh - sh - 12, w: gw + 8, h: gh + sh + 16, open: open ? 1 : 0 };
+    if (!open) drawPadlock(g.x, g.y - gh / 2 + 6, landscape ? 16 : 22);
+    hit.journeyGate = {
+      x: Math.min(g.x - gw / 2, signX) - 4,
+      y: g.y - gh - 4,
+      w: Math.max(gw, sw) + 8,
+      h: (signY + sh) - (g.y - gh) + 8,
+      open: open ? 1 : 0
+    };
   }
 
-  // Haven standing (approved fullbody) on the left of the path
+  // Standing Haven in the left corner
   {
     const img = Assets.get('havenFront') || Assets.get('havenThreeQuarter');
     if (img && img.width) {
-      const hh = Math.min(mapH * 0.42, wide ? 210 : 160);
+      const hh = landscape
+        ? Math.min(mapH * 0.7, wide ? 160 : 120)
+        : Math.min(mapH * 0.38, wide ? 200 : 150);
       const hw = hh * (img.width / img.height);
-      const hx = mapX + mapW * 0.08;
-      const hy = mapTop + mapH * 0.42;
+      const hx = mapX + hw * 0.42;
+      const hy = mapTop + mapH * (landscape ? 0.92 : 0.88);
       cx.drawImage(img, hx - hw / 2, hy - hh, hw, hh);
-      // Approved fullbody — face already correct (no head overlay)
     }
   }
 
-  // Level / Night bar under the path
-  const focus = journeyFocusStop();
-  syncJourneyLevelPick(focus.id);
-  const levels = journeyLevelState(focus.id);
-  const barY = contentBottom() - levelBarH;
-  const barPad = wide ? 24 : 14;
-  const gap = wide ? 14 : 10;
-  const btnH = levelBarH - 10;
+  syncJourneyLevelPick(journeyFocusStop().id);
   hit.journeyLevels = [];
-  if (focus.id === 'night') {
-    // Ted: one highlighted Next night — not six equal option buttons
-    const wins = journeyModeWins('night');
-    const nextN = Math.min(FIREFLY_NIGHTS, wins + 1);
-    const partyReady = wins >= FIREFLY_NIGHTS;
-    const y = barY + 4;
-    // Tiny night pips (done / next / locked) — not equal tap targets
-    const pipGap = 6;
-    const pipR = wide ? 7 : 6;
-    const pipRowW = FIREFLY_NIGHTS * (pipR * 2) + (FIREFLY_NIGHTS - 1) * pipGap;
-    const pipX0 = (W - pipRowW) / 2;
-    for (let i = 0; i < FIREFLY_NIGHTS; i++) {
-      const n = i + 1;
-      const cx0 = pipX0 + pipR + i * (pipR * 2 + pipGap);
-      const cy0 = y + 10;
-      const done = wins >= n;
-      const isNext = !partyReady && n === nextN;
-      cx.beginPath();
-      cx.arc(cx0, cy0, pipR, 0, 7);
-      cx.fillStyle = done ? '#3fae52' : (isNext ? '#FFE27A' : '#c8c0b4');
-      cx.fill();
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = isNext ? 2.4 : 1.6;
-      cx.stroke();
-    }
-    const label = partyReady ? 'Firefly Party!' : ('Night ' + nextN + ' of ' + FIREFLY_NIGHTS);
-    const bx = barPad;
-    const bw = W - barPad * 2;
-    const by = y + 20;
-    const bh = btnH - 22;
-    drawUiChrome(bx, by, bw, bh, 4, { fill: '#FFE27A', alpha: 0.97, line: 3 });
-    drawUiText(label, W / 2, by + bh * 0.42, {
-      font: '800 ' + (wide ? 22 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-    });
-    drawUiText(partyReady ? 'Play the party again' : 'Next — tap to play!', W / 2, by + bh * 0.78, {
-      font: '800 ' + (wide ? 14 : 12) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
-    });
-    hit.journeyLevels.push({
-      n: nextN, x: bx, y: by, w: bw, h: bh,
-      unlocked: 1, done: partyReady ? 1 : 0, stopId: 'night'
-    });
-  } else {
-    const btnW = (W - barPad * 2 - gap * 2) / 3;
-    levels.forEach((lv, i) => {
-      const x = barPad + i * (btnW + gap);
-      const y = barY + 4;
-      let fill = '#d8d0c4';
-      if (lv.done) fill = '#c8e8a8';
-      else if (lv.next || (lv.unlocked && lv.n === journeyLevelPick)) fill = '#FFE27A';
-      else if (lv.unlocked) fill = '#FFF8E7';
-      drawUiChrome(x, y, btnW, btnH, 4, { fill, alpha: 0.97, line: lv.next || lv.n === journeyLevelPick ? 3 : 2.2 });
-      drawUiText('Level ' + lv.n, x + btnW / 2, y + (wide ? 28 : 24), {
-        font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif',
-        color: lv.unlocked ? '#1e1814' : '#7a6a5a', halo: 0
-      });
-      if (lv.done) {
-        drawCbnCheck(x + btnW - 28, y + 8, wide ? 24 : 20);
-      } else if (!lv.unlocked) {
-        drawPadlock(x + btnW / 2, y + btnH * 0.62, 22);
-      } else if (lv.next || lv.n === journeyLevelPick) {
-        cx.fillStyle = '#1e1814';
-        const px = x + btnW / 2 - 4;
-        const py = y + btnH * 0.62;
-        cx.beginPath();
-        cx.moveTo(px - 6, py - 10);
-        cx.lineTo(px + 10, py);
-        cx.lineTo(px - 6, py + 10);
-        cx.closePath();
-        cx.fill();
-      }
-      hit.journeyLevels.push({
-        n: lv.n, x, y, w: btnW, h: btnH,
-        unlocked: lv.unlocked ? 1 : 0,
-        done: lv.done ? 1 : 0,
-        stopId: focus.id
-      });
-    });
-  }
-
-  // Keep hamburger from chrome — do not clear navPlaces
   hit.navBack = hit.navHome = null;
   drawModeCoach();
 }
@@ -11966,19 +11930,25 @@ function update(dt) {
     if (waterFocus) girl.face = waterFocus.face;
     girl.tx = girl.x; girl.ty = girl.y;
     girl.walking = 0;
+    const waterJob = (nurseryMode === 'water' || bedsNeedWaterJob()) && !plantAnim;
     if (!plantAnim && girlPoseT <= 0) {
-      girlPose = nurseryMode === 'water' ? 'water' : greenhouseStandPose();
+      girlPose = waterJob ? 'water' : greenhouseStandPose();
     }
-    if (nurseryMode === 'water' && wateringHeld) {
+    if (waterJob) {
       girlPose = 'water';
-      girlPoseT = Math.max(girlPoseT, 0.2);
+      girlPoseT = Math.max(girlPoseT, wateringHeld ? 0.2 : 0.05);
+      // Auto-enter water mode so the can + Water again signs match the pose
+      if (nurseryMode !== 'water' && nurseryMode !== 'growing') {
+        nurseryMode = 'water';
+        SAVE.step = 'water';
+      }
     }
     if (window.HavenAnim) {
       girlGait = 'idle';
-      const poseNow = nurseryMode === 'water'
+      const poseNow = waterJob
         ? 'water'
         : greenhouseActionPose(plantAnim ? 'stand' : (girlPoseT > 0 ? girlPose : 'stand'));
-      const busy = plantAnim || nurseryMode === 'water'
+      const busy = plantAnim || waterJob
         || (girlPoseT > 0 && poseNow !== 'stand' && poseNow !== 'idle');
       HavenAnim.STATE.idleKind = 0; // no look-flip / hop while standing in nursery
       HavenAnim.STATE.hopT = 0;
@@ -13845,6 +13815,7 @@ window.HavensGarden = {
   enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterBadgeBoard,
   enterShareFriend, enterHomeGuide, enterProblems,
   enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
+  journeyNextLabel, journeyNextId, journeyNextIndex,
   hasTrophyCelebration, dismissTrophyCelebration, stillLocked,
   getTrophyCelebration: () => (trophyCeleb ? Object.assign({}, trophyCeleb) : null),
   /** Test helper: set counters so a tier is earned, then claim (shows celebration). */

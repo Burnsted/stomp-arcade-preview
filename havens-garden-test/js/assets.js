@@ -408,11 +408,13 @@ const SCENE_KEYS = {
     'butterfly01', 'butterfly02', 'bugButterfly', 'bee01', 'bee02', 'bugBee',
     'wateringCan', 'havenSkip',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell', 'bouquetFull',
-    // Ted v0.1.88 — upright monarch jetpack wings on Flower Run
-    'kitBflyOrangeLeft', 'kitBflyOrangeRight',
-    // The other worlds' dress-up wings
-    'kitBflyBlueLeft', 'kitBflyBlueRight', 'kitBflyYellowLeft', 'kitBflyYellowRight',
-    'kitBflyPinkLeft', 'kitBflyPinkRight'
+    // Ted v0.1.88 / Ted T — jetpack wings: left+right+body (body fills spine, no gap)
+    'kitBflyOrangeLeft', 'kitBflyOrangeRight', 'kitBflyOrangeBody', 'kitBflyOrangeComposite',
+    'kitBflyBlueLeft', 'kitBflyBlueRight', 'kitBflyBlueBody', 'kitBflyBlueComposite',
+    'kitBflyYellowLeft', 'kitBflyYellowRight', 'kitBflyYellowBody', 'kitBflyYellowComposite',
+    'kitBflyPinkLeft', 'kitBflyPinkRight', 'kitBflyPinkBody', 'kitBflyPinkComposite',
+    // Jetpack head crop (only head peeks above wing shield)
+    'havenHead'
   ]),
   firefly: ['meadowNight', 'meadowDay', 'havenFront'],
   butterflies: [],

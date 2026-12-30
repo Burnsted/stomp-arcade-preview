@@ -173,13 +173,15 @@ const HGCoach = (function () {
     cx.restore();
   }
 
-  /** Cartoon finger / hand demo for the gesture. opts.scale grows the hand (start-card row). */
+  /**
+   * Proper pointing-hand icon (Ted V) — never a beige circle-and-stick glitch.
+   * Palm + 4 curled fingers + extended index; animates swipe / tap / drag.
+   */
   function drawFinger(cx, x, y, gesture, age, opts) {
     const sc = (opts && opts.scale) || 1;
     const u = Math.min(1, age / 0.25);
     let fx = x;
     let fy = y;
-    // Clear move demos: swipe L/R, tap press, slide jar, hold-then-drag
     if (gesture === 'swipe') {
       fx = x + Math.sin(age * 3.6) * 48 * sc;
       fy = y + Math.sin(age * 7.2) * 2 * sc;
@@ -191,48 +193,73 @@ const HGCoach = (function () {
       fy = y + 6 * sc + press * 10 * sc;
       fx = x + Math.sin(age * 1.6) * 18 * sc * press;
     } else {
-      // tap: bounce down onto the target
       const tap = Math.abs(Math.sin(age * 6.5));
       fy = y + tap * 14 * sc;
       fx = x;
     }
     cx.save();
     cx.globalAlpha = u;
-    // soft touch ring / press glow
-    const ring = (22 + (gesture === 'tap' ? Math.abs(Math.sin(age * 8)) * 8 : 4)) * sc;
-    cx.fillStyle = 'rgba(255, 248, 200, 0.5)';
-    cx.beginPath();
-    cx.arc(fx, fy - 8 * sc, ring, 0, 7);
-    cx.fill();
-    // Motion ticks (not a solid bar — that read as a progress meter)
+    // Soft contact ring (subtle — not a solid beige disc)
+    if (gesture === 'tap' || gesture === 'hold') {
+      const ring = (16 + Math.abs(Math.sin(age * 8)) * 6) * sc;
+      cx.fillStyle = 'rgba(255, 220, 120, 0.28)';
+      cx.beginPath();
+      cx.arc(fx, fy - 18 * sc, ring, 0, 7);
+      cx.fill();
+    }
+    // Motion chevrons for swipe/drag
     if (gesture === 'swipe' || gesture === 'drag') {
-      cx.fillStyle = 'rgba(60, 110, 170, 0.4)';
+      cx.fillStyle = 'rgba(60, 110, 170, 0.45)';
       for (let i = -2; i <= 2; i++) {
         if (i === 0) continue;
-        const tx = x + i * 16 * sc;
+        const tx = x + i * 18 * sc;
         cx.beginPath();
-        cx.moveTo(tx, fy - 10 * sc);
-        cx.lineTo(tx + (i > 0 ? 6 : -6) * sc, fy - 6 * sc);
-        cx.lineTo(tx, fy - 2 * sc);
+        cx.moveTo(tx, fy - 6 * sc);
+        cx.lineTo(tx + (i > 0 ? 7 : -7) * sc, fy);
+        cx.lineTo(tx, fy + 6 * sc);
         cx.closePath();
         cx.fill();
       }
     }
-    // palm + pointing finger (scaled)
-    cx.fillStyle = '#f6d4a8';
+    // Hand body — rounded palm
+    cx.fillStyle = '#f2c49a';
     cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.2 * Math.max(1, sc * 0.85);
+    cx.lineWidth = 2.4 * Math.max(1, sc * 0.85);
+    cx.lineJoin = 'round';
+    cx.lineCap = 'round';
+    // Palm
     cx.beginPath();
-    cx.ellipse(fx + 6 * sc, fy + 10 * sc, 14 * sc, 16 * sc, 0.2, 0, 7);
+    cx.ellipse(fx + 2 * sc, fy + 6 * sc, 13 * sc, 15 * sc, 0.15, 0, 7);
     cx.fill();
     cx.stroke();
+    // Three curled fingers (right of palm)
+    for (let i = 0; i < 3; i++) {
+      const ox = fx + (8 + i * 5.5) * sc;
+      const oy = fy - (2 + i * 1.5) * sc;
+      cx.beginPath();
+      cx.ellipse(ox, oy, 4.2 * sc, 7.5 * sc, -0.25 + i * 0.08, 0, 7);
+      cx.fill();
+      cx.stroke();
+    }
+    // Thumb
     cx.beginPath();
-    cx.moveTo(fx - 2 * sc, fy + 2 * sc);
-    cx.quadraticCurveTo(fx - 4 * sc, fy - 28 * sc, fx - 1 * sc, fy - 34 * sc);
-    cx.quadraticCurveTo(fx + 6 * sc, fy - 36 * sc, fx + 5 * sc, fy - 8 * sc);
+    cx.ellipse(fx - 10 * sc, fy + 2 * sc, 5 * sc, 8 * sc, -0.7, 0, 7);
+    cx.fill();
+    cx.stroke();
+    // Extended pointing index (the "point")
+    cx.beginPath();
+    cx.moveTo(fx - 2 * sc, fy - 6 * sc);
+    cx.quadraticCurveTo(fx - 4 * sc, fy - 28 * sc, fx - 1 * sc, fy - 36 * sc);
+    cx.quadraticCurveTo(fx + 5 * sc, fy - 38 * sc, fx + 6 * sc, fy - 10 * sc);
+    cx.quadraticCurveTo(fx + 4 * sc, fy - 4 * sc, fx - 2 * sc, fy - 6 * sc);
     cx.closePath();
     cx.fill();
     cx.stroke();
+    // Nail tip
+    cx.fillStyle = '#f8dcc0';
+    cx.beginPath();
+    cx.ellipse(fx + 1 * sc, fy - 34 * sc, 3.2 * sc, 4 * sc, 0.1, 0, 7);
+    cx.fill();
     cx.restore();
   }
 
