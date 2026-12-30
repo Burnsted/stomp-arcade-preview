@@ -33,15 +33,15 @@ const HGRunner = (() => {
   const SWIPE_LANE_DEBOUNCE_MS = 110;
   /**
    * Things to jump or dodge come in rows. ROW_Z is the closest two rows get.
-   * EASE holds what changes from level 1 to TOP_LEVEL (Ted, Dec 27: too many fences too
-   * often, and the spider could not be outrun; Ted could not get past level 1). Level 1 is
-   * very gentle, and Flower Run and Firefly Night share these so they are equally hard.
+   * EASE tables (Ted Dec 30: Flower Run a bit busier; Firefly Night keeps the gentler table).
+   * Running speed (SCROLL0/SCROLL_MAX) is NOT changed here — only obstacle density/ramp.
    *   rowSec: seconds between rows        gate: chance of a fence right across the path
    *   busy: chance a side lane is filled  restEvery: every so many rows is just flowers
    *   creep: chaser's gain per second     bump: chaser's gain for each bump
    */
   const ROW_Z = 1.15;
-  const EASE = [
+  /** Firefly Night — prior shared gentle table (unchanged). */
+  const EASE_NIGHT = [
     { rowSec: 2.8, gate: 0, busy: 0.12, restEvery: 3, creep: 0.02, bump: 0.1 },
     { rowSec: 2.4, gate: 0.04, busy: 0.24, restEvery: 4, creep: 0.03, bump: 0.125 },
     { rowSec: 2.1, gate: 0.07, busy: 0.34, restEvery: 5, creep: 0.036, bump: 0.145 },
@@ -49,8 +49,25 @@ const HGRunner = (() => {
     { rowSec: 1.6, gate: 0.13, busy: 0.5, restEvery: 6, creep: 0.045, bump: 0.17 },
     { rowSec: 1.4, gate: 0.15, busy: 0.57, restEvery: 7, creep: 0.047, bump: 0.18 }
   ];
-  const ROW_SEC = EASE[EASE.length - 1].rowSec;
-  function ease() { return EASE[Math.min(EASE.length, level) - 1]; }
+  /**
+   * Flower Run only — somewhat more obstacles; L1 still winnable for a 5yo
+   * (~70% for a clumsy pretend player). From L2 the ramp is a bit steeper.
+   */
+  const EASE_FLOWER = [
+    { rowSec: 2.55, gate: 0.02, busy: 0.22, restEvery: 3, creep: 0.02, bump: 0.1 },
+    { rowSec: 2.05, gate: 0.09, busy: 0.38, restEvery: 3, creep: 0.03, bump: 0.125 },
+    { rowSec: 1.7, gate: 0.13, busy: 0.5, restEvery: 4, creep: 0.036, bump: 0.145 },
+    { rowSec: 1.45, gate: 0.17, busy: 0.58, restEvery: 4, creep: 0.041, bump: 0.16 },
+    { rowSec: 1.25, gate: 0.21, busy: 0.66, restEvery: 5, creep: 0.045, bump: 0.17 },
+    { rowSec: 1.1, gate: 0.25, busy: 0.72, restEvery: 5, creep: 0.047, bump: 0.18 }
+  ];
+  /** Legacy export alias — Flower Run table (tests / debug). */
+  const EASE = EASE_FLOWER;
+  const ROW_SEC = EASE_FLOWER[EASE_FLOWER.length - 1].rowSec;
+  function ease() {
+    const table = isNight() ? EASE_NIGHT : EASE_FLOWER;
+    return table[Math.min(table.length, level) - 1];
+  }
   /** Chance a pickup is a ladybug, bee or butterfly instead of a flower. */
   const BUG_CHANCE = 0.1;
   /**
@@ -4519,7 +4536,7 @@ const HGRunner = (() => {
     drawTickleSpider, drawTickleMosquito, drawFirefly, drawStartCard, drawEndCard, drawPrize, drawCoin,
     get WIN_FLOWERS() { return winFlowers; }, GOAL_STEPS, debugChase, debugNoChase, debugTickle,
     SCROLL0, SCROLL_MAX, SCROLL_RAMP, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
-    OB_PICKUP_Z_SEP, ROW_Z, ROW_SEC, EASE, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, FENCE_PROP_GAP, GOAL_CELEBRATE_SEC,
+    OB_PICKUP_Z_SEP, ROW_Z, ROW_SEC, EASE, EASE_FLOWER, EASE_NIGHT, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, FENCE_PROP_GAP, GOAL_CELEBRATE_SEC,
     BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX,
     triggerGoalCelebrate, maybeSpawnCottage, countBarns
   };

@@ -97,6 +97,58 @@ const HGLoop = (() => {
     return { ok: true, gained: JAR_PRICE };
   }
 
+  /**
+   * One-tap sell: every cart bouquet, honey jar on the shelf, and loose flower
+   * in her hand — returns the total coins so the Market can celebrate once.
+   */
+  function sellAll(ex, bouquetArr, shelfCount, setShelf, addPoints) {
+    ensureExtras(ex);
+    let gained = 0;
+    let bouquets = 0;
+    let jars = 0;
+    let flowers = 0;
+    while (ex.marketBouquets.length) {
+      const price = bouquetPrice(ex.marketBouquets.shift());
+      gained += price;
+      bouquets++;
+      ex.stats.sales = (ex.stats.sales | 0) + 1;
+      ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + price;
+    }
+    let shelf = shelfCount | 0;
+    while (shelf > 0) {
+      shelf--;
+      gained += JAR_PRICE;
+      jars++;
+      ex.stats.sales = (ex.stats.sales | 0) + 1;
+      ex.stats.jarsSold = (ex.stats.jarsSold | 0) + 1;
+      ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + JAR_PRICE;
+    }
+    if (setShelf) setShelf(shelf);
+    while (bouquetArr && bouquetArr.length) {
+      bouquetArr.pop();
+      gained += FLOWER_PRICE;
+      flowers++;
+      ex.stats.sales = (ex.stats.sales | 0) + 1;
+      ex.stats.flowersSold = (ex.stats.flowersSold | 0) + 1;
+      ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + FLOWER_PRICE;
+    }
+    if (!gained) return { ok: false, gained: 0 };
+    // Award points once so unlock checks fire a single time
+    addPoints(gained);
+    claimMilestones(ex, addPoints);
+    return { ok: true, gained, bouquets, jars, flowers };
+  }
+
+  /** Preview total without selling — for the Sell all! button label. */
+  function sellAllPreview(ex, bouquetArr, shelfCount) {
+    ensureExtras(ex);
+    let total = 0;
+    (ex.marketBouquets || []).forEach((b) => { total += bouquetPrice(b); });
+    total += Math.max(0, shelfCount | 0) * JAR_PRICE;
+    total += Math.max(0, (bouquetArr && bouquetArr.length) | 0) * FLOWER_PRICE;
+    return total;
+  }
+
   function claimMilestones(ex, addPoints) {
     ensureExtras(ex);
     MILESTONES.forEach((m) => {
@@ -115,7 +167,7 @@ const HGLoop = (() => {
   return {
     BOUQUET_PRICE, bouquetPrice, FLOWER_PRICE, JAR_PRICE, CASCADE_HONEY, MILESTONES,
     ensureExtras, bugTotal, pushBouquet, cartFull, cascadeToMarket,
-    sellBouquet, sellFlower, sellJar, claimMilestones, stickerMeta
+    sellBouquet, sellFlower, sellJar, sellAll, sellAllPreview, claimMilestones, stickerMeta
   };
 })();
 
