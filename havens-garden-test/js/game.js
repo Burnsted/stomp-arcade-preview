@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.121-howto';
+const VER = 'v0.1.122-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -2706,8 +2706,17 @@ function resolveWaterFocus() {
     const rights = same.map((s) => (s.hitX != null ? s.hitX + (s.hitW || 44) : s.x + (s.hitW || 44) / 2));
     bedMinX = Math.min.apply(null, lefts);
     bedMaxX = Math.max.apply(null, rights);
+    // Prefer Franz planter rect — slot hits can spill onto grass outside the wood
+    const sz = activeGardenSize(1);
+    const pl = sz && sz.planters && sz.planters[spot.planter];
+    if (pl) {
+      const a = nativeToScreen(pl.x, pl.y + pl.h * 0.45, sz);
+      const b = nativeToScreen(pl.x + pl.w, pl.y + pl.h * 0.45, sz);
+      bedMinX = Math.min(a.x, b.x);
+      bedMaxX = Math.max(a.x, b.x);
+    }
     landX = (bedMinX + bedMaxX) / 2;
-    landY = same.reduce((a, s) => a + s.y, 0) / same.length - 6;
+    landY = same.reduce((acc, s) => acc + s.y, 0) / same.length - 6;
     bedW = Math.max(44, bedMaxX - bedMinX);
     spot = {
       i: spot.i, planter: spot.planter, row: spot.row,
@@ -2740,40 +2749,49 @@ function resolveWaterFocus() {
     if (standX > W - minMargin) standX = W - minMargin;
   }
   const standY = spot.y + Math.max(8, (spot.hitH || 44) * 0.15);
-  // Spout toward the bed (water-pose can sits on the bed-facing side)
-  const spoutX = standX + face * h * 0.28;
-  const spoutY = standY - h * 0.44;
-  // Land along the spout arc just inside THIS bed (not bed-center vs spout mismatch)
-  const pourX = spoutX + face * Math.max(36, h * 0.22);
-  const aimX = Math.max(bedMinX + 12, Math.min(bedMaxX - 12, pourX));
-  const aimY = landY;
+  // haven-water.png: rose ~+0.12h, baked stream ends ~+0.14h (near-edge plant in sprite)
+  // Keep blue FX under that stream tip — inside THIS bed's soil, never grass/rim/other bed
+  const spoutX = standX + face * h * 0.12;
+  const spoutY = standY - h * 0.38;
+  let aimX = standX + face * h * 0.14;
+  let aimY = standY - h * 0.28;
+  // Inset past the wood lip so FX lands in soil (isometric rims read as grass if too close)
+  const soilPad = Math.max(36, bedW * 0.28);
+  const soilMin = bedMinX + soilPad;
+  const soilMax = bedMaxX - soilPad;
+  aimX = Math.max(soilMin, Math.min(soilMax, aimX));
+  // Prefer the near-edge soil under the spout (not bed center)
+  if (face > 0) aimX = Math.min(Math.max(aimX, soilMin), soilMin + Math.max(16, bedW * 0.1));
+  else aimX = Math.max(Math.min(aimX, soilMax), soilMax - Math.max(16, bedW * 0.1));
+  aimY = Math.min(Math.max(aimY, spoutY + h * 0.06), landY + 2);
+  const splashHalf = Math.max(8, h * 0.035);
   return {
     x: standX, y: standY, h, face, idx, outdoor: outdoor ? 1 : 0,
     spoutX, spoutY, landX: aimX, landY: aimY,
-    bedMinX: Math.min(aimX - 16, Math.max(bedMinX + 4, aimX - 22)),
-    bedMaxX: Math.max(aimX + 16, Math.min(bedMaxX - 4, aimX + 22)),
-    landMaxY: aimY + 12,
+    bedMinX: Math.max(bedMinX + 2, aimX - splashHalf),
+    bedMaxX: Math.min(bedMaxX - 2, aimX + splashHalf),
+    landMaxY: aimY + Math.max(6, h * 0.04),
     spot
   };
 }
 
-/** Drops from Haven's spout into the focused bed only — never past the soil. */
+/** Drops from Haven's spout tip into the focused bed — matches baked water-pose stream. */
 function emitCanWaterDrops(focus, dt) {
   if (!focus) return;
-  const n = Math.max(1, Math.round(dt * 48));
-  const dx = focus.landX - focus.spoutX;
-  const dy = focus.landY - focus.spoutY;
-  const dist = Math.max(24, Math.hypot(dx, dy));
-  for (let i = 0; i < n && waterDrops.length < 100; i++) {
-    const speed = 150 + Math.random() * 50;
+  const tipX = focus.landX;
+  const tipY = focus.landY;
+  const n = Math.max(1, Math.round(dt * 26));
+  for (let i = 0; i < n && waterDrops.length < 80; i++) {
+    // Birth along spout→tip arc; tiny lateral jitter only (no bed-center drift)
+    const u = 0.65 + Math.random() * 0.35;
     waterDrops.push({
-      x: focus.spoutX + (Math.random() - 0.5) * 6,
-      y: focus.spoutY + (Math.random() - 0.5) * 4,
-      vx: (dx / dist) * speed * 0.55 + (Math.random() - 0.5) * 16,
-      vy: Math.max(50, (dy / dist) * speed),
+      x: focus.spoutX + (tipX - focus.spoutX) * u + (Math.random() - 0.5) * 3,
+      y: focus.spoutY + (tipY - focus.spoutY) * u + (Math.random() - 0.5) * 2,
+      vx: (tipX - focus.spoutX) * 0.8 + (Math.random() - 0.5) * 4,
+      vy: Math.max(24, (tipY - focus.spoutY) * 2.4) + Math.random() * 16,
       t: 0,
-      life: Math.min(0.55, dist / speed + 0.1),
-      r: 2.6 + Math.random() * 2.4,
+      life: 0.18 + Math.random() * 0.12,
+      r: 1.8 + Math.random() * 1.4,
       sparkle: 0,
       fromCan: 1,
       bedMinX: focus.bedMinX,
