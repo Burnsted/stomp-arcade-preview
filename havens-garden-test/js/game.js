@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.164-howto';
+const VER = 'v0.1.165-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -15178,7 +15178,8 @@ function frame(now) {
       // Hold "New bug!" while end/results cards or active play own the screen
       // (Ted: no stacked text banners over beds — toast on Home instead)
       const playBusy = state === ST.GREENHOUSE || state === ST.HIVE || state === ST.FIREFLY
-        || state === ST.MARKET || state === ST.COLOR_STUDIO || state === ST.CBN;
+        || state === ST.MARKET || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO || state === ST.CBN
+        || state === ST.SHOP;
       if (state !== ST.RUNNER && state !== ST.RUN_RESULTS && state !== ST.BUTTERFLY
           && state !== ST.BUGBOOK && !playBusy && !trophyCeleb && !(state === ST.BADGES && achieveView())) {
         HGBugs1.update(dt);
