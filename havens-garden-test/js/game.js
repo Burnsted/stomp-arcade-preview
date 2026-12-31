@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.180-howto';
+const VER = 'v0.1.181-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -167,7 +167,8 @@ const ST = {
   COLOR_HUB: 'COLOR_HUB', COLOR_STUDIO: 'COLOR_STUDIO',
   PAUSED: 'PAUSED', BACKUPS: 'BACKUPS',
   BADGES: 'BADGES',
-  SHARE: 'SHARE', HOMEGUIDE: 'HOMEGUIDE', PROBLEMS: 'PROBLEMS'
+  SHARE: 'SHARE', HOMEGUIDE: 'HOMEGUIDE', PROBLEMS: 'PROBLEMS',
+  SETTINGS: 'SETTINGS'
 };
 
 /** The places on the Worlds board. Every one is a flower run, except Firefly Night. */
@@ -205,7 +206,8 @@ const KID_HINT = {
   BADGES: 'Tap a row to play!',
   SHARE: 'Scan to play together!',
   HOMEGUIDE: 'Add to Home Screen',
-  PROBLEMS: 'Problems on this device'
+  PROBLEMS: 'Problems on this device',
+  SETTINGS: 'Settings'
 };
 
 function kidHintText() {
@@ -4918,7 +4920,7 @@ function goBackNav() {
   }
   // Fallbacks by current scene
   if (state === ST.HOWTO || state === ST.SHARE || state === ST.HOMEGUIDE || state === ST.PROBLEMS
-      || state === ST.CREDITS) {
+      || state === ST.CREDITS || state === ST.SETTINGS) {
     state = ST.MENU; pushNav('home'); AudioFX.ui(); return;
   }
   if (state === ST.CBN) { enterCbnMap(); return; }
@@ -4947,16 +4949,9 @@ function goBackNav() {
 }
 
 function openPlacesMenu() {
-  placesOpen = placesOpen ? 0 : 1;
-  if (placesOpen) {
-    placesGrownupsOpen = 0;
-    try {
-      Assets.ensureScene('runner');
-      Assets.ensureScene('hive');
-      Assets.ensureScene('cbn');
-    } catch (e) {}
-  }
-  AudioFX.ui();
+  // Ted 3:54: hamburger / Where-to? / Grown-ups removed — Settings is a Home tile
+  placesOpen = 0;
+  enterSettings();
 }
 
 /** Home's own lock rule, for every other list of places. */
@@ -5025,6 +5020,7 @@ function choosePlace(id) {
   if (id === 'credits') { enterCredits(); return; }
   if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
   if (id === 'problems') { enterProblems(); return; }
+  if (id === 'settings') { enterSettings(); return; }
   if (id === 'run' || id === 'play') {
     if (state === ST.MENU || state === ST.HOWTO) {
       SAVE.taughtHow = 1; persist();
@@ -5032,6 +5028,19 @@ function choosePlace(id) {
     }
     AudioFX.ui();
   }
+}
+
+/** Ted 3:54: one Settings screen (tabs) instead of hamburger + Grown-ups. */
+let settingsTab = 'sound'; // 'sound' | 'grownups'
+function enterSettings(tab) {
+  placesOpen = 0;
+  settingsTab = (tab === 'grownups') ? 'grownups' : 'sound';
+  state = ST.SETTINGS;
+  pushNav('settings');
+  setCue('Settings');
+  announce('Settings');
+  AudioFX.ui();
+  snapshotRuntime();
 }
 
 function enterShareFriend() {
@@ -9391,39 +9400,32 @@ function togglePauseGame() {
 }
 
 /**
- * Ted 180: painted banner A across the top (menu + counters; no Home in the bar).
- * Home floats bottom-right on every screen. Pause lives in the Places menu.
+ * Ted 180/354: painted banner across the top (counters only — no hamburger).
+ * Home floats bottom-right on every screen. Settings lives as a Home tile.
  */
 function drawChrome() {
   hit.mute = null;
   hit.pause = null;
   hit.navBack = null;
+  hit.navPlaces = null;
+  placesOpen = 0;
 
   if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) {
     hit.navHome = null;
-    hit.navPlaces = null;
     return;
   }
 
-  // MENU draws the banner inside drawMenu — wire menu hit; Home still floats BR
+  // MENU draws the banner inside drawMenu — Home still floats BR
   if (state === ST.MENU) {
-    if (homeMenuSpot) {
-      const m = homeMenuSpot, tap = Math.max(48, m.w);
-      const im = bannerG('button-menu');
-      if (im) cx.drawImage(im, m.x, m.y, m.w, m.h);
-      hit.navPlaces = { x: m.x + (m.w - tap) / 2, y: m.y + (m.h - tap) / 2, w: tap, h: tap };
-    } else {
-      hit.navPlaces = null;
-    }
+    homeMenuSpot = null;
     hit.verChip = { x: W - 170, y: padT + 58, w: 160, h: 18 };
     drawFloatingHome();
     if (runIntroOpen) drawRunIntro();
-    if (placesOpen && !runGoMarketPrompt) drawPlacesMenu();
     if (runGoMarketPrompt) drawRunGoMarketPrompt();
     return;
   }
 
-  // Every other screen: same painted banner A (no Home in the bar)
+  // Every other screen: same painted banner A (no Home / no hamburger in the bar)
   const wide = W >= 900;
   const landscape = W > H * 1.05;
   const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
@@ -9437,7 +9439,7 @@ function drawChrome() {
       && state !== ST.BADGES
       && state !== ST.BUTTERFLY
       && state !== ST.SHARE && state !== ST.HOMEGUIDE && state !== ST.PROBLEMS
-      && state !== ST.CREDITS
+      && state !== ST.CREDITS && state !== ST.SETTINGS
       && state !== ST.RUNNER
       && state !== ST.CBN && state !== ST.CBNMAP
       && state !== ST.COLOR_HUB && state !== ST.COLOR_STUDIO
@@ -9446,7 +9448,6 @@ function drawChrome() {
   }
 
   if (runIntroOpen) drawRunIntro();
-  if (placesOpen && !runGoMarketPrompt) drawPlacesMenu();
   if (runGoMarketPrompt) drawRunGoMarketPrompt();
 }
 
@@ -9560,87 +9561,101 @@ function drawRunIntro() {
 }
 
 let placesGrownupsOpen = 0;
+/** Ted 3:54: Where-to? / Grown-ups sheet removed — kept as no-op so old hooks stay safe. */
 function drawPlacesMenu() {
-  // Same locks + list as Home (item 14): journey stops first, then Shop / Bug Book
-  const kidItems = JOURNEY_STOPS.map((s) => ({
-    id: s.id === 'run' ? 'meadow' : s.id,
-    journeyId: s.id,
-    label: s.label,
-    fill: ({
-      run: '#9fe870', greenhouse: '#7ec8ff', butterflies: '#b0dcfa', hive: '#ffd24a',
-      color: '#c8a0ff', market: '#ffc898', night: '#a9b4f5'
-    })[s.id] || '#ffe08a',
-    icon: s.icon
-  })).concat([
-    { id: 'shop', journeyId: null, label: 'Shop', fill: '#ffe08a', icon: 'market' },
-    { id: 'bugbook', journeyId: null, label: 'Bug Book', fill: '#b8f2c0', icon: 'bugs' }
-  ]);
-  const grownItems = [
-    { id: 'sound', label: muted ? 'Sound: Off' : 'Sound: On', fill: muted ? '#ff8ab0' : '#5ecf7a', icon: 'sound' },
-    { id: 'achieve', label: 'Worlds', fill: '#FFD15C', icon: 'run' },
-    { id: 'badges', label: 'Badge Board', fill: '#ffd4a8', icon: 'badges' },
-    { id: 'share', label: 'Share', fill: '#c8e8ff', icon: 'share' },
-    { id: 'credits', label: 'Artist credits', fill: '#f0e6d8', icon: 'color' },
-    { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#d8f0c0', icon: 'homescreen' }
-  ];
-  // Pause lives in the menu (Ted: never a play-looking triangle next to pause on the top bar)
-  const pauseItem = canPauseHere()
-    ? [{ id: 'pause', journeyId: null, label: state === ST.PAUSED ? 'Keep playing' : 'Pause', fill: '#ffe566', icon: 'run' }]
-    : [];
-  const items = placesGrownupsOpen ? pauseItem.concat(kidItems, grownItems) : pauseItem.concat(kidItems);
-  const big = Math.min(W, H) >= 700;
-  const panelW = Math.min(W - 24, big ? 680 : W > H ? 620 : 366);
-  const gap = 8;
-  const cols = W > H && !big ? 5 : 3;
-  const grownRow = 1;
-  const rows = Math.ceil(items.length / cols) + grownRow + (placesGrownupsOpen ? 0 : 0);
-  const headH = big ? 62 : 48;
-  const homeH = big ? 58 : 38;
-  const grownH = big ? 44 : 36;
-  const tileW = (panelW - 28 - gap * (cols - 1)) / cols;
-  const tileRows = Math.ceil(items.length / cols);
-  const tileH = Math.min(big ? 112 : 78, (contentBottom() - padT - 72 - headH - homeH - grownH - gap) / Math.max(1, tileRows) - gap);
-  const panelH = headH + tileRows * (tileH + gap) + grownH + gap + homeH + 12;
-  const px = (W - panelW) / 2;
-  const py = Math.max(padT + 56, (H - panelH) * 0.18);
-  const iconS = Math.min(big ? 66 : 48, tileH * (big ? 0.52 : 0.48));
-  cx.fillStyle = 'rgba(30,24,20,.35)';
-  cx.fillRect(0, 0, W, H);
-  drawUiChrome(px, py, panelW, panelH, 6, { fill: '#fff6e8', alpha: 0.94, line: 2.6 });
-  drawUiText('Where to?', W / 2, py + (big ? 42 : 34), { font: '800 ' + (big ? 30 : 22) + 'px Fredoka, system-ui, sans-serif' });
-
+  placesOpen = 0;
   hit.places = [];
-  const tile = (it, ix, iy, tw, th) => {
-    drawUiChrome(ix, iy, tw, th, 4, { fill: it.fill, alpha: 0.95, line: 2.2 });
-    let locked = false;
-    if (it.journeyId) {
-      const jIdx = JOURNEY_STOPS.findIndex((s) => s.id === it.journeyId);
-      locked = jIdx >= 0 && journeyStopLocked(jIdx);
-    } else if (it.id === 'shop') {
-      // Shop opens with Market (same coin path kids see on Home)
-      const mIdx = JOURNEY_STOPS.findIndex((s) => s.id === 'market');
-      locked = mIdx >= 0 && journeyStopLocked(mIdx);
-    } else if (LOCKED_PLACES.includes(it.id) && !HGUnlocks.isOpen(EX(), it.id)) {
-      locked = true;
-    }
-    if (locked) drawPadlock(ix + tw / 2, iy + th * 0.36, Math.min(40, th * 0.46));
-    else drawPlaceTileIcon(it.icon, ix + tw / 2, iy + th * 0.38, iconS);
-    drawUiText(it.label, ix + tw / 2, iy + th - 12, {
-      font: '800 ' + (big ? 18 : 13) + 'px Fredoka, system-ui, sans-serif'
-    });
-    hit.places.push({ id: it.id, x: ix, y: iy, w: tw, h: th, locked: locked ? 1 : 0 });
-  };
-  items.forEach((it, i) => tile(it, px + 14 + (i % cols) * (tileW + gap), py + headH + ((i / cols) | 0) * (tileH + gap), tileW, tileH));
-  const gy = py + headH + tileRows * (tileH + gap);
-  drawUiChrome(px + 14, gy, panelW - 28, grownH, 4, { fill: '#efe6d8', alpha: 0.95, line: 2 });
-  drawUiText(placesGrownupsOpen ? 'Grown-ups ▲' : 'Grown-ups ▼', W / 2, gy + grownH / 2 + (big ? 7 : 5), {
-    font: '800 ' + (big ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+}
+
+/** Ted 3:54 Settings — Sound tab + Grown-ups tab (Worlds / Badges / Bug Book / Share / Credits / A2HS). */
+function drawSettings() {
+  drawHomeCreamPattern();
+  const wide = W >= 900;
+  const landscape = W > H * 1.05;
+  const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
+  const bannerBot = drawHomeStoryBanner({ wide, landscape, pad });
+  const big = Math.min(W, H) >= 700;
+  const panelX = pad;
+  const panelY = bannerBot + 8;
+  const panelW = W - pad * 2;
+  const panelH = Math.max(180, contentBottom() - panelY - 12);
+  drawUiChrome(panelX, panelY, panelW, panelH, 12, { fill: '#FFF8E7', alpha: 0.96, line: 2.4 });
+  drawUiText('Settings', W / 2, panelY + (big ? 36 : 28), {
+    font: '800 ' + (big ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0
   });
-  hit.places.push({ id: 'grownups', x: px + 14, y: gy, w: panelW - 28, h: grownH });
-  const hw = panelW - 28, hx = px + 14, hy = gy + grownH + gap;
-  drawUiChrome(hx, hy, hw, homeH, 4, { fill: '#ffb4c8', alpha: 0.95, line: 2.2 });
-  drawUiText('Home', W / 2, hy + homeH / 2 + (big ? 9 : 6), { font: '800 ' + (big ? 26 : 18) + 'px Fredoka, system-ui, sans-serif' });
-  hit.places.push({ id: 'home', x: hx, y: hy, w: hw, h: homeH });
+
+  const tabY = panelY + (big ? 52 : 42);
+  const tabH = big ? 40 : 34;
+  const tabGap = 8;
+  const tabW = (panelW - 28 - tabGap) / 2;
+  const tabs = [
+    { id: 'sound', label: 'Sound' },
+    { id: 'grownups', label: 'Grown-ups' }
+  ];
+  hit.settingsTabs = [];
+  hit.settingsItems = [];
+  tabs.forEach((tab, i) => {
+    const tx = panelX + 14 + i * (tabW + tabGap);
+    const on = settingsTab === tab.id;
+    drawUiChrome(tx, tabY, tabW, tabH, 8, {
+      fill: on ? '#FFE08A' : '#EFE6D8', alpha: 0.98, line: on ? 2.6 : 2
+    });
+    drawUiText(tab.label, tx + tabW / 2, tabY + tabH * 0.68, {
+      font: '800 ' + (big ? 18 : 14) + 'px Fredoka, system-ui, sans-serif',
+      color: '#1e1814', halo: 0
+    });
+    hit.settingsTabs.push({ id: tab.id, x: tx, y: tabY, w: tabW, h: tabH });
+  });
+
+  const bodyY = tabY + tabH + 14;
+  const bodyH = panelY + panelH - bodyY - 14;
+  if (settingsTab === 'sound') {
+    const rowH = Math.min(88, Math.max(64, bodyH * 0.28));
+    const rowW = Math.min(panelW - 40, 420);
+    const rx = panelX + (panelW - rowW) / 2;
+    const ry = bodyY + 8;
+    drawUiChrome(rx, ry, rowW, rowH, 10, {
+      fill: muted ? '#ffb0c4' : '#8fe0a0', alpha: 0.98, line: 2.2
+    });
+    drawUiText(muted ? 'Sound: Off' : 'Sound: On', rx + rowW / 2, ry + rowH * 0.58, {
+      font: '800 ' + (big ? 24 : 20) + 'px Fredoka, system-ui, sans-serif',
+      color: '#1e1814', halo: 0
+    });
+    hit.settingsItems.push({ id: 'sound', x: rx, y: ry, w: rowW, h: rowH });
+    drawUiText('Tap to turn sound on or off.', W / 2, ry + rowH + (big ? 36 : 28), {
+      font: '700 ' + (big ? 16 : 13) + 'px Fredoka, system-ui, sans-serif',
+      color: '#5a4a3a', halo: 0
+    });
+  } else {
+    const items = [
+      { id: 'achieve', label: 'Worlds', fill: '#FFD15C', icon: 'run' },
+      { id: 'badges', label: 'Badge Board', fill: '#ffd4a8', icon: 'badges' },
+      { id: 'bugbook', label: 'Bug Book', fill: '#b8f2c0', icon: 'bugs' },
+      { id: 'share', label: 'Share', fill: '#c8e8ff', icon: 'share' },
+      { id: 'credits', label: 'Artist credits', fill: '#f0e6d8', icon: 'color' },
+      { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#d8f0c0', icon: 'homescreen' },
+      { id: 'problems', label: 'Problems', fill: '#f0d0d0', icon: 'sound' }
+    ];
+    const cols = landscape ? 4 : 2;
+    const gap = 8;
+    const rows = Math.ceil(items.length / cols);
+    const tileW = (panelW - 28 - gap * (cols - 1)) / cols;
+    const tileH = Math.min(big ? 100 : 78, (bodyH - gap * (rows - 1)) / rows);
+    const iconS = Math.min(big ? 48 : 36, tileH * 0.42);
+    items.forEach((it, i) => {
+      const c = i % cols;
+      const r = (i / cols) | 0;
+      const ix = panelX + 14 + c * (tileW + gap);
+      const iy = bodyY + r * (tileH + gap);
+      drawUiChrome(ix, iy, tileW, tileH, 8, { fill: it.fill, alpha: 0.96, line: 2.1 });
+      drawPlaceTileIcon(it.icon, ix + tileW / 2, iy + tileH * 0.38, iconS);
+      drawUiText(it.label, ix + tileW / 2, iy + tileH - 12, {
+        font: '800 ' + (big ? 15 : 12) + 'px Fredoka, system-ui, sans-serif',
+        color: '#1e1814', halo: 0
+      });
+      hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tileW, h: tileH });
+    });
+  }
 }
 
 /** Mini illustrated preview for each runner world card. */
@@ -12729,7 +12744,8 @@ const HOME_TILE_PASTELS = [
   '#D8C0F5', // lilac — Colors
   '#FFC898', // peach — Market
   '#A8D8E8', // cool mist — Fireflies
-  '#D8D0B8'  // soft stone — Botanical House gate
+  '#D8D0B8', // soft stone — Botanical House gate
+  '#E8D8C8'  // warm clay — Settings
 ];
 
 /**
@@ -12747,9 +12763,8 @@ function bannerG(name) {
 let homeMenuSpot = null; // where the menu button sits inside the Home banner
 
 /**
- * Ted 180 (3:31): Home is NOT in the top bar — it floats bottom-right.
- * Banner sits clear across the top: wordmark + counters + menu only.
- * Landscape (short): one slim ~40px row — wordmark · counters · Menu. Nothing hangs over the game.
+ * Ted 180/354: Home floats bottom-right. Banner is wordmark + counters only
+ * (no hamburger / Where-to). Landscape slim ~40px row.
  */
 function drawHomeStoryBanner(opts) {
   opts = opts || {};
@@ -12761,15 +12776,9 @@ function drawHomeStoryBanner(opts) {
 
   const slim = landscape && H < 700;
   const by = padT + 2;
+  homeMenuSpot = null;
+  hit.navPlaces = null;
   const put = (name, r) => { const im = bannerG(name); if (im) cx.drawImage(im, r.x, r.y, r.w, r.h); return im; };
-  const drawMenuBtn = (mx, my, ms) => {
-    homeMenuSpot = { x: mx, y: my, w: ms, h: ms };
-    const im = bannerG('button-menu');
-    if (im) cx.drawImage(im, mx, my, ms, ms);
-    else drawUiChrome(mx, my, ms, ms, 8, { fill: '#FFE8C8', alpha: 1, line: 2.2 });
-    const tap = Math.max(44, ms);
-    hit.navPlaces = { x: mx + (ms - tap) / 2, y: my + (ms - tap) / 2, w: tap, h: tap };
-  };
   const drawCount = (name, r, text) => {
     put(name, r);
     drawUiText(text, r.x + r.w * 0.6, r.y + r.h * 0.66, {
@@ -12778,15 +12787,13 @@ function drawHomeStoryBanner(opts) {
     });
   };
 
-  // ——— Landscape slim one-row bar (no Home — Home floats bottom-right) ———
+  // ——— Landscape slim one-row bar (no Home, no hamburger) ———
   if (slim) {
     const rowH = Math.min(44, Math.max(38, Math.round(H * 0.11)));
-    const hs = Math.min(36, rowH - 4);
     const gap = 6;
     let x = pad;
-    const menuS = hs;
     const countW = Math.min(72, Math.max(56, W * 0.09));
-    const rightNeed = countW * 2 + gap * 2 + menuS + pad;
+    const rightNeed = countW * 2 + gap + pad;
     const wordMaxW = Math.max(140, W - x - rightNeed - gap);
     const wordH = Math.min(40, rowH - 2);
     const wordIm = bannerG('wordmark');
@@ -12809,18 +12816,16 @@ function drawHomeStoryBanner(opts) {
     x += countW + gap;
     const coin = { x: x, y: cy, w: countW, h: countW * (40 / 116) };
     drawCount('pocket-coin', coin, String(flowerPoints()));
-    const mx = W - pad - menuS;
-    drawMenuBtn(mx, by + (rowH - menuS) / 2, menuS);
 
     chromeBannerBottom = by + rowH + 4;
     return chromeBannerBottom;
   }
 
-  // ——— Portrait / tablet: full-width banner art + menu on the right (H never covered) ———
+  // ——— Portrait / tablet: full-width banner art; counters only (no menu chip) ———
   const big = wide || W >= 700;
   const G = big
-    ? { art: 'banner-a-1024', w: 1000, h: 132, word: [160, 2, 600], bug: [770, 11, 110], coin: [770, 54, 110], menu: [890, 28, 54] }
-    : { art: 'banner-a-390', w: 370, h: 112, word: [9, 2, 352], bug: [74, 68, 88], coin: [168, 68, 80], menu: [254, 63, 38] };
+    ? { art: 'banner-a-1024', w: 1000, h: 132, word: [160, 2, 600], bug: [770, 11, 110], coin: [770, 54, 110] }
+    : { art: 'banner-a-390', w: 370, h: 112, word: [9, 2, 352], bug: [74, 68, 88], coin: [168, 68, 80] };
   const bx = pad;
   const bw = W - pad * 2;
   const kx = bw / G.w;
@@ -12841,13 +12846,6 @@ function drawHomeStoryBanner(opts) {
   drawCount('pocket-bug', bug, bugsHave + '/' + WORLD1_BUG_GOAL);
   drawCount('pocket-coin', coin, String(flowerPoints()));
   hit.bugsChip = bug;
-  homeMenuSpot = at(G.menu, 1);
-  {
-    const m = homeMenuSpot, tap = Math.max(48, m.w);
-    const im = bannerG('button-menu');
-    if (im) cx.drawImage(im, m.x, m.y, m.w, m.h);
-    hit.navPlaces = { x: m.x + (m.w - tap) / 2, y: m.y + (m.h - tap) / 2, w: tap, h: tap };
-  }
 
   chromeBannerBottom = by + bh + 8;
   return chromeBannerBottom;
@@ -12873,9 +12871,8 @@ function drawFloatingHome() {
     return;
   }
   const r = floatingHomeRect();
-  const homeArt = Assets.get && Assets.get('bhShopHome');
   cx.save();
-  // Soft round plate behind the painted house
+  // Soft round plate + painted house (Ted 354: never bhShopHome cart)
   cx.fillStyle = 'rgba(255, 248, 231, 0.92)';
   cx.strokeStyle = '#5a4030';
   cx.lineWidth = 2.4;
@@ -12883,23 +12880,18 @@ function drawFloatingHome() {
   cx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, 0, 7);
   cx.fill();
   cx.stroke();
-  if (homeArt && homeArt.width) {
-    const inset = r.w * 0.12;
-    cx.drawImage(homeArt, r.x + inset, r.y + inset, r.w - inset * 2, r.h - inset * 2);
-  } else {
-    const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2, hs = r.w * 0.55;
-    cx.fillStyle = '#1e1814';
-    cx.beginPath();
-    cx.moveTo(cx0, cy0 - hs * 0.35);
-    cx.lineTo(cx0 + hs * 0.32, cy0);
-    cx.lineTo(cx0 + hs * 0.32, cy0 + hs * 0.32);
-    cx.lineTo(cx0 - hs * 0.32, cy0 + hs * 0.32);
-    cx.lineTo(cx0 - hs * 0.32, cy0);
-    cx.closePath();
-    cx.fill();
-    cx.fillStyle = '#ffe8a0';
-    cx.fillRect(cx0 - hs * 0.08, cy0 + hs * 0.02, hs * 0.16, hs * 0.3);
-  }
+  const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2, hs = r.w * 0.55;
+  cx.fillStyle = '#1e1814';
+  cx.beginPath();
+  cx.moveTo(cx0, cy0 - hs * 0.38);
+  cx.lineTo(cx0 + hs * 0.34, cy0 - hs * 0.02);
+  cx.lineTo(cx0 + hs * 0.34, cy0 + hs * 0.34);
+  cx.lineTo(cx0 - hs * 0.34, cy0 + hs * 0.34);
+  cx.lineTo(cx0 - hs * 0.34, cy0 - hs * 0.02);
+  cx.closePath();
+  cx.fill();
+  cx.fillStyle = '#ffe8a0';
+  cx.fillRect(cx0 - hs * 0.09, cy0 + hs * 0.02, hs * 0.18, hs * 0.32);
   cx.restore();
   hit.navHome = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 };
 }
@@ -12999,12 +12991,15 @@ function drawMenu() {
 
   const mapTop = drawHomeStoryBanner({ wide, landscape, pad });
 
-  // Ted 6:39: 8 equal tiles fill the page — portrait 2×4, landscape 4×2
-  // Shrink gaps (not tiles) so the taller banner never pushes tiles off-screen
+  // Ted 3:54: journey stops + Botanical House + Settings (~9 tiles)
+  // Portrait 3×3, landscape 5×2 — gaps shrink so banner never pushes tiles off
   const tiles = JOURNEY_STOPS.map((s) => ({ kind: 'stop', stop: s }))
-    .concat([{ kind: 'gate', stop: null }]);
-  const cols = landscape ? 4 : 2;
-  const rows = landscape ? 2 : 4;
+    .concat([
+      { kind: 'gate', stop: null },
+      { kind: 'settings', stop: null }
+    ]);
+  const cols = landscape ? 5 : 3;
+  const rows = landscape ? 2 : 3;
   const mapBot = pathBot;
   const mapH = Math.max(120, mapBot - mapTop);
   const mapX = pad;
@@ -13026,18 +13021,22 @@ function drawMenu() {
   hit.journeyLevels = [];
   hit.journeyGate = null;
 
+  hit.settingsTile = null;
   tiles.forEach((tile, i) => {
     const c = i % cols;
     const r = (i / cols) | 0;
     const x = mapX + c * (cellW + gap);
     const y = mapTop + r * (cellH + gap);
     const isGate = tile.kind === 'gate';
+    const isSettings = tile.kind === 'settings';
     const stop = tile.stop;
-    const locked = isGate
-      ? !((EX().world1BugGate) || bugsDone)
-      : journeyStopLocked(JOURNEY_STOPS.indexOf(stop));
-    const done = !isGate && !locked && journeyStopDone(stop.id);
-    const isNext = !isGate && JOURNEY_STOPS.indexOf(stop) === nextIdx;
+    const locked = isSettings
+      ? false
+      : isGate
+        ? !((EX().world1BugGate) || bugsDone)
+        : journeyStopLocked(JOURNEY_STOPS.indexOf(stop));
+    const done = !isGate && !isSettings && !locked && journeyStopDone(stop.id);
+    const isNext = !isGate && !isSettings && JOURNEY_STOPS.indexOf(stop) === nextIdx;
     const openGate = isGate && !locked;
 
     // Soft pastel fill per tile — locked stays colored, slightly dimmed
@@ -13079,7 +13078,39 @@ function drawMenu() {
       }
     }
 
-    if (isGate) {
+    if (isSettings) {
+      cx.save();
+      cx.beginPath();
+      cx.arc(cx0, cy0, rr, 0, 7);
+      cx.fillStyle = '#FFF8E7';
+      cx.fill();
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 2;
+      cx.stroke();
+      // Simple gear mark (Settings) — no emoji
+      cx.save();
+      cx.translate(cx0, cy0);
+      cx.strokeStyle = '#5a4030';
+      cx.fillStyle = '#d4b896';
+      cx.lineWidth = Math.max(2, rr * 0.08);
+      cx.beginPath();
+      cx.arc(0, 0, rr * 0.28, 0, 7);
+      cx.fill();
+      cx.stroke();
+      for (let k = 0; k < 6; k++) {
+        const a = k * Math.PI / 3;
+        cx.beginPath();
+        cx.moveTo(Math.cos(a) * rr * 0.38, Math.sin(a) * rr * 0.38);
+        cx.lineTo(Math.cos(a) * rr * 0.62, Math.sin(a) * rr * 0.62);
+        cx.stroke();
+      }
+      cx.beginPath();
+      cx.arc(0, 0, rr * 0.12, 0, 7);
+      cx.fillStyle = '#FFF8E7';
+      cx.fill();
+      cx.restore();
+      cx.restore();
+    } else if (isGate) {
       // Own Botanical House art (glass silhouette) — never Greenhouse plate reuse
       cx.save();
       if (locked) cx.globalAlpha = 0.72;
@@ -13133,7 +13164,7 @@ function drawMenu() {
     }
 
     // Name label along the bottom of the tile
-    const label = isGate ? 'Botanical House' : stop.label;
+    const label = isSettings ? 'Settings' : (isGate ? 'Botanical House' : stop.label);
     const labFont = '800 ' + (landscape ? 12 : (wide ? 14 : 13)) + 'px Fredoka, system-ui, sans-serif';
     drawUiText(label, x + cellW / 2, y + cellH - labH * 0.28, {
       font: labFont, color: locked ? '#5a4a3a' : '#1e1814', halo: 0
@@ -13172,11 +13203,14 @@ function drawMenu() {
     }
 
     const rect = {
-      id: isGate ? 'gate' : stop.id,
+      id: isSettings ? 'settings' : (isGate ? 'gate' : stop.id),
       x, y, w: cellW, h: cellH,
-      journey: isGate ? 0 : 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
+      journey: (isGate || isSettings) ? 0 : 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
     };
-    if (isGate) {
+    if (isSettings) {
+      hit.settingsTile = rect;
+      hit.menuPlaces.push(rect);
+    } else if (isGate) {
       hit.journeyGate = Object.assign({}, rect, { open: openGate ? 1 : 0 });
     } else {
       hit.menuPlaces.push(rect);
@@ -14130,7 +14164,8 @@ function handleNavTap(p) {
   }
   if (inRect(p, hit.navHome)) { goTitleHome(); return true; }
   if (inRect(p, hit.navBack)) { goBackNav(); return true; }
-  if (inRect(p, hit.navPlaces)) { openPlacesMenu(); return true; }
+  // Ted 3:54: no hamburger — leftover navPlaces hits route to Settings
+  if (inRect(p, hit.navPlaces)) { enterSettings(); return true; }
   return false;
 }
 
@@ -14443,6 +14478,29 @@ function onDown(e) {
       if (inRect(p, row) && row.modeKey) {
         menuDragOrigin.placeId = row.modeKey;
         break;
+      }
+    }
+    return;
+  }
+
+  if (state === ST.SETTINGS) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    if (handleNavTap(p)) return;
+    for (const tab of (hit.settingsTabs || [])) {
+      if (inRect(p, tab)) {
+        settingsTab = tab.id;
+        AudioFX.ui();
+        return;
+      }
+    }
+    for (const item of (hit.settingsItems || [])) {
+      if (inRect(p, item)) {
+        if (item.id === 'sound') {
+          toggleMute();
+          return;
+        }
+        choosePlace(item.id);
+        return;
       }
     }
     return;
@@ -14978,6 +15036,7 @@ function activateHomePlace(id, opts) {
   if (id === 'credits') { enterCredits(); return; }
   if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
   if (id === 'problems') { enterProblems(); return; }
+  if (id === 'settings') { enterSettings(); return; }
   if (id === 'gate') {
     if (EX().world1BugGate || world1BugsFound() >= WORLD1_BUG_GOAL) {
       openWorld1BugGate();
@@ -15485,6 +15544,7 @@ function frame(now) {
     else if (state === ST.MENU) drawMenu();
     else if (state === ST.BADGES) { if (achieveView()) HGAchieveE.draw(); else drawBadgeBoard(); }
     else if (state === ST.HOWTO) drawHowTo();
+    else if (state === ST.SETTINGS) drawSettings();
     else if (state === ST.SHARE) drawShareFriend();
     else if (state === ST.CREDITS) drawCredits();
     else if (state === ST.HOMEGUIDE) drawHomeGuide();
@@ -16183,7 +16243,7 @@ window.HavensGarden = {
   ensureOutdoorForFlowerBoxes,
   ghOutdoorSlotLimit,
   enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterBadgeBoard,
-  enterShareFriend, enterCredits, enterHomeGuide, enterProblems,
+  enterShareFriend, enterCredits, enterHomeGuide, enterProblems, enterSettings,
   enterColorHub, enterColorStudio, enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
   saveKidArtDrawing,
   getColorStudio: () => (window.HGColorStudio ? HGColorStudio.peek() : null),
@@ -16542,7 +16602,8 @@ window.GameFlowAgentAPI = (function () {
     COLOR_HUB: 'color', COLOR_STUDIO: 'color-studio',
     MARKET: 'market', HIVE: 'hive', FIREFLY: 'night', BUGBOOK: 'bugbook', BADGES: 'badges',
     SHOP: 'shop', ACHIEVE: 'worlds', PAUSED: 'paused', MEADOW: 'meadow',
-    SHARE: 'share', CREDITS: 'credits', HOMEGUIDE: 'homescreen', PROBLEMS: 'problems'
+    SHARE: 'share', CREDITS: 'credits', HOMEGUIDE: 'homescreen', PROBLEMS: 'problems',
+    SETTINGS: 'settings'
   };
 
   const SCENARIOS = [
@@ -16639,7 +16700,8 @@ window.GameFlowAgentAPI = (function () {
       credits: () => enterCredits(),
       homescreen: () => enterHomeGuide(),
       'home-guide': () => enterHomeGuide(),
-      problems: () => enterProblems()
+      problems: () => enterProblems(),
+      settings: () => enterSettings()
     };
     const fn = map[id];
     if (!fn) return { ok: false, error: 'unknown mode: ' + modeId };
