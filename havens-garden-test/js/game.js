@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.167-howto';
+const VER = 'v0.1.168-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -7438,14 +7438,13 @@ function shopDressPaint(id, tint) {
 function shopItemPaint(it, need) {
   if (!it) return null;
   if (it.id === 'dressSky') {
-    return (need ? Assets.get('bhShopItemLadybugNeed') : null)
-      || shopDressPaint(it.id, it.tint || '#6EB5FF')
-      || Assets.get('bhShopItemLadybug');
+    // Prefer Batch H painted Haven-in-dress; recolor only if art missing
+    return (need ? Assets.get('bhShopItemLadybugNeed') : Assets.get('bhShopItemLadybug'))
+      || shopDressPaint(it.id, it.tint || '#6EB5FF');
   }
   if (it.id === 'dressSunny') {
-    return (need ? Assets.get('bhShopItemCaterpillarNeed') : null)
-      || shopDressPaint(it.id, it.tint || '#FFD45A')
-      || Assets.get('bhShopItemCaterpillar');
+    return (need ? Assets.get('bhShopItemCaterpillarNeed') : Assets.get('bhShopItemCaterpillar'))
+      || shopDressPaint(it.id, it.tint || '#FFD45A');
   }
   if (it.id === 'bigNet' || it.kind === 'net') {
     return Assets.get(need ? 'bhShopItemBigNetNeed' : 'bhShopItemBigNet')
@@ -7515,7 +7514,7 @@ function drawShopScene() {
       : (Assets.get('bhShopStallPhone') || Assets.get('bhShopStallTablet')));
   if (stall && stall.width) {
     // Cover the place — painted shelves; crop empty brown floor so the grid can breathe
-    const srcH = Math.min(stall.height, Math.floor(stall.height * 0.78));
+    const srcH = Math.min(stall.height, Math.floor(stall.height * 0.62));
     const scale = Math.max(W / stall.width, (botY - topY) / srcH);
     const dw = stall.width * scale;
     const dh = srcH * scale;
@@ -12043,18 +12042,23 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
   const g = gardenGirl();
   const box = hit.sceneHaven;
   const hx = box ? (box.x + box.w / 2) : g.x;
-  // Crown of her hair — never trust a low shelf Y to set the arc height
-  const crown = box
-    ? Math.min(box.y, g.y - g.h * 0.98)
-    : (g.y - g.h * 1.05);
-  const bodyHalf = box ? (box.w / 2 + 32) : Math.max(78, g.h * 0.52);
+  // True hair tip (154 used g.h*1.08) — do NOT let the shelf can Y pull the apex down
+  const headTop = Math.min(
+    box ? box.y : Infinity,
+    g.y - g.h * 1.08
+  );
+  const bodyHalf = box ? (box.w / 2 + 36) : Math.max(82, g.h * 0.55);
   const side = (x1 >= hx) ? 1 : -1;
   // Drop column clears her silhouette (dress + arms + can)
   const dropX = side > 0
-    ? Math.max(x1 + 18, hx + bodyHalf, W * 0.80)
-    : Math.min(x1 - 18, hx - bodyHalf, W * 0.20);
-  // Flat top ALWAYS clear above her hair (Ted 154/157) — ignore shelf Y here
-  const apexY = Math.max(padT + 54, crown - 56);
+    ? Math.max(x1 + 22, hx + bodyHalf, W * 0.84)
+    : Math.min(x1 - 22, hx - bodyHalf, W * 0.16);
+  // Flat top ALWAYS clear above her hair + pigtails (ignore shelf Y — that caused the face slash)
+  const apexY = Math.max(padT + 100, headTop - 72);
+  // Climb stays on her outside hip so the rise doesn't cut her torso
+  const climbX = side > 0
+    ? Math.min(x0, hx - bodyHalf * 0.85)
+    : Math.max(x0, hx + bodyHalf * 0.85);
   const pts = [];
   const pushBez = (ax, ay, bx, by, cpx, cpy, n) => {
     for (let i = 0; i <= n; i++) {
@@ -12065,9 +12069,9 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
       });
     }
   };
-  // 1) climb  2) cross above Haven  3) drop to plant
-  pushBez(x0, y0, x0, apexY, x0 - side * 8, (y0 + apexY) / 2, 8);
-  pushBez(x0, apexY, dropX, apexY, (x0 + dropX) / 2, apexY - 16, 14);
+  // 1) climb outside her  2) cross above Haven  3) drop to plant
+  pushBez(x0, y0, climbX, apexY, climbX - side * 10, (y0 + apexY) / 2, 10);
+  pushBez(climbX, apexY, dropX, apexY, (climbX + dropX) / 2, apexY - 18, 14);
   pushBez(dropX, apexY, x1, y1, dropX + (x1 - dropX) * 0.12, (apexY + y1) / 2, 16);
   const tip = pts[pts.length - 1];
   const back = pts[Math.max(0, pts.length - 4)];

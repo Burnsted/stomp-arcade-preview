@@ -1,7 +1,0 @@
-{
-  "coldMs": 665,
-  "warmMs": 583,
-  "coldMB": 4.86,
-  "warmMB": 2.44,
-  "note": "Lazy core load — expect cold << prior ~21MB full preload"
-}

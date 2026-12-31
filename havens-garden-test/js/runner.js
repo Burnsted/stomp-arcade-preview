@@ -3365,7 +3365,7 @@ const HGRunner = (() => {
   const opaqueWingCache = Object.create(null);
   function opaqueWingPaint(img, key) {
     if (!img || !img.width) return null;
-    const k = key + ':v8:' + img.width + 'x' + img.height;
+    const k = key + ':v9:' + img.width + 'x' + img.height;
     if (opaqueWingCache[k]) return opaqueWingCache[k];
     try {
       const c = document.createElement('canvas');
@@ -3492,7 +3492,7 @@ const HGRunner = (() => {
       paint = Assets && Assets.get && Assets.get('runner_haven_boost_head');
     }
     // Natural rear-head size like v0.1.159 — not a tiny tan blob in the V
-    const headW = Math.max(58, Math.min(drawH * 0.48, W * 0.28));
+    const headW = Math.max(68, Math.min(drawH * 0.56, W * 0.32));
     if (paint && paint.width) {
       const headH = headW * (paint.height / paint.width);
       // Nest scalp into the V; pigtails + red ties read at full painted size
