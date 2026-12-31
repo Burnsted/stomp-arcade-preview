@@ -20,7 +20,7 @@ const HGCoach = (function () {
     market: { line: 'Tap to sell!', gesture: 'tap' },
     hive: { line: 'Tap a bee!', gesture: 'tap' },
     butterflies: { line: 'Hold to run!', gesture: 'hold' },
-    color: { line: 'Tap to color!', gesture: 'tap' },
+    color: { line: 'Pick Color by Numbers, Free Draw, or Trace!', gesture: 'tap' },
     night: { line: 'Slide the jar!', gesture: 'drag' },
     badges: { line: 'See your stars!', gesture: 'tap' }
   };

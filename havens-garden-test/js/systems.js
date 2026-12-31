@@ -126,8 +126,26 @@ const HGSystems = (() => {
     // Ted CBN ladder: preserve finished pictures; migrate art / wall / dress / daily
     if (!e.cbnArtStickers || typeof e.cbnArtStickers !== 'object') e.cbnArtStickers = {};
     e.cbnDone.forEach((id) => { if (known[id]) e.cbnArtStickers[id] = 1; });
+    // Keep Free Draw / Trace art stickers + kid gallery thumbs (not CBN page ids)
+    const artKeep = Object.create(null);
+    ['free-draw', 'trace'].forEach((k) => { if (e.cbnArtStickers[k]) artKeep[k] = 1; });
+    Object.keys(e.cbnArtStickers).forEach((k) => {
+      if (!known[k] && !artKeep[k]) delete e.cbnArtStickers[k];
+    });
+    Object.keys(artKeep).forEach((k) => { e.cbnArtStickers[k] = 1; });
+    if (!Array.isArray(e.kidArtGallery)) e.kidArtGallery = [];
+    e.kidArtGallery = e.kidArtGallery.filter((it) => it && it.id && it.thumb).slice(0, 12);
     if (!Array.isArray(e.cbnGalleryWall)) e.cbnGalleryWall = e.cbnDone.slice();
-    else e.cbnGalleryWall = e.cbnGalleryWall.filter((id) => known[id]);
+    else {
+      e.cbnGalleryWall = e.cbnGalleryWall.filter((id) => {
+        if (known[id]) return true;
+        if (typeof id === 'string' && id.indexOf('kid:') === 0) {
+          const kidId = id.slice(4);
+          return e.kidArtGallery.some((it) => it.id === kidId);
+        }
+        return false;
+      });
+    }
     if (!e.dressPatterns || typeof e.dressPatterns !== 'object') {
       e.dressPatterns = { flowers: 0, bugs: 0, garden: 0 };
     }

@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.147-howto';
+const VER = 'v0.1.148-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -151,7 +151,9 @@ const ST = {
   GREENHOUSE: 'GREENHOUSE',
   HIVE: 'HIVE', FIREFLY: 'FIREFLY', SHOP: 'SHOP', MARKET: 'MARKET', BUGBOOK: 'BUGBOOK',
   ACHIEVE: 'ACHIEVE',
-  CBN: 'CBN', CBNMAP: 'CBNMAP', PAUSED: 'PAUSED', BACKUPS: 'BACKUPS',
+  CBN: 'CBN', CBNMAP: 'CBNMAP',
+  COLOR_HUB: 'COLOR_HUB', COLOR_STUDIO: 'COLOR_STUDIO',
+  PAUSED: 'PAUSED', BACKUPS: 'BACKUPS',
   BADGES: 'BADGES',
   SHARE: 'SHARE', HOMEGUIDE: 'HOMEGUIDE', PROBLEMS: 'PROBLEMS'
 };
@@ -181,6 +183,8 @@ const KID_HINT = {
   BUTTERFLY: 'Catch the butterflies!',
   CBNMAP: 'Pick a picture to color!',
   CBN: 'Tap colors to paint!',
+  COLOR_HUB: 'Pick a Color activity!',
+  COLOR_STUDIO: 'Draw!',
   ACHIEVE: 'Pick a world to play!',
   RUNNER: 'Swipe! Pick flowers!',
   MEADOW: 'Pick flowers!',
@@ -202,7 +206,7 @@ function kidHintText() {
   if (state === ST.BADGES) return KID_HINT.BADGES;
   if (state === ST.HIVE || state === ST.FIREFLY) return ''; // drawGoalSigns puts it under the goal
   // Color Book gallery owns "Color Book · Level N" — never stack "Pick a picture…" over it
-  if (state === ST.CBNMAP) return '';
+  if (state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) return '';
   if (state === ST.CBN && cbnPageIsComplete(HGSystems.CBN_PAGES[EX().cbnPage | 0], cbnFillFor(HGSystems.CBN_PAGES[EX().cbnPage | 0]))) return ''; // nothing left to paint
   return KID_HINT[state] || '';
 }
@@ -2296,7 +2300,9 @@ function snapshotRuntime(reason) {
             : state === ST.BUGBOOK ? 'bugbook'
               : state === ST.ACHIEVE ? 'achieve'
               : state === ST.CBN ? 'colorpage'
-                : state === ST.CBNMAP ? 'color'
+                : state === ST.CBNMAP ? 'colorbook'
+                : state === ST.COLOR_HUB ? 'color'
+                : state === ST.COLOR_STUDIO ? 'color-studio'
                 : state === ST.BADGES ? 'badges'
                   : state === ST.BACKUPS ? 'backups'
                     : state === ST.SHARE ? 'share'
@@ -2872,7 +2878,8 @@ function loopGuideTarget() {
 function drawLoopGuide() {
   const g = loopGuideTarget();
   if (!g || placesOpen || runIntroOpen) return;
-  if (state === ST.RUNNER || state === ST.CBN || state === ST.CBNMAP) return;
+  if (state === ST.RUNNER || state === ST.CBN || state === ST.CBNMAP
+      || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) return;
   if (cascadeFx) return;
   // Market: only the one big red ladybug stays — no glowing 🐞 loop chip (Ted audit S)
   if (state === ST.MARKET) return;
@@ -4607,6 +4614,7 @@ function goTitleHome() {
   cue = '';
   announce('Home');
   AudioFX.ui();
+  syncColorStudioTouchAction();
   // Snapshot after MENU so reload returns Home (not the previous place)
   snapshotRuntime();
   // Home's Next badge is the guide — don't open an invisible how-to that eats the first tap
@@ -4660,8 +4668,10 @@ function goBackNav() {
     if (prev === 'achieve') { enterAchievements(); return; }
     if (prev === 'market') { enterMarket(); return; }
     if (prev === 'bugbook') { enterBugBook(); return; }
-    if (prev === 'color') { enterCbnMap(); return; }
+    if (prev === 'color') { enterColorHub(); return; }
+    if (prev === 'cbnmap') { enterCbnMap(); return; }
     if (prev === 'cbn') { enterCbnMap(); return; }
+    if (prev === 'color-studio') { enterColorHub(); return; }
     if (prev === 'badges') { enterBadgeBoard(); return; }
     if (prev === 'home' || prev === 'menu') {
       goTitleHome();
@@ -4673,8 +4683,19 @@ function goBackNav() {
     state = ST.MENU; pushNav('home'); AudioFX.ui(); return;
   }
   if (state === ST.CBN) { enterCbnMap(); return; }
+  if (state === ST.CBNMAP) { enterColorHub(); return; }
+  if (state === ST.COLOR_STUDIO) {
+    if (window.HGColorStudio && HGColorStudio.mode === 'trace') {
+      HGColorStudio.startTracePick();
+      AudioFX.ui();
+      return;
+    }
+    enterColorHub();
+    return;
+  }
+  if (state === ST.COLOR_HUB) { goTitleHome(); return; }
   if (state === ST.BADGES) { goTitleHome(); return; }
-  if (state === ST.CBNMAP || state === ST.HIVE || state === ST.FIREFLY || state === ST.SHOP
+  if (state === ST.HIVE || state === ST.FIREFLY || state === ST.SHOP
       || state === ST.MARKET || state === ST.BUGBOOK || state === ST.ACHIEVE) { goTitleHome(); return; }
   if (state === ST.GREENHOUSE) {
     if (nurseryMode === 'ready' || nurseryMode === 'look') { resumeOuting(); return; }
@@ -4741,7 +4762,7 @@ function choosePlace(id) {
   if (id === 'shop') { goTitleHome(); return; } // shop removed (v0.1.73)
   if (id === 'market') { enterMarket(); return; }
   if (id === 'bugbook') { enterBugBook(); return; }
-  if (id === 'color') { enterCbnMap(); return; }
+  if (id === 'color') { enterColorHub(); return; }
   if (id === 'achieve' || id === 'worlds') { enterAchievements(); return; }
   if (id === 'badges') { enterBadgeBoard(); return; }
   if (id === 'share') { enterShareFriend(); return; }
@@ -5458,6 +5479,23 @@ function drawBugBookArtPage(x, y, w, h) {
     const sy = y + 40 + row * (cell + gap);
     if (sy + cell > y + h - 8) return;
     drawUiChrome(sx, sy, cell, cell, 4, { fill: '#fff8e7', alpha: 0.98, line: 2 });
+    if (id === 'free-draw' || id === 'trace') {
+      cx.save();
+      cx.fillStyle = id === 'free-draw' ? '#FB8C00' : '#8E24AA';
+      cx.beginPath();
+      cx.arc(sx + cell / 2, sy + cell * 0.42, cell * 0.22, 0, 7);
+      cx.fill();
+      cx.fillStyle = '#fff';
+      cx.font = '800 ' + Math.round(cell * 0.28) + 'px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.textBaseline = 'middle';
+      cx.fillText(id === 'free-draw' ? '✎' : '◎', sx + cell / 2, sy + cell * 0.44);
+      cx.restore();
+      drawUiText(id === 'free-draw' ? 'Free Draw' : 'Trace', sx + cell / 2, sy + cell - 10, {
+        font: '700 10px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0, fit: cell - 8
+      });
+      return;
+    }
     const page = HGSystems.CBN_PAGES[HGSystems.pageIndexById(id)];
     if (page) {
       try {
@@ -5546,6 +5584,19 @@ function drawHavenDressPatterns(feetX, feetY, h) {
   cx.restore();
 }
 
+/** Decode kid-art gallery thumbs once (data URLs → Image). */
+const _kidArtImgs = Object.create(null);
+function kidArtThumbImage(art) {
+  if (!art || !art.thumb || !art.id) return null;
+  let img = _kidArtImgs[art.id];
+  if (img && img._src === art.thumb) return img;
+  img = new Image();
+  img._src = art.thumb;
+  img.src = art.thumb;
+  _kidArtImgs[art.id] = img;
+  return img;
+}
+
 /** Framed Color Book pictures on the greenhouse glass wall (screen space). */
 function drawCbnGalleryWall(lim) {
   cbnEnsureArtStickers();
@@ -5572,16 +5623,33 @@ function drawCbnGalleryWall(lim) {
     cx.strokeRect(fx - 4, fy - 4, frameW + 8, frameH + 8);
     cx.fillStyle = '#fff8e7';
     cx.fillRect(fx, fy, frameW, frameH);
-    const page = HGSystems.CBN_PAGES[HGSystems.pageIndexById(wall[i])];
-    if (page) {
-      try {
-        const fill = EX().cbnFill[page.id];
-        if ((!fill || !Object.keys(fill).length) && (EX().cbnDone || []).indexOf(page.id) >= 0) {
-          const f = EX().cbnFill[page.id] || (EX().cbnFill[page.id] = {});
-          cbnSpaces(page).forEach((r) => { f[r.id] = r.hex || HGSystems.colorHex(r.n, page); });
-        }
-        drawCbnThumbArt(page, page.stem || page.id, fx + 3, fy + 3, frameW - 6, frameH - 6);
-      } catch (e) {}
+    const wallId = wall[i];
+    if (typeof wallId === 'string' && wallId.indexOf('kid:') === 0) {
+      const kidId = wallId.slice(4);
+      const art = (EX().kidArtGallery || []).find((it) => it && it.id === kidId);
+      if (art && art.thumb) {
+        try {
+          const img = kidArtThumbImage(art);
+          if (img && img.complete && img.width) {
+            cx.drawImage(img, fx + 3, fy + 3, frameW - 6, frameH - 6);
+          } else {
+            cx.fillStyle = art.kind === 'trace' ? '#E1BEE7' : '#FFE0B2';
+            cx.fillRect(fx + 3, fy + 3, frameW - 6, frameH - 6);
+          }
+        } catch (e) {}
+      }
+    } else {
+      const page = HGSystems.CBN_PAGES[HGSystems.pageIndexById(wallId)];
+      if (page) {
+        try {
+          const fill = EX().cbnFill[page.id];
+          if ((!fill || !Object.keys(fill).length) && (EX().cbnDone || []).indexOf(page.id) >= 0) {
+            const f = EX().cbnFill[page.id] || (EX().cbnFill[page.id] = {});
+            cbnSpaces(page).forEach((r) => { f[r.id] = r.hex || HGSystems.colorHex(r.n, page); });
+          }
+          drawCbnThumbArt(page, page.stem || page.id, fx + 3, fy + 3, frameW - 6, frameH - 6);
+        } catch (e) {}
+      }
     }
   }
 }
@@ -6242,13 +6310,129 @@ function cbnUsesFranz() {
   }
 }
 
+/** Colors home tile → 3-way chooser (Color by Numbers / Free Draw / Trace & Color). */
+function enterColorHub() {
+  placesOpen = 0;
+  runIntroOpen = 0;
+  cbnShelf = null;
+  state = ST.COLOR_HUB;
+  if (window.HGColorStudio) {
+    HGColorStudio.setView(W, H, padT, padB);
+    HGColorStudio.startHub();
+  }
+  pushNav('color');
+  cue = '';
+  announce('Colors');
+  AudioFX.ui();
+  snapshotRuntime();
+  syncColorStudioTouchAction();
+  try { Assets.ensureScene('cbn'); } catch (e) {}
+  beginModeCoach('color', { howtoOnly: 1 });
+}
+
+function syncColorStudioTouchAction() {
+  try {
+    const drawing = state === ST.COLOR_STUDIO && window.HGColorStudio
+      && (HGColorStudio.mode === 'free' || HGColorStudio.mode === 'trace' || HGColorStudio.mode === 'color');
+    cv.style.touchAction = drawing ? 'none' : 'manipulation';
+  } catch (e) {}
+}
+
+function enterColorStudio(kind, opts) {
+  opts = opts || {};
+  placesOpen = 0;
+  runIntroOpen = 0;
+  if (!window.HGColorStudio) return;
+  HGColorStudio.setView(W, H, padT, padB);
+  if (kind === 'free') HGColorStudio.startFree();
+  else if (kind === 'trace-pick') HGColorStudio.startTracePick();
+  else if (kind === 'trace') HGColorStudio.startTrace(opts.id, opts.level);
+  state = ST.COLOR_STUDIO;
+  pushNav('color-studio');
+  cue = '';
+  announce(kind === 'free' ? 'Free Draw' : 'Trace & Color');
+  AudioFX.ui();
+  snapshotRuntime();
+  syncColorStudioTouchAction();
+}
+
+/** Save Free Draw / Trace thumb to greenhouse wall + first-time Art sticker. */
+function saveKidArtDrawing(kind, thumb, outlineId) {
+  const ex = cbnEnsureArtStickers();
+  if (!Array.isArray(ex.kidArtGallery)) ex.kidArtGallery = [];
+  const id = 'kid-' + kind + '-' + Date.now();
+  ex.kidArtGallery.unshift({
+    id, kind, outlineId: outlineId || null, thumb: thumb || '', at: Date.now()
+  });
+  while (ex.kidArtGallery.length > (window.HGColorStudio ? HGColorStudio.MAX_GALLERY : 12)) {
+    ex.kidArtGallery.pop();
+  }
+  const wallId = 'kid:' + id;
+  if (ex.cbnGalleryWall.indexOf(wallId) < 0) ex.cbnGalleryWall.unshift(wallId);
+  while (ex.cbnGalleryWall.length > 16) ex.cbnGalleryWall.pop();
+  const stickerKey = kind === 'free' ? 'free-draw' : 'trace';
+  const first = !ex.cbnArtStickers[stickerKey];
+  if (first) {
+    ex.cbnArtStickers[stickerKey] = 1;
+    showToast('Art sticker!');
+  }
+  girlPose = 'jump';
+  girlPoseT = 2.4;
+  try { persist('kid-art'); } catch (e) {}
+  return { first, id, stickerKey };
+}
+
+/** Color chapter chooser + Free Draw / Trace screens (Ted Dec 31 concept). */
+function drawColorChapter() {
+  if (!window.HGColorStudio) {
+    cx.fillStyle = '#F5E6C8';
+    cx.fillRect(0, 0, W, H);
+    drawUiText('Colors', W / 2, H * 0.4, { font: '800 24px Fredoka, system-ui, sans-serif' });
+    return;
+  }
+  HGColorStudio.setView(W, H, padT, padB);
+  HGColorStudio.draw(cx, Assets);
+  const peek = HGColorStudio.peek();
+  if (peek.mode === 'hub' || peek.mode === 'trace-pick') return;
+  // Phone: Haven only after Done (cheer) so crayons/tools stay clear.
+  // Tablet/wide: standing in the right strip left by layoutPage.
+  const cheer = peek.cheerT > 0;
+  const wide = W > H * 1.05 || W >= 700;
+  if (!cheer && !wide) return;
+  const feetY = contentBottom() - 8;
+  const pageBottom = peek.pageBox ? (peek.pageBox.y + peek.pageBox.h) : (padT + 120);
+  const hh = sceneHavenH({
+    feetY,
+    topClear: Math.min(pageBottom + 4, feetY - 110),
+    frac: H < 520 ? 0.34 : (wide ? 0.28 : 0.30)
+  });
+  const pose = cheer ? 'havenColor' : 'havenFront';
+  const half = havenPoseHalfW(pose, hh);
+  let hx;
+  if (wide) {
+    hx = Math.min(W - 10 - half, Math.max((peek.pageBox ? peek.pageBox.x + peek.pageBox.w + half + 8 : W * 0.82), W * 0.78));
+  } else {
+    // Cheer clear of bottom tool row
+    const toolTop = H - padB - Math.min(150, H * 0.26);
+    if (feetY - hh * 0.55 > toolTop - 8) return;
+    hx = Math.max(12 + half, W * 0.18);
+  }
+  // Never cover the page or crayon bar AABB
+  if (peek.pageBox) {
+    const overlapsPage = hx + half > peek.pageBox.x + 6 && hx - half < peek.pageBox.x + peek.pageBox.w - 6
+      && feetY - hh < peek.pageBox.y + peek.pageBox.h - 4;
+    if (overlapsPage && !cheer) return;
+  }
+  drawHavenPose(pose, hx, feetY, hh);
+}
+
 function enterCbnMap(opts) {
   opts = opts || {};
   placesOpen = 0;
   runIntroOpen = 0;
   state = ST.CBNMAP;
   cbnShelf = null;
-  pushNav('color');
+  pushNav('cbnmap');
   cue = ''; // Level title is drawn in drawCbnMap — tip must not cover it
   // Home Level 1/2/3 → band; never open locked levels
   const want = Math.max(1, Math.min(3, (opts.level | 0) || (journeyLevelPick | 0) || 1));
@@ -6274,6 +6458,7 @@ function enterCbnMap(opts) {
   announce('Color Book · Level ' + cbnLadderLevel);
   AudioFX.ui();
   snapshotRuntime();
+  syncColorStudioTouchAction();
   beginModeCoach('color', { howtoOnly: 1 });
 }
 
@@ -6828,6 +7013,7 @@ function cbnEnsureArtStickers() {
   const ex = EX();
   if (!ex.cbnArtStickers || typeof ex.cbnArtStickers !== 'object') ex.cbnArtStickers = {};
   if (!Array.isArray(ex.cbnGalleryWall)) ex.cbnGalleryWall = [];
+  if (!Array.isArray(ex.kidArtGallery)) ex.kidArtGallery = [];
   if (!ex.dressPatterns || typeof ex.dressPatterns !== 'object') {
     ex.dressPatterns = { flowers: 0, bugs: 0, garden: 0 };
   }
@@ -8293,8 +8479,9 @@ function drawChrome() {
   let ptsW = cx.measureText(ptsLabel).width + 4;
   cx.restore();
 
-  // Color Book draws its own labeled Back + Home — skip chrome arrow/house icons
-  const cbnLabeledNav = state === ST.CBN || state === ST.CBNMAP;
+  // Color Book / Color hub draw their own labeled Back + Home — skip chrome arrow/house icons
+  const cbnLabeledNav = state === ST.CBN || state === ST.CBNMAP
+    || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO;
   // Preview whether back+home leave room for full title; drop home first if not
   let showBack = showTopNav && !isRunnerChrome() && !cbnLabeledNav;
   let showHome = showBack;
@@ -8377,7 +8564,7 @@ function drawChrome() {
 
   // Home / Share sheets already show the brand — skip chrome title to avoid a double name
   const skipChromeTitle = state === ST.MENU || state === ST.TITLE || state === ST.SHARE || state === ST.HOMEGUIDE
-    || state === ST.CBN || state === ST.CBNMAP;
+    || state === ST.CBN || state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO;
   if (!skipChromeTitle) {
     const titleRoom2 = Math.max(24, chipX - titleGap - titleX);
     cx.save();
@@ -12034,6 +12221,10 @@ function update(dt) {
   if ((state === ST.CBN || state === ST.CBNMAP) && window.HGCbn && cbnUsesFranz()) {
     HGCbn.update(dt);
   }
+  if ((state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) && window.HGColorStudio) {
+    HGColorStudio.setView(W, H, padT, padB);
+    HGColorStudio.tick(dt);
+  }
   // Greenhouse enter: closed → dissolve open → inside
   if (ghEnterT >= 0 && nurseryView === 'enter') {
     ghEnterT += dt;
@@ -12359,13 +12550,57 @@ function onDown(e) {
     }
     return;
   }
+  // Color hub / Free Draw / Trace & Color
+  if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    if (hit.cbnNavBack && inRect(p, hit.cbnNavBack)) {
+      goBack();
+      return;
+    }
+    if (hit.cbnNavHome && inRect(p, hit.cbnNavHome)) {
+      goTitleHome();
+      AudioFX.ui();
+      return;
+    }
+    if (handleNavTap(p)) return;
+    if (!window.HGColorStudio) return;
+    HGColorStudio.setView(W, H, padT, padB);
+    const r = HGColorStudio.press(p.x, p.y, p.id);
+    if (!r) return;
+    if (r.type === 'hub') {
+      if (r.id === 'cbn') enterCbnMap({ level: journeyLevelPick || cbnPlayableLevel() });
+      else if (r.id === 'free') enterColorStudio('free');
+      else if (r.id === 'trace') enterColorStudio('trace-pick');
+      AudioFX.ui();
+      return;
+    }
+    if (r.type === 'done') {
+      saveKidArtDrawing(r.kind, r.thumb, r.outlineId);
+      AudioFX.ui();
+      syncColorStudioTouchAction();
+      return;
+    }
+    if (r.type === 'trace-start' || r.type === 'ui' || r.type === 'cleared') {
+      AudioFX.ui();
+      syncColorStudioTouchAction();
+      return;
+    }
+    if (r.type === 'trace-done') {
+      AudioFX.ui();
+      syncColorStudioTouchAction();
+      return;
+    }
+    // draw strokes: silent
+    syncColorStudioTouchAction();
+    return;
+  }
   // CBN: labeled Back / Home first (leave Color Book), then Franz or storybook sheets
   if (state === ST.CBN || state === ST.CBNMAP) {
     pointerId = p.id; lastPtr = p; dragging = 0;
     if (hit.cbnNavBack && inRect(p, hit.cbnNavBack)) {
       if (state === ST.CBN) enterCbnMap();
       else if (cbnShelf) cbnShelf = cbnShelf === 'all' ? null : 'all';
-      else goTitleHome();
+      else enterColorHub();
       AudioFX.ui();
       return;
     }
@@ -13072,7 +13307,7 @@ function activateHomePlace(id, opts) {
   if (id === 'butterflies') { if (!stillLocked(id)) startButterflyChase({ card: 1 }); return; }
   if (id === 'night') { if (!stillLocked(id)) enterFireflies({ card: 1 }); return; }
   if (id === 'color') {
-    if (!stillLocked(id)) enterCbnMap({ level: journeyLevelPick || cbnPlayableLevel() });
+    if (!stillLocked(id)) enterColorHub();
     return;
   }
   if (id === 'badges') { enterBadgeBoard(); return; }
@@ -13095,6 +13330,11 @@ function activateHomePlace(id, opts) {
 function onMove(e) {
   e.preventDefault();
   const p = ptr(e);
+  if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
+    if (window.HGColorStudio) HGColorStudio.move(p.x, p.y, p.id);
+    lastPtr = p;
+    return;
+  }
   if (state === ST.CBN || state === ST.CBNMAP) {
     if (cbnUsesFranz()) HGCbn.onPointerMove(p.x, p.y, p.id);
     lastPtr = p;
@@ -13233,6 +13473,12 @@ function onUp(e) {
         choosePlace(placeId);
       }
     }
+    return;
+  }
+  if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
+    if (window.HGColorStudio) HGColorStudio.release(p.id);
+    if (pointerId === p.id) { pointerId = null; lastPtr = null; }
+    dragging = 0; wateringHeld = 0;
     return;
   }
   if (state === ST.CBN || state === ST.CBNMAP) {
@@ -13448,7 +13694,12 @@ function tryResumeFromSave() {
     announce('Welcome back');
     return true;
   }
-  if (scene === 'color') {
+  if (scene === 'color' || scene === 'color-studio') {
+    enterColorHub();
+    announce('Welcome back');
+    return true;
+  }
+  if (scene === 'colorbook') {
     enterCbnMap();
     announce('Welcome back');
     return true;
@@ -13536,6 +13787,9 @@ function frame(now) {
     else if (state === ST.MARKET) drawMarketScene();
     else if (state === ST.BUGBOOK) drawBugBookScene();
     else if (state === ST.ACHIEVE) drawAchievementsScene();
+    else if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
+      drawColorChapter();
+    }
     else if (state === ST.CBNMAP || state === ST.CBN) {
       if (cbnUsesFranz()) {
         HGCbn.setViewport(W, H, padT, padB);
@@ -13567,7 +13821,9 @@ function frame(now) {
   try {
     // Color Book gets the same Back / Home chrome as How to play
     if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS) drawChrome();
-    if (state === ST.CBN || state === ST.CBNMAP) drawCbnExitNav();
+    if (state === ST.CBN || state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
+      drawCbnExitNav();
+    }
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
     // World 1 Bug Book: read finds from her save twice a second; "New bug!" waits for a quiet moment
@@ -14135,7 +14391,9 @@ window.HavensGarden = {
   ghOutdoorSlotLimit,
   enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterBadgeBoard,
   enterShareFriend, enterHomeGuide, enterProblems,
-  enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
+  enterColorHub, enterColorStudio, enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
+  saveKidArtDrawing,
+  getColorStudio: () => (window.HGColorStudio ? HGColorStudio.peek() : null),
   journeyNextLabel, journeyNextId, journeyNextIndex,
   hasTrophyCelebration, dismissTrophyCelebration, stillLocked,
   getTrophyCelebration: () => (trophyCeleb ? Object.assign({}, trophyCeleb) : null),
@@ -14446,7 +14704,8 @@ window.HavensGarden = {
 window.GameFlowAgentAPI = (function () {
   const MODE_MAP = {
     MENU: 'home', HOWTO: 'howto', RUNNER: 'run', GREENHOUSE: 'greenhouse',
-    BUTTERFLY: 'butterflies', CBNMAP: 'color', CBN: 'color-page',
+    BUTTERFLY: 'butterflies', CBNMAP: 'color-book', CBN: 'color-page',
+    COLOR_HUB: 'color', COLOR_STUDIO: 'color-studio',
     MARKET: 'market', HIVE: 'hive', FIREFLY: 'night', BUGBOOK: 'bugbook', BADGES: 'badges',
     SHOP: 'shop', ACHIEVE: 'worlds', PAUSED: 'paused', MEADOW: 'meadow',
     SHARE: 'share', HOMEGUIDE: 'homescreen', PROBLEMS: 'problems'
@@ -14526,8 +14785,11 @@ window.GameFlowAgentAPI = (function () {
       nursery: () => enterGreenhouse('look'),
       butterflies: () => startButterflyChase(),
       butterfly: () => startButterflyChase(),
-      color: () => enterCbnMap(),
+      color: () => enterColorHub(),
       cbn: () => enterCbnMap(),
+      'color-hub': () => enterColorHub(),
+      'free-draw': () => enterColorStudio('free'),
+      'trace-color': () => enterColorStudio('trace-pick'),
       market: () => enterMarket(),
       hive: () => enterHive(),
       night: () => enterFireflies({ card: 1 }),
