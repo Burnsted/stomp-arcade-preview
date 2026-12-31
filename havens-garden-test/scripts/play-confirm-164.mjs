@@ -548,7 +548,25 @@ async function runDevice(browser, label, viewport, seed, shots) {
     // Greenhouse 3 cycles
     const gh = await runGhCycles(page, label + '-gh');
     out.gh = gh;
-    if (shots.gh) await shot(page, shots.gh);
+    if (shots.gh) {
+      // Leave one thirsty plant so the arc arrow is visible, and fire the level banner briefly
+      await page.evaluate(() => {
+        const H = HavensGarden;
+        H.enterGreenhouse('plant');
+        if (H.forceGreenhouseInside) H.forceGreenhouseInside();
+        const ex = H.getExtras();
+        if (!ex.packKinds) ex.packKinds = {};
+        ex.packKinds.daisy = Math.max(4, ex.packKinds.daisy | 0);
+        H.doPlantAt(0, 0, 'daisy');
+        H.doPlantAt(1, 0, 'daisy');
+        // One sip only — leave thirsty so the dashed arc shows
+        if (H.doWaterAt) H.doWaterAt(0, 0);
+        if (H.forceGhLevelBanner) H.forceGhLevelBanner('Level 2 of 3 done!');
+      });
+      await frames(page, 12);
+      await sleep(180);
+      await shot(page, shots.gh);
+    }
 
     // Market → Shop
     const shop = await runMarketShop(page, label + '-shop');
@@ -612,10 +630,10 @@ const browser = await chromium.launch({ headless: true });
 const results = [];
 try {
   results.push(await runDevice(browser, 'phone-fresh', { width: 390, height: 844 }, FRESH, {
-    boost: 'ted-164-boost.png',
-    gh: 'ted-164-gh-after-3.png',
-    shop: 'ted-164-shop.png',
-    colors: 'ted-164-colors.png'
+    boost: 'ted-168-boost.png',
+    gh: 'ted-168-gh-after-3.png',
+    shop: 'ted-168-shop.png',
+    colors: 'ted-168-colors.png'
   }));
   results.push(await runDevice(browser, 'phone-progress', { width: 390, height: 844 }, PROGRESS, {}));
   results.push(await runDevice(browser, 'tablet-fresh', { width: 820, height: 1180 }, FRESH, {}));
@@ -660,9 +678,9 @@ const report = {
     gh: r.gh, shop: r.shop && { worn: r.shop.worn, owned: r.shop.owned, spend: r.shop.spend },
     boost: r.boost, colors: r.colors, run: r.run, fireflies: r.fireflies, achievements: r.achievements
   })),
-  shots: ['ted-164-boost.png', 'ted-164-gh-after-3.png', 'ted-164-shop.png', 'ted-164-colors.png']
+  shots: ['ted-168-boost.png', 'ted-168-gh-after-3.png', 'ted-168-shop.png', 'ted-168-colors.png']
     .map((n) => path.join(OUT, n))
 };
-fs.writeFileSync(path.join(OUT, 'ted-164-play-report.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(OUT, 'ted-168-play-report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 process.exit(findings.length ? 2 : 0);

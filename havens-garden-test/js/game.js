@@ -15853,6 +15853,10 @@ window.HavensGarden = {
     nurseryView = 'inside';
     if (typeof resetGardenCam === 'function') resetGardenCam(0);
   },
+  /** Test helper: brief top banner (never covers beds). */
+  forceGhLevelBanner: (text) => {
+    ghLevelBanner = { t: 0.35, life: 2.4, text: text || 'Level 2 of 3 done!' };
+  },
   forceGreenhouseOutdoor: () => {
     state = ST.GREENHOUSE;
     doorOpen = 1;
