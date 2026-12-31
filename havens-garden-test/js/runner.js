@@ -364,7 +364,8 @@ const HGRunner = (() => {
     },
     meadow: {
       name: 'Butterfly Meadow',
-      accent: 'butterfly',
+      // Ted: Haven's look is short pigtails + red ties only — no butterfly hair clip
+      accent: 'none',
       light: ['#fff6d8', '#9fbfe6', '#ffffff'],   // sun pool, edge of the light, drifting motes
       banner: 'garland',
       // Storybook: sheep/bunnies; one sparse cottage on the right
@@ -384,7 +385,7 @@ const HGRunner = (() => {
     },
     bee: {
       name: 'Bee Garden',
-      accent: 'bee',
+      accent: 'none',
       light: ['#fff3c8', '#eebf80', '#ffd75e'],   // sun pool, edge of the light, drifting motes
       banner: 'honey',
       // Storybook: honey barn + beehives + horses
@@ -403,7 +404,7 @@ const HGRunner = (() => {
     },
     greenhouse: {
       name: 'Greenhouse',
-      accent: 'daisy',
+      accent: 'none',
       light: ['#fffbe6', '#93c4b4', '#ffffff'],   // sun pool, edge of the light, drifting motes
       banner: 'glass',
       // Storybook: chicks + tidy potted plants outside glasshouse
@@ -3669,7 +3670,11 @@ const HGRunner = (() => {
   }
 
   function drawHavenAccent(cx, x, y, h, accent) {
-    // Clear kid-readable hairpiece above Haven's head
+    // Ted: Haven's look is short pigtails + red ties only — never a hair clip / bee / daisy
+    if (!accent || accent === 'none' || accent === 'classic'
+        || accent === 'butterfly' || accent === 'bee' || accent === 'daisy') {
+      return;
+    }
     const hx = x;
     const hy = y - h * 0.92;
     if (accent === 'butterfly') {
