@@ -3361,11 +3361,11 @@ const HGRunner = (() => {
     return Math.max(minX, Math.min(maxX, gx));
   }
 
-  /** Force alpha=255 on painted pixels only (no invented rectangle fill). */
+  /** Force alpha=255 on painted pixels only; strip navy T / mid+lower sliver completely. */
   const opaqueWingCache = Object.create(null);
   function opaqueWingPaint(img, key) {
     if (!img || !img.width) return null;
-    const k = key + ':v7:' + img.width + 'x' + img.height;
+    const k = key + ':v8:' + img.width + 'x' + img.height;
     if (opaqueWingCache[k]) return opaqueWingCache[k];
     try {
       const c = document.createElement('canvas');
@@ -3377,21 +3377,24 @@ const HGRunner = (() => {
       const d = id.data;
       const w = c.width | 0;
       const h = c.height | 0;
-      const x0 = (w * 0.34) | 0;
-      const x1 = (w * 0.66) | 0;
-      const y0 = (h * 0.12) | 0;
-      const y1 = (h * 0.78) | 0;
+      // Mid seam + below hinge (Ted: navy sliver between AND under the wings)
+      const x0 = (w * 0.30) | 0;
+      const x1 = (w * 0.70) | 0;
+      const y0 = (h * 0.08) | 0;
+      const y1 = (h * 0.92) | 0;
       for (let i = 0; i < d.length; i += 4) {
         const px = ((i / 4) % w) | 0;
         const py = ((i / 4) / w) | 0;
         const a = d[i + 3];
-        if (a <= 12) continue;
-        // Clear navy T-fill in the mid gap so painted wing bases meet cleanly
+        if (a <= 8) continue;
         if (px >= x0 && px < x1 && py >= y0 && py < y1) {
           const r = d[i], g = d[i + 1], b = d[i + 2];
           const lum = (r + g + b) / 3;
           const spread = Math.max(r, g, b) - Math.min(r, g, b);
-          if (lum < 58 && spread < 38) {
+          // Dark navy / near-black fill (including muted blue-navy slivers)
+          const navy = b >= r && b >= g && lum < 95 && spread < 55;
+          const dark = lum < 72 && spread < 48;
+          if (navy || dark) {
             d[i + 3] = 0;
             continue;
           }
@@ -3472,7 +3475,6 @@ const HGRunner = (() => {
   function drawJetpackHead(cx, gx, gy, drawH) {
     const meta = drawMonarchRunnerWings._last || {};
     const notchY = meta.notchY != null ? meta.notchY : (gy - drawH * 0.82);
-    const gapW = meta.gapW != null ? meta.gapW : (drawH * 0.22);
     let paint = Assets && Assets.get && (
       Assets.get('runner_haven_boost_head') || Assets.get('havenBoostHead')
     );
@@ -3482,12 +3484,12 @@ const HGRunner = (() => {
       } catch (e) {}
       paint = Assets && Assets.get && Assets.get('runner_haven_boost_head');
     }
-    // Match run-sprite head scale: about the width of the upper-wing gap
-    const headW = Math.max(40, Math.min(drawH * 0.40, gapW * 1.12));
+    // Natural rear-head size like v0.1.159 — not a tiny tan blob in the V
+    const headW = Math.max(58, Math.min(drawH * 0.48, W * 0.28));
     if (paint && paint.width) {
       const headH = headW * (paint.height / paint.width);
-      // Nest scalp into the V; pigtails stick out the sides like her run pose
-      const top = notchY - headH * 0.80;
+      // Nest scalp into the V; pigtails + red ties read at full painted size
+      const top = notchY - headH * 0.78;
       cx.drawImage(paint, gx - headW / 2, top, headW, headH);
       return;
     }
@@ -3505,14 +3507,12 @@ const HGRunner = (() => {
     cx.beginPath();
     cx.ellipse(cx0, cy0, headW * 0.42, headH * 0.48, 0, 0, 7);
     cx.fill();
-    // Part line
     cx.strokeStyle = 'rgba(150, 110, 55, 0.55)';
     cx.lineWidth = Math.max(1, headW * 0.03);
     cx.beginPath();
     cx.moveTo(cx0, cy0 - headH * 0.42);
     cx.lineTo(cx0, cy0 + headH * 0.2);
     cx.stroke();
-    // Soft strand arcs
     cx.strokeStyle = 'rgba(180, 140, 70, 0.45)';
     cx.lineWidth = Math.max(1, headW * 0.025);
     for (const s of [-1, 1]) {
@@ -3521,7 +3521,6 @@ const HGRunner = (() => {
       cx.quadraticCurveTo(cx0 + s * headW * 0.28, cy0 - headH * 0.05, cx0 + s * headW * 0.34, cy0 + headH * 0.18);
       cx.stroke();
     }
-    // Short pigtails + red ties
     for (const s of [-1, 1]) {
       const px = cx0 + s * headW * 0.38;
       const py = cy0 - headH * 0.18;

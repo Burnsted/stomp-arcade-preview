@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.165-howto';
+const VER = 'v0.1.166-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1740,12 +1740,16 @@ function noteGreenhouseBloom() {
     EX().ghLevelCelebrated = Math.max(EX().ghLevelCelebrated | 0, lvl);
     burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 });
     if (lvl >= GH_LEVELS.length) {
-      setCue('Master Florist!');
-      showToast('Master Florist!');
+      cue = '';
+      ghLevelBanner = { t: 0, life: 2.4, text: 'Master Florist!' };
     } else {
-      const next = GH_LEVELS[Math.min(lvl, GH_LEVELS.length - 1)];
-      setCue('Level ' + Math.min(lvl + 1, GH_LEVELS.length) + '! ' + next.name);
-      showToast('Level ' + lvl + ' of ' + GH_LEVELS.length + ' done!');
+      cue = '';
+      // Top banner (not bottom toast covering beds) — brief then fade
+      ghLevelBanner = {
+        t: 0,
+        life: 2.6,
+        text: 'Level ' + lvl + ' of ' + GH_LEVELS.length + ' done!'
+      };
     }
     girlPose = 'jump';
     girlPoseT = 1.0;
@@ -4253,6 +4257,8 @@ function doWaterAt(spotIdx, outdoor) {
 let ghBedCompleteFx = null; // { t, x, y, rowId, outdoor }
 let ghGoalPlus = null; // { t, life, n } — floating "+1" when pick progress bumps
 let ghGoalShownHave = -1;
+/** Greenhouse level-up banner — top of screen, brief then fade (never covers beds). */
+let ghLevelBanner = null; // { t, life, text }
 function ghMaybeSparkleBed(spotIdx, outdoor) {
   const rowId = ghRowIdForIndex(spotIdx, outdoor);
   const spots = ghSpotsInRow(rowId, outdoor);
@@ -5918,6 +5924,8 @@ function drawHavenPose(poseKey, feetX, feetY, h) {
 
 /** Soft pattern accents / shop dress tint on her rosy pink dress. */
 function drawHavenDressPatterns(feetX, feetY, h) {
+  // Colors hub/studio always shows the approved stock sprite — no shop tint/dots
+  if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO || state === ST.CBN || state === ST.CBNMAP) return;
   const ex = EX();
   const midY = feetY - h * 0.42;
   const dressId = ex.wornDress || '';
@@ -7388,88 +7396,107 @@ function tapFireflies(p) {
   dragging = 1;
 }
 
-function drawShopItemArt(it, x, y, s) {
-  cx.save();
-  // Full painted prop — no circular clip-art frame
-  const cx0 = x + s / 2, cy0 = y + s / 2 + s * 0.04;
-  if (it.kind === 'dress') {
-    cx.fillStyle = it.tint || '#F0789A';
-    cx.beginPath();
-    cx.moveTo(cx0, cy0 - s * 0.22);
-    cx.lineTo(cx0 + s * 0.22, cy0 + s * 0.28);
-    cx.lineTo(cx0 - s * 0.22, cy0 + s * 0.28);
-    cx.closePath();
-    cx.fill();
-    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2;
-    cx.stroke();
-    cx.fillStyle = '#FFF8E7';
-    cx.beginPath(); cx.arc(cx0, cy0 - s * 0.28, s * 0.1, 0, 7); cx.fill();
-    cx.stroke();
-    for (let i = 0; i < 3; i++) {
-      cx.fillStyle = '#FFF8E7';
-      cx.beginPath();
-      cx.arc(cx0 + (i - 1) * s * 0.08, cy0 + s * 0.05, s * 0.03, 0, 7);
-      cx.fill();
+/** Recolor Haven's pink dress on home-stand for Sky / Sunny shop tiles (approved painted body). */
+const _shopDressCache = Object.create(null);
+function shopDressPaint(id, tint) {
+  const key = id + ':' + (tint || '');
+  if (_shopDressCache[key]) return _shopDressCache[key];
+  const src = Assets.get('havenFront') || Assets.get('havenPoseSell');
+  if (!(src && src.width)) return null;
+  try {
+    const c = document.createElement('canvas');
+    c.width = src.width | 0;
+    c.height = src.height | 0;
+    const g = c.getContext('2d');
+    g.drawImage(src, 0, 0);
+    if (tint) {
+      const hex = String(tint).replace('#', '');
+      const tr = parseInt(hex.slice(0, 2), 16) || 110;
+      const tg = parseInt(hex.slice(2, 4), 16) || 180;
+      const tb = parseInt(hex.slice(4, 6), 16) || 255;
+      const idata = g.getImageData(0, 0, c.width, c.height);
+      const d = idata.data;
+      // Pink dress band (skip face/hair/collar/shoes)
+      const y0 = (c.height * 0.34) | 0;
+      const y1 = (c.height * 0.72) | 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3];
+        if (a < 40) continue;
+        const py = ((i / 4) / c.width) | 0;
+        if (py < y0 || py > y1) continue;
+        const r = d[i], gg = d[i + 1], b = d[i + 2];
+        // Magenta/rose dress + light flower dots
+        const isPink = r > 140 && r > gg + 25 && r > b + 10 && gg < 170;
+        const isFlower = r > 200 && gg > 150 && b > 170 && r - gg < 80;
+        if (!isPink && !isFlower) continue;
+        const lum = (r * 0.35 + gg * 0.4 + b * 0.25) / 255;
+        d[i] = Math.min(255, (tr * (0.55 + lum * 0.7)) | 0);
+        d[i + 1] = Math.min(255, (tg * (0.55 + lum * 0.7)) | 0);
+        d[i + 2] = Math.min(255, (tb * (0.55 + lum * 0.7)) | 0);
+      }
+      g.putImageData(idata, 0, 0);
     }
-  } else if (it.kind === 'net' || it.id === 'bigNet') {
-    cx.strokeStyle = '#8B5A3C'; cx.lineWidth = Math.max(3, s * 0.05); cx.lineCap = 'round';
-    cx.beginPath(); cx.moveTo(cx0 - s * 0.22, cy0 + s * 0.28); cx.lineTo(cx0 + s * 0.05, cy0 - s * 0.05); cx.stroke();
-    cx.strokeStyle = 'rgba(120,180,220,0.85)'; cx.lineWidth = 2;
-    cx.beginPath(); cx.ellipse(cx0 + s * 0.12, cy0 - s * 0.12, s * 0.2, s * 0.16, -0.4, 0, 7); cx.stroke();
-    for (let i = -2; i <= 2; i++) {
-      cx.beginPath();
-      cx.moveTo(cx0 + s * 0.12 + i * s * 0.05, cy0 - s * 0.26);
-      cx.lineTo(cx0 + s * 0.12 + i * s * 0.05, cy0 + s * 0.02);
-      cx.stroke();
-    }
-    const fly = Assets.get('kitBflyYellowComposite') || Assets.get('butterfly02');
-    if (fly && fly.width) {
-      const fh = s * 0.28, fw = fh * (fly.width / fly.height);
-      cx.drawImage(fly, cx0 - s * 0.28, cy0 - s * 0.08, fw, fh);
-    }
-  } else if (it.kind === 'crayon' || it.id === 'crayonSpecial') {
-    [['#ff6b6b', -0.18], ['#ffd63c', 0], ['#4db7ff', 0.18], ['#c8a0ff', 0.34]].forEach(([c, u], i) => {
-      cx.save();
-      cx.translate(cx0 + u * s, cy0 + 4);
-      cx.rotate(-0.35 + i * 0.12);
-      const cw = s * 0.08, ch = s * 0.42;
-      cx.fillStyle = c;
-      cx.strokeStyle = '#2A2218'; cx.lineWidth = 1.8;
-      cx.beginPath(); cx.moveTo(-cw * 0.4, -ch / 2); cx.lineTo(0, -ch / 2 - cw); cx.lineTo(cw * 0.4, -ch / 2); cx.closePath();
-      cx.fill(); cx.stroke();
-      cx.fillRect(-cw / 2, -ch / 2, cw, ch); cx.strokeRect(-cw / 2, -ch / 2, cw, ch);
-      cx.fillStyle = 'rgba(255,255,255,0.55)'; cx.fillRect(-cw / 2 + 1, -ch * 0.2, cw - 2, ch * 0.45);
-      cx.restore();
-    });
-  } else if (it.id === 'shovel') {
-    cx.fillStyle = '#8B5A3C';
-    cx.fillRect(cx0 - s * 0.04, cy0 - s * 0.28, s * 0.08, s * 0.42);
-    cx.fillStyle = '#A0A8B0';
-    cx.beginPath();
-    cx.moveTo(cx0 - s * 0.14, cy0 + s * 0.12);
-    cx.lineTo(cx0 + s * 0.14, cy0 + s * 0.12);
-    cx.lineTo(cx0 + s * 0.1, cy0 + s * 0.32);
-    cx.lineTo(cx0 - s * 0.1, cy0 + s * 0.32);
-    cx.closePath(); cx.fill();
-    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
-  } else {
-    // Sparkle basket
-    const basket = Assets.get('basket') || Assets.get('multiPickBasket');
-    if (basket && basket.width) {
-      const bh = s * 0.5, bw = bh * (basket.width / basket.height);
-      cx.drawImage(basket, cx0 - bw / 2, cy0 - bh * 0.2, bw, bh);
-    } else {
-      cx.fillStyle = '#C48A5A';
-      cx.beginPath(); cx.ellipse(cx0, cy0 + s * 0.08, s * 0.22, s * 0.14, 0, 0, 7); cx.fill();
-    }
-    cx.fillStyle = '#FFE27A';
-    for (let i = 0; i < 5; i++) {
-      const a = i * 1.2;
-      cx.beginPath();
-      cx.arc(cx0 + Math.cos(a) * s * 0.18, cy0 - s * 0.12 + Math.sin(a) * s * 0.08, s * 0.035, 0, 7);
-      cx.fill();
-    }
+    _shopDressCache[key] = c;
+    return c;
+  } catch (e) {
+    return src;
   }
+}
+
+/** Map shop item → Batch H painted card art (fallback to props / recolored Haven). */
+function shopItemPaint(it, need) {
+  if (!it) return null;
+  if (it.id === 'dressSky') {
+    return (need ? Assets.get('bhShopItemLadybugNeed') : null)
+      || shopDressPaint(it.id, it.tint || '#6EB5FF')
+      || Assets.get('bhShopItemLadybug');
+  }
+  if (it.id === 'dressSunny') {
+    return (need ? Assets.get('bhShopItemCaterpillarNeed') : null)
+      || shopDressPaint(it.id, it.tint || '#FFD45A')
+      || Assets.get('bhShopItemCaterpillar');
+  }
+  if (it.id === 'bigNet' || it.kind === 'net') {
+    return Assets.get(need ? 'bhShopItemBigNetNeed' : 'bhShopItemBigNet')
+      || Assets.get('bugNet');
+  }
+  if (it.id === 'crayonSpecial' || it.kind === 'crayon') {
+    return Assets.get(need ? 'bhShopItemCrayonNeed' : 'bhShopItemCrayon')
+      || Assets.get('havenColor');
+  }
+  if (it.id === 'shovel') return Assets.get('shovelBig');
+  if (it.id === 'sparkle') {
+    return Assets.get('bhShopItemSparkleShoes')
+      || Assets.get('multiPickBasket') || Assets.get('basket');
+  }
+  return null;
+}
+
+function drawShopItemArt(it, x, y, s, need) {
+  cx.save();
+  const paint = shopItemPaint(it, need);
+  const cx0 = x + s / 2, cy0 = y + s / 2 + s * 0.02;
+  if (paint && paint.width) {
+    // Full painted Haven / prop — fill the cell, feet near the bottom
+    const b = (Assets.contentBounds && Assets.contentBounds(paint)) || null;
+    const vw = b ? b.vw : paint.width;
+    const vh = b ? b.vh : paint.height;
+    const scale = Math.min(s / Math.max(1, vw), s / Math.max(1, vh)) * (it.kind === 'dress' ? 0.98 : 0.88);
+    const dw = paint.width * scale;
+    const dh = paint.height * scale;
+    const dx = cx0 - dw / 2;
+    const dy = (b
+      ? (y + s - (b.y1 || paint.height) * scale)
+      : (cy0 - dh * 0.42));
+    cx.drawImage(paint, dx, Math.max(y - 4, dy), dw, dh);
+    cx.restore();
+    return;
+  }
+  // Last-resort soft plate (should rarely hit — Batch H / props load with shop scene)
+  cx.fillStyle = it.tint || '#F0789A';
+  cx.beginPath();
+  cx.ellipse(cx0, cy0, s * 0.28, s * 0.34, 0, 0, 7);
+  cx.fill();
   cx.restore();
 }
 
@@ -7485,49 +7512,44 @@ function drawSubmenuPlaceTitle(title, subtitle) {
   }
 }
 
-/** Shop PLACE: painted market stall with goods on the counter (not icon cards). */
+/** Shop PLACE: Batch H painted stall + Haven-in-dress / Home-tile props (no triangle placeholders). */
 function drawShopScene() {
-  // Stall place background
-  const sky = cx.createLinearGradient(0, padT + 48, 0, H);
-  sky.addColorStop(0, '#9fd6f5');
-  sky.addColorStop(0.4, '#c8e8a8');
-  sky.addColorStop(1, '#6db84a');
-  cx.fillStyle = sky;
-  cx.fillRect(0, padT + 48, W, H - padT - 48);
-  // Awning
-  const awY = padT + 100;
-  for (let i = 0; i < 7; i++) {
-    cx.fillStyle = i % 2 ? '#E85A4A' : '#FFF8E7';
-    const x0 = 8 + i * ((W - 16) / 7);
-    cx.beginPath();
-    cx.moveTo(x0, awY);
-    cx.lineTo(x0 + (W - 16) / 7, awY);
-    cx.lineTo(x0 + (W - 16) / 7 + 4, awY + 36);
-    cx.lineTo(x0 - 4, awY + 36);
-    cx.closePath();
-    cx.fill();
+  const topY = padT + 48;
+  const botY = contentBottom();
+  const landscape = W > H * 1.05;
+  const stall = landscape
+    ? (Assets.get('bhShopStallTabletWide') || Assets.get('bhShopStallTablet') || Assets.get('bhShopStallPhone'))
+    : (W >= 700
+      ? (Assets.get('bhShopStallTablet') || Assets.get('bhShopStallPhone'))
+      : (Assets.get('bhShopStallPhone') || Assets.get('bhShopStallTablet')));
+  if (stall && stall.width) {
+    // Cover the place — painted counter shelves live in the stall art
+    const scale = Math.max(W / stall.width, (botY - topY) / stall.height);
+    const dw = stall.width * scale;
+    const dh = stall.height * scale;
+    cx.drawImage(stall, (W - dw) / 2, topY + ((botY - topY) - dh) / 2, dw, dh);
+  } else {
+    const sky = cx.createLinearGradient(0, topY, 0, H);
+    sky.addColorStop(0, '#9fd6f5');
+    sky.addColorStop(0.45, '#c8e8a8');
+    sky.addColorStop(1, '#6db84a');
+    cx.fillStyle = sky;
+    cx.fillRect(0, topY, W, H - topY);
   }
-  // Counter
-  const counterY = contentBottom() - Math.min(210, H * 0.32);
-  cx.fillStyle = '#C48A5A';
-  cx.fillRect(6, counterY, W - 12, contentBottom() - counterY);
-  cx.fillStyle = '#8B5A3C';
-  cx.fillRect(6, counterY, W - 12, 14);
-  cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.2;
-  cx.strokeRect(6.5, counterY + 0.5, W - 13, contentBottom() - counterY - 1);
 
   drawSubmenuPlaceTitle('Shop', 'Pick one!');
 
   hit.shopItems = [];
   const items = HGSystems.SHOP || [];
   const bob = Math.sin(performance.now() / 500) * 2.5;
-  const cols = W > H * 1.05 ? 3 : 2;
-  const gap = 12;
-  const top = padT + 118;
-  const bot = counterY - 8;
+  const cols = landscape ? 3 : 2;
+  const gap = 10;
+  const top = padT + 112;
+  // Let the grid breathe — no empty brown counter bar stealing the lower third
+  const bot = botY - (landscape ? 18 : 28);
   const cellW = (W - 28 - gap * (cols - 1)) / cols;
   const rows = Math.ceil(items.length / cols);
-  const cellH = Math.min(150, (bot - top - gap * (rows - 1)) / rows);
+  const cellH = Math.min(168, (bot - top - gap * (rows - 1)) / rows);
 
   items.forEach((it, i) => {
     const c = i % cols, r = (i / cols) | 0;
@@ -7537,43 +7559,45 @@ function drawShopScene() {
     const worn = EX().wornDress === it.id;
     const canAfford = flowerPoints() >= it.cost;
     const grey = !owned && !canAfford;
-    // Prop fills the cell — one painted scene, soft edge (no card chrome)
+    const need = grey;
     cx.save();
-    cx.globalAlpha = grey ? 0.5 : 1;
-    // Soft plate under the good
-    cx.fillStyle = owned ? 'rgba(200,240,200,0.55)' : 'rgba(255,248,231,0.55)';
+    cx.globalAlpha = grey ? 0.72 : 1;
+    // Soft shelf oval under the good (stall wood shows through)
+    cx.fillStyle = owned ? 'rgba(200,240,200,0.4)' : 'rgba(255,248,231,0.35)';
     cx.beginPath();
-    cx.ellipse(x + cellW / 2, y + cellH * 0.72, cellW * 0.42, cellH * 0.12, 0, 0, 7);
+    cx.ellipse(x + cellW / 2, y + cellH * 0.78, cellW * 0.4, cellH * 0.1, 0, 0, 7);
     cx.fill();
     if (worn) {
       cx.strokeStyle = '#E8B923'; cx.lineWidth = 3;
       cx.beginPath();
-      cx.ellipse(x + cellW / 2, y + cellH * 0.42, cellW * 0.4, cellH * 0.4, 0, 0, 7);
+      cx.ellipse(x + cellW / 2, y + cellH * 0.4, cellW * 0.38, cellH * 0.38, 0, 0, 7);
       cx.stroke();
     }
-    drawShopItemArt(it, x + 8, y + 2, Math.min(cellW - 16, cellH - 36));
+    drawShopItemArt(it, x + 6, y + 2, Math.min(cellW - 12, cellH - 34), need);
     cx.restore();
     const short = it.kind === 'dress'
       ? (it.id === 'dressSky' ? 'Sky Dress' : 'Sunny')
       : (it.id === 'bigNet' ? 'Big Net' : it.id === 'crayonSpecial' ? 'Crayons' : it.id === 'shovel' ? 'Shovel' : 'Basket');
-    let status = owned
+    const status = owned
       ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear') : 'Yours!')
       : (grey ? 'Need ✿' : (it.cost + ' ✿'));
-    drawUiText(short, x + cellW / 2, y + cellH - 22, {
-      font: '800 14px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0, fit: cellW - 8
+    drawUiText(short, x + cellW / 2, y + cellH - 20, {
+      font: '800 14px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 3, fit: cellW - 8
     });
-    drawUiText(status, x + cellW / 2, y + cellH - 6, {
+    drawUiText(status, x + cellW / 2, y + cellH - 4, {
       font: '700 12px Fredoka, system-ui, sans-serif',
-      color: grey ? '#8a5040' : '#3a2a18', halo: 0, fit: cellW - 8
+      color: grey ? '#8a5040' : '#3a2a18', halo: 3, fit: cellW - 8
     });
     hit.shopItems.push({ id: it.id, x, y: top + r * (cellH + gap), w: cellW, h: cellH });
   });
 
-  // Ladybug keeper peek on counter
-  try { drawLadybugShopkeeper(W * 0.14, contentBottom() - 8, Math.min(72, H * 0.1)); } catch (e) {}
+  // Ladybug keeper — small, off the grid (stall may already paint one)
+  try {
+    drawLadybugShopkeeper(W * 0.1, botY - 4, Math.min(56, H * 0.07));
+  } catch (e) {}
 
   if (shopFlash) {
-    drawUiText(shopFlash, W / 2, counterY - 18, {
+    drawUiText(shopFlash, W / 2, top - 8, {
       font: '800 16px Fredoka, system-ui, sans-serif', color: '#a05010', halo: 4
     });
   }
@@ -11242,6 +11266,7 @@ function drawGreenhouse() {
   hit.ghExpandCard = hit.ghWaterShelf = hit.ghGoalStrip = null;
   if (nurseryView === 'inside' && !carrying && !outside) {
     drawGhProgressHud();
+    drawGhLevelBanner();
     drawGhStageDecor();
   }
 
@@ -12004,34 +12029,45 @@ function ghTipShows() { return false; }
 function drawGhWaterTip() { /* picture-led arrows replace text tips */ }
 
 /**
- * One clean Bees-style dashed arrow (v0.1.157 / HGHive.drawWay).
- * No jointed multi-bez "bone" path — Ted phone redline.
+ * Bees-style dashed arrow that arcs AROUND Haven (never across her face/body).
+ * Restored from v0.1.154 / 157: climb → cross above her hair → drop to the plant.
  */
 function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
   const col = color || '#2a9fd8';
-  if (window.HGHive && HGHive.drawWay) {
-    HGHive.drawWay(cx, x0, y0, x1, y1, 28, 18, t, col);
-    return;
-  }
   const d = Math.hypot(x1 - x0, y1 - y0);
   if (d < 50) return;
-  const mx = (x0 + x1) / 2;
-  const my = Math.min(y0, y1) - Math.min(90, d * 0.25);
-  const at = (u) => ({
-    x: (1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * mx + u * u * x1,
-    y: (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * my + u * u * y1
-  });
-  const u0 = Math.min(0.3, 28 * 0.6 / d);
-  const end = 1 - Math.min(0.4, 18 / d);
-  const tip = at(end);
-  const back = at(end - Math.min(0.3, 30 / d));
+  const g = gardenGirl();
+  const box = hit.sceneHaven;
+  const hx = box ? (box.x + box.w / 2) : g.x;
+  const headTop = box ? box.y : (g.y - g.h * 1.08);
+  const bodyHalf = box ? (box.w / 2 + 28) : Math.max(72, g.h * 0.5);
+  const side = (x1 >= hx) ? 1 : -1;
+  // Drop column clears her silhouette (dress + arms + can)
+  const dropX = side > 0
+    ? Math.max(x1 + 18, hx + bodyHalf, W * 0.78)
+    : Math.min(x1 - 18, hx - bodyHalf, W * 0.22);
+  // Under chrome, well above her hair
+  const apexY = Math.max(padT + 58, Math.min(headTop - 52, Math.min(y0, y1) - 24));
+  const pts = [];
+  const pushBez = (ax, ay, bx, by, cpx, cpy, n) => {
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, uu = 1 - u;
+      pts.push({
+        x: uu * uu * ax + 2 * uu * u * cpx + u * u * bx,
+        y: uu * uu * ay + 2 * uu * u * cpy + u * u * by
+      });
+    }
+  };
+  // 1) climb  2) cross above Haven  3) drop to plant
+  pushBez(x0, y0, x0, apexY, x0 - side * 8, (y0 + apexY) / 2, 8);
+  pushBez(x0, apexY, dropX, apexY, (x0 + dropX) / 2, apexY - 16, 14);
+  pushBez(dropX, apexY, x1, y1, dropX + (x1 - dropX) * 0.12, (apexY + y1) / 2, 16);
+  const tip = pts[pts.length - 1];
+  const back = pts[Math.max(0, pts.length - 4)];
   const a = Math.atan2(tip.y - back.y, tip.x - back.x);
   const path = () => {
     cx.beginPath();
-    for (let i = 0; i <= 24; i++) {
-      const p = at(u0 + (end - u0 - Math.min(0.2, 18 / d)) * i / 24);
-      if (i) cx.lineTo(p.x, p.y); else cx.moveTo(p.x, p.y);
-    }
+    pts.forEach((p, i) => { if (i) cx.lineTo(p.x, p.y); else cx.moveTo(p.x, p.y); });
   };
   cx.save();
   cx.lineCap = 'butt';
@@ -12227,9 +12263,9 @@ function drawGhProgressHud() {
   }
   const stripH = 32;
   const stripW = 108;
-  // Top-right — never sit on Haven's head (she's center)
-  const bx = W - stripW - 10;
-  const by = padT + 48;
+  // Center under the title, clear of the hamburger menu (was tucked under it)
+  const bx = (W - stripW) / 2;
+  const by = padT + 56;
   drawUiChrome(bx, by, stripW, stripH, 4, { fill: '#fff8e7', alpha: 0.94, line: 1.8 });
   // Bloomed flower picture (not a bare number) — kids read the picture first
   const fx = bx + 20;
@@ -12269,6 +12305,23 @@ function drawGhProgressHud() {
     cx.restore();
   }
   hit.ghGoalStrip = { x: bx, y: by, w: stripW, h: stripH, kind: 'goal', have, need };
+}
+
+/** Top-of-screen level banner — brief, then fade. Never covers the beds. */
+function drawGhLevelBanner() {
+  if (!ghLevelBanner) return;
+  const u = Math.min(1, ghLevelBanner.t / Math.max(0.01, ghLevelBanner.life));
+  const fade = u < 0.12 ? u / 0.12 : (u > 0.55 ? Math.max(0, 1 - (u - 0.55) / 0.45) : 1);
+  if (fade <= 0.02) return;
+  const tw = Math.min(W - 36, Math.max(200, (ghLevelBanner.text || '').length * 11 + 48));
+  const by = padT + 92;
+  cx.save();
+  cx.globalAlpha = 0.96 * fade;
+  drawUiChrome((W - tw) / 2, by, tw, 40, 6, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
+  drawUiText(ghLevelBanner.text, W / 2, by + 26, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: tw - 16
+  });
+  cx.restore();
 }
 
 /** Warm hand-painted vignette filling a Home storybook tile (square edges). */
@@ -13538,6 +13591,10 @@ function update(dt) {
   if (ghGoalPlus) {
     ghGoalPlus.t += dt;
     if (ghGoalPlus.t >= ghGoalPlus.life) ghGoalPlus = null;
+  }
+  if (ghLevelBanner) {
+    ghLevelBanner.t += dt;
+    if (ghLevelBanner.t >= ghLevelBanner.life) ghLevelBanner = null;
   }
   if (window.HGCoach) HGCoach.update(dt);
   if (cbnHintPulse > 0) cbnHintPulse = Math.max(0, cbnHintPulse - dt);

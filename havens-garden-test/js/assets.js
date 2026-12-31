@@ -270,6 +270,27 @@ const AssetPaths = Object.assign({
   havenPoseBees: 'assets/haven-v2/bees.webp',
   havenColor: 'assets/haven-v2/color-crayon.webp',
   havenNight: 'assets/haven-v2/night-lantern.webp',
+  // Batch H shop (claude/havens-garden-h) — painted stall + Haven-in-dress cards
+  bhShopStallPhone: 'assets/batch-h/shop/stall-phone.webp',
+  bhShopStallTablet: 'assets/batch-h/shop/stall-tablet.webp',
+  bhShopStallPhoneWide: 'assets/batch-h/shop/stall-phone-wide.webp',
+  bhShopStallTabletWide: 'assets/batch-h/shop/stall-tablet-wide.webp',
+  bhShopItemLadybug: 'assets/batch-h/shop/item-ladybug-dress.webp',
+  bhShopItemCaterpillar: 'assets/batch-h/shop/item-caterpillar-dress.webp',
+  bhShopItemBigNet: 'assets/batch-h/shop/item-big-net.webp',
+  bhShopItemCrayon: 'assets/batch-h/shop/item-crayon-set.webp',
+  bhShopItemFlowerCrown: 'assets/batch-h/shop/item-flower-crown.webp',
+  bhShopItemSparkleShoes: 'assets/batch-h/shop/item-sparkle-shoes.webp',
+  bhShopItemLadybugNeed: 'assets/batch-h/shop/item-ladybug-dress-need.webp',
+  bhShopItemCaterpillarNeed: 'assets/batch-h/shop/item-caterpillar-dress-need.webp',
+  bhShopItemBigNetNeed: 'assets/batch-h/shop/item-big-net-need.webp',
+  bhShopItemCrayonNeed: 'assets/batch-h/shop/item-crayon-set-need.webp',
+  bhShopCard: 'assets/batch-h/shop/card.svg',
+  bhShopCardPicked: 'assets/batch-h/shop/card-picked.svg',
+  bhShopCardNeed: 'assets/batch-h/shop/card-need.svg',
+  bhShopTagPrice: 'assets/batch-h/shop/tag-price.svg',
+  bhShopTagNeed: 'assets/batch-h/shop/tag-need.svg',
+  bhShopTagYours: 'assets/batch-h/shop/tag-yours.svg',
 
   // bouquet stages (Franz)
   bouquet0: 'assets/bouquet/bouquet-0.png',
@@ -413,13 +434,20 @@ const SCENE_KEYS = {
   hive: ['plateHive', 'hivePlay', 'hiveJarsEmpty', 'hive', 'jarFull', 'jarEmpty', 'bugBee', 'bee01', 'bee02', 'havenPoseBees', 'havenFront'],
   shop: [
     'sbMarketCart', 'sbMarketLadybug', 'bugLadybug',
-    'plateShop', 'kitMarketComposite', 'shovelBig', 'multiPickBasket', 'basket',
+    'plateShop', 'kitMarketComposite', 'shovelBig', 'bugNet', 'multiPickBasket', 'basket',
     'kitMarketStandBack', 'kitMarketAwning',
     'kitMarketShopkeeper', 'kitMarketBouquetDaisy', 'kitMarketBouquetPurple',
     'kitMarketBouquetSunflower', 'kitMarketCoinJar', 'kitMarketCoinJarEmpty',
     'bouquet2', 'bouquet3', 'jarFull',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
-    'havenPoseSell', 'havenFront'
+    'havenPoseSell', 'havenFront', 'havenColor',
+    // Batch H shop stall + painted item cards (Ted Dec 31)
+    'bhShopStallPhone', 'bhShopStallTablet', 'bhShopStallPhoneWide', 'bhShopStallTabletWide',
+    'bhShopItemLadybug', 'bhShopItemCaterpillar', 'bhShopItemBigNet', 'bhShopItemCrayon',
+    'bhShopItemFlowerCrown', 'bhShopItemSparkleShoes',
+    'bhShopItemLadybugNeed', 'bhShopItemCaterpillarNeed', 'bhShopItemBigNetNeed', 'bhShopItemCrayonNeed',
+    'bhShopCard', 'bhShopCardPicked', 'bhShopCardNeed',
+    'bhShopTagPrice', 'bhShopTagNeed', 'bhShopTagYours'
   ],
   cbn: ['havenColor'], // soft sky wash — pages load via ensureCbnPage on enter
   runner: RUNNER_FILES.map(runnerAssetKey).concat([

@@ -415,6 +415,9 @@ async function runColors(page) {
   });
   // Prefer enterColorHub so we land on the 3-card menu even if Places still gates
   await page.evaluate(() => {
+    // Colors page shows the approved stock sprite — clear shop dress overlays
+    const ex = HavensGarden.getExtras();
+    if (ex) ex.wornDress = '';
     if (HavensGarden.enterColorHub) HavensGarden.enterColorHub();
     else if (HavensGarden.choosePlace) HavensGarden.choosePlace('color');
   });
