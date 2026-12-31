@@ -5158,6 +5158,18 @@ const HGRunner = (() => {
     return { ok: true, flightT: flightT, knees: kneesLeft };
   }
 
+  /** Ted 184: stable layout probe for visreg (Haven height + fence X at her feet). */
+  function layoutProbe() {
+    const havenH = H * HAVEN_H_RATIO;
+    const fy = havenFootY();
+    return {
+      W: W, H: H, playTop: playTop, playBot: playBot,
+      havenH: havenH, havenFootY: fy, horizonY: horizonY(), footY: footY(),
+      fenceL: fenceOuterXAtY(fy, -1), fenceR: fenceOuterXAtY(fy, 1),
+      laneXs: laneCentersAt(fy).slice()
+    };
+  }
+
   return {
     reset, setViewport, update, draw, drawGetReady, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
     onPointerDown, onPointerMove, onPointerUp,
@@ -5166,7 +5178,7 @@ const HGRunner = (() => {
     debugAdvance, debugClearPowers, debugForceHit, debugClearScrape, debugHoldScrape,
     debugCollideObstacle, setOnHit, setOnPick,
     debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, debugForceFlight, spawnMommyHen,
-    sceneryScreenBoxes, countSceneryOverlaps, countFenceOverlaps,
+    sceneryScreenBoxes, countSceneryOverlaps, countFenceOverlaps, layoutProbe,
     fenceOuterLeftX, fenceOuterRightX, fenceOuterXAtY, sidePropLayout,
     minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
     debugSetScenery: function (list) {

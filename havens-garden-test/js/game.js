@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.183-howto';
+const VER = 'v0.1.184-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1601,7 +1601,16 @@ function pickSp() {
   return sp;
 }
 function playfieldTop() {
-  // Ted 180: follow the real banner bottom (slim landscape row can be under 56px)
+  // Ted 184: Flower Run upright/tablet must match v0.1.177 geometry (padT+56).
+  // The painted banner still draws on top; it must NOT push playTop down or the
+  // sky / hills / fences / sidelines / Haven framing all shift. Landscape may
+  // keep the slim bar (chromeBannerBottom can be under 56px).
+  if (isRunnerChrome()) {
+    const landscape = W > H * 1.05;
+    if (!landscape) return padT + 56;
+    const slimBot = chromeBannerBottom || (padT + 56);
+    return Math.max(padT + 8, slimBot);
+  }
   const bot = chromeBannerBottom || (padT + 56);
   return Math.max(padT + 8, bot);
 }
@@ -3719,6 +3728,8 @@ function startRunner(resetBouquet, opts) {
   clearToasts();
   setCue('Swipe!');
   waitForRunArt();
+  // Ted 184: enter RUNNER before setViewport so playfieldTop locks to v0.1.177 upright geometry
+  state = ST.RUNNER;
   if (window.HGRunner) {
     HGRunner.setViewport(W, H, playfieldTop(), playfieldBot());
     if (typeof HGRunner.setOnHit === 'function') {
@@ -3771,7 +3782,6 @@ function startRunner(resetBouquet, opts) {
     const card = opts.seed == null && !opts.skipCard ? { prize: nextPrize() } : null;
     HGRunner.reset(Object.assign({ wins: winsHere, card: card }, opts, { worldId: worldId }));
   }
-  state = ST.RUNNER;
   nurseryMode = 'look';
   if (SAVE.awaitingReturnGrowth) SAVE.leftForOuting = 1;
   pushNav('meadow');

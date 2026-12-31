@@ -74,6 +74,17 @@ if (!fs.existsSync(path.join(OUT, 'assets/share/havens-garden-qr.png'))) {
   process.exit(1);
 }
 
+/** Ted 184: Flower Run upright geometry must stay locked to v0.1.177. */
+try {
+  console.log('Running Flower Run visreg…');
+  execSync(`node "${path.join(ROOT, 'scripts/flower-run-visreg.mjs')}" "${ROOT}"`, {
+    stdio: 'inherit', cwd: ROOT
+  });
+} catch (e) {
+  console.error('PUBLISH GUARD: Flower Run visreg failed — abort');
+  process.exit(1);
+}
+
 fs.rmSync(ZIP, { force: true });
 execSync(`cd "${ART}" && zip -rq havens-garden-pages-build.zip havens-garden-pages-build`, { stdio: 'inherit' });
 
