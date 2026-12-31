@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.144-howto';
+const VER = 'v0.1.145-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -6387,17 +6387,25 @@ function drawGoalSigns(goal, tip) {
 function drawHiveScene() {
   HGHive.setView(W, H);
   HGHive.draw(cx, Assets, !gameCard && !hiveWinOpen);
-  // Ted: standing Haven ~ hive height, left edge — never over jars / goal / medals
+  // Ted: standing Haven ~ hive height, left — never cover jars / goal / medals stars
   if (!gameCard && !hiveWinOpen) {
-    const feetY = contentBottom() - 8;
     const peek = HGHive.peek && HGHive.peek();
+    const medals = peek && peek.medals;
     const jarLeft = peek && peek.jarBoxes && peek.jarBoxes.length
       ? Math.min.apply(null, peek.jarBoxes.map((j) => j.x))
       : W * 0.55;
-    // Match hive/table scale (~34% phone); goal signs draw above her head
-    const hh = sceneHavenH({ feetY, topClear: padT + 100, frac: H < 520 ? 0.40 : 0.34 });
-    // Keep her sprite clear of the jar shelf (centered on feet)
-    const feetX = Math.max(52, Math.min(hh * 0.4, jarLeft - hh * 0.48));
+    const feetY = medals
+      ? Math.min(contentBottom() - 8, medals.y - 2)
+      : contentBottom() - 8;
+    // Right edge of sprite must stay left of the medals strip (half-width ≈ 0.42h)
+    const clearRight = medals ? medals.x - 10 : jarLeft - 8;
+    let hh = sceneHavenH({ feetY, topClear: padT + 100, frac: H < 520 ? 0.40 : 0.34 });
+    let feetX = Math.max(40, Math.min(hh * 0.34, clearRight - hh * 0.42));
+    // If still too wide for the left gutter, shrink until she clears the strip
+    while (hh > 120 && feetX + hh * 0.42 > clearRight) {
+      hh *= 0.94;
+      feetX = Math.max(40, Math.min(hh * 0.34, clearRight - hh * 0.42));
+    }
     drawHavenPose('havenPoseBees', feetX, feetY, hh);
   }
   hit.hiveSell = hit.hiveHomeBtn = hit.hiveAgain = null;
@@ -6512,8 +6520,11 @@ function drawFirefliesScene() {
   if (gameCard) { drawGameCard(); return; }
   if (!fireflyWinOpen) {
     drawGoalSigns('Goal: Light up the garden', KID_HINT.FIREFLY);
+    // Lantern count on the right — standing Haven stays left and clear (Batch G)
     const h = Math.min(W, H) >= 700 ? 54 : 42;
-    HGFireflies.drawCount(cx, W * (W < 600 ? 0.62 : 0.5), H - h - 14, h);
+    const countW = h * 0.82 * 6 + h * 0.5;
+    const countX = Math.min(W - countW / 2 - 12, W * (W < 600 ? 0.72 : 0.62));
+    HGFireflies.drawCount(cx, countX, H - h - 14, h);
     // In-play finger demo (same idea as Bee Garden helpSpot) — slide the jar
     const peek = HGFireflies.peek && HGFireflies.peek();
     if (peek && peek.jar) {
@@ -7612,9 +7623,11 @@ function drawCbnPage() {
       cx.arc(sx, sy, 4 + (i % 3), 0, 7);
       cx.fill();
     }
-    const colorFeet = contentBottom() - 6;
+    // Standing left, clear of the bottom color tray / hint
+    const trayTop = (L.tray && L.tray.y) || contentBottom() - 80;
+    const colorFeet = Math.min(contentBottom() - 6, trayTop - 4);
     const colorH = sceneHavenH({ feetY: colorFeet, topClear: padT + 100, frac: H < 520 ? 0.34 : 0.28 });
-    const colorX = Math.min(W * 0.18, colorH * 0.4);
+    const colorX = Math.max(40, Math.min(W * 0.16, colorH * 0.36, (L.paper && L.paper.x) ? L.paper.x - colorH * 0.2 : W * 0.16));
     drawHavenPose('havenColor', colorX, colorFeet, colorH);
     // Clap: quick alternate hand sparkles near shoulders
     const clap = Math.sin(performance.now() / 120);

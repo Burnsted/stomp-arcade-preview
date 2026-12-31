@@ -150,11 +150,19 @@ const HGHive = (() => {
     while (have < n && b.earned.hive[HGBadges.TIERS[have]]) have++;
     return { have, filled: b.counters.jarsFilled | 0, need: have < n ? mode[HGBadges.TIERS[have]].goal : 0 };
   }
+  /** Jars counter strip — hard-right under the shelf so standing Haven never covers the stars. */
+  function medalsBox() {
+    const u = Math.max(0.8, Math.min(1.25, Math.min(W, H) / 640));
+    // Phone portrait: slightly narrower so it fits the right gutter beside Haven
+    const w = Math.min(250 * u, Math.max(180, W * 0.52)), h = 66 * u;
+    const x = Math.max(8, W - w - 10);
+    const y = Math.min(Math.max(py(SHELF.y + SHELF.h) + 6, H - h - 14), H - h - 10);
+    return { x, y, w, h, u };
+  }
   function drawMedals(cx) {
     const m = medals();
     if (!m) return;
-    const u = Math.max(0.8, Math.min(1.25, Math.min(W, H) / 640)), w = 250 * u, h = 66 * u;
-    const x = Math.max(8, Math.min(W - w - 8, px(372) - w / 2)), y = Math.min(py(1000), H - h - 12);
+    const box = medalsBox(), u = box.u, w = box.w, h = box.h, x = box.x, y = box.y;
     if (medalsWere >= 0 && m.have > medalsWere) { medalT = 1.6; burst(x + (34 + (m.have - 1) * 42) * u, y + h / 2, 22, 260); }
     medalsWere = m.have;
     cx.save();
@@ -297,7 +305,8 @@ const HGHive = (() => {
     PER_JAR, JARS, drawBee, drawWay, setView, start, press, drag, release, update, draw, helpSpot,
     medals, get jars() { return jars; }, get done() { return !!done; }, get filling() { return doneT > 0; },
     peek: () => ({ arrow: (() => { const g = guide(); return g ? { x: g.x, y: g.y } : null; })(), jars, drops, done: !!done, bees: bees.map((b) => ({ x: b.x, y: b.y, pollen: b.pollen, mode: b.mode })), door: { x: px(DOOR.x), y: py(DOOR.y) },
-      jarBoxes: GLASS.map((g) => ({ x: px(g[0]), y: py(g[1]), w: (g[2] - g[0]) * k, h: (g[3] - g[1]) * k })) })
+      jarBoxes: GLASS.map((g) => ({ x: px(g[0]), y: py(g[1]), w: (g[2] - g[0]) * k, h: (g[3] - g[1]) * k })),
+      medals: medalsBox() })
   };
 })();
 if (typeof window !== 'undefined') window.HGHive = HGHive;
