@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.175-howto';
+const VER = 'v0.1.176-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5526,8 +5526,7 @@ function updateButterflyField(dt) {
   if (netOverT > 0) { netOverT -= dt; HGField.update(dt); if (netOverT <= 0) { if (window.HGLevelsE && HGLevelsE.failed('butterflies')) return; bugWinOpen = 2; clearToasts(); snapshotRuntime('bug-net-over'); } return; }
   HGField.update(dt).forEach((ev) => {
     if (ev.type === 'caught') noteButterflyCaught(ev.id);
-    if (ev.type === 'wings') { AudioFX.pick(5); AudioFX.grow && AudioFX.grow(); }
-    if (ev.type === 'tickled') AudioFX.rustle();
+    // Spider chase / wings boost live in Flower Run only — Catch no longer emits those events
     if (ev.type === 'over') { AudioFX.rustle(); netOverT = 1.5; }
     if (ev.type === 'full') {
       addFlowerPoints(netBonus(window.HGLevelsE && HGLevelsE.playing('butterflies') ? netLevel() : HGField.level));
@@ -11255,12 +11254,18 @@ function drawBugWinOverlay() {
   hit.bugWinNursery = hit.bugWinAgain = hit.bugWinHome = null;
   const won = bugWinOpen === 1;
   const at = HGRunner.drawEndCard(cx, { W, H, top: padT + 50 }, {
-    title: won ? 'You caught them all!' : 'Tickled!', won,
+    title: won ? 'You caught them all!' : 'Try again!', won,
     art: (x, y, w, h) => {
       if (won) HGField.drawSlots(cx, Assets, { x, y, w, h });
-      else HGRunner.drawTickleSpider(cx, x + w / 2, y + h, h * 0.95, { phase: performance.now() / 130, lookX: 0, happy: true });
+      else {
+        const im = Assets.get && Assets.get('havenChase');
+        if (im && im.width) {
+          const hh = h * 0.92, ww = hh * im.width / im.height;
+          cx.drawImage(im, x + w / 2 - ww / 2, y + h - hh, ww, hh);
+        }
+      }
     },
-    coins: flowerPoints() - coinsBefore, line: 'Catch some to get away!', prize: nextPrize(),
+    coins: flowerPoints() - coinsBefore, line: won ? 'Take them to the greenhouse!' : 'Catch them all!', prize: nextPrize(),
     main: won ? 'To the greenhouse!' : 'Try again!', second: won ? '' : 'Home'
   });
   if (won) { hit.bugWinNursery = at.main; } else { hit.bugWinAgain = at.main; hit.bugWinHome = at.second; }

@@ -67,7 +67,8 @@ const HGLevelsE = (() => {
   const pickedOf = (run, tok) => (run[tok.key] | 0);
   /** What the goal bar shows (may include bloomed pots still on the bed). */
   const haveOf = (g, run, tok) => Math.min(tok.n, GAMES[g].have ? GAMES[g].have(run, tok) : pickedOf(run, tok));
-  const complete = (g, n, run) => goals(g, n).every((tok) => pickedOf(run, tok) >= tok.n);
+  /** Only the Greenhouse shows more than she has picked. Every other game's own count decides (Flower Run counts in the run itself). */
+  const complete = (g, n, run) => goals(g, n).every((tok) => (g === 'greenhouse' ? pickedOf(run, tok) : haveOf(g, run, tok)) >= tok.n);
 
   /* ---------- opening and closing ---------- */
   function on(g) { return !!(host && GAMES[g]); }

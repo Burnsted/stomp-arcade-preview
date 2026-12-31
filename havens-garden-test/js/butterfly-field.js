@@ -5,9 +5,8 @@
  * Close enough, she swings the net by herself. x is a place in the field,
  * y is the spot on the ground as a screen height (nearer = lower = larger).
  *
- * The tickle spider follows her. A tickle lets one butterfly slip away; with none
- * left to lose, the game is over and she tries again. Each catch makes her quicker
- * for a moment, and the glowing butterfly gives her wings: faster, and out of his reach.
+ * Ted: no coral spider chase and no butterfly-wings boost here — those stay in
+ * Flower Run only. Each catch still makes her a little quicker for a moment.
  */
 const HGField = (() => {
   const KINDS = [
@@ -21,7 +20,6 @@ const HGField = (() => {
   const HER_SPEED = 330;       // px a second at the front of the field
   const FLIES = 7;             // butterflies about at any time, one more every other level
   const GOALS = [8, 10, 12, 14, 16, 18, 20, 22, 24];   // to catch, by level
-  const WING_TIME = 6;         // seconds of wings
   const SWING = 0.34;          // seconds for one swing
   const TURN_REST = 0.3;       // seconds she keeps facing one way, so quick taps never make her twitch
   const POSE_REST = 0.32;      // seconds she keeps running, or seen from behind, before that changes
@@ -30,7 +28,7 @@ const HGField = (() => {
   let girl = null, camX = 0, flies = [], flowers = [], caught = [], flying = [];
   let aim = null, chase = null, holding = 0, finger = null, cardT = 0, goal = 5, done = 0, kindN = 0, seed = 7, hintT = 0, clock = 0;
   let need = [];                // colors a level asks for, besides the number
-  let level = 1, spider = null, over = 0, quick = 0, wings = 0, glowT = 0, row = 0, rowT = 0, best = 0, call = '', callT = 0, sparks = [], begun = 0;
+  let level = 1, over = 0, quick = 0, row = 0, rowT = 0, best = 0, call = '', callT = 0, sparks = [], begun = 0;
 
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -71,9 +69,7 @@ const HGField = (() => {
     camX = clamp(girl.x - W / 2, 0, width() - W);
     need = (opts && opts.need) || [];
     caught = ((opts && opts.have) || []).map((id) => ({ kind: 'butterfly', butterflyId: id })); flying = []; aim = null; chase = null; holding = 0; done = 0; hintT = 0; clock = 0;
-    over = 0; quick = 0; wings = 0; glowT = 7; row = 0; rowT = 0; best = 0; call = ''; callT = 0; sparks = []; begun = 0;
-    const from = rnd() < 0.5 ? -1 : 1;
-    spider = { x: clamp(girl.x + from * W * 0.46, 60, width() - 60), y: lerp(far(), near(), 0.75), vx: 0, vy: 0, ph: 0, rest: 1.2, happy: 0 };
+    over = 0; quick = 0; row = 0; rowT = 0; best = 0; call = ''; callT = 0; sparks = []; begun = 0;
     flowers = [];
     const n = Math.round(width() / 30);
     for (let i = 0; i < n; i++) {
@@ -92,7 +88,7 @@ const HGField = (() => {
   const missing = () => need.filter((id) => !caught.some((c) => c.butterflyId === id));
   const full = () => caught.length >= goal && !missing().length;
   function makeFly(x) {
-    const lost = missing().find((id) => !flies.some((f) => f.kind.id === id && !f.glow));   // a color she needs is always about
+    const lost = missing().find((id) => !flies.some((f) => f.kind.id === id));   // a color she needs is always about
     const k = (lost && KINDS.find((q) => q.id === lost)) || KINDS[kindN++ % KINDS.length];
     const b = {
       kind: k, x: x != null ? x : rnd() * width(), y: lerp(far(), near(), 0.15 + rnd() * 0.75),
@@ -154,15 +150,9 @@ const HGField = (() => {
     if (!girl) return ev;
     dt = Math.min(dt, 0.05);
     clock += dt; hintT += dt;
-    callT = Math.max(0, callT - dt); quick = Math.max(0, quick - dt); wings = Math.max(0, wings - dt);
+    callT = Math.max(0, callT - dt); quick = Math.max(0, quick - dt);
     rowT -= dt; if (rowT <= 0) row = 0;
     sparks.forEach((p) => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; }); sparks = sparks.filter((p) => p.t < 0.7);
-    moveSpider(dt, ev);
-    glowT -= dt;
-    if (glowT <= 0 && !done && !over && !flies.some((f) => f.glow)) {          // the glowing one passes by
-      const b = makeFly(clamp(girl.x + (rnd() < 0.5 ? -1 : 1) * W * 0.42, 60, width() - 60));
-      b.glow = 1; flies.push(b); glowT = 14;
-    }
     flying.forEach((f) => { f.t += dt; });
     flying = flying.filter((f) => f.t < 0.75);
     if (chase && flies.indexOf(chase) < 0) { chase = null; if (!holding) aim = null; }
@@ -170,9 +160,9 @@ const HGField = (() => {
     if (holding && finger && !chase && cardT <= 0) aim = toField(finger.x, finger.y);   // the field slides by under a finger held still
     if (chase) aim = { x: chase.x, y: clamp(chase.y, far(), near()) };
     let wx = 0, wy = 0;
-    if (aim && !done && !over && !(girl.laugh > 0)) {
+    if (aim && !done && !over) {
       const dx = aim.x - girl.x, dy = aim.y - girl.y, d = Math.hypot(dx, dy);
-      const full = HER_SPEED * pace() * size(girl.y) * (wings > 0 ? 1.45 : quick > 0 ? 1.25 : 1);
+      const full = HER_SPEED * pace() * size(girl.y) * (quick > 0 ? 1.25 : 1);
       const sp = d < (holding && !chase ? 26 : 8) ? 0 : Math.min(full, d * 6);
       if (d > 0.5) { wx = dx / d * sp; wy = dy / d * sp * 0.8; }
       if (d < 8 && !holding && !chase) aim = null;
@@ -200,7 +190,7 @@ const HGField = (() => {
       b.t += dt; b.ph += dt;
       const gd = Math.hypot(b.x - girl.x, (b.y - girl.y) * 1.3);
       const scare = reach(b.y) * 2.8;
-      if (gd < scare && speed > 60 && b.tired <= 0 && !done && !b.glow) {       // off it goes, a little slower than she runs
+      if (gd < scare && speed > 60 && b.tired <= 0 && !done) {       // off it goes, a little slower than she runs
         const a = Math.atan2(b.y - girl.y, b.x - girl.x) + (rnd() - 0.5) * 1.1;
         b.mode = 'fly'; b.flower = null; b.tired = Math.max(0.7, 1.3 - level * 0.08);
         b.tx = b.x + Math.cos(a) * 230; b.ty = b.y + Math.sin(a) * 120;
@@ -231,49 +221,12 @@ const HGField = (() => {
       b.tilt += (clamp(b.vx / 160, -1, 1) * 0.45 - b.tilt) * (1 - Math.exp(-dt * 6));
     });
 
-    if (!done && !over && !(girl.laugh > 0) && girl.swing <= 0 && !full()) {
+    if (!done && !over && girl.swing <= 0 && !full()) {
       const b = flies.find((f) => Math.abs(f.x - girl.x) < reach(f.y) && Math.abs(f.y - girl.y) < reach(f.y) * 0.72);
       if (b && (aim || holding || speed > 20)) take(b, ev);
     }
     if (full() && !done && !over && !flying.length && girl.swing <= 0) { done = 1; callT = 0; chase = null; aim = null; ev.push({ type: 'full' }); }
     return ev;
-  }
-
-  /** He trots after her, stops for a breath, and never comes while she has wings. */
-  function moveSpider(dt, ev) {
-    if (!spider) return;
-    const s = spider;
-    girl.laugh = Math.max(0, (girl.laugh || 0) - dt);
-    s.happy = Math.max(0, s.happy - dt);
-    if (begun) s.rest -= dt;
-    let wx = 0, wy = 0;
-    const dx = girl.x - s.x, dy = girl.y - s.y, d = Math.hypot(dx, dy) || 1;
-    if (!done && !over && s.rest <= 0) {
-      const sp = HER_SPEED * pace() * Math.min(0.84, 0.56 + level * 0.035) * size(s.y);
-      const way = wings > 0 ? -0.5 : 1;                       // he backs off from the wings
-      wx = dx / d * sp * way; wy = dy / d * sp * 0.8 * way;
-      if (d > W * 0.62) { wx *= 1.7; wy *= 1.7; }              // never left far behind
-      if (wings <= 0 && Math.abs(dx) < reach(s.y) * 0.75 && Math.abs(dy) < reach(s.y) * 0.5) tickle(ev);
-    }
-    const k = 1 - Math.exp(-dt * 4);
-    s.vx += (wx - s.vx) * k; s.vy += (wy - s.vy) * k;
-    s.x = clamp(s.x + s.vx * dt, 40, width() - 40); s.y = clamp(s.y + s.vy * dt, far(), near());
-    s.ph += dt * (2 + Math.hypot(s.vx, s.vy) / 22);
-  }
-
-  function tickle(ev) {
-    const got = caught.length && !flying.length ? caught.pop() : null;
-    spider.rest = 2.6; spider.happy = 1.3; girl.laugh = 1.1; row = 0; quick = 0;
-    const beside = spider.x < girl.x ? -1 : 1;                // next to her, never on top of her
-    spider.x = clamp(girl.x + beside * herHeight() * 0.5 * size(girl.y), 40, width() - 40); spider.y = girl.y - 1; spider.vx = spider.vy = 0;
-    chase = null; aim = null;                                 // a finger still down leads her on after the laugh
-    if (got) {
-      const b = makeFly(girl.x);
-      b.kind = KINDS.find((q) => q.id === got.butterflyId); b.y = girl.y; b.up = herHeight() * 0.7; b.tired = 1.5; b.dash = 1.2;
-      flies.push(b);
-      say('One got away!');
-    } else if (!flying.length) { over = 1; say('Tickle tickle!'); }
-    ev.push({ type: over ? 'over' : 'tickled' });
   }
 
   function sparkle(x, y, n) {
@@ -282,14 +235,7 @@ const HGField = (() => {
 
   function take(b, ev) {
     girl.swing = 1;
-    sparkle(b.x, b.y - b.up * size(b.y), b.glow ? 14 : 8);
-    if (b.glow) {                                              // wings, not a place in the basket
-      flies.splice(flies.indexOf(b), 1);
-      if (chase === b) { chase = null; if (!holding) aim = null; }
-      wings = WING_TIME; glowT = 14; say('Wings!');
-      if (ev) ev.push({ type: 'wings' });
-      return b.kind.id;
-    }
+    sparkle(b.x, b.y - b.up * size(b.y), 8);
     row += 1; rowT = 4.5; quick = 1.3; best = Math.max(best, row);
     if (row > 1) say(row + ' in a row!');
     if (Math.abs(b.x - girl.x) > 6) lookTo(b.x - girl.x);
@@ -380,17 +326,6 @@ const HGField = (() => {
     const h = herHeight() * size(girl.y), x = girl.x - camX, y = girl.y;
     const hop = girl.moving ? Math.abs(Math.sin(girl.ph)) : 0;
     shadow(cx, x, y + 1, h * (0.24 - hop * 0.05));
-    if (girl.laugh > 0 || over) {                              // tickled: she stops and laughs
-      const im = A.get('havenSkip') || A.standPose();
-      if (im) { const w = h * 1.06 * im.width / im.height; cx.drawImage(im, x - w / 2 + Math.sin(clock * 26) * 3, y - h * 1.06, w, h * 1.06); }
-      return;
-    }
-    if (wings > 0) {
-      const fade = wings < 1.5 ? 0.55 + 0.45 * Math.sin(clock * 14) : 1;
-      cx.save(); cx.globalAlpha = fade;
-      drawButterfly(cx, A, 'orange', x, y - h * 0.62, h * 1.0, clock * 15, 0);
-      cx.restore();
-    }
     const turn = Math.abs(girl.turn) < 0.25 ? 0.25 * (girl.turn < 0 ? -1 : 1) : girl.turn;
     if (girl.moving && girl.back) {
       const f = 1 + (Math.floor(girl.ph * 1.15) % 6);
@@ -438,8 +373,6 @@ const HGField = (() => {
       cx.strokeStyle = 'rgba(255,250,205,' + (0.5 + 0.25 * Math.sin(clock * 6)) + ')'; cx.lineWidth = 3;
       cx.beginPath(); cx.ellipse(aim.x - camX, aim.y, 22 * size(aim.y), 8 * size(aim.y), 0, 0, 7); cx.stroke();
     }]);
-    if (spider) list.push([spider.y, () => HGRunner.drawTickleSpider(cx, spider.x - camX, spider.y, herHeight() * 0.62 * size(spider.y),
-      { phase: spider.ph, lookX: girl.x > spider.x ? 1 : -1, happy: spider.happy > 0 || over })]);
     list.push([girl.y, () => drawHer(cx, A)]);
     list.sort((a, b) => a[0] - b[0]).forEach((l) => l[1]());
     sparks.forEach((p) => {
@@ -452,7 +385,7 @@ const HGField = (() => {
       drawButterfly(cx, A, f.kit, lerp(f.x, s.x, e), lerp(f.y, s.y, e) - Math.sin(u * Math.PI) * 50, lerp(flySpan(), slotSize(slots) * 0.7, e), clock * 16, 0);
     });
   }
-  /** Big words over her head: a row of catches, wings, or the one that got away. */
+  /** Big words over her head: a row of catches. */
   function drawCall(cx) {
     const px = Math.round(clamp(W * 0.032, 24, 36)), h = herHeight() * size(girl.y);
     cx.save();
@@ -473,14 +406,10 @@ const HGField = (() => {
   function drawFly(cx, A, b) {
     const s = size(b.y), x = b.x - camX, y = b.y - b.up * s;
     shadow(cx, x, b.y, flySpan() * 0.22 * s);
-    if (!b.glow) {                                             // a soft light behind her wings lifts her off the busy grass
+    // Soft light behind the butterfly so it reads on the busy grass
+    {
       const r = flySpan() * 0.74 * s, g = cx.createRadialGradient(x, y, r * 0.3, x, y, r);
       g.addColorStop(0, 'rgba(255,253,232,0.78)'); g.addColorStop(1, 'rgba(255,253,232,0)');
-      cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
-    }
-    if (b.glow) {
-      const r = flySpan() * (1.15 + 0.12 * Math.sin(clock * 7)) * s, g = cx.createRadialGradient(x, y, 2, x, y, r);
-      g.addColorStop(0, 'rgba(255,244,150,0.95)'); g.addColorStop(1, 'rgba(255,236,120,0)');
       cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill();
     }
     if (b === chase) {
@@ -505,10 +434,11 @@ const HGField = (() => {
     get caught() { return caught; }, get done() { return done; }, get goal() { return goal; }, get over() { return !!over; }, get level() { return level; }, get bestRow() { return best; }, get running() { return !!girl; },
     get idleFor() { return hintT; },
     /** For tests and the test bot. */
-    peek: () => ({ view: { w: W, h: H }, need: missing(), girl: Object.assign({}, girl), camX, wings, quick, spider: spider && Object.assign({}, spider, { sx: spider.x - camX }), span: flySpan(), herHeight: herHeight(), width: width(),
-      flies: flies.map((b) => ({ id: b.kind.id, x: b.x - camX, y: b.y - b.up * size(b.y), fx: b.x, fy: b.y, mode: b.mode, glow: b.glow || 0 })) }),
-    debugNoSpider: () => { spider = null; }, debugGlow: () => { glowT = 0; }, debugTickle: () => { const ev = []; tickle(ev); return ev; },
-    debugCatch: () => (flies.length && !full() ? take(flies.find((f) => !f.glow && missing().includes(f.kind.id)) || flies.find((f) => !f.glow), null) : null)
+    peek: () => ({ view: { w: W, h: H }, need: missing(), girl: Object.assign({}, girl), camX, wings: 0, quick, spider: null, span: flySpan(), herHeight: herHeight(), width: width(),
+      flies: flies.map((b) => ({ id: b.kind.id, x: b.x - camX, y: b.y - b.up * size(b.y), fx: b.x, fy: b.y, mode: b.mode, glow: 0 })) }),
+    // Kept as no-ops so older tests still call them after spider/wings left Catch
+    debugNoSpider: () => {}, debugGlow: () => {}, debugTickle: () => [],
+    debugCatch: () => (flies.length && !full() ? take(flies.find((f) => missing().includes(f.kind.id)) || flies[0], null) : null)
   };
 })();
 if (typeof window !== 'undefined') window.HGField = HGField;

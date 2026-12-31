@@ -3,7 +3,7 @@
  * Level 1, 2 and 3 of Butterfly Catch and the Bee Garden (Batch E2).
  * The level screen, goal bar and finish card come from js/levels-greenhouse-market-e.js;
  * this file says what each level asks for and starts the two games with it.
- * The field and the hive keep their own rules: same pace, same spider, three bees a jar.
+ * The field and the hive keep their own rules: Catch has no spider (Flower Run does), three bees a jar.
  */
 (() => {
   if (typeof window === 'undefined' || !window.HGLevelsE) return;
@@ -44,7 +44,7 @@
     },
     glow() {
       const p = HGField.peek(), miss = NEED[L.level - 1].filter((id) => !HGField.caught.some((c) => c.butterflyId === id));
-      const near = p.flies.filter((f) => !f.glow && f.x > 40 && f.x < p.view.w - 40 && (!miss.length || miss.includes(f.id)))
+      const near = p.flies.filter((f) => f.x > 40 && f.x < p.view.w - 40 && (!miss.length || miss.includes(f.id)))
         .sort((a, b) => Math.abs(a.fx - p.girl.x) - Math.abs(b.fx - p.girl.x))[0];
       return near ? { x: near.x - 34, y: near.y - 34, w: 68, h: 68 } : null;
     },
@@ -52,8 +52,7 @@
       fly(cx, 'monarch', x + w * 0.18, y + h * 0.5, h * 0.86, performance.now() / 1000); d.arrow(x + w * 0.42, y + h / 2, h * 0.2); d.pic('greenhouse', x + w * 0.52, y, w * 0.46, h);
     } },
     lostPic(cx, x, y, w, h) {
-      HGRunner.drawTickleSpider(cx, x + w * 0.68, y + h * 0.92, h * 0.6, { phase: performance.now() / 130, lookX: -1, happy: true });
-      const im = L.picOf('catch'); if (im) { const k = Math.min(h * 0.92 / im.naturalHeight, w * 0.5 / im.naturalWidth); cx.drawImage(im, x + w * 0.24 - im.naturalWidth * k / 2, y + h * 0.95 - im.naturalHeight * k, im.naturalWidth * k, im.naturalHeight * k); }
+      const im = L.picOf('catch'); if (im) { const k = Math.min(h * 0.92 / im.naturalHeight, w * 0.72 / im.naturalWidth); cx.drawImage(im, x + w * 0.5 - im.naturalWidth * k / 2, y + h * 0.95 - im.naturalHeight * k, im.naturalWidth * k, im.naturalHeight * k); }
     },
     /** A finger leads her to the butterfly, then it goes to the greenhouse. */
     demo(cx, x, y, w, h, t, d) {

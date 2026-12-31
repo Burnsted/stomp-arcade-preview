@@ -3944,7 +3944,7 @@ const HGRunner = (() => {
   function drawCallout(cx) {
     if (calloutT <= 0 || ended || goalCelebrateT > 0) return;
     // Knee hits own their "Oh no!" under the world label — skip duplicate callout
-    if (ohNoT > 0 && /oh no/i.test(String(calloutText || ''))) return;
+    if (ohNoT > 0) return;   // one message at a time: sideways they landed on top of each other
     const inU = Math.min(1, (1.5 - calloutT) / 0.16);
     const size = Math.round(26 * tallScale() * (0.6 + 0.4 * inU) + 2 * Math.sin(performance.now() / 90));
     // Sit below world-name chip when present
