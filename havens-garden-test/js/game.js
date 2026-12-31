@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.150-howto';
+const VER = 'v0.1.151-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -150,6 +150,7 @@ const ST = {
   RUN_RESULTS: 'RUN_RESULTS', BUTTERFLY: 'BUTTERFLY',
   GREENHOUSE: 'GREENHOUSE',
   HIVE: 'HIVE', FIREFLY: 'FIREFLY', SHOP: 'SHOP', MARKET: 'MARKET', BUGBOOK: 'BUGBOOK',
+  CREDITS: 'CREDITS',
   ACHIEVE: 'ACHIEVE',
   CBN: 'CBN', CBNMAP: 'CBNMAP',
   COLOR_HUB: 'COLOR_HUB', COLOR_STUDIO: 'COLOR_STUDIO',
@@ -206,7 +207,7 @@ function kidHintText() {
   if (state === ST.BADGES) return KID_HINT.BADGES;
   if (state === ST.HIVE || state === ST.FIREFLY) return ''; // drawGoalSigns puts it under the goal
   // Color Book gallery owns "Color Book · Level N" — never stack "Pick a picture…" over it
-  if (state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) return '';
+  if (state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO || state === ST.CREDITS) return '';
   if (state === ST.CBN && cbnPageIsComplete(HGSystems.CBN_PAGES[EX().cbnPage | 0], cbnFillFor(HGSystems.CBN_PAGES[EX().cbnPage | 0]))) return ''; // nothing left to paint
   return KID_HINT[state] || '';
 }
@@ -4679,7 +4680,8 @@ function goBackNav() {
     }
   }
   // Fallbacks by current scene
-  if (state === ST.HOWTO || state === ST.SHARE || state === ST.HOMEGUIDE || state === ST.PROBLEMS) {
+  if (state === ST.HOWTO || state === ST.SHARE || state === ST.HOMEGUIDE || state === ST.PROBLEMS
+      || state === ST.CREDITS) {
     state = ST.MENU; pushNav('home'); AudioFX.ui(); return;
   }
   if (state === ST.CBN) { enterCbnMap(); return; }
@@ -4766,6 +4768,7 @@ function choosePlace(id) {
   if (id === 'achieve' || id === 'worlds') { enterAchievements(); return; }
   if (id === 'badges') { enterBadgeBoard(); return; }
   if (id === 'share') { enterShareFriend(); return; }
+  if (id === 'credits') { enterCredits(); return; }
   if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
   if (id === 'problems') { enterProblems(); return; }
   if (id === 'run' || id === 'play') {
@@ -4786,6 +4789,86 @@ function enterShareFriend() {
   announce('Share with a friend');
   AudioFX.ui();
   snapshotRuntime();
+}
+
+let creditsScroll = 0;
+let creditsDrag = null;
+function enterCredits() {
+  placesOpen = 0;
+  creditsScroll = 0;
+  creditsDrag = null;
+  state = ST.CREDITS;
+  pushNav('credits');
+  cue = '';
+  announce('Artist credits');
+  AudioFX.ui();
+  snapshotRuntime();
+}
+
+/** CC BY / license credits for Trace & Color SVG pages. */
+function drawCredits() {
+  drawHomeCreamPattern();
+  const top = padT + 58;
+  const bot = contentBottom() - 12;
+  drawUiText('Artist credits', W / 2, top + 8, {
+    font: '800 22px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
+  });
+  drawUiText('Trace & Color pictures · CC BY and more', W / 2, top + 32, {
+    font: '700 13px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  });
+  const credits = (window.HGColoringCatalog && HGColoringCatalog.credits) || [];
+  const note = (window.HGColoringCatalog && HGColoringCatalog.note) || 'Notices: assets/coloring/licenses/';
+  const listTop = top + 52;
+  const listH = bot - listTop;
+  const rowH = 44;
+  const contentH = credits.length * rowH + 56;
+  const maxScroll = Math.max(0, contentH - listH);
+  creditsScroll = Math.max(0, Math.min(maxScroll, creditsScroll));
+  hit.creditsScroll = { x: 12, y: listTop, w: W - 24, h: listH, max: maxScroll };
+  cx.save();
+  cx.beginPath();
+  cx.rect(12, listTop, W - 24, listH);
+  cx.clip();
+  credits.forEach((c, i) => {
+    const y = listTop + 22 + i * rowH - creditsScroll;
+    if (y < listTop - 24 || y > listTop + listH + 24) return;
+    const bx = 16, bw = W - 32, bh = 38;
+    cx.fillStyle = '#FFF8E7';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 1.6;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(bx, y - 16, bw, bh, 8); else cx.rect(bx, y - 16, bw, bh);
+    cx.fill(); cx.stroke();
+    const line = String((c && c.line) || c || '');
+    const lic = (c && c.license) ? String(c.license) : '';
+    cx.fillStyle = '#3a2a18';
+    cx.font = '700 12px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    cx.textBaseline = 'middle';
+    let t = line;
+    while (t.length > 8 && cx.measureText(t).width > bw - 20) t = t.slice(0, -2);
+    if (t !== line) t += '…';
+    cx.fillText(t, bx + 10, y - 2);
+    if (lic) {
+      cx.fillStyle = '#6a5040';
+      cx.font = '700 11px Fredoka, system-ui, sans-serif';
+      cx.fillText(lic, bx + 10, y + 14);
+    }
+  });
+  const ny = listTop + 22 + credits.length * rowH - creditsScroll;
+  if (ny < listTop + listH) {
+    cx.fillStyle = '#5a4030';
+    cx.font = '700 12px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.fillText(note, W / 2, ny + 10);
+  }
+  cx.restore();
+  if (maxScroll > 4) {
+    cx.fillStyle = 'rgba(90,64,48,0.35)';
+    const bh = Math.max(24, listH * (listH / contentH));
+    const by = listTop + (listH - bh) * (creditsScroll / maxScroll);
+    cx.fillRect(W - 14, by, 4, bh);
+  }
 }
 
 function enterHomeGuide() {
@@ -8672,7 +8755,8 @@ function drawChrome() {
 
   // Home / Share sheets already show the brand — skip chrome title to avoid a double name
   const skipChromeTitle = state === ST.MENU || state === ST.TITLE || state === ST.SHARE || state === ST.HOMEGUIDE
-    || state === ST.CBN || state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO;
+    || state === ST.CBN || state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO
+    || state === ST.CREDITS;
   if (!skipChromeTitle) {
     const titleRoom2 = Math.max(24, chipX - titleGap - titleX);
     cx.save();
@@ -8702,6 +8786,7 @@ function drawChrome() {
       && state !== ST.BADGES
       && state !== ST.BUTTERFLY
       && state !== ST.SHARE && state !== ST.HOMEGUIDE && state !== ST.PROBLEMS
+      && state !== ST.CREDITS
       && state !== ST.RUNNER
       && !(state === ST.PAUSED && prevState === ST.RUNNER)) {
     drawKidHint();
@@ -8834,6 +8919,7 @@ function drawPlacesMenu() {
     { id: 'achieve', label: 'Worlds', fill: '#FFD15C', icon: 'run' },
     { id: 'badges', label: 'Badge Board', fill: '#ffd4a8', icon: 'badges' },
     { id: 'share', label: 'Share with a friend', fill: '#c8e8ff', icon: 'share' },
+    { id: 'credits', label: 'Artist credits', fill: '#f0e6d8', icon: 'color' },
     { id: 'homescreen', label: 'Add to Home Screen', fill: '#d8f0c0', icon: 'homescreen' }
   ];
   const big = Math.min(W, H) >= 700;
@@ -12887,6 +12973,14 @@ function onDown(e) {
     return;
   }
 
+  if (state === ST.CREDITS) {
+    pointerId = p.id; lastPtr = p;
+    if (hit.creditsScroll && inRect(p, hit.creditsScroll)) {
+      creditsDrag = { y: p.y, scroll: creditsScroll | 0 };
+    }
+    return;
+  }
+
   if (state === ST.HOMEGUIDE) {
     if (inRect(p, hit.homeGuideNext)) {
       if (homeGuidePage >= 1) {
@@ -13435,6 +13529,7 @@ function activateHomePlace(id, opts) {
   }
   if (id === 'badges') { enterBadgeBoard(); return; }
   if (id === 'share') { enterShareFriend(); return; }
+  if (id === 'credits') { enterCredits(); return; }
   if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
   if (id === 'problems') { enterProblems(); return; }
   if (id === 'gate') {
@@ -13455,6 +13550,13 @@ function onMove(e) {
   const p = ptr(e);
   if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
     if (window.HGColorStudio) HGColorStudio.move(p.x, p.y, p.id);
+    lastPtr = p;
+    return;
+  }
+  if (state === ST.CREDITS && creditsDrag) {
+    const dy = p.y - creditsDrag.y;
+    const max = (hit.creditsScroll && hit.creditsScroll.max) || 0;
+    creditsScroll = Math.max(0, Math.min(max, creditsDrag.scroll - dy));
     lastPtr = p;
     return;
   }
@@ -13602,6 +13704,12 @@ function onUp(e) {
     if (window.HGColorStudio) HGColorStudio.release(p.id);
     if (pointerId === p.id) { pointerId = null; lastPtr = null; }
     dragging = 0; wateringHeld = 0;
+    return;
+  }
+  if (state === ST.CREDITS) {
+    creditsDrag = null;
+    if (pointerId === p.id) { pointerId = null; lastPtr = null; }
+    dragging = 0;
     return;
   }
   if (state === ST.CBN || state === ST.CBNMAP) {
@@ -13901,6 +14009,7 @@ function frame(now) {
     else if (state === ST.BADGES) drawBadgeBoard();
     else if (state === ST.HOWTO) drawHowTo();
     else if (state === ST.SHARE) drawShareFriend();
+    else if (state === ST.CREDITS) drawCredits();
     else if (state === ST.HOMEGUIDE) drawHomeGuide();
     else if (state === ST.PROBLEMS) drawProblems();
     else if (state === ST.GREENHOUSE) drawGreenhouse();
@@ -14513,7 +14622,7 @@ window.HavensGarden = {
   ensureOutdoorForFlowerBoxes,
   ghOutdoorSlotLimit,
   enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterBadgeBoard,
-  enterShareFriend, enterHomeGuide, enterProblems,
+  enterShareFriend, enterCredits, enterHomeGuide, enterProblems,
   enterColorHub, enterColorStudio, enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
   saveKidArtDrawing,
   getColorStudio: () => (window.HGColorStudio ? HGColorStudio.peek() : null),
@@ -14831,7 +14940,7 @@ window.GameFlowAgentAPI = (function () {
     COLOR_HUB: 'color', COLOR_STUDIO: 'color-studio',
     MARKET: 'market', HIVE: 'hive', FIREFLY: 'night', BUGBOOK: 'bugbook', BADGES: 'badges',
     SHOP: 'shop', ACHIEVE: 'worlds', PAUSED: 'paused', MEADOW: 'meadow',
-    SHARE: 'share', HOMEGUIDE: 'homescreen', PROBLEMS: 'problems'
+    SHARE: 'share', CREDITS: 'credits', HOMEGUIDE: 'homescreen', PROBLEMS: 'problems'
   };
 
   const SCENARIOS = [
@@ -14925,6 +15034,7 @@ window.GameFlowAgentAPI = (function () {
       achievements: () => enterAchievements(),
       shop: () => goTitleHome(), // shop removed (v0.1.73)
       share: () => enterShareFriend(),
+      credits: () => enterCredits(),
       homescreen: () => enterHomeGuide(),
       'home-guide': () => enterHomeGuide(),
       problems: () => enterProblems()
