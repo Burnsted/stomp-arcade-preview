@@ -1,7 +1,0 @@
-node_modules/
-test-evidence/test-output/
-test-evidence/playwright-results.json
-playwright-report/
-test-results/
-assets/cbn-source/
-release/
