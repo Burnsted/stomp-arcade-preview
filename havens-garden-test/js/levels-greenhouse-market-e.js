@@ -555,6 +555,7 @@ const HGLevelsE = (() => {
 
   return {
     GAMES, on, open, resume, play, event, check, failed, update, draw, press, quickTap, help, active, playing, holds, glow, done, nextLevel,
+    clear: leave, leave,
     drawSlot, marketTap, sold, staysInside, unmet, missingSeeds, pic: draw1, tick, box, text, haveOf,
     /** The seed the goal still needs, unless she chose one herself. */
     seedPick: () => { const m = missingSeeds()[0]; return m ? m.key : null; },

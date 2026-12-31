@@ -1,0 +1,421 @@
+'use strict';
+/**
+ * Drying step (Ted 3:57 / Claude I4): after Flower Run, hang flowers, shake seeds
+ * into the white-lined basket, then carry that basket into the Greenhouse.
+ * Arrows only — never a finger. Paint-style art from assets/seed-steps-i/.
+ */
+const HGDrying = (() => {
+  const HOOKS = [152, 316, 488]; // rack art coords (README)
+  const HOOK_Y = 72;
+  const RACK_FEET = 604;
+  const RACK_W = 640;
+  const RACK_H = 620;
+  const KINDS = ['daisy', 'tulip', 'sunflower'];
+  const PHASE = { hang: 'hang', shake: 'shake', carry: 'carry', done: 'done' };
+
+  let W = 390, H = 844, top = 68, bot = 800;
+  let phase = PHASE.hang;
+  let clock = 0;
+  let kind = 'daisy';
+  let hung = []; // { kind, stage: 'fresh'|'half'|'dry', shakeT, seedsLeft, hit }
+  let seedsInBasket = 0;
+  let seedsGoal = 6;
+  let falling = []; // { x, y, vy, life, frame }
+  let carryT = 0;
+  let continueHit = null;
+  let marketHit = null;
+  let hangHits = [];
+  let flowerHits = [];
+  let basketHit = null;
+  let onDone = null;
+  let onMarket = null;
+  let ready = 0;
+
+  const ART = {};
+  const ART_FILES = [
+    'rack-empty', 'rack-fresh', 'rack-half', 'rack-dry',
+    'basket-empty', 'basket-some', 'basket-full',
+    'seed', 'seeds-fall-1', 'seeds-fall-2', 'seeds-fall-3',
+    'haven-basket-walk-1', 'haven-basket-walk-2', 'haven-basket-walk-3', 'haven-basket-walk-4',
+    'haven-basket-walk-1-empty',
+    'seed-1-dry', 'seed-2-drop', 'seed-3-basket', 'seed-3b-carry', 'seed-4-plant'
+  ].concat(KINDS.flatMap((k) => [
+    'hang-' + k + '-fresh', 'hang-' + k + '-half', 'hang-' + k + '-dry'
+  ]));
+
+  function loadArt() {
+    ART_FILES.forEach((n) => {
+      if (ART[n]) return;
+      const im = ART[n] = new Image();
+      im.src = './assets/seed-steps-i/' + n + '.webp';
+    });
+    ready = 1;
+  }
+
+  function img(name) {
+    const im = ART[name];
+    return (im && im.complete && im.naturalWidth) ? im : null;
+  }
+
+  function setView(w, h, headTop, footBot) {
+    W = w; H = h; top = headTop; bot = footBot != null ? footBot : h;
+  }
+
+  function start(opts) {
+    loadArt();
+    opts = opts || {};
+    kind = KINDS.indexOf(opts.kind) >= 0 ? opts.kind : 'daisy';
+    const n = Math.max(1, Math.min(3, opts.count | 0 || 3));
+    seedsGoal = Math.max(3, Math.min(12, opts.seeds | 0 || n * 2));
+    seedsInBasket = 0;
+    falling = [];
+    carryT = 0;
+    clock = 0;
+    phase = PHASE.hang;
+    continueHit = null;
+    marketHit = null;
+    hangHits = [];
+    flowerHits = [];
+    basketHit = null;
+    onDone = typeof opts.onDone === 'function' ? opts.onDone : null;
+    onMarket = typeof opts.onMarket === 'function' ? opts.onMarket : null;
+    // Hang up to 3 of the run's flower kind
+    hung = [];
+    for (let i = 0; i < n; i++) {
+      hung.push({
+        kind: kind,
+        stage: 'fresh',
+        shakeT: 0,
+        seedsLeft: Math.max(1, Math.ceil(seedsGoal / n)),
+        age: 0
+      });
+    }
+  }
+
+  function basketKey() {
+    if (seedsInBasket <= 0) return 'basket-empty';
+    if (seedsInBasket >= seedsGoal) return 'basket-full';
+    return 'basket-some';
+  }
+
+  function rackKey() {
+    // Always the empty rack — hang-{kind}-* sprites match the Flower Run level.
+    // (rack-fresh/half/dry bake in mixed flowers and would fight the level art.)
+    return 'rack-empty';
+  }
+
+  function layout() {
+    const playH = Math.max(220, bot - top - 8);
+    const rackH = Math.min(playH * 0.62, W * 0.92 * (RACK_H / RACK_W));
+    const rackW = rackH * (RACK_W / RACK_H);
+    const rackX = (W - rackW) / 2;
+    const rackY = top + Math.max(12, playH * 0.06);
+    const scale = rackW / RACK_W;
+    const basketIm = img(basketKey());
+    const bAspect = basketIm ? (basketIm.naturalWidth / basketIm.naturalHeight) : (500 / 450);
+    const bH = Math.min(playH * 0.28, W * 0.42);
+    const bW = bH * bAspect;
+    const bX = (W - bW) / 2;
+    const bY = Math.min(bot - bH - 18, rackY + rackH * 0.78);
+    return { rackX, rackY, rackW, rackH, scale, bX, bY, bW, bH };
+  }
+
+  function hangRect(L, i) {
+    const hx = L.rackX + HOOKS[i] * L.scale;
+    const hy = L.rackY + HOOK_Y * L.scale;
+    const hang = hung[i];
+    const key = hang ? ('hang-' + hang.kind + '-' + hang.stage) : null;
+    const im = key && img(key);
+    const aspect = im ? (im.naturalWidth / im.naturalHeight) : (280 / 400);
+    const hH = Math.min(L.rackH * 0.55, 160 * (L.scale / (280 / RACK_W)));
+    const hW = hH * aspect;
+    // string loop is top centre
+    return { x: hx - hW / 2, y: hy - 4, w: hW, h: hH, cx: hx, cy: hy };
+  }
+
+  function update(dt) {
+    clock += dt;
+    // Hits are rebuilt in draw() — do not clear here (pointer runs after draw).
+    if (phase === PHASE.hang) {
+      // Auto dry: fresh → half → dry
+      hung.forEach((h) => {
+        h.age += dt;
+        if (h.stage === 'fresh' && h.age > 0.9) { h.stage = 'half'; h.age = 0; }
+        else if (h.stage === 'half' && h.age > 0.9) { h.stage = 'dry'; h.age = 0; }
+      });
+      if (hung.every((h) => h.stage === 'dry')) phase = PHASE.shake;
+    }
+    if (phase === PHASE.shake) {
+      hung.forEach((h) => {
+        if (h.shakeT > 0) h.shakeT = Math.max(0, h.shakeT - dt);
+      });
+      falling.forEach((f) => {
+        f.vy += 520 * dt;
+        f.y += f.vy * dt;
+        f.life -= dt;
+        f.frame = ((f.frame | 0) + dt * 10) % 3;
+      });
+      falling = falling.filter((f) => f.life > 0);
+      if (seedsInBasket >= seedsGoal && falling.length === 0) {
+        phase = PHASE.carry;
+        carryT = 0;
+      }
+    }
+    if (phase === PHASE.carry) {
+      carryT += dt;
+      if (carryT > 1.35) phase = PHASE.done;
+    }
+  }
+
+  function drawBg(cx) {
+    const g = cx.createLinearGradient(0, top, 0, bot);
+    g.addColorStop(0, '#9fd6ff');
+    g.addColorStop(0.45, '#c8ebff');
+    g.addColorStop(0.7, '#8fce6a');
+    g.addColorStop(1, '#6fad48');
+    cx.fillStyle = g;
+    cx.fillRect(0, top, W, Math.max(0, bot - top));
+    // soft meadow wash — never a plain flat page
+    cx.fillStyle = 'rgba(255,248,220,0.18)';
+    cx.beginPath();
+    cx.ellipse(W * 0.5, top + 40, W * 0.55, 36, 0, 0, 7);
+    cx.fill();
+  }
+
+  function drawArrow(cx, x0, y0, x1, y1, color) {
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    cx.save();
+    cx.strokeStyle = color || '#ee7a1a';
+    cx.fillStyle = color || '#ee7a1a';
+    cx.lineWidth = 5;
+    cx.lineCap = 'round';
+    cx.setLineDash([10, 8]);
+    cx.beginPath();
+    cx.moveTo(x0, y0);
+    cx.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 28, x1, y1);
+    cx.stroke();
+    cx.setLineDash([]);
+    cx.translate(x1, y1);
+    cx.rotate(ang);
+    cx.beginPath();
+    cx.moveTo(0, 0);
+    cx.lineTo(-14, -8);
+    cx.lineTo(-14, 8);
+    cx.closePath();
+    cx.fill();
+    cx.restore();
+  }
+
+  function drawPicButton(cx, im, label, x, y, w, h, fill) {
+    cx.save();
+    const r = 14;
+    cx.fillStyle = fill || '#FFF8E7';
+    cx.strokeStyle = '#2A2218';
+    cx.lineWidth = 2.6;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, y, w, h, r); else cx.rect(x, y, w, h);
+    cx.fill(); cx.stroke();
+    if (im) {
+      const pad = 10;
+      const ih = h - 36 - pad;
+      const iw = Math.min(w - pad * 2, ih * (im.naturalWidth / im.naturalHeight));
+      cx.drawImage(im, x + (w - iw) / 2, y + pad, iw, ih);
+    }
+    cx.fillStyle = '#1e1814';
+    cx.font = '800 18px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.fillText(label, x + w / 2, y + h - 18);
+    cx.restore();
+    return { x, y, w, h };
+  }
+
+  function draw(cx) {
+    drawBg(cx);
+    const L = layout();
+    flowerHits = [];
+    hangHits = [];
+    continueHit = null;
+    marketHit = null;
+
+    if (phase !== PHASE.done) {
+      const rack = img(rackKey()) || img('rack-empty');
+      if (rack) cx.drawImage(rack, L.rackX, L.rackY, L.rackW, L.rackH);
+
+      hung.forEach((h, i) => {
+        const r = hangRect(L, i);
+        const shake = h.shakeT > 0 ? Math.sin(clock * 40) * 6 : 0;
+        const key = 'hang-' + h.kind + '-' + h.stage;
+        const im = img(key);
+        if (im) cx.drawImage(im, r.x + shake, r.y, r.w, r.h);
+        flowerHits.push(Object.assign({ i }, r));
+        if (phase === PHASE.hang && h.stage !== 'dry') hangHits.push(Object.assign({ i }, r));
+      });
+
+      // Basket
+      const bIm = img(basketKey());
+      if (bIm) cx.drawImage(bIm, L.bX, L.bY, L.bW, L.bH);
+      basketHit = { x: L.bX, y: L.bY, w: L.bW, h: L.bH };
+
+      // Falling seeds
+      falling.forEach((f) => {
+        const frame = img('seeds-fall-' + (1 + ((f.frame | 0) % 3))) || img('seed');
+        if (frame) {
+          const s = 36;
+          cx.drawImage(frame, f.x - s / 2, f.y - s / 2, s, s * 1.2);
+        }
+      });
+
+      // Picture counter: seeds in basket (no text-only instruction)
+      const chip = img(basketKey());
+      if (chip) {
+        const cw = 64, ch = 58;
+        const cx0 = W - cw - 14, cy0 = top + 10;
+        cx.drawImage(chip, cx0, cy0, cw, ch);
+        // fill dots
+        for (let i = 0; i < seedsGoal; i++) {
+          const sIm = img('seed');
+          const sx = cx0 + 8 + (i % 4) * 12;
+          const sy = cy0 + ch + 4 + Math.floor(i / 4) * 12;
+          if (i < seedsInBasket && sIm) cx.drawImage(sIm, sx, sy, 10, 12);
+          else {
+            cx.fillStyle = 'rgba(40,30,20,0.2)';
+            cx.beginPath(); cx.arc(sx + 5, sy + 6, 3.5, 0, 7); cx.fill();
+          }
+        }
+      }
+
+      // Guide arrows
+      if (phase === PHASE.hang && flowerHits[0]) {
+        const t = flowerHits.find((f) => hung[f.i] && hung[f.i].stage !== 'dry') || flowerHits[0];
+        drawArrow(cx, W * 0.5, top + 28, t.cx, t.y + 8, '#ee7a1a');
+      } else if (phase === PHASE.shake) {
+        const dry = flowerHits.find((f) => hung[f.i] && hung[f.i].stage === 'dry' && hung[f.i].seedsLeft > 0);
+        if (dry && basketHit) {
+          drawArrow(cx, dry.cx, dry.y + dry.h * 0.55, basketHit.x + basketHit.w * 0.5, basketHit.y + 12, '#ee7a1a');
+        }
+      } else if (phase === PHASE.carry) {
+        // Haven walking with basket across the rack feet
+        const frame = 1 + (Math.floor(carryT * 6) % 4);
+        const walk = img('haven-basket-walk-' + frame) || img('haven-basket-walk-1');
+        if (walk) {
+          const hh = Math.min(H * 0.38, (bot - top) * 0.55);
+          const hw = hh * (walk.naturalWidth / walk.naturalHeight);
+          const x = -hw + (W + hw * 2) * Math.min(1, carryT / 1.2);
+          const y = bot - hh - 8;
+          cx.drawImage(walk, x, y, hw, hh);
+        }
+        const next = img('seed-4-plant') || img('seed-3b-carry');
+        if (next) {
+          const nw = Math.min(110, W * 0.28), nh = nw;
+          cx.drawImage(next, W - nw - 12, top + 8, nw, nh);
+          drawArrow(cx, W * 0.55, bot - 80, W - nw / 2 - 12, top + 8 + nh * 0.55, '#5ecf7a');
+        }
+      }
+    }
+
+    if (phase === PHASE.done) {
+      // One finish card: clear picture of the next step (plant in Greenhouse)
+      const cardW = Math.min(W - 28, 340);
+      const cardH = Math.min(H * 0.62, 420);
+      const x = (W - cardW) / 2;
+      const y = Math.max(top + 12, (H - cardH) / 2 - 10);
+      cx.fillStyle = 'rgba(20,18,28,0.35)';
+      cx.fillRect(0, 0, W, H);
+      cx.fillStyle = '#FFF8E7';
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(x, y, cardW, cardH, 16); else cx.rect(x, y, cardW, cardH);
+      cx.fill(); cx.stroke();
+      const pic = img('seed-4-plant') || img('seed-3b-carry');
+      if (pic) {
+        const pw = Math.min(cardW - 40, 220);
+        const ph = pw * (pic.naturalHeight / pic.naturalWidth);
+        cx.drawImage(pic, x + (cardW - pw) / 2, y + 18, pw, ph);
+      }
+      const btnW = cardW - 40;
+      continueHit = drawPicButton(cx, img('seed-3b-carry'), 'Greenhouse', x + 20, y + cardH - 128, btnW, 54, '#5ecf7a');
+      marketHit = drawPicButton(cx, null, 'Market', x + 20, y + cardH - 64, btnW, 46, '#ffe08a');
+    }
+  }
+
+  function inRect(p, r) {
+    return r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+  }
+
+  function shakeFlower(i, L) {
+    const h = hung[i];
+    if (!h || h.stage !== 'dry' || h.seedsLeft <= 0) return;
+    h.shakeT = 0.35;
+    h.seedsLeft -= 1;
+    seedsInBasket = Math.min(seedsGoal, seedsInBasket + 1);
+    const r = hangRect(L, i);
+    falling.push({
+      x: r.cx + (Math.random() - 0.5) * 20,
+      y: r.y + r.h * 0.55,
+      vy: 40 + Math.random() * 40,
+      life: 0.7,
+      frame: (Math.random() * 3) | 0
+    });
+  }
+
+  function onPointerDown(x, y) {
+    const p = { x, y };
+    if (phase === PHASE.done) {
+      if (inRect(p, continueHit)) {
+        if (onDone) onDone({ seeds: seedsInBasket, kind });
+        return 'greenhouse';
+      }
+      if (inRect(p, marketHit)) {
+        if (onMarket) onMarket({ seeds: seedsInBasket, kind });
+        return 'market';
+      }
+      return null;
+    }
+    const L = layout();
+    if (phase === PHASE.hang) {
+      // Tap a hanging flower to hurry dry, or tap rack
+      const hit = flowerHits.find((f) => inRect(p, f));
+      if (hit) {
+        const h = hung[hit.i];
+        if (h.stage === 'fresh') { h.stage = 'half'; h.age = 0; }
+        else if (h.stage === 'half') { h.stage = 'dry'; h.age = 0; }
+        return 'tap';
+      }
+      return null;
+    }
+    if (phase === PHASE.shake) {
+      const hit = flowerHits.find((f) => inRect(p, f));
+      if (hit) { shakeFlower(hit.i, L); return 'shake'; }
+      // Tap/shake anywhere near the rack also shakes the next dry flower
+      if (p.y < L.bY) {
+        const next = hung.findIndex((h) => h.stage === 'dry' && h.seedsLeft > 0);
+        if (next >= 0) { shakeFlower(next, L); return 'shake'; }
+      }
+      return null;
+    }
+    if (phase === PHASE.carry && carryT > 0.4) {
+      phase = PHASE.done;
+      return 'skip';
+    }
+    return null;
+  }
+
+  function onPointerUp() { return null; }
+
+  function peek() {
+    return {
+      phase, kind, seedsInBasket, seedsGoal,
+      hung: hung.map((h) => Object.assign({}, h)),
+      continueHit, marketHit, ready: !!ready
+    };
+  }
+
+  return {
+    setView, start, update, draw, onPointerDown, onPointerUp, peek,
+    PHASE, loadArt
+  };
+})();
+
+if (typeof window !== 'undefined') window.HGDrying = HGDrying;

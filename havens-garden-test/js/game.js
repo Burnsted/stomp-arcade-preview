@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.187-howto';
+const VER = 'v0.1.188-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -168,6 +168,7 @@ const SPECIES_ALIAS = {
 const ST = {
   BOOT: 'BOOT', TITLE: 'TITLE', MENU: 'MENU', HOWTO: 'HOWTO', MEADOW: 'MEADOW', RUNNER: 'RUNNER',
   RUN_RESULTS: 'RUN_RESULTS', BUTTERFLY: 'BUTTERFLY',
+  DRYING: 'DRYING',
   GREENHOUSE: 'GREENHOUSE',
   HIVE: 'HIVE', FIREFLY: 'FIREFLY', SHOP: 'SHOP', MARKET: 'MARKET', BUGBOOK: 'BUGBOOK',
   CREDITS: 'CREDITS',
@@ -980,6 +981,8 @@ let teach = 0;
 let pendingPick = null;
 let girlPose = 'idle'; // idle | stand | walk | pick | plant | water | jump | chase
 let girlPoseT = 0;
+/** After drying: Haven holds the white-lined seed basket into the Greenhouse. */
+let seedBasketCarry = 0;
 let girlGait = 'idle'; // idle | walk | run
 let girl = {
   x: W * (SAVE.girlNX || 0.5),
@@ -3852,21 +3855,97 @@ function applyRunnerResultsToBasket(res) {
 
 function finishRunnerToNursery() {
   const res = window.HGRunner ? HGRunner.finish() : null;
-  bankFinishedRun(res || (window.HGRunner && HGRunner.getState().results));
+  const results = res || (window.HGRunner && HGRunner.getState().results);
+  bankFinishedRun(results);
   clearToasts();
-  if (bouquet.length && hasPlantRoom()) {
+  // Ted 3:57 / Claude I4: hang → shake seeds into white-lined basket → Greenhouse
+  if (bouquet.length && window.HGDrying) {
+    enterDrying({ results });
+    snapshotRuntime('runner');
+    return;
+  }
+  finishDryingToGreenhouse();
+  snapshotRuntime('runner');
+}
+
+/** After drying (or when there is nothing to dry): open Greenhouse with her seeds/flowers. */
+function finishDryingToGreenhouse() {
+  const ghOpts = { skipLevels: 1 };
+  // Coming from the drying rack — she still holds the white-lined basket.
+  if (state === ST.DRYING || EX().dryingDone) seedBasketCarry = 1;
+  if ((bouquet.length || (EX().seeds | 0) > 0) && hasPlantRoom()) {
     SAVE.step = 'plant';
-    enterGreenhouse('plant');
+    enterGreenhouse('plant', ghOpts);
   } else if (bedsNeedWaterJob()) {
     SAVE.step = 'water';
-    enterGreenhouse('water');
+    enterGreenhouse('water', ghOpts);
     setCue(gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!');
   } else {
-    enterGreenhouse('look');
-    if (!bouquet.length) setCue('Run again for flowers!');
+    enterGreenhouse(hasPlantableSource() ? 'plant' : 'look', ghOpts);
+    if (!bouquet.length && !(EX().seeds | 0)) setCue('Run again for flowers!');
     else if (!hasPlantRoom()) setCue('Beds are full');
   }
-  snapshotRuntime('runner');
+}
+
+/** Hang the picked flowers, shake seeds into the basket, carry it to the Greenhouse. */
+function enterDrying(opts) {
+  opts = opts || {};
+  notePlayGestureFullscreen();
+  placesOpen = 0; gameCard = null;
+  clearToasts();
+  setCue('');
+  try { if (window.HGLevelsE && HGLevelsE.clear) HGLevelsE.clear(); } catch (e) {}
+  try { clearTrophyCelebration && clearTrophyCelebration(); } catch (e) {}
+  try { Assets.ensureScene('drying'); } catch (e) {}
+  if (window.HGDrying) HGDrying.loadArt();
+  // (levels already cleared above)
+  const results = opts.results || null;
+  let kind = (results && results.targetFlower) || null;
+  if (!kind && window.HGRunner) {
+    try { kind = HGRunner.getState().targetFlower; } catch (e) {}
+  }
+  if (!kind || ['daisy', 'tulip', 'sunflower'].indexOf(kind) < 0) {
+    const counts = { daisy: 0, tulip: 0, sunflower: 0 };
+    bouquet.forEach((id) => {
+      const k = spById(id).id;
+      if (counts[k] != null) counts[k]++;
+    });
+    kind = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || 'daisy';
+  }
+  const count = Math.max(1, Math.min(3, bouquet.filter((id) => spById(id).id === kind).length || bouquet.length || 3));
+  const seeds = Math.max(3, Math.min(12, count * 2));
+  state = ST.DRYING;
+  if (window.HGDrying) {
+    HGDrying.setView(W, H, playfieldTop(), playfieldBot());
+    HGDrying.start({
+      kind, count, seeds,
+      onDone: (info) => {
+        // Seeds from the basket become plantable seeds of that kind
+        const n = Math.max(1, (info && info.seeds) | 0);
+        EX().seeds = (EX().seeds | 0) + n;
+        EX().dryingDone = 1;
+        journeyMarkDone('run');
+        persist('drying');
+        girlPose = 'stand';
+        seedBasketCarry = 1; // same white-lined basket into the Greenhouse
+        finishDryingToGreenhouse();
+        snapshotRuntime('drying');
+      },
+      onMarket: (info) => {
+        const n = Math.max(0, (info && info.seeds) | 0);
+        if (n) EX().seeds = (EX().seeds | 0) + n;
+        EX().dryingDone = 1;
+        persist('drying');
+        seedBasketCarry = 0;
+        enterMarket();
+        snapshotRuntime('drying-market');
+      }
+    });
+  }
+  coachModeId = 'run';
+  if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); }
+  announce('Dry the flowers');
+  snapshotRuntime('drying');
 }
 
 /** Home path's one glowing Next stop — label for post-run primary button. */
@@ -3995,7 +4074,8 @@ function hintPickFlowersFirst() {
   homeLockHint = { fromId: 'greenhouse', t: 0, life: 2.8 };
 }
 
-function enterGreenhouse(mode) {
+function enterGreenhouse(mode, opts) {
+  opts = opts || {};
   if (greenhousePathLocked()) {
     hintPickFlowersFirst();
     goTitleHome();
@@ -4004,11 +4084,14 @@ function enterGreenhouse(mode) {
   }
   letGo = []; homeCardT = 0; homeCard = 0;
   placesOpen = 0; runIntroOpen = 0;
+  try { if (window.HGLevelsE && HGLevelsE.clear) HGLevelsE.clear(); } catch (e) {}
+  try { clearTrophyCelebration && clearTrophyCelebration(); } catch (e) {}
   syncGhExpandStage();
   ensureBadges();
   wateringHeld = 0; waterPtr = null;
   meadowCritters = [];
   butterflies = []; confetti = butterflies; // no idle celebration flaps on open
+  particles = []; arcs = [];
   try { Assets.ensureScene('greenhouse'); } catch (e) {}
   try {
     if (window.HGNursery && HGNursery.ready()) {
@@ -4109,7 +4192,11 @@ function enterGreenhouse(mode) {
   }
   snapshotRuntime();
   // Kid coach: goal card first (1-2-3 plant/water/pick + one tip line)
-  {
+  // Ted I4 drying→plant: skip the levels picker so she walks in with the seed basket.
+  if (opts.skipLevels) {
+    try { if (window.HGLevelsE && HGLevelsE.clear) HGLevelsE.clear(); } catch (e) {}
+    ghCoachCard = 0;
+  } else {
     const info = ghLevelInfo();
     const steps = cardStepsFor('greenhouse') || {};
     beginModeCoach('greenhouse', {
@@ -4864,6 +4951,7 @@ function goTitleHome() {
   wateringHeld = 0; waterPtr = null;
   growAnim = 0; plantAnim = 0; pendingPick = null;
   dayNight = 0; dayNightT = 0;
+  seedBasketCarry = 0;
   state = ST.MENU;
   pushNav('home');
   cue = '';
@@ -9230,6 +9318,22 @@ function drawGirl(x, y, walking) {
   const prod = !!Assets.get('havenRun');
   const visFrac = prod ? 1.12 : 1;
   const h = state === ST.GREENHOUSE ? gardenGirl().h : H * girlFrameFrac() * visFrac;
+  // Ted I4: same white-lined basket she filled at the rack
+  if (state === ST.GREENHOUSE && seedBasketCarry) {
+    const walk = Assets.get('seedStepWalk1') || Assets.get('seedStepWalkEmpty');
+    if (walk) {
+      cx.save();
+      drawAnchored(walk, x, y, h * girl.squash, girl.face, 0);
+      cx.restore();
+      if (!hit.sceneHaven) {
+        hit.sceneHaven = {
+          x: x - h * 0.28, y: y - h * 0.98, w: h * 0.56, h: h * 0.98,
+          feetX: x, feetY: y, poseH: h
+        };
+      }
+      return;
+    }
+  }
   let pose = girlPoseT > 0 ? girlPose : (walking ? 'walk' : 'idle');
   // Nursery: calm standing — never plant/pick kneel (dug-dirt sprite) in the aisle.
   // When watering is the task (Water / Water again signs), hold the can — even before first drag.
@@ -10885,6 +10989,18 @@ function drawGardenHaven() {
   if (focus) girl.face = focus.face;
   cx.fillStyle = gardenCam.outdoor ? 'rgba(30, 50, 10, 0.28)' : 'rgba(70, 36, 8, 0.32)';
   cx.beginPath(); cx.ellipse(x, y - 1, h * 0.2, h * 0.045, 0, 0, 7); cx.fill();
+  // Ted I4: white-lined seed basket — draw the walk sprite directly (same feet as walk-N).
+  if (seedBasketCarry) {
+    const walk = Assets.get('seedStepWalk1') || Assets.get('seedStepWalkEmpty') || Assets.get('havenWalk01');
+    if (walk) {
+      drawAnchored(walk, x, y, h * (girl.squash || 1), girl.face || 1, 0);
+      hit.sceneHaven = {
+        x: x - h * 0.28, y: y - h * 0.98, w: h * 0.56, h: h * 0.98,
+        feetX: x, feetY: y, poseH: h
+      };
+      return;
+    }
+  }
   drawGirl(x, y, false);
   // AABB for arrow routing / audits when HavenAnim doesn't set sceneHaven
   if (!hit.sceneHaven) {
@@ -12888,6 +13004,7 @@ function fitUnderBanner() {
   if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU
     || isRunnerChrome()
     || state === ST.BUTTERFLY || state === ST.HIVE || state === ST.FIREFLY
+    || state === ST.DRYING
     || state === ST.GREENHOUSE || state === ST.MARKET) {
     padT = 12;
     return;
@@ -13018,7 +13135,7 @@ function fitAboveHome() {
   const levelsUp = !!(window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds());
   const cards = levelsUp && HGLevelsE.active();
   const field = !cards && (isRunnerChrome() || state === ST.BUTTERFLY || state === ST.HIVE
-    || state === ST.FIREFLY || state === ST.GREENHOUSE);
+    || state === ST.FIREFLY || state === ST.DRYING || state === ST.GREENHOUSE);
   const lowPhone = W > H * 1.1 && H < 520
     && (state === ST.MENU || state === ST.MARKET || state === ST.BUGBOOK);
   const none = lowPhone || state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS
@@ -14258,6 +14375,10 @@ function update(dt) {
     updateHive(dt);
   }
   if (state === ST.FIREFLY) updateFireflies(dt);
+  if (state === ST.DRYING && window.HGDrying) {
+    HGDrying.setView(W, H, playfieldTop(), playfieldBot());
+    HGDrying.update(dt);
+  }
   if (state === ST.GREENHOUSE && nurseryMode === 'water' && wateringHeld && waterPtr) {
     emitCanWaterDrops(resolveWaterFocus(), dt);
   }
@@ -14801,6 +14922,12 @@ function onDown(e) {
   }
 
   if (state === ST.FIREFLY) { tapFireflies(p); return; }
+  if (state === ST.DRYING && window.HGDrying) {
+    HGDrying.setView(W, H, playfieldTop(), playfieldBot());
+    const act = HGDrying.onPointerDown(p.x, p.y);
+    if (act) AudioFX.ui();
+    return;
+  }
   if (state === ST.HIVE) {
     if (tapGameCard()) return;
     if (hiveWinOpen) {
@@ -15723,6 +15850,16 @@ function frame(now) {
     else if (state === ST.GREENHOUSE) drawGreenhouse();
     else if (state === ST.HIVE) drawHiveScene();
     else if (state === ST.FIREFLY) drawFirefliesScene();
+    else if (state === ST.DRYING) {
+      if (window.HGDrying) {
+        HGDrying.setView(W, H, playfieldTop(), playfieldBot());
+        HGDrying.draw(cx);
+      } else {
+        cx.fillStyle = '#8fce6a';
+        cx.fillRect(0, 0, W, H);
+        drawUiText('Drying…', W / 2, H * 0.45, { font: '800 22px Fredoka, system-ui, sans-serif' });
+      }
+    }
     else if (state === ST.SHOP) drawShopScene();
     else if (state === ST.MARKET) drawMarketScene();
     else if (state === ST.BUGBOOK) drawBugBookScene();
@@ -16397,7 +16534,8 @@ window.HavensGarden = {
   setBouquet: (arr) => { bouquet = Array.isArray(arr) ? arr.slice() : []; SAVE.bouquet = bouquet.slice(); },
   getExtras: () => EX(),
   sceneHavenH,
-  startMeadow, startRunner, finishRunnerToNursery, applyRunnerResultsToBasket,
+  startMeadow, startRunner, finishRunnerToNursery, enterDrying, finishDryingToGreenhouse,
+  applyRunnerResultsToBasket,
   /** Test helper: show the painted Go to Market prompt after a Flower Run goal. */
   forceRunGoMarketPrompt: () => { runGoMarketPrompt = { t: 0 }; },
   clearRunGoMarketPrompt: () => { runGoMarketPrompt = null; },
