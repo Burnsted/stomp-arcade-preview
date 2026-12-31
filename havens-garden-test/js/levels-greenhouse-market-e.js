@@ -312,8 +312,11 @@ const HGLevelsE = (() => {
   /** The goal while she plays: pictures and how many so far. Stays clear of the "?" and of everything she taps. */
   function barBox(v) {
     const G = GAMES[cur.game], big = Math.min(v.W, v.H) >= 700, n = barList(cur.game, cur.level).length;
-    const h = big ? G.barBig || 58 : G.bar || 42, w = Math.min(v.W - (n > 2 ? 24 : 132), Math.max(big ? 230 : 150, n * h * (n > 2 && !big ? 1.75 : 2.5) + 20));
-    return { x: (v.W - w) / 2, y: v.padT + 8, w, h };
+    // Ted 180: landscape phones — keep the goal bar one thin strip under the slim chrome row
+    const land = v.W > v.H * 1.05 || v.H < 520;
+    const h = big ? (G.barBig || 58) : (land ? Math.min(G.bar || 42, 30) : (G.bar || 42));
+    const w = Math.min(v.W - (n > 2 ? 24 : 132), Math.max(big ? 230 : 150, n * h * (n > 2 && !big ? 1.75 : 2.5) + 20));
+    return { x: (v.W - w) / 2, y: v.padT + (land ? 2 : 8), w, h };
   }
   function drawBar(cx, v) {
     const b = barBox(v), g = cur.game, list = barList(g, cur.level);

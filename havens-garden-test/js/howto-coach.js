@@ -355,21 +355,27 @@ const HGCoach = (function () {
     cx.restore();
   }
 
-  /** Small "?" help chip — bottom-right, clear of chrome (top-right in greenhouse/market so cart stays tappable). */
+  /** Small "?" help chip — Ted 180: bottom-left (Home floats bottom-right). Market/greenhouse: top-right under chrome. */
   function drawHelpButton(cx, view) {
     helpHit = null;
     if (!host || active()) return null;
     const W = view.W;
     const H = view.H;
     const s = 44;
-    const x = W - s - 12;
     const modeId = mode || view.mode || '';
-    // Greenhouse/market: top-right under chrome. Outdoor: bottom-right so door stays free.
+    let x = 12;
     let y;
-    if (modeId === 'market') y = (view.top || 40) + 182; // under the round Shop button
-    else if (modeId === 'greenhouse') y = (view.top || 40) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? 64 : 8); // under a wide goal sign
-    else if (modeId === 'outdoor') y = H - s - 14 - (view.safeBot || 0);
-    else y = H - s - 14 - (view.safeBot || 0);
+    if (modeId === 'market') {
+      x = W - s - 12;
+      y = (view.top || 40) + 182; // under chrome, clear of Sell + floating Home
+    } else if (modeId === 'greenhouse') {
+      x = W - s - 12;
+      y = (view.top || 40) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? 64 : 8);
+    } else if (modeId === 'outdoor') {
+      y = H - s - 14 - (view.safeBot || 0); // bottom-left — door/Home stay on the right
+    } else {
+      y = H - s - 14 - (view.safeBot || 0);
+    }
     cx.save();
     cx.fillStyle = 'rgba(255, 248, 231, 0.94)';
     cx.strokeStyle = '#5a4030';
