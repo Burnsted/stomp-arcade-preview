@@ -1,0 +1,35 @@
+{
+  "before": {
+    "ver": "v0.1.75-ted-completion",
+    "cacheKeys": 59,
+    "offlineFailCount": 187,
+    "critical": [
+      {
+        "url": "assets/runner/sky-day.png?v=ted-completion-m40",
+        "error": "net::ERR_FAILED"
+      },
+      {
+        "url": "assets/runner/tex-grass.png?v=ted-completion-m40",
+        "error": "net::ERR_FAILED"
+      },
+      {
+        "url": "assets/haven-kit/pots/pot-empty.png?v=ted-completion-m40",
+        "error": "net::ERR_FAILED"
+      },
+      {
+        "url": "assets/haven-kit/greenhouse/greenhouse-bg.png?v=ted-completion-m40",
+        "error": "net::ERR_FAILED"
+      },
+      {
+        "url": "assets/greenhouse-tiers/tiers-1.webp?v=v0.1.75-ted-completion",
+        "error": "net::ERR_FAILED"
+      }
+    ]
+  },
+  "after": {
+    "ver": "v0.1.76-ted-completion",
+    "cacheKeys": 489,
+    "offlineFailCount": 0,
+    "critical": []
+  }
+}

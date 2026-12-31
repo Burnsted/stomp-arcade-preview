@@ -1,0 +1,78 @@
+{
+  "ver": "v0.1.89-ted-achievements",
+  "commit": "3cb49bb0e9f689e13eed13eb96801e7516fc6a10",
+  "branch": "cursor/havens-garden-market-fix-d9eb",
+  "changed": {
+    "B": "Same kit upright wings as v0.1.88 but smaller and lower: tops at shoulders / hair-bottom (below head+pigtails), outer edges just past arms/basket, tips near shoes",
+    "keep": "Kit wing art, wings behind Haven, Butterfly wings! label, A celebration, Worlds C, Badge Board, speed, bee, ladybug, saves"
+  },
+  "speedConstants": {
+    "GIRL_SPEED": 230,
+    "MAX_SPEED": 230,
+    "DT_CAP": 0.05,
+    "RUN_FRAME_DT": 0.095,
+    "SCROLL0": 68,
+    "SCROLL_MAX": 94,
+    "SCROLL_RAMP": 0.26,
+    "okGirl": true,
+    "okMax": true,
+    "okDt": true,
+    "okRunFrame": true,
+    "okScroll0": true,
+    "okScrollMax": true,
+    "okScrollRamp": true
+  },
+  "speedBefore": {
+    "SCROLL0": 68,
+    "SCROLL_MAX": 94,
+    "SCROLL_RAMP": 0.26,
+    "GIRL_SPEED": 230,
+    "MAX_SPEED": 230,
+    "DT_CAP": 0.05,
+    "RUN_FRAME_DT": 0.095
+  },
+  "speedUnchanged": true,
+  "kitWingsLoaded": true,
+  "celebNoReload": true,
+  "wingsPersistReload": true,
+  "play30sOk": true,
+  "wingsAt30s": true,
+  "flight30sNote": "cleared post-hit invuln for clean wings shot",
+  "tabletResults": {
+    "ok": true,
+    "total": 20,
+    "won": 1,
+    "byColor": {
+      "daisy": 8,
+      "tulip": 6,
+      "sunflower": 4,
+      "bluebell": 2
+    },
+    "beforeTotal": 20
+  },
+  "found404": [],
+  "mismatches": [],
+  "shots": [
+    "phone-flowerrun-no-wings",
+    "phone-flowerrun-results",
+    "phone-celeb-card",
+    "phone-celeb-after-yay",
+    "phone-badges-glow",
+    "phone-flowerrun-with-wings",
+    "phone-flowerrun-30s",
+    "phone-flowerrun-wings-after-reload",
+    "phone-worlds-see-trophies",
+    "phone-badges-from-worlds",
+    "tablet-celeb-card",
+    "tablet-celeb-after-yay",
+    "tablet-badges-glow",
+    "tablet-flowerrun-no-wings",
+    "tablet-flowerrun-with-wings",
+    "tablet-worlds-see-trophies",
+    "tablet-badges-from-worlds",
+    "tablet-flowerrun-results",
+    "cmp-approved-vs-089-phone"
+  ],
+  "ok": true,
+  "error": null
+}

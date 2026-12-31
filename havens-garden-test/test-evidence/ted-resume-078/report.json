@@ -1,0 +1,118 @@
+{
+  "ver": "v0.1.78-ted-completion",
+  "cases": {
+    "inside": {
+      "before": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "plant",
+        "nurseryMode": "plant",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 3,
+        "bouquet": 3,
+        "signLabels": [
+          "Pick!"
+        ],
+        "toCartHit": true
+      },
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 3,
+        "bouquet": 3,
+        "signLabels": [
+          "Pick!"
+        ],
+        "toCartHit": true
+      },
+      "pass": true
+    },
+    "outdoor": {
+      "before": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 1,
+        "gardenCamOutdoor": 1,
+        "yard": "outdoor",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 3,
+        "bouquet": 3,
+        "signLabels": [
+          "To cart!"
+        ],
+        "toCartHit": true
+      },
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 1,
+        "gardenCamOutdoor": 1,
+        "yard": "outdoor",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 3,
+        "bouquet": 3,
+        "signLabels": [
+          "To cart!"
+        ],
+        "toCartHit": true
+      },
+      "pass": true
+    },
+    "midWater": {
+      "before": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "water",
+        "nurseryMode": "water",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 0,
+        "outdoorBlooms": 0,
+        "bouquet": 3,
+        "signLabels": [],
+        "toCartHit": false
+      },
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "water",
+        "nurseryMode": "water",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 0,
+        "outdoorBlooms": 0,
+        "bouquet": 3,
+        "signLabels": [
+          "Water"
+        ],
+        "toCartHit": true
+      },
+      "pass": true
+    }
+  },
+  "ok": true,
+  "error": null,
+  "shots": [
+    "inside-before",
+    "inside-after",
+    "outdoor-before",
+    "outdoor-after",
+    "mid-water-before",
+    "mid-water-after"
+  ]
+}

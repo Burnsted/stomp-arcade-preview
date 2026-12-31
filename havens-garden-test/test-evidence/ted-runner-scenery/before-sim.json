@@ -1,0 +1,161 @@
+{
+  "label": "before",
+  "ver": "v0.1.73-ted-completion",
+  "viewports": {
+    "phone": {
+      "runs": 200,
+      "throws": 2,
+      "cases": [
+        {
+          "viewport": "phone",
+          "size": "412x915",
+          "seed": 38,
+          "worldId": "bee",
+          "frame": 6,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        },
+        {
+          "viewport": "phone",
+          "size": "412x915",
+          "seed": 38,
+          "worldId": "greenhouse",
+          "frame": 6,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        }
+      ]
+    },
+    "desktop": {
+      "runs": 200,
+      "throws": 6,
+      "cases": [
+        {
+          "viewport": "desktop",
+          "size": "1280x800",
+          "seed": 1004,
+          "worldId": "market",
+          "frame": 330,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        },
+        {
+          "viewport": "desktop",
+          "size": "1280x800",
+          "seed": 1029,
+          "worldId": "market",
+          "frame": 588,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        },
+        {
+          "viewport": "desktop",
+          "size": "1280x800",
+          "seed": 1004,
+          "worldId": "meadow",
+          "frame": 330,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        },
+        {
+          "viewport": "desktop",
+          "size": "1280x800",
+          "seed": 1029,
+          "worldId": "meadow",
+          "frame": 588,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        },
+        {
+          "viewport": "desktop",
+          "size": "1280x800",
+          "seed": 1004,
+          "worldId": "bee",
+          "frame": 515,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        },
+        {
+          "viewport": "desktop",
+          "size": "1280x800",
+          "seed": 1004,
+          "worldId": "greenhouse",
+          "frame": 515,
+          "message": "Cannot read properties of undefined (reading 'side')"
+        }
+      ]
+    }
+  },
+  "knownRepro": {
+    "seed": 1004,
+    "worldId": "market",
+    "viewport": "1280x800",
+    "threw": {
+      "frame": 330,
+      "message": "Cannot read properties of undefined (reading 'side')",
+      "stack": "TypeError: Cannot read properties of undefined (reading 'side')\n    at Object.update (http://127.0.0.1:8874/arcade/havens-garden/js/runner.js:1139:25)\n    at eval (eval at evaluate (:370:30), <anonymous>:7:24)\n    at UtilityScript.evaluate (<anonymous>:372:16)\n    at UtilityScript.<anonymous> (<anonymous>:1:44)"
+    }
+  },
+  "totalRuns": 400,
+  "totalThrows": 8,
+  "throws": [
+    {
+      "viewport": "phone",
+      "size": "412x915",
+      "seed": 38,
+      "worldId": "bee",
+      "frame": 6,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "phone",
+      "size": "412x915",
+      "seed": 38,
+      "worldId": "greenhouse",
+      "frame": 6,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "desktop",
+      "size": "1280x800",
+      "seed": 1004,
+      "worldId": "market",
+      "frame": 330,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "desktop",
+      "size": "1280x800",
+      "seed": 1029,
+      "worldId": "market",
+      "frame": 588,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "desktop",
+      "size": "1280x800",
+      "seed": 1004,
+      "worldId": "meadow",
+      "frame": 330,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "desktop",
+      "size": "1280x800",
+      "seed": 1029,
+      "worldId": "meadow",
+      "frame": 588,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "desktop",
+      "size": "1280x800",
+      "seed": 1004,
+      "worldId": "bee",
+      "frame": 515,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    },
+    {
+      "viewport": "desktop",
+      "size": "1280x800",
+      "seed": 1004,
+      "worldId": "greenhouse",
+      "frame": 515,
+      "message": "Cannot read properties of undefined (reading 'side')"
+    }
+  ],
+  "error": null
+}

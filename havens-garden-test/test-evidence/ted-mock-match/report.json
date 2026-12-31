@@ -1,0 +1,157 @@
+{
+  "ver": "v0.1.54-ted-completion",
+  "achieve": {
+    "tablet": {
+      "worlds": [
+        {
+          "id": "market",
+          "on": 1,
+          "h": 138
+        },
+        {
+          "id": "meadow",
+          "on": 1,
+          "h": 138
+        },
+        {
+          "id": "bee",
+          "on": 1,
+          "h": 138
+        },
+        {
+          "id": "greenhouse",
+          "on": 1,
+          "h": 138
+        }
+      ],
+      "rows": [
+        {
+          "key": "flowers",
+          "y": 450,
+          "h": 60
+        },
+        {
+          "key": "logs",
+          "y": 516,
+          "h": 60
+        },
+        {
+          "key": "powers",
+          "y": 582,
+          "h": 60
+        },
+        {
+          "key": "chicks",
+          "y": 648,
+          "h": 60
+        },
+        {
+          "key": "worlds",
+          "y": 714,
+          "h": 60
+        }
+      ],
+      "scroll": {
+        "y": 0,
+        "max": 88
+      }
+    },
+    "phone": {
+      "worlds": [
+        {
+          "id": "market",
+          "on": 1,
+          "h": 120
+        },
+        {
+          "id": "meadow",
+          "on": 1,
+          "h": 120
+        },
+        {
+          "id": "bee",
+          "on": 1,
+          "h": 120
+        },
+        {
+          "id": "greenhouse",
+          "on": 1,
+          "h": 120
+        }
+      ],
+      "rows": [
+        {
+          "key": "flowers",
+          "y": 406,
+          "h": 60
+        },
+        {
+          "key": "logs",
+          "y": 472,
+          "h": 60
+        },
+        {
+          "key": "powers",
+          "y": 538,
+          "h": 60
+        },
+        {
+          "key": "chicks",
+          "y": 604,
+          "h": 60
+        },
+        {
+          "key": "worlds",
+          "y": 670,
+          "h": 60
+        }
+      ],
+      "scroll": {
+        "y": 0,
+        "max": 0
+      }
+    }
+  },
+  "badges": {
+    "tablet": {
+      "count": 7,
+      "titles": [
+        "Flower Runner",
+        "Master Grower",
+        "Butterfly Keeper",
+        "Rainbow Artist",
+        "Bouquet Seller",
+        "Honey Bee",
+        "Garden Explorer"
+      ],
+      "scroll": {
+        "y": 0,
+        "max": 0
+      }
+    },
+    "phone": {
+      "count": 7,
+      "titles": [
+        "Flower Runner",
+        "Master Grower",
+        "Butterfly Keeper",
+        "Rainbow Artist",
+        "Bouquet Seller",
+        "Honey Bee",
+        "Garden Explorer"
+      ],
+      "scroll": {
+        "y": 0,
+        "max": 572
+      }
+    }
+  },
+  "shots": [
+    "tablet-achievements",
+    "tablet-achievements-scrolled",
+    "tablet-badge-board",
+    "phone-achievements",
+    "phone-badge-board",
+    "phone-badge-board-scrolled"
+  ]
+}

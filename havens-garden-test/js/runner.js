@@ -170,7 +170,7 @@ const HGRunner = (() => {
   const RUN_BOB_PX = 4.5;
 
   const SPECIES = ['daisy', 'tulip', 'sunflower', 'bluebell'];
-  const BUG_KINDS = ['ladybug', 'bee', 'butterfly'];
+  const BUG_KINDS = ['ladybug', 'bee', 'butterfly', 'grasshopper'];
   /** Low things she hops, tall things she steps around, and the branch she ducks under. */
   const HOPS = ['log', 'fence', 'puddle', 'log', 'puddle'];
   const TALLS = ['hay', 'rock', 'wheelbarrow'];
@@ -191,7 +191,7 @@ const HGRunner = (() => {
     stumble: 'haven-stumble',
     pick: 'haven-pick',
     flower: (sp) => 'flower-' + sp,
-    bug: (k) => 'bug' + (k === 'ladybug' ? 'Ladybug' : (k === 'bee' ? 'Bee' : 'Butterfly')),
+    bug: (k) => 'bug' + (k === 'ladybug' ? 'Ladybug' : (k === 'bee' ? 'Bee' : (k === 'grasshopper' ? 'Grasshopper' : 'Butterfly'))),
     seed: 'flower-daisy',
     obs: (k) => 'obs-' + k,
     water: 'obs-sprinkler-water'
@@ -1103,7 +1103,7 @@ const HGRunner = (() => {
     if (!high && roll < 0.03 && patternStep > 6) {
       entities.push({ kind: 'power', type: 'magnet', lane: laneIdx, z: z, high: 0, taken: 0 });
     } else if (!high && !isNight() && roll < 0.03 + BUG_CHANCE) {
-      const bk = BUG_KINDS[(salt + (rng() * 3) | 0) % BUG_KINDS.length];
+      const bk = BUG_KINDS[(salt + (rng() * BUG_KINDS.length) | 0) % BUG_KINDS.length];
       entities.push({ kind: 'bug', type: bk, lane: laneIdx, z: z, high: 0, taken: 0 });
     } else {
       entities.push({ kind: 'flower', type: pickType(salt), lane: laneIdx, z: z, high: high ? 1 : 0, taken: 0 });
@@ -2870,7 +2870,7 @@ const HGRunner = (() => {
             cx.fillStyle = '#c8a050';
             cx.beginPath(); cx.ellipse(x, y - fh * 0.35 - bob, fh * 0.22, fh * 0.3, 0.3, 0, 7); cx.fill();
           } else {
-            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#4DB7FF' };
+            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#4DB7FF', grasshopper: '#6aa84f' };
             cx.fillStyle = cols[e.type] || '#FF8A3A';
             cx.beginPath(); cx.ellipse(x, y - fh * 0.4 - bob, fh * 0.32, fh * 0.22, 0, 0, 7); cx.fill();
           }

@@ -377,7 +377,7 @@ const HGCoach = (function () {
     cx.restore();
   }
 
-  /** Small "?" help chip — bottom-right, clear of chrome. */
+  /** Small "?" help chip — bottom-right, clear of chrome (top-right in greenhouse/market so cart stays tappable). */
   function drawHelpButton(cx, view) {
     helpHit = null;
     if (!host || active()) return null;
@@ -385,7 +385,11 @@ const HGCoach = (function () {
     const H = view.H;
     const s = 44;
     const x = W - s - 12;
-    const y = H - s - 14 - (view.safeBot || 0);
+    const modeId = mode || view.mode || '';
+    const topSafe = (modeId === 'greenhouse' || modeId === 'outdoor' || modeId === 'market')
+      ? ((view.top || 40) + 8)
+      : (H - s - 14 - (view.safeBot || 0));
+    const y = topSafe;
     cx.save();
     cx.fillStyle = 'rgba(255, 248, 231, 0.94)';
     cx.strokeStyle = '#5a4030';

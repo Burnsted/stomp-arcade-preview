@@ -1,0 +1,240 @@
+{
+  "ver": "v0.1.50-ted-completion",
+  "tiles": [
+    {
+      "id": "run",
+      "expect": "RUNNER",
+      "opened": "RUNNER",
+      "ok": true,
+      "rect": {
+        "x": 22,
+        "y": 110,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "greenhouse",
+      "expect": "GREENHOUSE",
+      "opened": "GREENHOUSE",
+      "ok": true,
+      "rect": {
+        "x": 199,
+        "y": 110,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "butterflies",
+      "expect": "BUTTERFLY",
+      "opened": "BUTTERFLY",
+      "ok": true,
+      "rect": {
+        "x": 22,
+        "y": 287,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "color",
+      "expect": "CBNMAP",
+      "opened": "CBNMAP",
+      "ok": true,
+      "rect": {
+        "x": 199,
+        "y": 287,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "market",
+      "expect": "MARKET",
+      "opened": "MARKET",
+      "ok": true,
+      "rect": {
+        "x": 22,
+        "y": 464,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "hive",
+      "expect": "HIVE",
+      "opened": "HIVE",
+      "ok": true,
+      "rect": {
+        "x": 199,
+        "y": 464,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "bugbook",
+      "expect": "BUGBOOK",
+      "opened": "BUGBOOK",
+      "ok": true,
+      "rect": {
+        "x": 22,
+        "y": 641,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "badges",
+      "expect": "BADGES",
+      "opened": "BADGES",
+      "ok": true,
+      "rect": {
+        "x": 199,
+        "y": 641,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "achieve",
+      "expect": "ACHIEVE",
+      "opened": "ACHIEVE",
+      "ok": true,
+      "rect": {
+        "x": 22,
+        "y": 728,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    },
+    {
+      "id": "howto",
+      "expect": "HOWTO",
+      "opened": "HOWTO",
+      "ok": true,
+      "rect": {
+        "x": 199,
+        "y": 728,
+        "w": 169,
+        "h": 169
+      },
+      "via": "plain-tap"
+    }
+  ],
+  "worlds": {
+    "unlocked": {
+      "market": 1,
+      "meadow": 1,
+      "bee": 1,
+      "greenhouse": 1
+    },
+    "bee": true,
+    "greenhouse": true
+  },
+  "offlineHome": {
+    "assetsLoaded": {
+      "plateMeadow": true,
+      "plateHive": true,
+      "homeTileGh": true,
+      "homeTileShop": true,
+      "bugButterfly": true,
+      "bugLadybug": true,
+      "bee01": true,
+      "jarFull": true,
+      "flowerDaisy": true,
+      "flowerTulip": true,
+      "basket": true,
+      "shareQr": true,
+      "sbMarketCart": true,
+      "sbMarketLadybug": true
+    },
+    "missing": [],
+    "ver": "v0.1.50-ted-completion"
+  },
+  "cbnNav": {
+    "before": {
+      "state": "CBNMAP"
+    },
+    "leftAfterTap": "MENU",
+    "via": "plain-tap-nav"
+  },
+  "network": {
+    "hosts": [
+      "127.0.0.1:8797"
+    ],
+    "externalHosts": [],
+    "failed404": [],
+    "failedOther": []
+  },
+  "checks": {
+    "swCacheBeforeOffline": {
+      "cacheNames": [
+        "havens-garden-consolidated-v0.1.50-offline-home"
+      ],
+      "keys": 112,
+      "controlled": true
+    },
+    "shareQrOffline": true,
+    "playMs": 32652,
+    "permanentUrl": "https://burnsted.github.io/stomp-arcade-preview/havens-garden/",
+    "manifest": {
+      "name": "Haven's Garden",
+      "short_name": "Haven's Garden",
+      "description": "A cozy garden game — pick flowers, plant, water, and watch bees visit. Progress stays on this device.",
+      "start_url": "./index.html",
+      "scope": "./",
+      "display": "standalone",
+      "orientation": "any",
+      "background_color": "#FEF9E9",
+      "theme_color": "#FEF9E9",
+      "icons": [
+        {
+          "src": "assets/icon/app-icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "assets/icon/app-icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "any"
+        },
+        {
+          "src": "assets/icon/app-icon-512.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "maskable"
+        }
+      ]
+    },
+    "robotsMeta": "noindex, nofollow",
+    "homeGuide": "HOMEGUIDE",
+    "problemListLocal": {
+      "hasApi": true,
+      "hasEmail": false,
+      "key": "havensGarden.problems.v1"
+    },
+    "ladybugAssets": {
+      "sb": true,
+      "kit": true,
+      "bug": true,
+      "path": "assets/storybook/market-ladybug-keeper.png"
+    }
+  },
+  "scrub": {
+    "note": "Source search run separately; see PR report",
+    "runtimeHasPortal": false
+  }
+}

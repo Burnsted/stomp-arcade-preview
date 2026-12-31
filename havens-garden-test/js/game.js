@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.139-howto';
+const VER = 'v0.1.140-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -650,6 +650,7 @@ let cascadeFx = null;
 let coinFly = [];
 /** Bug Book: sparkle when a new sticker fills. */
 let stickerSpark = [];
+let bugSyncT = 0; // World 1 Bug Book: next look at her save
 /** Ted v0.1.84: big trophy celebration cards (queue; each waits for Yay!). */
 let trophyCelebQueue = [];
 let trophyCeleb = null; // { mode, tier, title, tierLabel, label, icon, t }
@@ -696,12 +697,28 @@ const JOURNEY_STOPS = [
 let journeyFocusId = null;
 let journeyLevelPick = 1;
 
+function cheerPathReadyUnlocks() {
+  const ex = EX();
+  HGUnlocks.check(ex);
+  if (!ex._unlockCheered || typeof ex._unlockCheered !== 'object') ex._unlockCheered = {};
+  JOURNEY_STOPS.forEach((stop, jIdx) => {
+    if (!stop.unlockId || journeyPathLocked(jIdx) || journeyCoinLocked(stop)) return;
+    if (!HGUnlocks.isOpen(ex, stop.unlockId) || ex._unlockCheered[stop.unlockId]) return;
+    ex._unlockCheered[stop.unlockId] = 1;
+    const step = HGUnlocks.step(stop.unlockId);
+    if (!step) return;
+    trophyCelebQueue.push({ unlock: step.id, title: step.label, t: 0 });
+    if (!trophyCeleb) advanceTrophyCelebration();
+  });
+}
+
 function journeyMarkDone(id) {
   const ex = EX();
   if (!ex.journeyDone || typeof ex.journeyDone !== 'object') ex.journeyDone = {};
   if (!ex.journeyDone[id]) {
     ex.journeyDone[id] = 1;
     persist('journey');
+    cheerPathReadyUnlocks();
   }
 }
 
@@ -747,10 +764,10 @@ function journeyStopLocked(idx) {
   return journeyPathLocked(idx) || journeyCoinLocked(stop);
 }
 
-/** First unlocked unfinished stop — the single glowing Next. */
+/** First unfinished stop on the path — even if coins still lock it, so Home always has a Next. */
 function journeyNextIndex() {
   for (let i = 0; i < JOURNEY_STOPS.length; i++) {
-    if (journeyStopLocked(i)) continue;
+    if (journeyPathLocked(i)) continue;
     if (!journeyStopDone(JOURNEY_STOPS[i].id)) return i;
   }
   return -1; // all clear — replay any
@@ -898,10 +915,7 @@ function flowerPoints() { return EX().flowerPoints | 0; }
 function addFlowerPoints(n) {
   HGUnlocks.opened(EX()); // settle what was open before these coins
   EX().flowerPoints = (EX().flowerPoints | 0) + n;
-  HGUnlocks.check(EX()).forEach((step) => {
-    trophyCelebQueue.push({ unlock: step.id, title: step.label, t: 0 });
-    if (!trophyCeleb) advanceTrophyCelebration();
-  });
+  cheerPathReadyUnlocks();
 }
 
 /** Not open yet? Say how many coins it takes, and stay where she is. */
@@ -922,6 +936,20 @@ function openUnlocked(id) {
 
 /** The next thing to open, ready to draw on the run's goal and results cards. */
 function nextPrize() {
+  // Prefer Home's glowing Next when it still needs coins — same order kids see on Home
+  const jNext = journeyNextIndex();
+  if (jNext >= 0) {
+    const stop = JOURNEY_STOPS[jNext];
+    if (stop.unlockId && journeyCoinLocked(stop)) {
+      const step = HGUnlocks.step(stop.unlockId);
+      if (step) {
+        return {
+          label: stop.label, have: flowerPoints(), need: step.at,
+          draw: (x, y, w, h) => drawUnlockPicture(step.id, x, y, w, h)
+        };
+      }
+    }
+  }
   const step = HGUnlocks.next(EX());
   if (!step) return null;
   return {
@@ -1045,6 +1073,22 @@ function enqueueTrophyCelebration(n) {
 function advanceTrophyCelebration() {
   if (trophyCeleb || !trophyCelebQueue.length) return;
   if (state === ST.RUNNER || (state === ST.BUTTERFLY && !bugWinOpen) || (state === ST.HIVE && !hiveWinOpen) || (state === ST.FIREFLY && !fireflyWinOpen)) return; // never stop her mid-game; it shows when the game is over
+  // Never cover a lost Flower Run's "Try again!" with Gold / trophy
+  if (state === ST.RUN_RESULTS) {
+    const res = window.HGRunner && HGRunner.getState && HGRunner.getState().results;
+    if (!res || !res.won) return;
+  }
+  // Don't show a Flower Runner trophy over Butterfly Catch / Hive / Firefly win cards
+  if ((state === ST.BUTTERFLY && bugWinOpen) || (state === ST.HIVE && hiveWinOpen) || (state === ST.FIREFLY && fireflyWinOpen)) {
+    const i = trophyCelebQueue.findIndex((t) => t && !t.unlock && t.mode !== 'runner');
+    if (i < 0) {
+      const onlyRunner = trophyCelebQueue.every((t) => t && (t.unlock || t.mode === 'runner'));
+      if (onlyRunner && trophyCelebQueue.some((t) => t && t.mode === 'runner')) return;
+    } else if (i > 0) {
+      const prefer = trophyCelebQueue.splice(i, 1)[0];
+      trophyCelebQueue.unshift(prefer);
+    }
+  }
   trophyCeleb = trophyCelebQueue.shift();
   trophyCeleb.t = 0;
   trophyCelebPulse = 0;
@@ -2730,6 +2774,7 @@ function drawMarketSaleFX() {
 function drawCoinFly() {
   coinFly.forEach((c) => {
     if (c.t < 0) return;
+    cx.save();
     cx.fillStyle = '#FFD400';
     cx.strokeStyle = '#2A2218';
     cx.lineWidth = 1.5;
@@ -2742,6 +2787,7 @@ function drawCoinFly() {
     cx.textAlign = 'center';
     cx.textBaseline = 'middle';
     cx.fillText('✿', c.x, c.y + 1);
+    cx.restore();
   });
 }
 
@@ -4510,7 +4556,16 @@ function goTitleHome() {
   AudioFX.ui();
   // Snapshot after MENU so reload returns Home (not the previous place)
   snapshotRuntime();
-  beginModeCoach('menu', { howtoOnly: 1 });
+  // Home's Next badge is the guide — don't open an invisible how-to that eats the first tap
+  coachModeId = 'menu';
+  if (window.HGCoach) {
+    bindCoachHost();
+    HGCoach.noteInput();
+    if (!ensureHowtoSeen().menu) {
+      EX().howtoSeen = Object.assign({}, ensureHowtoSeen(), { menu: 1 });
+      persist('howto-seen');
+    }
+  }
 }
 
 function goBackNav() {
@@ -4592,6 +4647,15 @@ function openPlacesMenu() {
 
 function choosePlace(id) {
   if (id === 'sound') { toggleMute(); return; }
+  // Places sheet follows the same Home path locks (not coin-open alone)
+  const journeyId = id === 'play' || id === 'meadow' ? 'run' : id;
+  const jIdx = JOURNEY_STOPS.findIndex((s) => s.id === journeyId);
+  if (jIdx >= 0 && journeyStopLocked(jIdx)) {
+    placesOpen = 0;
+    if (journeyCoinLocked(JOURNEY_STOPS[jIdx])) stillLocked(JOURNEY_STOPS[jIdx].unlockId);
+    else { showToast('Finish the path first!'); AudioFX.rustle(); }
+    return;
+  }
   if (stillLocked(id === 'greenhouse' || id === 'meadow' ? 'run' : id)) { placesOpen = 0; return; }
   if (id === 'kidname') { askKidName(true); return; }
   bankRunIfLeaving();
@@ -4762,7 +4826,10 @@ function cardStepsFor(id) {
       steps: [
         { art: (x, y, s) => { // hold-and-drag cue blob + Haven
           const h = Assets.get('havenChase') || Assets.get('havenRun');
-          if (h && h.width) cx.drawImage(h, x - s * 0.4, y - s * 0.9, s * 0.8, s * 0.9);
+          if (h && h.width) {
+            const k = Math.min(s * 0.9 / h.height, s * 0.95 / h.width);
+            cx.drawImage(h, x - h.width * k / 2, y - h.height * k, h.width * k, h.height * k);
+          }
         } },
         { art: (x, y, s) => {
           if (window.HGField && HGField.drawButterfly) HGField.drawButterfly(cx, Assets, 'orange', x, y - s * 0.35, s * 0.55, performance.now() / 180, 0);
@@ -5126,6 +5193,7 @@ function drawButterflyHud() {
 
 /** Unique World 1 bugs found (butterflies + crawlers) toward the N / 12 goal. */
 function world1BugsFound() {
+  if (window.HGBugs1) return HGBugs1.count(EX());
   const bugs = (EX().bugs) || {};
   const seen = EX().discoveredButterflies || {};
   let n = 0;
@@ -5341,8 +5409,9 @@ function enterBugBook() {
   placesOpen = 0;
   if (window.HGLoop) HGLoop.ensureExtras(EX());
   bankRunIfLeaving();
-  try { Assets.ensureScene('butterflies'); Assets.loadKeys(['bugLadybug', 'bugBee']); } catch (e) {}
+  try { Assets.ensureScene('butterflies'); Assets.loadKeys(['bugLadybug', 'bugBee', 'bugGrasshopper']); } catch (e) {}
   state = ST.BUGBOOK;
+  if (window.HGBugs1) HGBugs1.close();
   pushNav('bugbook');
   cue = KID_HINT.BUGBOOK;
   announce('Bug Book');
@@ -5627,10 +5696,12 @@ function drawMarketScene() {
       const ladyX = Math.max(10, cartX - ladyW - 6);
       const ladyY = cartFloor - ladyH;
       cx.drawImage(sbLady, ladyX, ladyY, ladyW, ladyH);
+      // Haven with bouquet only when there is clear room left of the ladybug (phone/upright often too tight)
+      const hh = Math.min(ladyH * 1.05, (ladyX - 4) / 0.66);
+      if (hh > 70) drawHavenPose('havenPoseSell', ladyX - hh * 0.37, cartFloor, hh);
     } else {
       drawLadybugShopkeeper(Math.max(40, cartX - 70), cartFloor - 8, Math.min(120, cartH * 0.55));
     }
-    // No Haven-sell pose here — that asset baked in a second ladybug + "Selling" label
   } else {
     const kitComp = Assets.kitMarket && Assets.kitMarket('composite');
     const kitBack = Assets.kitMarket && Assets.kitMarket('back');
@@ -5952,11 +6023,17 @@ function drawBugBookScene() {
       font: '800 15px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: bookW - 24
     });
     headerBot = infoY + 48;
-  } else if (window.HGBadges) {
+  } else if (window.HGBadges && !window.HGBugs1) {
     // Journey map: count + next Explorer badge on the book
     const chipW = Math.min(220, bookW - 40);
     drawNextBadgeChip('bugbook', W / 2 - chipW / 2, infoY + 24, chipW);
     headerBot = infoY + 52;
+  }
+
+  if (window.HGBugs1) {
+    HGBugs1.draw(cx, { x: bookX + 12, y: headerBot + 4, w: bookW - 24, h: bookY + bookH - headerBot - 16 }, EX(),
+      { place: (id, x, y, w, h) => { const s = JOURNEY_STOPS.find((q) => q.id === id); if (s) drawPlaceStoryScene(s.icon, x, y, w, h); }, t: performance.now() / 1000 });
+    return;
   }
 
   // Critterpedia: butterfly kinds (discovered vs locked) + other garden bugs
@@ -6247,12 +6324,13 @@ function drawHiveScene() {
     const big = Math.min(W, H) >= 700;
     drawHavenPose('havenPoseBees', big ? 90 : 58, contentBottom() - 8, big ? 200 : 150);
   }
-  hit.hiveSell = hit.hiveHomeBtn = null;
+  hit.hiveSell = hit.hiveHomeBtn = hit.hiveAgain = null;
   if (gameCard) { drawGameCard(); return; }
   if (!hiveWinOpen) {
     drawGoalSigns('Goal: Fill the honey jars', KID_HINT.HIVE);
     const help = HGHive.helpSpot();
     if (help) drawFinger(help.x + 8, help.y + Math.sin(performance.now() / 260) * 7, 1);
+    drawModeCoach();
     return;
   }
   const jar = Assets.get('jarFull');
@@ -6262,10 +6340,9 @@ function drawHiveScene() {
       const jw = jar ? h * jar.width / jar.height : 0;
       if (jar) for (let i = 0; i < 4; i++) cx.drawImage(jar, x + w / 2 + (i - 2) * (jw + 8) + 4, y, jw, h);
     },
-    coins: flowerPoints() - coinsBefore, line: 'Sell them for coins!', prize: nextPrize(), main: 'Sell the honey', second: 'Home'
+    coins: flowerPoints() - coinsBefore, line: 'Sell them for coins!', prize: nextPrize(), main: 'Sell the honey', second: 'Play again'
   });
-  hit.hiveSell = at.main; hit.hiveHomeBtn = at.second;
-  if (!gameCard && !hiveWinOpen) drawModeCoach();
+  hit.hiveSell = at.main; hit.hiveAgain = at.second;
 }
 
 /* ---------- Firefly Night: js/fireflies.js runs the garden; this opens it, counts and draws the cards ---------- */
@@ -6386,13 +6463,18 @@ function drawFirefliesScene() {
 }
 
 function tapFireflies(p) {
-  if (tapGameCard()) return;
+  if (tapGameCard()) {
+    // Same as Butterfly Catch: the finger that closed Go! can keep sliding the jar
+    if (!gameCard) { HGFireflies.press(p.x, p.y); dragging = 1; }
+    return;
+  }
   if (fireflyWinOpen) {
     if (inRect(p, hit.fireflyAgain)) enterFireflies({ card: 1 });
     else if (inRect(p, hit.fireflyHome)) goTitleHome();
     return;
   }
   HGFireflies.press(p.x, p.y);
+  dragging = 1;
 }
 
 function drawShopScene() {
@@ -7428,7 +7510,7 @@ function drawCbnPage() {
       cx.arc(sx, sy, 4 + (i % 3), 0, 7);
       cx.fill();
     }
-    drawHavenPose('havenFront', W * 0.18, contentBottom() - 6, Math.min(200, H * 0.28));
+    drawHavenPose('havenColor', W * 0.18, contentBottom() - 6, Math.min(200, H * 0.28));
     // Clap: quick alternate hand sparkles near shoulders
     const clap = Math.sin(performance.now() / 120);
     cx.fillStyle = 'rgba(255, 220, 120, 0.85)';
@@ -7925,11 +8007,8 @@ function cueStepDone(msg) {
   // Never send her off for flowers while there is something to water, pick or plant here
   if (state === ST.GREENHOUSE && (msg === 'Run for flowers first!' || msg === 'Run again for flowers!')
       && (ghHasJob(0) || ghHasJob(1) || canStartPlant())) return true;
-  if (state === ST.GREENHOUSE && nurseryMode === 'water') {
-    // Beds array holds nulls for empty slots — never read .mix on null
-    if (msg === 'Water!' && SAVE.beds && SAVE.beds.every(function (b) {
-      return !b || !b.mix || !b.mix.length || b.watered;
-    })) return true;
+  if (state === ST.GREENHOUSE && (msg === 'Water!' || msg === 'Water the pots!' || msg === 'Water the beds!')) {
+    if (!bedsNeedWaterJob()) return true; // ready blooms say Pick! — never "Water the pots!" then
   }
   return false;
 }
@@ -11265,6 +11344,8 @@ function drawMenu() {
   hit.journeyLevels = [];
   hit.navBack = hit.navHome = null;
   drawModeCoach();
+  // Locked-tile toasts ("Finish the path first!") must draw on Home
+  drawCue();
 }
 
 function drawHowTo() {
@@ -12452,7 +12533,13 @@ function onDown(e) {
     if (tapGameCard()) return;
     if (hiveWinOpen) {
       if (inRect(p, hit.hiveSell)) enterMarket();
-      else if (inRect(p, hit.hiveHomeBtn)) goTitleHome();
+      else if (inRect(p, hit.hiveAgain)) {
+        hiveWinOpen = 0;
+        const level = 1 + (EX().hiveWins | 0);
+        HGHive.start(0, level);
+        gameCard = null;
+        AudioFX.ui();
+      } else if (inRect(p, hit.hiveHomeBtn)) goTitleHome();
       return;
     }
     if (HGHive.press(p.x, p.y)) AudioFX.ui();
@@ -12495,10 +12582,12 @@ function onDown(e) {
     for (const tab of (hit.bugBookTabs || [])) {
       if (inRect(p, tab)) {
         bugBookTab = tab.id;
+        if (window.HGBugs1) HGBugs1.close();
         AudioFX.ui();
         return;
       }
     }
+    if (window.HGBugs1 && bugBookTab !== 'art' && HGBugs1.press(p.x, p.y)) AudioFX.ui();
     return;
   }
   if (state === ST.GREENHOUSE) {
@@ -12663,7 +12752,13 @@ function handleGreenhouseTap(p) {
     waterPtr = { x: p.x, y: p.y };
     const outdoor = gardenCam.outdoor ? 1 : 0;
     const idx = pickSpotExclusive(p, outdoor, { allowOccupied: 1 });
-    if (idx >= 0) { doWaterAt(idx, outdoor); return; }
+    if (idx >= 0) {
+      const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
+      // Grown flowers pick on tap — never water a ready bloom
+      if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
+      doWaterAt(idx, outdoor);
+      return;
+    }
     return;
   }
   if (gardenCam.outdoor) { putInBouquet(bouquetBedAt(p), null); return; }
@@ -13298,6 +13393,19 @@ function frame(now) {
     if (state === ST.CBN || state === ST.CBNMAP) drawCbnExitNav();
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
+    // World 1 Bug Book: read finds from her save twice a second; "New bug!" waits for a quiet moment
+    if (window.HGBugs1 && state !== ST.BOOT && state !== ST.TITLE) {
+      bugSyncT -= dt;
+      if (bugSyncT <= 0) {
+        bugSyncT = 0.5;
+        if (HGBugs1.sync(EX()).length) persist('bugs1');
+        if (HGBugs1.count(EX()) >= HGBugs1.TOTAL) openWorld1BugGate();
+      }
+      if (state !== ST.RUNNER && state !== ST.BUTTERFLY && state !== ST.BUGBOOK && !trophyCeleb) {
+        HGBugs1.update(dt);
+        HGBugs1.drawBanner(cx, W, padT + 58);
+      }
+    }
   } catch (err) {
     try { console.warn('[Haven] chrome', err); } catch (e0) {}
   }

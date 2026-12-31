@@ -318,7 +318,7 @@ const HGFireflies = (() => {
     }
   }
   function drawHaven(cx, A) {
-    const im = A.get('havenFront');
+    const im = A.get('havenNight') || A.get('havenFront');
     if (!im) return;
     const h = H * 0.27, w = h * im.width / im.height, x = Math.max(W * 0.13, w * 0.55), foot = H - 24;
     const up = Math.sin(Math.min(1, hop / 0.6) * Math.PI) * h * 0.09, breathe = 1 + Math.sin(clock * 2) * 0.006;

@@ -1,0 +1,75 @@
+{
+  "out": {
+    "small": {
+      "count": 8,
+      "reachableOk": true,
+      "missing": [],
+      "hits": true
+    },
+    "medium": {
+      "count": 8,
+      "reachableOk": true,
+      "missing": [],
+      "hits": true
+    },
+    "large": {
+      "count": 8,
+      "reachableOk": true,
+      "missing": [],
+      "hits": true
+    },
+    "outdoor": {
+      "count": 12,
+      "reachableOk": true,
+      "missing": [],
+      "hits": true
+    }
+  },
+  "total": 36,
+  "ok": 36,
+  "kit": true,
+  "api": {
+    "small": {
+      "ok": true,
+      "missing": [],
+      "count": 8
+    },
+    "medium": {
+      "ok": true,
+      "missing": [],
+      "count": 8
+    },
+    "large": {
+      "ok": true,
+      "missing": [],
+      "count": 8
+    },
+    "outdoor": {
+      "ok": true,
+      "missing": [],
+      "count": 12
+    }
+  },
+  "live": {
+    "small": {
+      "count": 8,
+      "minTap": 68,
+      "hidden": []
+    },
+    "medium": {
+      "count": 8,
+      "minTap": 68,
+      "hidden": []
+    },
+    "large": {
+      "count": 8,
+      "minTap": 68,
+      "hidden": []
+    },
+    "outdoor": {
+      "count": 12,
+      "minTap": 28,
+      "hidden": []
+    }
+  }
+}

@@ -219,9 +219,13 @@
 
     // Bugs found: one for each picture filled in the Bug Book
     let found = 0;
-    BUG_BOOK_KINDS.forEach((k) => { if ((bugs[k] | 0) > 0) found++; });
-    const seen = ex.discoveredButterflies || {};
-    BUTTERFLY_KINDS.forEach((k) => { if (seen[k]) found++; });
+    if (typeof HGBugs1 !== 'undefined' && HGBugs1 && HGBugs1.count) {
+      found = HGBugs1.count(ex);
+    } else {
+      BUG_BOOK_KINDS.forEach((k) => { if ((bugs[k] | 0) > 0) found++; });
+      const seen = ex.discoveredButterflies || {};
+      BUTTERFLY_KINDS.forEach((k) => { if (seen[k]) found++; });
+    }
     c.bugsFound = Math.max(c.bugsFound | 0, found);
 
     return b;
@@ -262,12 +266,19 @@
         const p = progressFor(m.id, tier, b.counters);
         if (p.have >= p.need) {
           b.earned[m.id][tier] = 1;
+          let label = m[tier].label;
+          // Chick path to Flower Runner Gold — don't say "Fill 10 baskets"
+          if (m.id === 'runner' && tier === 'gold'
+              && (b.counters.chicksHome | 0) > 0
+              && (b.counters.fullBaskets | 0) < (m.gold.goal | 0)) {
+            label = 'Bring chicks home!';
+          }
           newly.push({
             mode: m.id,
             tier,
             title: m.title,
             tierLabel: TIER_LABEL[tier],
-            label: m[tier].label
+            label
           });
         }
       });

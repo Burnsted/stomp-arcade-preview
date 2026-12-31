@@ -1,0 +1,29 @@
+{
+  "ver": "v0.1.52-ted-completion",
+  "scroll": {
+    "y": 0,
+    "max": 332
+  },
+  "ids": [
+    "run",
+    "greenhouse",
+    "butterflies",
+    "color",
+    "market",
+    "hive",
+    "bugbook",
+    "badges"
+  ],
+  "bugbook": {
+    "x": 33,
+    "y": 608,
+    "w": 158,
+    "h": 158
+  },
+  "badges": {
+    "x": 199,
+    "y": 608,
+    "w": 158,
+    "h": 158
+  }
+}

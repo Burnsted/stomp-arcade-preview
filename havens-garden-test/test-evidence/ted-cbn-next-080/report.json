@@ -1,0 +1,177 @@
+{
+  "ver": "v0.1.80-ted-cbn-next",
+  "cases": {
+    "phone": {
+      "afterFill": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 55,
+          "y": 752,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "afterWait": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 55,
+          "y": 752,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "afterNext": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 1,
+        "pageId": "page-14-one-honey-jar",
+        "stem": "page-14-one-honey-jar",
+        "done": false,
+        "hasNextPicture": false,
+        "paletteCount": 5,
+        "nextHit": null
+      },
+      "afterReloadOpen": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 55,
+          "y": 752,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "afterReloadWait": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 55,
+          "y": 752,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "stayedAfterWait": true,
+      "advancedOnNext": true,
+      "reloadStayed": true
+    },
+    "tablet": {
+      "afterFill": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 244,
+          "y": 932,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "afterWait": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 244,
+          "y": 932,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "afterNext": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 1,
+        "pageId": "page-14-one-honey-jar",
+        "stem": "page-14-one-honey-jar",
+        "done": false,
+        "hasNextPicture": false,
+        "paletteCount": 5,
+        "nextHit": null
+      },
+      "afterReloadOpen": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 244,
+          "y": 932,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "afterReloadWait": {
+        "state": "CBN",
+        "ver": "v0.1.80-ted-cbn-next",
+        "cbnPage": 0,
+        "pageId": "page-13-one-daisy",
+        "stem": "page-13-one-daisy",
+        "done": true,
+        "hasNextPicture": true,
+        "paletteCount": 0,
+        "nextHit": {
+          "x": 244,
+          "y": 932,
+          "w": 280,
+          "h": 60
+        }
+      },
+      "stayedAfterWait": true,
+      "advancedOnNext": true,
+      "reloadStayed": true
+    }
+  },
+  "ok": true,
+  "error": null,
+  "shots": [
+    "phone-01-right-after-fill",
+    "phone-02-two-seconds-later",
+    "phone-03-after-next-picture",
+    "phone-04-reload-finished-stays",
+    "tablet-01-right-after-fill",
+    "tablet-02-two-seconds-later",
+    "tablet-03-after-next-picture",
+    "tablet-04-reload-finished-stays"
+  ]
+}

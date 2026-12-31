@@ -1,0 +1,95 @@
+{
+  "ver": "v0.1.66-ted-completion",
+  "rows": {
+    "labels": [
+      "Water",
+      "Water again",
+      "Pick!",
+      "Pick!"
+    ],
+    "signs": [
+      {
+        "label": "Water",
+        "action": "water",
+        "y": 693,
+        "x": 159
+      },
+      {
+        "label": "Water again",
+        "action": "water",
+        "y": 592,
+        "x": 137
+      },
+      {
+        "label": "Pick!",
+        "action": "pick",
+        "y": 503,
+        "x": 152
+      },
+      {
+        "label": "Pick!",
+        "action": "pick",
+        "y": 424,
+        "x": 152
+      }
+    ],
+    "byRow": [
+      [
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        2,
+        2,
+        2,
+        2
+      ],
+      [
+        3,
+        3,
+        3,
+        3
+      ],
+      [
+        3,
+        3,
+        3,
+        3
+      ]
+    ],
+    "ladybug8": "#1F1F1F"
+  },
+  "syncTest": {
+    "g4": 3,
+    "g5": 3,
+    "g6": 3,
+    "g7": 3,
+    "synced": true,
+    "labels": [
+      "Water",
+      "Pick!",
+      "Pick!",
+      "Pick!"
+    ]
+  },
+  "plate": {
+    "plate": "assets/greenhouse-tiers/tiers-3.webp",
+    "slots": 16,
+    "active": 16,
+    "tier": 3
+  },
+  "labels": [
+    "Water",
+    "Water again",
+    "Pick!",
+    "Pick!"
+  ],
+  "shots": [
+    "ted-mock-layout",
+    "one-stage-per-row",
+    "after-sync-migration"
+  ],
+  "error": null
+}

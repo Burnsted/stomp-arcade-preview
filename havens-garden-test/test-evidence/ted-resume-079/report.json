@@ -1,0 +1,107 @@
+{
+  "ver": "v0.1.79-ted-completion",
+  "cases": {
+    "insideReload": {
+      "before": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "plant",
+        "nurseryMode": "plant",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 3
+      },
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 3
+      },
+      "pass": true
+    },
+    "outdoorReload": {
+      "before": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 1,
+        "gardenCamOutdoor": 1,
+        "yard": "outdoor",
+        "indoorBlooms": 2,
+        "outdoorBlooms": 3
+      },
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 1,
+        "gardenCamOutdoor": 1,
+        "yard": "outdoor",
+        "indoorBlooms": 2,
+        "outdoorBlooms": 3
+      },
+      "pass": true
+    },
+    "homeEnterOutdoor": {
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 1,
+        "gardenCamOutdoor": 1,
+        "yard": "outdoor",
+        "indoorBlooms": 2,
+        "outdoorBlooms": 3
+      },
+      "mode": "look",
+      "pass": true
+    },
+    "pickOutdoor": {
+      "before": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "plant",
+        "nurseryMode": "plant",
+        "gardenOutdoorSave": 0,
+        "gardenCamOutdoor": 0,
+        "yard": "inside",
+        "indoorBlooms": 4,
+        "outdoorBlooms": 0
+      },
+      "after": {
+        "state": "GREENHOUSE",
+        "scene": "greenhouse",
+        "step": "ready",
+        "nurseryMode": "look",
+        "gardenOutdoorSave": 1,
+        "gardenCamOutdoor": 1,
+        "yard": "outdoor",
+        "indoorBlooms": 0,
+        "outdoorBlooms": 4
+      },
+      "pass": true
+    }
+  },
+  "ok": true,
+  "error": null,
+  "shots": [
+    "inside-reload-before",
+    "inside-reload-after",
+    "outdoor-reload-before",
+    "outdoor-reload-after",
+    "home-before-enter",
+    "home-enter-greenhouse",
+    "pick-before",
+    "pick-after"
+  ]
+}

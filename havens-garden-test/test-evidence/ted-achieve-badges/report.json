@@ -1,0 +1,129 @@
+{
+  "ver": "v0.1.53-ted-completion",
+  "missingFiles": [],
+  "howtoClosed": true,
+  "howtoStayedClosed": true,
+  "cbnNav": {
+    "tablet": {
+      "back": {
+        "x": 14,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "home": {
+        "x": 100,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "chromeBack": {
+        "x": 14,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "chromeHome": {
+        "x": 100,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "labeledOnly": true
+    },
+    "phone": {
+      "back": {
+        "x": 14,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "home": {
+        "x": 100,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "chromeBack": {
+        "x": 14,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "chromeHome": {
+        "x": 100,
+        "y": 16,
+        "w": 76,
+        "h": 48
+      },
+      "labeledOnly": true
+    }
+  },
+  "market": null,
+  "achieve": {
+    "tablet": {
+      "worlds": 4,
+      "labels": [
+        "market",
+        "meadow",
+        "bee",
+        "greenhouse"
+      ],
+      "anyLocked": false
+    },
+    "phone": {
+      "worlds": 4,
+      "labels": [
+        "market",
+        "meadow",
+        "bee",
+        "greenhouse"
+      ],
+      "anyLocked": false
+    }
+  },
+  "badges": {
+    "tablet": {
+      "count": 7,
+      "titles": [
+        "Flower Runner",
+        "Master Grower",
+        "Butterfly Keeper",
+        "Rainbow Artist",
+        "Bouquet Seller",
+        "Honey Bee",
+        "Garden Explorer"
+      ]
+    },
+    "phone": {
+      "count": 7,
+      "titles": [
+        "Flower Runner",
+        "Master Grower",
+        "Butterfly Keeper",
+        "Rainbow Artist",
+        "Bouquet Seller",
+        "Honey Bee",
+        "Garden Explorer"
+      ]
+    }
+  },
+  "playMs": 32037,
+  "shots": [
+    "tablet-achievements",
+    "tablet-badge-board",
+    "tablet-home-market-tile",
+    "tablet-market-sell",
+    "tablet-cbn-howto-open",
+    "tablet-cbn-gallery-after-gotit",
+    "tablet-cbn-back-home",
+    "phone-achievements",
+    "phone-badge-board",
+    "phone-home-market-tile",
+    "phone-market-sell",
+    "phone-cbn-howto-open",
+    "phone-cbn-gallery-after-gotit",
+    "phone-cbn-back-home",
+    "phone-runner-play"
+  ]
+}

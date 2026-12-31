@@ -386,8 +386,8 @@ const HGField = (() => {
     cx.scale(turn, 1);
     if (run) {
       cx.rotate(Math.sin(girl.ph) * 0.045);
-      const k = h / 767;
-      cx.drawImage(im, 236, 209, 552, 768, -290 * k, -767 * k, 552 * k, 768 * k);
+      const k = h / im.height;
+      cx.drawImage(im, -im.width * k / 2, -h, im.width * k, h);
       drawNet(cx, A, h * 0.27, -h * 0.63, h, 1);
     } else {
       const b = 1 + Math.sin(girl.ph) * 0.008, w = h * im.width / im.height;

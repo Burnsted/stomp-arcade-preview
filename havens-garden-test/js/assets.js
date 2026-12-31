@@ -78,11 +78,27 @@ function runnerAssetKey(file) {
   return 'runner_' + file.replace(/\.png$/i, '').replace(/-/g, '_');
 }
 
+/** Haven v2: [top of her hair, bottom of her shoes] so a net or flower held high never shrinks her. */
+const HAVEN_V2 = {
+  'water': [0, 820], 'pick': [98, 918], 'plant': [0, 820], 'sell': [0, 820], 'catch': [78, 898],
+  'bees': [0, 820], 'title-wave': [0, 820], 'home-stand': [0, 820], 'color-crayon': [0, 820],
+  'night-lantern': [0, 820], 'cheer': [0, 820], 'walk-1': [0, 820], 'walk-2': [9, 829],
+  'walk-3': [8, 828], 'walk-4': [9, 829], 'run': [0, 820]
+};
+const HAVEN_V2_RUNNER = /^haven-(run-0[1-6]|jump|lean-left|lean-right|pick)\.png$/;
+function havenV2Bounds(img, src) {
+  const m = /assets\/haven-v2\/([\w-]+)\.webp/.exec(src);
+  const b = m && HAVEN_V2[m[1]];
+  if (b) img.__havenBounds = { x0: 0, y0: b[0], x1: img.width, y1: b[1], vw: img.width, vh: b[1] - b[0], canvasW: img.width, canvasH: img.height };
+}
+
 function buildRunnerPaths() {
   const out = {};
   RUNNER_FILES.forEach((file) => {
-    // Manifest primary = Franz drop-in path; loader falls back to placeholders/
-    out[runnerAssetKey(file)] = 'assets/runner/' + file;
+    // Standing/running poses from haven-v2; keep jetpack wing art on the live composite path (never fly-*)
+    out[runnerAssetKey(file)] = HAVEN_V2_RUNNER.test(file)
+      ? 'assets/haven-v2/runner/' + file.replace('.png', '.webp')
+      : 'assets/runner/' + file;
   });
   return out;
 }
@@ -218,34 +234,36 @@ const AssetPaths = Object.assign({
   kitPotBloom: HAVEN_KIT + 'pots/pot-bloom.png',
   // Aliases for seedling tray
   kitPotSeedling: HAVEN_KIT + 'pots/pot-sprout.png',
-  // production character key poses
-  havenRun: 'assets/character/haven-run.png',
-  havenJump: 'assets/character/haven-jump.png',
-  havenPick: 'assets/character/haven-pick.png',
-  havenChase: 'assets/character/haven-chase.png',
-  havenSkip: 'assets/character/haven-skip.png',
-  havenPlant: 'assets/character/haven-plant.png',
+  // production character key poses — Ted-approved haven-v2 standing faces (no fly-* jetpack bake-ins)
+  havenRun: 'assets/haven-v2/run.webp',
+  havenJump: 'assets/haven-v2/cheer.webp',
+  havenPick: 'assets/haven-v2/pick.webp',
+  havenChase: 'assets/haven-v2/catch.webp',
+  havenSkip: 'assets/haven-v2/cheer.webp',
+  havenPlant: 'assets/haven-v2/plant.webp',
   // Opening title presentation layers (lazy — not cold CORE; Ted v2 Dec 30)
-  titleHavenWave: 'assets/title/haven-wave.webp',
+  titleHavenWave: 'assets/haven-v2/title-wave.webp',
   titleCoralSpider: 'assets/title/coral-spider.webp',
   titleMeadowBg: 'assets/title/meadow-bg.webp',
   // Ted O: optional head overlays — ship art later; missing files stay unloaded (no face redraw yet)
   titleHavenHead: 'assets/title/haven-head.png',
   havenHead: 'assets/character/haven-head.png',
-  // legacy Franz poses (fallback only)
-  havenFront: 'assets/character/haven-front.png',
-  havenThreeQuarter: 'assets/character/haven-three-quarter.png',
-  havenWalk01: 'assets/character/haven-walk-01.png',
-  havenWalk02: 'assets/character/haven-walk-02.png',
-  havenWalk03: 'assets/character/haven-walk-03.png',
-  havenWalk04: 'assets/character/haven-walk-04.png',
-  havenWater: 'assets/character/haven-water.png',
-  havenPoseWater: 'assets/character/haven-pose-water.png',
-  havenPosePick: 'assets/character/haven-pose-pick.png',
-  havenPosePlant: 'assets/character/haven-pose-plant.png',
-  havenPoseSell: 'assets/character/haven-pose-sell.png',
-  havenPoseCatch: 'assets/character/haven-pose-catch.png',
-  havenPoseBees: 'assets/character/haven-pose-bees.png',
+  // Standing poses (haven-v2) — one pose per screen
+  havenFront: 'assets/haven-v2/home-stand.webp',
+  havenThreeQuarter: 'assets/haven-v2/home-stand.webp',
+  havenWalk01: 'assets/haven-v2/walk-1.webp',
+  havenWalk02: 'assets/haven-v2/walk-2.webp',
+  havenWalk03: 'assets/haven-v2/walk-3.webp',
+  havenWalk04: 'assets/haven-v2/walk-4.webp',
+  havenWater: 'assets/haven-v2/water.webp',
+  havenPoseWater: 'assets/haven-v2/water.webp',
+  havenPosePick: 'assets/haven-v2/pick.webp',
+  havenPosePlant: 'assets/haven-v2/plant.webp',
+  havenPoseSell: 'assets/haven-v2/sell.webp',
+  havenPoseCatch: 'assets/haven-v2/catch.webp',
+  havenPoseBees: 'assets/haven-v2/bees.webp',
+  havenColor: 'assets/haven-v2/color-crayon.webp',
+  havenNight: 'assets/haven-v2/night-lantern.webp',
 
   // bouquet stages (Franz)
   bouquet0: 'assets/bouquet/bouquet-0.png',
@@ -397,7 +415,7 @@ const SCENE_KEYS = {
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
     'havenPoseSell', 'havenFront'
   ],
-  cbn: [], // soft sky wash — pages load via ensureCbnPage on enter
+  cbn: ['havenColor'], // soft sky wash — pages load via ensureCbnPage on enter
   runner: RUNNER_FILES.map(runnerAssetKey).concat([
     // Storybook sidelines + pollinators
     'sbBarnRed', 'sbBarnHoney', 'sbCottage', 'sbBeehive',
@@ -416,7 +434,7 @@ const SCENE_KEYS = {
     // Jetpack head crop (only head peeks above wing shield)
     'havenHead'
   ]),
-  firefly: ['meadowNight', 'meadowDay', 'havenFront'],
+  firefly: ['meadowNight', 'meadowDay', 'havenNight', 'havenFront'],
   butterflies: [],
   howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01'],
   // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
@@ -468,7 +486,7 @@ const Assets = {
       const tryLoad = (url, fallback) => {
         const img = new Image();
         img.decoding = 'async';
-        img.onload = () => resolve({ ok: true, img, src: url });
+        img.onload = () => { havenV2Bounds(img, url); resolve({ ok: true, img, src: url }); };
         img.onerror = () => {
           if (fallback) tryLoad(fallback, null);
           else resolve({ ok: false, img: null, src });
