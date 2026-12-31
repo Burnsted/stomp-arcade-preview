@@ -19,7 +19,7 @@ const HGAchieveE = (() => {
   let host = null, page = 'levels', at = 0, goal = 0, badge = 0, tier = 0, hits = [], t = 0, slide = 0;
 
   const pics = {};
-  function pic(n) { let p = pics[n]; if (!p) { p = pics[n] = new Image(); p.src = 'assets/achievements-e/' + n + '.svg'; } return p.complete && p.naturalWidth ? p : null; }
+  function pic(n) { let p = pics[n]; if (!p) { p = pics[n] = new Image(); p.src = n === 'run' ? 'assets/levels-f/run.webp' : 'assets/achievements-e/' + n + '.svg'; } return p.complete && p.naturalWidth ? p : null; }
   function art(cx, n, x, y, w, h, grey) {
     const im = pic(n); if (!im) return;
     const k = Math.min(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * k, ih = im.naturalHeight * k;
@@ -122,6 +122,7 @@ const HGAchieveE = (() => {
     const b = 1 + 0.012 * Math.sin(t * 5), pw = Math.min(gw - pad * 2, f.big ? 420 : 300);
     cx.save(); cx.translate(gx + gw / 2, 0); cx.scale(b, 1); cx.translate(-gx - gw / 2, 0);
     btn(cx, 'play', gx + (gw - pw) / 2, gy + gh - pad - play, pw, play, GREEN, (x, y, w, h) => {
+      if (dark) { art(cx, 'run', x + w * 0.05, y + h * 0.08, h * 0.84, h * 0.84); L.text(cx, host.next ? host.next() : 'Play', x + w * 0.6, y + h / 2 + 2, h * 0.5, INK, w * 0.68); return; }
       cx.beginPath(); cx.moveTo(x + w * 0.24, y + h * 0.24); cx.lineTo(x + w * 0.24 + h * 0.46, y + h / 2); cx.lineTo(x + w * 0.24, y + h * 0.76); cx.closePath(); cx.fillStyle = CREAM; cx.fill(); cx.strokeStyle = LINE; cx.lineWidth = 3; cx.lineJoin = 'round'; cx.stroke();
       L.text(cx, 'Play', x + w * 0.62, y + h / 2 + 2, h * 0.56, INK);
     }, { game: g, level: at + 1 }); cx.restore();

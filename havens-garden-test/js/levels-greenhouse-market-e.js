@@ -63,12 +63,11 @@ const HGLevelsE = (() => {
     if (!r[g][n]) r[g][n] = {};
     return r[g][n];
   }
-  /** Picked counts only — used to decide the level is won. */
-  const pickedOf = (run, tok) => (run[tok.key] | 0);
-  /** What the goal bar shows (may include bloomed pots still on the bed). */
-  const haveOf = (g, run, tok) => Math.min(tok.n, GAMES[g].have ? GAMES[g].have(run, tok) : pickedOf(run, tok));
-  /** Only the Greenhouse shows more than she has picked. Every other game's own count decides (Flower Run counts in the run itself). */
-  const complete = (g, n, run) => goals(g, n).every((tok) => (g === 'greenhouse' ? pickedOf(run, tok) : haveOf(g, run, tok)) >= tok.n);
+  /** What counts: what the game itself counted, or what she has picked, sold and filled. */
+  const haveOf = (g, run, tok) => Math.min(tok.n, GAMES[g].have ? GAMES[g].have(run, tok) : (run[tok.key] | 0));
+  /** What the strip shows while she plays (a bloomed flower already moves the number; the check comes when it is picked). */
+  const stripOf = (g, run, tok) => (GAMES[g].shown ? Math.min(tok.n, GAMES[g].shown(run, tok)) : haveOf(g, run, tok));
+  const complete = (g, n, run) => goals(g, n).every((tok) => haveOf(g, run, tok) >= tok.n);
 
   /* ---------- opening and closing ---------- */
   function on(g) { return !!(host && GAMES[g]); }
@@ -175,6 +174,7 @@ const HGLevelsE = (() => {
     else if (h.id === 'levels') { const g = shown; cur = null; card = null; shown = g; phase = 'levels'; demo = 0; t = 0; }
     else if (h.id === 'again') play(shown, card.level);
     else if (h.id === 'place') { const to = GAMES[shown].place.id; leave(); host.go(to); }
+    else if (h.id === 'market') { leave(); host.go('market'); }
     return true;
   }
   /** The "?" while she plays: the same pictures again. */
@@ -209,7 +209,7 @@ const HGLevelsE = (() => {
     cx.restore();
   }
   function button(cx, id, label, x, y, w, h, fill, size, extra) {
-    const b = 1 + (id !== 'levels' && id !== 'place' ? 0.012 * Math.sin(clock * 5) : 0);
+    const b = 1 + (id !== 'levels' && id !== 'place' && id !== 'market' ? 0.012 * Math.sin(clock * 5) : 0);
     cx.save(); cx.translate(x + w / 2, y + h / 2); cx.scale(b, b); cx.translate(-x - w / 2, -y - h / 2);
     box(cx, x, y, w, h, 12, fill, LINE, 3);
     if (extra) extra(x, y, w, h); else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
@@ -220,10 +220,10 @@ const HGLevelsE = (() => {
     if (tok.draw) tok.draw(cx, x, y, w, h, clock); else draw1(cx, tok.art, x, y, w, h);
   }
   /** The goal as pictures, each with its number. have = how many so far, or null for the plain goal. */
-  function tokens(cx, list, x, y, w, h, haves) {
+  function tokens(cx, list, x, y, w, h, haves, real) {
     const each = Math.min(w / list.length, h * 2.3), x0 = x + (w - each * list.length) / 2;
     list.forEach((tok, i) => {
-      const bx = x0 + i * each, got = haves ? haves[i] : 0, full = haves && got >= tok.n;
+      const bx = x0 + i * each, got = haves ? haves[i] : 0, full = haves && (real ? real[i] : got) >= tok.n;
       const up = haves && pop > 0 && popKey === tok.key ? 1 + 0.3 * Math.sin((0.6 - pop) / 0.6 * Math.PI) : 1;
       const label = tok.look || tok.plain ? '' : haves ? got + ' / ' + tok.n : '' + tok.n;
       const size = Math.min(h * (haves ? 0.5 : 0.62), each * (haves ? 0.27 : 0.42));
@@ -259,7 +259,8 @@ const HGLevelsE = (() => {
     text(cx, '?', qx + q / 2, qy + q / 2 + 2, q * 0.6, INK);
     hits.push({ id: 'help', x: qx - 4, y: qy - 4, w: q + 8, h: q + 8 });
 
-    const y0 = top + th + 8, room = bot - y0, inW = Math.min(v.W - 2 * m, wide ? 1120 : 720), x0 = (v.W - inW) / 2, gap = big ? 20 : 12;
+    const y0 = top + th + 8, room = bot - y0, pw = v.W - (v.homeR || 0), inW = Math.min(pw - 2 * m, wide ? 1120 : 720), x0 = (pw - inW) / 2, // homeR: the floating Home's strip, sideways phones
+      gap = big ? 20 : 12;
     let ly = y0, lh = room, lx = x0, lw = inW;
     if (demo) {
       if (wide && !big) { const dw = inW * 0.36; drawDemo(cx, shown, x0, y0, dw, room); lx = x0 + dw + gap; lw = inW - dw - gap; }
@@ -321,14 +322,14 @@ const HGLevelsE = (() => {
   function drawBar(cx, v) {
     const b = barBox(v), g = cur.game, list = barList(g, cur.level);
     box(cx, b.x, b.y, b.w, b.h, 10, CREAM, LINE, 2.6);
-    tokens(cx, list, b.x + 8, b.y + 3, b.w - 16, b.h - 6, list.map((k) => haveOf(g, cur.run, k)));
+    tokens(cx, list, b.x + 8, b.y + 3, b.w - 16, b.h - 6, list.map((k) => stripOf(g, cur.run, k)), list.map((k) => haveOf(g, cur.run, k)));
   }
 
   function drawCard(cx, v) {
     const G = GAMES[shown], lost = phase === 'again', helping = phase === 'help';
     cx.fillStyle = 'rgba(20,18,28,0.45)'; cx.fillRect(0, 0, v.W, v.H);
     const top = v.padT + 8, room = v.H - v.padB - top - 8, side = room < 430 && v.W > 640;
-    const w = Math.min(v.W - 24, side ? 720 : 520), h = Math.min(room, side ? 320 : helping ? 420 : 560), x = (v.W - w) / 2, y = top + (room - h) / 2;
+    const w = Math.min(v.W - 24, side ? 704 : 520), h = Math.min(room, side ? 320 : helping ? 420 : 560), x = (v.W - w) / 2, y = top + (room - h) / 2;
     const rise = Math.min(1, t / 0.25); cx.save(); cx.translate(0, (1 - rise) * 30); cx.globalAlpha = rise;
     box(cx, x, y, w, h, 16, CREAM, LINE, 4);
     const bh = Math.min(72, h * 0.2), pad = 18;
@@ -354,7 +355,7 @@ const HGLevelsE = (() => {
     const won = card.awards || [], medals = won.concat(card.medals || []), info = !lost && (card.coins > 0 || medals.length) ? Math.min(won.length ? 150 : 62, (pb - py) * (won.length ? 0.42 : 0.24)) : 0;
     if (lost) (G.lostPic || (() => {}))(cx, x + pad, py, aw, pb - py, host);
     else {
-      const ph = pb - py - info, r = Math.min(aw, ph) * 0.5, mx = x + pad + aw / 2, my = py + ph / 2;
+      const up = info && side ? 12 : 0, ph = pb - py - info - up, r = Math.min(aw, ph) * 0.5, mx = x + pad + aw / 2, my = py + ph / 2;
       const glow = cx.createRadialGradient(mx, my, r * 0.2, mx, my, r * 1.15); glow.addColorStop(0, 'rgba(255,222,96,0.75)'); glow.addColorStop(1, 'rgba(255,222,96,0)');
       cx.fillStyle = glow; cx.fillRect(x + pad, py, aw, ph);
       // Ted 182: cheer fills the card slot (natural jump pose, not shrunk)
@@ -362,8 +363,8 @@ const HGLevelsE = (() => {
       const L = faces(shown, n), bx = mx - aw * 0.06, bw = aw * 0.54, rows = L.length > 2 ? 2 : L.length, cols = Math.ceil(L.length / rows), ch = Math.min(ph / rows, 110);
       L.forEach((k, i) => { const cw2 = bw / cols, tx = bx + (i / rows | 0) * cw2, ty = my - ch * rows / 2 + (i % rows) * ch; drawTok(cx, k, tx + 6, ty + 5, cw2 - 12, ch - 10); tick(cx, tx + cw2 - Math.min(20, cw2 * 0.18), ty + ch - 18, Math.min(15, ch * 0.16)); });
       if (info) {
-        const items = medals.slice(0, 3).map((m) => ({ w: info * 0.95, d: (a) => (m.draw ? m.draw(cx, a, pb - info, info * 0.95, info) : host.medal(m, a, pb - info, info * 0.95, info)) }));
-        if (card.coins > 0) { const s = Math.min(30, info * 0.56), lab = '+' + card.coins; cx.font = '800 ' + s + FONT; const lw = cx.measureText(lab).width; items.unshift({ w: s + 8 + lw + 12, d: (a) => { HGRunner.drawCoin(cx, a + s / 2, pb - info / 2, s * 0.5); text(cx, lab, a + s + 8 + lw / 2, pb - info / 2 + 1, s, INK); } }); }
+        const items = medals.slice(0, 3).map((m) => ({ w: info * 0.95, d: (a) => (m.draw ? m.draw(cx, a, pb - up - info, info * 0.95, info) : host.medal(m, a, pb - up - info, info * 0.95, info)) }));
+        if (card.coins > 0) { const s = Math.min(30, info * 0.56), lab = '+' + card.coins; cx.font = '800 ' + s + FONT; const lw = cx.measureText(lab).width; items.unshift({ w: s + 8 + lw + 22, d: (a) => { HGRunner.drawCoin(cx, a + s / 2, pb - up - info / 2, s * 0.5); text(cx, lab, a + s + 8 + lw / 2, pb - up - info / 2 + 1, s, INK); } }); }
         let a = mx - items.reduce((q, it) => q + it.w, 0) / 2; items.forEach((it) => { it.d(a); a += it.w; });
       }
     }
@@ -376,7 +377,12 @@ const HGLevelsE = (() => {
     } else button(cx, 'again', 'Play again', rx, by, rw, bh, GREEN, bh * 0.46);
     if (lost && G.alone) { cx.restore(); return; }        // one big button
     const ly = by + bh + pad, place = !lost && G.place && G.place.show(n);
-    if (place) {
+    if (place && G.sell) {                                 // two places to take the flowers, both as pictures
+      const p = () => ({ pic: (q, a1, b1, c1, d1) => draw1(cx, q, a1, b1, c1, d1), arrow: (a1, b1, r) => arrow(cx, a1, b1, r) });
+      button(cx, 'place', '', rx, ly, rw * 0.37, lowH, '#ffe08a', 0, (a, b, c, d) => G.place.draw(cx, a + 5, b + 5, c - 10, d - 10, p()));
+      button(cx, 'market', '', rx + rw * 0.4, ly, rw * 0.32, lowH, '#ffd3a8', 0, (a, b, c, d) => G.sell(cx, a + 5, b + 5, c - 10, d - 10, p()));
+      button(cx, 'levels', 'Levels', rx + rw * 0.75, ly, rw * 0.25, lowH, CREAM, lowH * 0.36);
+    } else if (place) {
       button(cx, 'place', '', rx, ly, rw * 0.56, lowH, '#ffe08a', 0, (a, b, c, d) => G.place.draw(cx, a + 8, b + 5, c - 16, d - 10, { pic: (q, a1, b1, c1, d1) => draw1(cx, q, a1, b1, c1, d1), arrow: (a1, b1, r) => arrow(cx, a1, b1, r) }));
       button(cx, 'levels', 'Levels', rx + rw * 0.6, ly, rw * 0.4, lowH, CREAM, lowH * 0.4);
     } else button(cx, 'levels', 'Levels', rx + rw * 0.25, ly, rw * 0.5, lowH, CREAM, lowH * 0.42);
@@ -442,12 +448,8 @@ const HGLevelsE = (() => {
       [flower('daisy', 1), flower('tulip', 1), flower('sunflower', 1), flower('bluebell', 1)]
     ],
     fromSave: (ex) => { const b = ex.ghBlooms | 0; return b >= 12 ? 3 : b >= 6 ? 2 : b >= 3 ? 1 : 0; },
-    /** Picked into the basket PLUS bloomed pots still waiting — kids see both. */
-    have(run, tok) {
-      const picked = (run[tok.key] | 0);
-      const bloom = (host && host.blooming) ? host.blooming(tok.key === 'any' ? null : tok.key).length : 0;
-      return picked + bloom;
-    },
+    /** Only for the strip at the top: picked, plus the bloomed ones still in their pots. Winning, seeds and arrows go by picked. */
+    shown(run, tok) { return (run[tok.key] | 0) + (host && host.blooming ? host.blooming(tok.key === 'any' ? null : tok.key).length : 0); },
     begin(h, n, run) {
       const need = goals('greenhouse', n).reduce((q, k) => q + Math.max(0, k.n - (run[k.key] | 0)), 0);
       h.seeds(need);

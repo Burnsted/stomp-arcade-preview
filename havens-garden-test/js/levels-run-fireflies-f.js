@@ -28,7 +28,7 @@
   const best = (ex) => { const w = (ex.worlds && ex.worlds.wins) || {}; return Math.max(w.market | 0, w.meadow | 0, w.bee | 0, w.greenhouse | 0); };
   L.GAMES.run = {
     title: 'Flower Run', line: (t) => SAY[Math.floor(t / EACH) % SAY.length],
-    warm: ['cheer', 'greenhouse'], own: 1, again: 'Start over', alone: 1,
+    warm: ['cheer', 'greenhouse', 'cart'], own: 1, again: 'Start over', alone: 1,
     levels: FLOWERS.map((n, i) => [{
       key: FLOWER_KIND[i], n,
       draw: (cx, x, y, w, h) => put(cx, FLOWER_KIND[i], x, y, w, h)
@@ -48,6 +48,7 @@
     place: { id: 'plant', show: () => true, draw: (cx, x, y, w, h, d) => {
       put(cx, 'basket', x, y, w * 0.34, h); d.arrow(x + w * 0.42, y + h / 2, h * 0.2); d.pic('greenhouse', x + w * 0.52, y, w * 0.46, h);
     } },
+    sell: (cx, x, y, w, h, d) => { put(cx, 'basket', x, y, w * 0.34, h); d.arrow(x + w * 0.42, y + h / 2, h * 0.18); d.pic('cart', x + w * 0.52, y, w * 0.48, h); },
     lostPic(cx, x, y, w, h) {
       put(cx, 'basket', x + w * 0.08, y + h * 0.3, w * 0.38, h * 0.62);
       HGRunner.drawTickleSpider(cx, x + w * 0.58, y + h * 0.92, h * 0.48, { phase: performance.now() / 130, lookX: -1, happy: true });

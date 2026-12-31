@@ -6,7 +6,7 @@ Before publishing, add the CC BY credits below to the game's credits or About se
 
 | File | Subject | Level | Source URL | Author | License | License URL | Attribution if needed |
 |---|---|---|---|---|---|---|---|
-| picks/butterfly-L1.svg | butterfly | L1 | Haven's Garden Color Book / cbn-franz/04-butterfly (Franz) | Franz / Haven's Garden Color Book | Color Book licensed art (in-repo) | (see cbn-franz pack) | Trace L1 uses a simplified wing-outline + body path from Franz CBN butterfly page-04 (credited). Replaces the Twemoji compound path that tangled for little hands. |
+| picks/butterfly-L1.svg | butterfly | L1 | https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg | Twemoji contributors (Twitter and other contributors) | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ | "Butterfly" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art. |
 | picks/butterfly-L2.svg | butterfly | L2 | https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1f98b.svg | Google Inc | Apache 2.0 | https://github.com/googlefonts/noto-emoji/blob/main/svg/LICENSE | Retain license notice; see license copies |
 | picks/butterfly-L3.svg | butterfly | L3 | https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f98b.svg | Emoji One | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ | "Butterfly" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f98b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art. |
 | picks/ladybug-L1.svg | ladybug | L1 | https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41e.svg | Twemoji contributors (Twitter and other contributors) | CC BY 4.0 | https://creativecommons.org/licenses/by/4.0/ | "Lady Beetle" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41e.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art. |
@@ -43,7 +43,7 @@ Before publishing, add the CC BY credits below to the game's credits or About se
 
 ## Direct file URLs
 
-- **butterfly-L1.svg**: Franz CBN / Haven's Garden Color Book page-04 (cbn-franz/04-butterfly) — simplified wing outline + body for Trace
+- **butterfly-L1.svg**: https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg (original SHA-256: 6ce1f664bbdfbcf69732b00f55cc257469a26c115b8891526193e0ea837f836a)
 - **butterfly-L2.svg**: https://raw.githubusercontent.com/googlefonts/noto-emoji/3f09871afd5de7289104b2feb6192f5c196af32a/2D/svg/emoji_u1f98b.svg (original SHA-256: 03a81ca88bd120c65c3ceafd770c036fe046ddc8ba1a992b220bb2ea56c826d7)
 - **butterfly-L3.svg**: https://raw.githubusercontent.com/EmojiTwo/emojitwo/311eff547b3ff4a61fdbae897dd09d41416048fc/svg/1f98b.svg (original SHA-256: b502ba56b52e5e1a70bf2d675cbe0247081d0876fe4806f398673b1b462d190b)
 - **ladybug-L1.svg**: https://raw.githubusercontent.com/jdecked/twemoji/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41e.svg (original SHA-256: e846ca01f190e98e1e3c57d8d24b984c64f5dbb0aabad93997f10b5dd8ef3587)

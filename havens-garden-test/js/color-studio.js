@@ -12,6 +12,7 @@ const HGColorStudio = (() => {
     { id: 'blue', hex: '#1E88E5' },
     { id: 'purple', hex: '#8E24AA' },
     { id: 'pink', hex: '#F48FB1' },
+    { id: 'brown', hex: '#8D5524' },
     { id: 'black', hex: '#212121' }
   ];
   const BRUSH = [10, 18, 28];
@@ -28,7 +29,7 @@ const HGColorStudio = (() => {
   let crayon = 0, brushI = 1, erasing = 0, bucket = 0;
   let page = null, paint = null, ink = null;
   let pageBox = { x: 0, y: 0, w: 100, h: 100 };
-  let strokes = [];
+  let strokes = [], marks = 0, away = 0, nudgeT = 0, tools = null, moveAt = 0;
   let drawing = 0, lastX = 0, lastY = 0, activePtr = null;
   let clearAsk = 0;
   let cheerT = 0, flyT = 0, flyThumb = null, flyImg = null;
@@ -37,10 +38,10 @@ const HGColorStudio = (() => {
   let title = 'Colors';
   let pickScroll = 0, pickDrag = null;
   let svgCache = Object.create(null); // key -> { img, paths:[{pts,len}], outerIdx, vb }
+  let pale = null;
   let tracePaths = []; // array of { pts:[{x,y}], prog }
   let tracePathI = 0;
   let svgReady = 0;
-  let hideHost = null;
 
   function contentTop() { return view.padT + 64; }
 
@@ -48,117 +49,117 @@ const HGColorStudio = (() => {
     view = { W: W | 0, H: H | 0, padT: padT | 0, padB: padB | 0 };
   }
 
-  function ensurePages(pw, ph) {
-    if (!page || page.width !== pw || page.height !== ph) {
-      page = document.createElement('canvas');
-      page.width = pw; page.height = ph;
-      paint = document.createElement('canvas');
-      paint.width = pw; paint.height = ph;
-      ink = document.createElement('canvas');
-      ink.width = pw; ink.height = ph;
-      strokes = [];
-    }
+  /** One sheet of paper per picture: it is cut once and never again, so turning the tablet keeps her drawing. */
+  function ensurePages(w, h) {
+    if (page) return;
+    const k = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(1.6e6 / (w * h)));   // sharp lines on an iPad
+    const cut = () => { const c = document.createElement('canvas'); c.width = Math.round(w * Math.max(1, k)); c.height = Math.round(h * Math.max(1, k)); return c; };
+    page = cut(); paint = cut(); ink = cut();
+    strokes = []; marks = 0;
   }
+  const px = () => page.width / Math.max(1, pageBox.w);      // paper pixels per screen pixel
 
+  /** Paper as big as fits; crayons and tools below it, or beside it when the screen is wide. */
   function layoutPage() {
     const { W, H, padB } = view;
-    const toolH = Math.min(178, H * 0.3);
-    const headerH = (mode === 'trace' || mode === 'color') ? 86 : 40;
-    const top = contentTop() + headerH;
-    const bot = H - padB - toolH;
-    const wide = W > H * 1.05 || W >= 700;
-    const rightHaven = wide ? Math.min(110, W * 0.16) : 0;
-    const margin = 14;
-    const w = Math.max(160, W - margin * 2 - rightHaven);
-    const h = Math.max(150, bot - top);
-    pageBox = { x: margin, y: top, w, h };
-    ensurePages(Math.round(w), Math.round(h));
+    const side = W > H * 1.05, low = H < 520, steps = mode === 'trace' || mode === 'color';
+    const top = low ? contentTop() - 6 + (steps ? 40 : 0) : contentTop() + (steps ? 86 : 40);
+    const m = 14, foot = low ? 8 : 14;
+    if (side) {
+      const w = low ? 226 : 270;
+      tools = { side, low, x: W - m - w, y: low ? contentTop() - 6 : contentTop() + 86, w };
+    } else {
+      const h = W >= 700 ? 206 : 176;
+      tools = { side, low, x: m, y: H - padB - h, w: W - m * 2, h };
+    }
+    const area = side ? { x: m, y: top, w: tools.x - m * 2, h: H - padB - foot - top } : { x: m, y: top, w: W - m * 2, h: tools.y - 8 - top };
+    ensurePages(area.w, area.h);
+    const k = Math.min(area.w / page.width, area.h / page.height), w = page.width * k, h = page.height * k;
+    pageBox = { x: area.x + (area.w - w) / 2, y: area.y + (area.h - h) / 2, w, h };
     return pageBox;
   }
 
   function fileFor(id, level) { return ASSET_BASE + id + '-L' + level + '.svg'; }
 
-  function ensureHideHost() {
-    if (hideHost && hideHost.isConnected) return hideHost;
-    hideHost = document.createElement('div');
-    hideHost.setAttribute('aria-hidden', 'true');
-    hideHost.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:1px;height:1px;overflow:hidden;pointer-events:none;opacity:0';
-    document.body.appendChild(hideHost);
-    return hideHost;
-  }
-
-  function sampleGeom(el, n) {
-    const tag = (el.tagName || '').toLowerCase();
-    const pts = [];
-    if (tag === 'circle') {
-      const cx = +el.getAttribute('cx') || 0, cy = +el.getAttribute('cy') || 0, r = +el.getAttribute('r') || 0;
-      for (let i = 0; i <= n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+  /**
+   * The lines she traces are read off the finished picture itself: its outside edge first, then its
+   * biggest inside shapes on Level 2 and 3. (The SVG parts can't be used: one part may hold six legs,
+   * and joining them up drew stray lines all over the page.)
+   */
+  function outlinesFromPicture(img, vb, inner) {
+    const N = 420, k = N / Math.max(vb.w, vb.h), pad = 6;
+    const w = Math.round(vb.w * k) + pad * 2, h = Math.round(vb.h * k) + pad * 2;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+    g.drawImage(img, pad, pad, w - pad * 2, h - pad * 2);
+    let d;
+    try { d = g.getImageData(0, 0, w, h).data; } catch (e) { return []; }
+    const lab = new Int32Array(w * h), stack = [];   // 0 = not seen, -1 = ink, 1 = outside, 2.. = inside shapes
+    for (let i = 0; i < lab.length; i++) if (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11 < 150) lab[i] = -1;
+    const fill = (from, to, id) => {   // spreads up, down, left and right only
+      let n = 0; stack.length = 0; stack.push(from); lab[from] = id;
+      while (stack.length) {
+        const i = stack.pop(), x = i % w; n++;
+        const near = [x > 0 ? i - 1 : -1, x < w - 1 ? i + 1 : -1, i - w, i + w];
+        for (const q of near) if (q >= 0 && q < lab.length && lab[q] === to) { lab[q] = id; stack.push(q); }
       }
-      return pts;
-    }
-    if (tag === 'ellipse') {
-      const cx = +el.getAttribute('cx') || 0, cy = +el.getAttribute('cy') || 0;
-      const rx = +el.getAttribute('rx') || 0, ry = +el.getAttribute('ry') || 0;
-      for (let i = 0; i <= n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        pts.push({ x: cx + Math.cos(a) * rx, y: cy + Math.sin(a) * ry });
-      }
-      return pts;
-    }
-    if (typeof el.getTotalLength === 'function') {
-      try {
-        const L = el.getTotalLength();
-        if (!(L > 2)) return pts;
-        const steps = Math.max(n, Math.min(96, (L / 5) | 0));
-        for (let i = 0; i <= steps; i++) {
-          const p = el.getPointAtLength((i / steps) * L);
-          pts.push({ x: p.x, y: p.y });
+      return n;
+    };
+    fill(0, 0, 1);
+    const shapes = [];
+    for (let i = 0; i < lab.length; i++) if (!lab[i]) shapes.push({ id: shapes.length + 2, n: fill(i, 0, shapes.length + 2) });
+    // Everything that isn't outside, split into separate pieces
+    const body = new Int32Array(w * h), bodies = [];
+    for (let i = 0; i < lab.length; i++) body[i] = lab[i] === 1 ? 0 : -9;
+    for (let s0 = 0; s0 < body.length; s0++) {
+      if (body[s0] !== -9) continue;
+      const id = bodies.length + 1; let n = 0; stack.length = 0; stack.push(s0); body[s0] = id;
+      while (stack.length) {
+        const i = stack.pop(), x = i % w; n++;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, q = i + dy * w + dx;
+          if (nx >= 0 && nx < w && q >= 0 && q < body.length && body[q] === -9) { body[q] = id; stack.push(q); }
         }
-        return pts;
-      } catch (e) { return pts; }
-    }
-    return pts;
-  }
-
-  /** Keep one clean loop: drop mid-path returns that double the outline. */
-  function simplifyLoop(pts) {
-    if (!pts || pts.length < 8) return pts || [];
-    // Find first return near the start — compound SVG paths often retrace there
-    const a = pts[0];
-    let cut = pts.length;
-    for (let i = Math.floor(pts.length * 0.35); i < pts.length - 4; i++) {
-      if (Math.hypot(pts[i].x - a.x, pts[i].y - a.y) < 2.4) { cut = i + 1; break; }
-    }
-    let out = pts.slice(0, cut);
-    // Thin nearly-collinear samples so dashes read as one path
-    const thin = [out[0]];
-    for (let i = 1; i < out.length - 1; i++) {
-      const p0 = thin[thin.length - 1], p1 = out[i], p2 = out[i + 1];
-      const ax = p1.x - p0.x, ay = p1.y - p0.y, bx = p2.x - p1.x, by = p2.y - p1.y;
-      const cross = Math.abs(ax * by - ay * bx);
-      const len = Math.hypot(ax, ay) * Math.hypot(bx, by);
-      if (len < 0.01 || cross / len > 0.08 || Math.hypot(p1.x - p0.x, p1.y - p0.y) > 4.5) thin.push(p1);
-    }
-    thin.push(out[out.length - 1]);
-    return thin.length > 6 ? thin : out;
-  }
-
-  function pathNearDup(a, b) {
-    if (!a.length || !b.length) return false;
-    const step = Math.max(1, (a.length / 10) | 0);
-    let hit = 0, n = 0;
-    for (let i = 0; i < a.length; i += step) {
-      n++;
-      let best = 1e9;
-      for (let j = 0; j < b.length; j += step) {
-        const d = Math.hypot(a[i].x - b[j].x, a[i].y - b[j].y);
-        if (d < best) best = d;
       }
-      if (best < 3.2) hit++;
+      bodies.push({ id, n });
     }
-    return n > 0 && hit / n > 0.72;
+    const edge = (map, id) => {   // walk around the shape once, clockwise from its top
+      let s0 = -1;
+      for (let i = 0; i < map.length; i++) if (map[i] === id) { s0 = i; break; }
+      const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+      let x = s0 % w, y = (s0 / w) | 0, dir = 0, pts = [];
+      const x0 = x, y0 = y;
+      for (let step = 0; step < 12000; step++) {
+        pts.push({ x, y });
+        let moved = 0;
+        for (let t = 0; t < 8; t++) {
+          const nd = (dir + 6 + t) % 8, nx = x + D[nd][0], ny = y + D[nd][1];
+          if (nx >= 0 && ny >= 0 && nx < w && ny < h && map[ny * w + nx] === id) { x = nx; y = ny; dir = nd; moved = 1; break; }
+        }
+        if (!moved || (x === x0 && y === y0 && pts.length > 8)) break;
+      }
+      // even steps, softly smoothed, back to where it began
+      const L = pts.length, n = Math.max(24, Math.round(L / 5)), out = [];
+      for (let q = 0; q <= n; q++) {
+        let sx = 0, sy = 0;
+        for (let r = -3; r <= 3; r++) { const p = pts[(Math.round(q / n * L) + r + L) % L]; sx += p.x; sy += p.y; }
+        out.push({ x: vb.x + (sx / 7 - pad + 0.5) / k, y: vb.y + (sy / 7 - pad + 0.5) / k });
+      }
+      return { pts: out, len: L };
+    };
+    const area = w * h, main = Math.max(1, ...bodies.map((b) => b.n));
+    const outer = bodies.filter((b) => b.n > area * 0.012 && b.n > main * 0.12).sort((a, b) => b.n - a.n).slice(0, 3);
+    const lines = outer.map((b) => edge(body, b.id));
+    const total = Math.max(lines.length, inner + 1), near2 = Math.pow(14 / k, 2);
+    const inside = shapes.filter((q) => q.n > area * 0.012 && q.n < main * 0.62).sort((a, b) => b.n - a.n).slice(0, 8);
+    for (const q of inside) {
+      if (lines.length >= total) break;
+      const e = edge(lab, q.id);   // a shape that just hugs a line she already has would be the same line twice
+      const same = e.pts.filter((a) => lines.some((l) => l.pts.some((b) => (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) < near2))).length;
+      if (same < e.pts.length * 0.55) lines.push(e);
+    }
+    return lines;
   }
 
   function parseViewBox(svg) {
@@ -181,57 +182,11 @@ const HGColorStudio = (() => {
       const svg = doc.documentElement;
       if (!svg || svg.querySelector('parsererror')) { reject(new Error('bad svg')); return; }
       const vb = parseViewBox(svg);
-      const host = ensureHideHost();
-      const clone = svg.cloneNode(true);
-      clone.setAttribute('width', String(vb.w));
-      clone.setAttribute('height', String(vb.h));
-      host.innerHTML = '';
-      host.appendChild(clone);
-      const els = [...clone.querySelectorAll('path,circle,ellipse,line,polyline,polygon')];
-      const pathLens = [];
-      els.forEach((el) => {
-        let len = 0;
-        try { if (typeof el.getTotalLength === 'function') len = el.getTotalLength(); } catch (e) {}
-        if (!(len > 8)) {
-          // rough length for circles
-          const tag = (el.tagName || '').toLowerCase();
-          if (tag === 'circle') len = 2 * Math.PI * (+el.getAttribute('r') || 0);
-          else if (tag === 'ellipse') {
-            const rx = +el.getAttribute('rx') || 0, ry = +el.getAttribute('ry') || 0;
-            len = Math.PI * (3 * (rx + ry) - Math.sqrt((3 * rx + ry) * (rx + 3 * ry)));
-          }
-        }
-        if (len > 8) pathLens.push({ el, len });
-      });
-      // Prefer document order for butterfly L1 (wings then body); else longest first
-      if (!(id === 'butterfly' && level === 1)) pathLens.sort((a, b) => b.len - a.len);
-      // Clean dashed paths: butterfly L1 = wings + body; others L1 = 1, L2/L3 ≤ 2
-      let take = (id === 'butterfly' && level === 1) ? Math.min(2, pathLens.length)
-        : (level >= 2 ? Math.min(2, pathLens.length) : 1);
-      if (pathLens[1] && level >= 2 && pathLens[1].len > pathLens[0].len * 0.7) take = Math.max(take, 2);
-      const paths = [];
-      const kidButterfly = (id === 'butterfly' && level === 1);
-      for (let i = 0; i < pathLens.length && paths.length < take; i++) {
-        // Franz butterfly L1: keep dense smooth samples (no aggressive thin — reads as wings)
-        const raw = kidButterfly
-          ? sampleGeom(pathLens[i].el, 120)
-          : simplifyLoop(sampleGeom(pathLens[i].el, 64));
-        if (raw.length < 8) continue;
-        if (paths.some((p) => pathNearDup(p.pts, raw))) continue;
-        paths.push({ pts: raw, len: pathLens[i].len });
-      }
-      if (!paths.length && pathLens[0]) {
-        paths.push({
-          pts: kidButterfly ? sampleGeom(pathLens[0].el, 120) : simplifyLoop(sampleGeom(pathLens[0].el, 64)),
-          len: pathLens[0].len
-        });
-      }
-
       const blob = new Blob([text], { type: 'image/svg+xml' });
       const obj = URL.createObjectURL(blob);
       const img = new Image();
       img.onload = () => {
-        const entry = { img, paths, vb, key, url };
+        const entry = { img, paths: null, vb, key, url, level };   // the outline is read when she picks it, not for every little card
         svgCache[key] = entry;
         try { URL.revokeObjectURL(obj); } catch (e) {}
         resolve(entry);
@@ -263,9 +218,10 @@ const HGColorStudio = (() => {
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] < 16) continue;
       const lum = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
-      if (lum > 168) { d[i + 3] = 0; continue; }
-      // Force pure dark ink for clean outlines + flood walls
-      d[i] = 30; d[i + 1] = 30; d[i + 2] = 30; d[i + 3] = 255;
+      if (lum > 200) { d[i + 3] = 0; continue; }
+      // Pure dark ink; the soft edge of a line stays soft, so outlines are smooth
+      d[i + 3] = Math.round(d[i + 3] * Math.min(1, (200 - lum) / 120));
+      d[i] = 30; d[i + 1] = 30; d[i + 2] = 30;
     }
     g.putImageData(img, 0, 0);
   }
@@ -287,38 +243,44 @@ const HGColorStudio = (() => {
       stripInkFills();
       return;
     }
-    // Trace mode: smooth dotted remaining + solid traced (quadratic — not faceted zig-zag)
+    // Trace mode: the whole picture very pale, so she sees what it will be, then dots + her solid line
+    const paleKey = entry.key + ':' + ink.width + 'x' + ink.height;
+    if (!pale || pale._key !== paleKey) {   // made once per picture, not on every move of her finger
+      g.drawImage(entry.img, dx, dy, dw, dh);
+      stripInkFills();
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = '#E3E3E3'; g.fillRect(0, 0, ink.width, ink.height);
+      g.globalCompositeOperation = 'source-over';
+      pale = pale || document.createElement('canvas');
+      pale.width = ink.width; pale.height = ink.height; pale._key = paleKey;
+      pale.getContext('2d').drawImage(ink, 0, 0);
+    } else g.drawImage(pale, 0, 0);
     g.lineCap = 'round'; g.lineJoin = 'round';
-    const lw = Math.max(3.5, page.width * 0.012);
-    const strokeSmooth = (pts, from, to) => {
-      if (to <= from) return;
-      g.beginPath();
-      g.moveTo(pts[from].x, pts[from].y);
-      for (let k = from + 1; k <= to; k++) {
-        const p0 = pts[k - 1], p1 = pts[k];
-        const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
-        if (k === from + 1) g.lineTo(mx, my);
-        else g.quadraticCurveTo(p0.x, p0.y, mx, my);
-      }
-      g.lineTo(pts[to].x, pts[to].y);
-      g.stroke();
-    };
+    const lw = Math.max(5, Math.min(page.width, page.height) * 0.014);
     tracePaths.forEach((tp, i) => {
       const pts = tp.pts;
       if (!pts.length) return;
       // remaining dotted
-      g.strokeStyle = '#8A8A8A';
+      g.strokeStyle = '#9E9E9E';
       g.lineWidth = lw;
-      g.setLineDash([10, 12]);
+      g.setLineDash([0.01, lw * 1.9]);   // round dots, the same look on every screen
       const start = Math.floor((pts.length - 1) * Math.max(0, tp.prog));
-      strokeSmooth(pts, start, pts.length - 1);
+      g.beginPath();
+      for (let k = start; k < pts.length; k++) {
+        if (k === start) g.moveTo(pts[k].x, pts[k].y);
+        else g.lineTo(pts[k].x, pts[k].y);
+      }
+      g.stroke();
       g.setLineDash([]);
       // traced solid
       if (tp.prog > 0.01 || i < tracePathI) {
         const end = i < tracePathI ? pts.length - 1 : Math.floor((pts.length - 1) * tp.prog);
         g.strokeStyle = '#37474F';
         g.lineWidth = Math.max(4.5, page.width * 0.016);
-        strokeSmooth(pts, 0, end);
+        g.beginPath();
+        for (let k = 0; k <= end; k++) {
+          if (k) g.lineTo(pts[k].x, pts[k].y); else g.moveTo(pts[k].x, pts[k].y);
+        }
+        g.stroke();
       }
     });
   }
@@ -327,7 +289,8 @@ const HGColorStudio = (() => {
     layoutPage();
     paint.getContext('2d').clearRect(0, 0, paint.width, paint.height);
     strokes = [];
-    tracePaths = (entry.paths || []).map((p) => ({
+    if (!entry.paths) entry.paths = outlinesFromPicture(entry.img, entry.vb, Math.max(0, entry.level - 1));
+    tracePaths = entry.paths.map((p) => ({
       pts: mapSvgToPage(p.pts, entry.vb),
       prog: 0
     }));
@@ -340,18 +303,20 @@ const HGColorStudio = (() => {
     if (!paint) return;
     try {
       strokes.push(paint.getContext('2d').getImageData(0, 0, paint.width, paint.height));
-      if (strokes.length > 18) strokes.shift();
+      marks++;
+      if (strokes.length > Math.max(5, Math.min(18, Math.floor(64e6 / (paint.width * paint.height * 4))))) strokes.shift();   // an iPad runs out of memory before a child runs out of undo
     } catch (e) {}
   }
   function undo() {
     if (!strokes.length || !paint) return false;
     paint.getContext('2d').putImageData(strokes.pop(), 0, 0);
+    marks = Math.max(0, marks - 1);
     return true;
   }
   function clearPage() {
     if (!paint) return;
     paint.getContext('2d').clearRect(0, 0, paint.width, paint.height);
-    strokes = [];
+    strokes = []; marks = 0;
     if (mode === 'trace') {
       tracePaths.forEach((t) => { t.prog = 0; });
       tracePathI = 0;
@@ -373,7 +338,7 @@ const HGColorStudio = (() => {
     const p = toPage(x, y);
     const g = paint.getContext('2d');
     const col = CRAYONS[Math.min(crayon, CRAYONS.length - 1)];
-    const r = BRUSH[brushI] * (page.width / Math.max(220, pageBox.w));
+    const r = BRUSH[brushI] * (view.W >= 700 ? 1.5 : 1) * px();
     g.lineCap = 'round'; g.lineJoin = 'round';
     if (erasing) {
       g.globalCompositeOperation = 'destination-out';
@@ -416,8 +381,8 @@ const HGColorStudio = (() => {
   function bucketFillAt(x, y) {
     if (!paint || !ink) return false;
     const p = toPage(x, y);
-    const px = Math.round(p.x), py = Math.round(p.y);
-    if (px < 0 || py < 0 || px >= paint.width || py >= paint.height) return false;
+    const sx = Math.round(p.x), sy = Math.round(p.y);
+    if (sx < 0 || sy < 0 || sx >= paint.width || sy >= paint.height) return false;
     const pg = paint.getContext('2d');
     const ig = ink.getContext('2d');
     const pw = paint.width, ph = paint.height;
@@ -425,7 +390,7 @@ const HGColorStudio = (() => {
     const idata = ig.getImageData(0, 0, pw, ph);
     const d = pdata.data, id = idata.data;
     const walls = dilateWalls(id, pw, ph, id);
-    const idx0 = py * pw + px;
+    const idx0 = sy * pw + sx;
     if (walls[idx0]) return false;
     const col = CRAYONS[Math.min(crayon, CRAYONS.length - 1)];
     const tr = parseInt(col.hex.slice(1, 3), 16);
@@ -443,7 +408,7 @@ const HGColorStudio = (() => {
         && Math.abs(d[i + 2] - sb) < 32 && Math.abs(a - sa) < 48;
     };
     pushUndo();
-    const stack = [px, py];
+    const stack = [sx, sy];
     const seen = new Uint8Array(pw * ph);
     let filled = 0;
     const max = pw * ph;
@@ -456,8 +421,18 @@ const HGColorStudio = (() => {
       if (!match(si)) continue;
       const i = si * 4;
       d[i] = tr; d[i + 1] = tg; d[i + 2] = tb; d[i + 3] = 255;
+      seen[si] = 2;
       filled++;
       stack.push(cx + 1, cy, cx - 1, cy, cx, cy + 1, cx, cy - 1);
+    }
+    // Carry the color a little way under the line, so no white rim is left beside it
+    for (let pass = Math.round(1 + px()); pass > 0; pass--) {
+      const grow = [];
+      for (let y = 1; y < ph - 1; y++) for (let x = 1; x < pw - 1; x++) {
+        const i = y * pw + x;
+        if (seen[i] !== 2 && walls[i] && d[i * 4 + 3] < 200 && (seen[i - 1] === 2 || seen[i + 1] === 2 || seen[i - pw] === 2 || seen[i + pw] === 2)) grow.push(i);
+      }
+      grow.forEach((i) => { seen[i] = 2; d[i * 4] = tr; d[i * 4 + 1] = tg; d[i * 4 + 2] = tb; d[i * 4 + 3] = 255; });
     }
     pg.putImageData(pdata, 0, 0);
     return filled > 0;
@@ -477,9 +452,13 @@ const HGColorStudio = (() => {
     if (tracePathI >= tracePaths.length) return;
     const tp = tracePaths[tracePathI];
     const p = toPage(x, y);
-    const tol = TRACE_TOL * (page.width / Math.max(220, pageBox.w));
+    const tol = TRACE_TOL * px();
+    // Only look a little way ahead: the outline ends where it began, so the start is also the end
+    let len = 0;
+    for (let i = 1; i < tp.pts.length; i++) len += Math.hypot(tp.pts[i].x - tp.pts[i - 1].x, tp.pts[i].y - tp.pts[i - 1].y);
+    const ahead = Math.min(0.4, tol * 3.2 / Math.max(1, len));
     let bestT = tp.prog, bestD = 1e9;
-    for (let t = tp.prog; t <= 1.001; t += 0.012) {
+    for (let t = tp.prog; t <= Math.min(1.001, tp.prog + ahead); t += 0.004) {
       const q = pointAlongPts(tp.pts, Math.min(1, t));
       const d = Math.hypot(q.x - p.x, q.y - p.y);
       if (d < bestD) { bestD = d; bestT = Math.min(1, t); }
@@ -487,8 +466,8 @@ const HGColorStudio = (() => {
     if (bestD <= tol && bestT >= tp.prog - 0.03) {
       tp.prog = Math.max(tp.prog, bestT);
       const end = pointAlongPts(tp.pts, 1);
-      if (tp.prog > 0.65 && Math.hypot(end.x - p.x, end.y - p.y) < tol * 1.6) tp.prog = 1;
-      if (tp.prog >= 0.85) {
+      if (tp.prog > 0.9 && Math.hypot(end.x - p.x, end.y - p.y) < tol * 1.6) tp.prog = 1;
+      if (tp.prog >= 0.96) {
         tp.prog = 1;
         tracePathI += 1;
         if (tracePathI >= tracePaths.length) {
@@ -545,6 +524,7 @@ const HGColorStudio = (() => {
   function startFree() {
     mode = 'free'; title = 'Free Draw'; clearAsk = 0; cheerT = 0; flyT = 0;
     crayon = 0; brushI = 1; erasing = 0; bucket = 0;
+    page = null; drawing = 0; activePtr = null; nudgeT = 0;
     layoutPage();
     paint.getContext('2d').clearRect(0, 0, paint.width, paint.height);
     ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
@@ -568,6 +548,7 @@ const HGColorStudio = (() => {
     mode = 'trace'; title = '1 · Trace'; clearAsk = 0; cheerT = 0; flyT = 0;
     crayon = 0; brushI = 1; erasing = 0; bucket = 0;
     svgReady = 0; tracePaths = []; tracePathI = 0;
+    page = null; drawing = 0; activePtr = null; nudgeT = 0;
     layoutPage();
     paint.getContext('2d').clearRect(0, 0, paint.width, paint.height);
     ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
@@ -592,9 +573,9 @@ const HGColorStudio = (() => {
   }
 
   function drawStepStrip(cx, W) {
-    const y = contentTop() + 38;
+    const low = view.H < 520, y = contentTop() + (low ? -4 : 38);
     const bw = Math.min(320, W - 28), bh = 34;
-    const bx = (W - bw) / 2;
+    const bx = low ? pageBox.x + Math.max(0, (pageBox.w - bw) / 2) : (W - bw) / 2;
     cx.fillStyle = '#FFF8E7';
     cx.strokeStyle = '#5a4030';
     cx.lineWidth = 2.2;
@@ -856,10 +837,10 @@ const HGColorStudio = (() => {
         x += tw + gap;
       });
     } else {
-      const havenStrip = Math.min(118, W * 0.28);
+      const havenStrip = W >= 700 ? 118 : 138; // room for all of Haven at her usual size
       const big = W >= 700;
       const tw = Math.min(W - 24 - havenStrip - (big ? 60 : 0), big ? 520 : 268);
-      const th = Math.min(tw * (big ? 0.55 : 0.66), (botY - topY - gap * 2) / 3); // the three cards fill the page
+      const th = Math.min(tw * (big ? 0.55 : 0.92), (botY - topY - gap * 2) / 3); // the three cards fill the page
       const x = 14;
       let y = topY;
       tiles.forEach((t) => {
@@ -917,8 +898,8 @@ const HGColorStudio = (() => {
     const cols = W >= 700 ? 4 : 2;
     const gap = 12;
     const top = ly + 58;
-    const bot = H - padB - 16;
-    const usableW = W - 32;
+    const bot = H - (W > H * 1.1 && H < 520 ? 12 : padB + 16);
+    const low = W > H * 1.1 && H < 520, usableW = W - 32 - (low ? 60 : 0); // sideways phone: Home keeps its corner
     const tw = (usableW - gap * (cols - 1)) / cols;
     const th = Math.min(W >= 700 && H > 700 ? 190 : 150, tw * 0.95);
     const rows = Math.ceil(list.length / cols);
@@ -1008,106 +989,12 @@ const HGColorStudio = (() => {
     }
   }
 
-  function drawCrayonBar(cx, y, W) {
-    const gap = 7;
-    const n = CRAYONS.length;
-    const r = Math.min(20, (W - 28 - gap * (n - 1)) / (n * 2));
-    const total = n * r * 2 + gap * (n - 1);
-    let x = (W - total) / 2 + r;
-    hits.crayons = [];
-    CRAYONS.forEach((c, i) => {
-      cx.beginPath(); cx.arc(x, y, r, 0, 7);
-      cx.fillStyle = c.hex; cx.fill();
-      cx.strokeStyle = i === crayon ? '#1e1814' : '#5a4030';
-      cx.lineWidth = i === crayon ? 3.2 : 1.5;
-      cx.stroke();
-      hits.crayons.push({ i, x: x - r - 2, y: y - r - 2, w: r * 2 + 4, h: r * 2 + 4 });
-      x += r * 2 + gap;
-    });
+  const icons = {};
+  function icon(name) {
+    if (!icons[name]) { icons[name] = new Image(); icons[name].src = 'assets/color-f/' + name + '.svg'; }
+    return icons[name].complete && icons[name].naturalWidth ? icons[name] : null;
   }
-
-  function toolBtn(cx, x, y, s, fill, drawIcon) {
-    cx.fillStyle = fill;
-    cx.beginPath(); cx.arc(x + s / 2, y + s / 2, s / 2, 0, 7); cx.fill();
-    cx.strokeStyle = '#3a2a18'; cx.lineWidth = 2.2;
-    cx.beginPath(); cx.arc(x + s / 2, y + s / 2, s / 2, 0, 7); cx.stroke();
-    drawIcon(cx, x + s / 2, y + s / 2, s);
-    return { x, y, w: s, h: s };
-  }
-
-  function drawTools(cx, W, H, padB) {
-    const y0 = H - padB - Math.min(160, H * 0.27);
-    drawCrayonBar(cx, y0 + 18, W);
-    const s = Math.min(48, W * 0.12);
-    const gap = 8;
-    const tools = 6;
-    const total = tools * s + gap * (tools - 1);
-    let x = Math.max(8, (W - total) / 2);
-    const y = y0 + 42;
-    hits.brush = toolBtn(cx, x, y, s, '#E57373', (c, cx0, cy0, sz) => {
-      c.fillStyle = '#fff';
-      c.fillRect(cx0 - 2, cy0 - sz * 0.22, 4, sz * 0.28);
-      c.beginPath(); c.ellipse(cx0, cy0 + sz * 0.12, sz * 0.14, sz * 0.1, 0, 0, 7); c.fill();
-      const dr = [0.08, 0.12, 0.17][brushI] * sz;
-      c.fillStyle = '#FFECB3';
-      c.beginPath(); c.arc(cx0 + sz * 0.18, cy0 - sz * 0.18, dr, 0, 7); c.fill();
-    });
-    x += s + gap;
-    hits.bucket = toolBtn(cx, x, y, s, bucket ? '#B3E5FC' : '#FFF8E7', (c, cx0, cy0, sz) => {
-      c.fillStyle = '#29B6F6';
-      c.beginPath();
-      c.moveTo(cx0 - sz * 0.16, cy0 - sz * 0.08);
-      c.lineTo(cx0 + sz * 0.16, cy0 - sz * 0.08);
-      c.lineTo(cx0 + sz * 0.12, cy0 + sz * 0.18);
-      c.lineTo(cx0 - sz * 0.12, cy0 + sz * 0.18);
-      c.closePath(); c.fill();
-      c.fillStyle = '#0288D1';
-      c.fillRect(cx0 - sz * 0.06, cy0 - sz * 0.2, sz * 0.12, sz * 0.1);
-    });
-    x += s + gap;
-    hits.eraser = toolBtn(cx, x, y, s, erasing ? '#BBDEFB' : '#FFF8E7', (c, cx0, cy0, sz) => {
-      c.save(); c.translate(cx0, cy0); c.rotate(-0.4);
-      c.fillStyle = '#42A5F5'; c.fillRect(-sz * 0.2, -sz * 0.1, sz * 0.4, sz * 0.22);
-      c.fillStyle = '#E3F2FD'; c.fillRect(-sz * 0.2, sz * 0.02, sz * 0.4, sz * 0.1);
-      c.restore();
-    });
-    x += s + gap;
-    hits.undo = toolBtn(cx, x, y, s, '#FFF8E7', (c, cx0, cy0, sz) => {
-      c.strokeStyle = '#455A64'; c.lineWidth = 3.2; c.lineCap = 'round';
-      c.beginPath(); c.arc(cx0 + sz * 0.04, cy0, sz * 0.2, 0.4, 5.4); c.stroke();
-      c.fillStyle = '#455A64';
-      c.beginPath();
-      c.moveTo(cx0 - sz * 0.2, cy0 - sz * 0.02);
-      c.lineTo(cx0 - sz * 0.02, cy0 - sz * 0.2);
-      c.lineTo(cx0 + sz * 0.02, cy0 + sz * 0.02);
-      c.closePath(); c.fill();
-    });
-    x += s + gap;
-    hits.clear = toolBtn(cx, x, y, s, '#FFE0B2', (c, cx0, cy0, sz) => {
-      c.strokeStyle = '#6D4C41'; c.lineWidth = 2.4; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(cx0 - sz * 0.14, cy0 - sz * 0.08); c.lineTo(cx0 + sz * 0.14, cy0 - sz * 0.08); c.stroke();
-      c.fillStyle = '#8D6E63';
-      c.beginPath();
-      c.moveTo(cx0 - sz * 0.14, cy0 - sz * 0.04);
-      c.lineTo(cx0 - sz * 0.1, cy0 + sz * 0.2);
-      c.lineTo(cx0 + sz * 0.1, cy0 + sz * 0.2);
-      c.lineTo(cx0 + sz * 0.14, cy0 - sz * 0.04);
-      c.closePath(); c.fill();
-    });
-    x += s + gap;
-    hits.done = toolBtn(cx, x, y, s, '#66BB6A', (c, cx0, cy0, sz) => {
-      c.strokeStyle = '#fff'; c.lineWidth = 4; c.lineCap = 'round'; c.lineJoin = 'round';
-      c.beginPath();
-      c.moveTo(cx0 - sz * 0.16, cy0);
-      c.lineTo(cx0 - sz * 0.02, cy0 + sz * 0.14);
-      c.lineTo(cx0 + sz * 0.2, cy0 - sz * 0.14);
-      c.stroke();
-    });
-    cx.fillStyle = '#2e7d32';
-    cx.font = '800 12px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'center';
-    cx.fillText('Done', hits.done.x + s / 2, hits.done.y + s + 12);
-  }
+  const rbox = (cx, x, y, w, h, r) => { cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2)); else cx.rect(x, y, w, h); };
 
   /**
    * Bees-style painted arrow at Trace start (Ted: no pointing hands).
@@ -1152,57 +1039,69 @@ const HGColorStudio = (() => {
     cx.restore();
   }
 
-  /** Soft painted paper — meadow-tinted cream frame, light center for dashes. */
-  function drawTracePaper(cx, x, y, w, h) {
+  /** A wax crayon standing in the box; the one she picked stands taller. */
+  function drawCrayon(cx, x, y, w, h, hex, on) {
+    const tip = w * 0.62, line = '#4a2e1b';
     cx.save();
-    cx.beginPath();
-    if (cx.roundRect) cx.roundRect(x, y, w, h, 12); else cx.rect(x, y, w, h);
-    cx.clip();
-    // Base cream paper
-    const g = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
-    g.addColorStop(0, '#FFF9EE');
-    g.addColorStop(0.5, '#FFF4E4');
-    g.addColorStop(1, '#F2F6E6');
-    cx.fillStyle = g;
-    cx.fillRect(x, y, w, h);
-    // Meadow edge wash (frame) — stronger at borders, light in the middle
-    const vg = cx.createRadialGradient(x + w * 0.5, y + h * 0.45, Math.min(w, h) * 0.22, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.72);
-    vg.addColorStop(0, 'rgba(255, 252, 245, 0)');
-    vg.addColorStop(0.55, 'rgba(232, 240, 210, 0.18)');
-    vg.addColorStop(1, 'rgba(186, 210, 150, 0.34)');
-    cx.fillStyle = vg;
-    cx.fillRect(x, y, w, h);
-    // Faint petal / leaf wash (painted paper, not plain white)
-    for (let i = 0; i < 22; i++) {
-      const px = x + ((i * 97 + 40) % w);
-      const py = y + ((i * 53 + 30) % h);
-      const edge = Math.min(px - x, py - y, x + w - px, y + h - py) < Math.min(w, h) * 0.18;
-      cx.fillStyle = edge
-        ? (i % 2 ? 'rgba(170, 200, 120, 0.16)' : 'rgba(190, 170, 220, 0.12)')
-        : (i % 3 ? 'rgba(200, 220, 160, 0.06)' : 'rgba(210, 190, 230, 0.05)');
-      cx.beginPath();
-      cx.ellipse(px, py, 22 + (i % 5) * 4, 12 + (i % 4) * 3, (i % 7) * 0.4, 0, 7);
-      cx.fill();
-    }
+    cx.lineJoin = 'round'; cx.strokeStyle = line; cx.lineWidth = on ? 3 : 2.2; cx.fillStyle = hex;
+    if (on) { cx.shadowColor = '#ffcf3f'; cx.shadowBlur = 14; }
+    cx.beginPath(); cx.moveTo(x + w * 0.2, y + tip); cx.lineTo(x + w * 0.38, y + 2); cx.lineTo(x + w * 0.62, y + 2); cx.lineTo(x + w * 0.8, y + tip); cx.closePath(); cx.fill(); cx.stroke();
+    rbox(cx, x + w * 0.06, y + tip, w * 0.88, h - tip, 5); cx.fill(); cx.shadowBlur = 0; cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,0.32)'; cx.fillRect(x + w * 0.18, y + tip + 4, w * 0.13, h - tip - 8);
+    cx.fillStyle = hex === '#212121' ? 'rgba(255,255,255,0.3)' : 'rgba(40,24,10,0.28)';
+    cx.fillRect(x + w * 0.1, y + tip + (h - tip) * 0.2, w * 0.8, 3); cx.fillRect(x + w * 0.1, y + tip + (h - tip) * 0.72, w * 0.8, 3);
     cx.restore();
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.6;
-    cx.beginPath();
-    if (cx.roundRect) cx.roundRect(x, y, w, h, 12); else cx.rect(x, y, w, h);
-    cx.stroke();
+  }
+
+  function drawTools(cx) {
+    const T = tools, n = CRAYONS.length, big = view.W >= 700 && view.H >= 700;
+    const cols = T.side ? n / 2 : n, gap = T.side ? 6 : big ? 10 : 3;
+    const cw = Math.min(big ? 48 : 40, (T.w - gap * (cols - 1)) / cols), ch = T.low ? 52 : big ? 82 : 60, lift = T.low ? 6 : 10;
+    const x0 = T.x + (T.w - cw * cols - gap * (cols - 1)) / 2;
+    let y = T.y + lift + 2;
+    hits.crayons = CRAYONS.map((c, i) => {
+      const x = x0 + (i % cols) * (cw + gap), yy = y + ((i / cols) | 0) * (ch + lift);
+      const hop = nudgeT > 0 ? Math.abs(Math.sin(nudgeT * 9 + i * 0.7)) * 9 : 0;
+      const on = i === crayon && !erasing;
+      drawCrayon(cx, x, yy - (on ? lift : 0) - hop, cw, ch, c.hex, on);
+      return { i, x: x - gap / 2, y: yy - lift, w: cw + gap, h: ch + lift };
+    });
+    y += (ch + lift) * Math.ceil(n / cols) + 2;
+    const per = T.side ? 3 : 6, sg = T.side || big ? 14 : 8;
+    const s = Math.min(T.low ? 58 : big ? 70 : 54, (T.w - sg * (per - 1)) / per);
+    const bx = T.x + (T.w - s * per - sg * (per - 1)) / 2;
+    const plain = !erasing && !bucket;
+    [['brush', plain], ['bucket', bucket], ['eraser', erasing], ['undo', 0], ['clear', 0], ['done', 0]].forEach(([id, on], i) => {
+      const x = bx + (i % per) * (s + sg), yy = y + ((i / per) | 0) * (s + (T.low ? 6 : 12)), im = icon(id), q = s * 0.7;
+      cx.save();
+      if (!strokes.length && id === 'undo') cx.globalAlpha = 0.45;
+      rbox(cx, x, yy, s, s, 14);
+      cx.fillStyle = id === 'done' ? '#5ecf7a' : on ? '#ffe082' : '#FFF8E7'; cx.fill();
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = on ? 4 : 2.4; cx.stroke();
+      if (im) cx.drawImage(im, x + (s - q) / 2, yy + (s - q) / 2 - (id === 'brush' ? 3 : 0), q, q);
+      if (id === 'brush') for (let k = 0; k < 3; k++) { cx.beginPath(); cx.arc(x + s * (0.3 + k * 0.2), yy + s * 0.88, k === brushI ? 4 : 2.4, 0, 7); cx.fillStyle = k === brushI ? CRAYONS[crayon].hex : '#c9b79c'; cx.fill(); }
+      cx.restore();
+      hits[id] = { x, y: yy, w: s, h: s };
+    });
   }
 
   function drawStudio(cx, W, H, padT, padB, helpers) {
-    hits = {};
+    const kept = hits; hits = {};
     layoutPage();
     if (!(helpers && helpers.bgDrawn)) {
       cx.fillStyle = '#FFF6E5';
       cx.fillRect(0, 0, W, H);
     }
-    drawTitle(cx, W);
+    if (H >= 520) drawTitle(cx, W);
     if (mode === 'trace' || mode === 'color') drawStepStrip(cx, W);
 
-    drawTracePaper(cx, pageBox.x, pageBox.y, pageBox.w, pageBox.h);
+    cx.fillStyle = '#ffffff';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.6;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(pageBox.x, pageBox.y, pageBox.w, pageBox.h, 12);
+    else cx.rect(pageBox.x, pageBox.y, pageBox.w, pageBox.h);
+    cx.fill(); cx.stroke();
     if (paint) cx.drawImage(paint, pageBox.x, pageBox.y, pageBox.w, pageBox.h);
     if (ink) cx.drawImage(ink, pageBox.x, pageBox.y, pageBox.w, pageBox.h);
     hits.page = Object.assign({}, pageBox);
@@ -1216,33 +1115,33 @@ const HGColorStudio = (() => {
       }
       const d = startDot();
       if (d) {
-        const pulse = 1 + 0.14 * Math.sin(performance.now() / 180);
-        const ang = d.next ? Math.atan2(d.next.y - d.y, d.next.x - d.x) : 0;
-        // Bees-style arrow at the numbered start (Ted: no pointing hands)
-        const hx = d.x - Math.cos(ang) * 52 - Math.sin(ang) * 4;
-        const hy = d.y - Math.sin(ang) * 52 + Math.cos(ang) * 4;
-        drawStorybookPointer(cx, hx, hy, ang);
-        // Numbered start dot + small path direction tick
-        cx.fillStyle = '#FFD54F';
-        cx.beginPath(); cx.arc(d.x, d.y, 15 * pulse, 0, 7); cx.fill();
-        cx.strokeStyle = '#E65100'; cx.lineWidth = 3;
-        cx.beginPath(); cx.arc(d.x, d.y, 15 * pulse, 0, 7); cx.stroke();
-        cx.fillStyle = '#3a2a18';
-        cx.font = '800 16px Fredoka, system-ui, sans-serif';
-        cx.textAlign = 'center'; cx.textBaseline = 'middle';
-        cx.fillText(String(tracePathI + 1), d.x, d.y + 1);
-        cx.textBaseline = 'alphabetic';
+        const pulse = 1 + 0.12 * Math.sin(performance.now() / 180), k = W >= 700 ? 1.35 : 1;
         if (d.next) {
-          cx.save(); cx.translate(d.x, d.y); cx.rotate(ang);
-          cx.fillStyle = '#E65100';
-          cx.beginPath(); cx.moveTo(28, 0); cx.lineTo(14, -9); cx.lineTo(14, 9); cx.closePath(); cx.fill();
-          cx.strokeStyle = '#FFF8E7'; cx.lineWidth = 2; cx.stroke();
+          const ang = Math.atan2(d.next.y - d.y, d.next.x - d.x);
+          cx.save(); cx.translate(d.x, d.y); cx.rotate(ang); cx.scale(k, k);
+          cx.fillStyle = '#E65100'; cx.strokeStyle = '#FFF8E7'; cx.lineWidth = 2;
+          cx.beginPath(); cx.moveTo(30, 0); cx.lineTo(16, -9); cx.lineTo(16, 9); cx.closePath(); cx.stroke(); cx.fill();
           cx.restore();
         }
+        // Numbered start: 1, then 2, then 3
+        cx.fillStyle = '#FFD54F'; cx.strokeStyle = '#E65100'; cx.lineWidth = 3;
+        cx.beginPath(); cx.arc(d.x, d.y, 14 * k * pulse, 0, 7); cx.fill(); cx.stroke();
+        cx.fillStyle = '#3a2a18'; cx.font = '800 ' + Math.round(17 * k) + 'px Fredoka, system-ui, sans-serif'; cx.textAlign = 'center';
+        cx.fillText(String(tracePathI + 1), d.x, d.y + 6 * k);
+        // Until she touches it, an arrow points at the start (Ted: arrows, no pointing hands)
+        if (!drawing && tracePaths[tracePathI].prog < 0.02) {
+          const ang = d.next ? Math.atan2(d.next.y - d.y, d.next.x - d.x) : 0;
+          drawStorybookPointer(cx, d.x - Math.cos(ang) * 30 * k, d.y - Math.sin(ang) * 30 * k, ang);
+        }
       }
+      cx.fillStyle = '#5a4030';
+      cx.font = '800 ' + (W >= 700 ? 26 : 19) + 'px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      if (tools.side) cx.fillText('Follow the dots!', tools.x + tools.w / 2, tools.y + 30);
+      else cx.fillText('Follow the dots!', W / 2, tools.y + 26);
     }
 
-    if (mode === 'free' || mode === 'color') drawTools(cx, W, H, padB);
+    if (mode === 'free' || mode === 'color') { if (flyT <= 0) drawTools(cx); else hits = Object.assign({}, kept, hits); } // put away while Haven cheers
 
     if (clearAsk) {
       cx.fillStyle = 'rgba(30,24,18,0.4)'; cx.fillRect(0, 0, W, H);
@@ -1344,8 +1243,11 @@ const HGColorStudio = (() => {
       }
       return null;
     }
+    // A second finger or a resting hand never pulls the line away from the finger that is drawing
+    if (drawing && activePtr != null && ptrId != null && ptrId !== activePtr && performance.now() - moveAt < 2500) return null;
     if (hits.brush && inHit(p, hits.brush)) {
-      brushI = (brushI + 1) % BRUSH.length; erasing = 0; bucket = 0; return { type: 'ui' };
+      if (!erasing && !bucket) brushI = (brushI + 1) % BRUSH.length;   // first tap: back to the brush; next taps: its size
+      erasing = 0; bucket = 0; return { type: 'ui' };
     }
     if (hits.bucket && inHit(p, hits.bucket)) {
       bucket = bucket ? 0 : 1; erasing = 0; return { type: 'ui' };
@@ -1356,6 +1258,7 @@ const HGColorStudio = (() => {
     if (hits.undo && inHit(p, hits.undo)) { undo(); return { type: 'ui' }; }
     if (hits.clear && inHit(p, hits.clear)) { clearAsk = 1; return { type: 'ui' }; }
     if (hits.done && inHit(p, hits.done)) {
+      if (!marks) { nudgeT = 1.2; return { type: 'ui' }; }   // an empty page is not a picture yet: the crayons hop instead
       const thumb = exportThumb();
       cheerT = 1.4; flyT = 1.6; flyThumb = thumb; flyImg = null;
       return { type: 'done', kind: mode === 'free' ? 'free' : 'trace', thumb, outlineId };
@@ -1365,7 +1268,7 @@ const HGColorStudio = (() => {
 
     if (hits.page && inHit(p, hits.page)) {
       activePtr = ptrId == null ? 1 : ptrId;
-      drawing = 1;
+      drawing = 1; away = 0; moveAt = performance.now();
       if (mode === 'trace') {
         advanceTrace(x, y);
         return { type: 'draw' };
@@ -1395,13 +1298,16 @@ const HGColorStudio = (() => {
     }
     if (!drawing) return null;
     if (activePtr != null && ptrId != null && ptrId !== activePtr) return null;
+    moveAt = performance.now();
     if (mode === 'trace') {
       const r = advanceTrace(x, y);
       if (r === 'colored') { drawing = 0; activePtr = null; } // the tracing finger must not leave a crayon line
       return r === 'colored' ? { type: 'trace-done' } : { type: 'draw' };
     }
-    if ((mode === 'free' || mode === 'color') && !bucket && inPage(x, y)) {
-      strokeAt(x, y, 1);
+    if ((mode === 'free' || mode === 'color') && !bucket) {
+      if (!inPage(x, y)) { away = 1; return null; }
+      strokeAt(x, y, !away);   // back from outside the paper: a new line, not one straight across
+      away = 0;
       return { type: 'draw' };
     }
     return null;
@@ -1423,6 +1329,7 @@ const HGColorStudio = (() => {
   }
 
   function tick(dt) {
+    if (nudgeT > 0) nudgeT = Math.max(0, nudgeT - dt);
     if (cheerT > 0) cheerT = Math.max(0, cheerT - dt);
     if (flyT > 0) {
       flyT = Math.max(0, flyT - dt);
@@ -1443,7 +1350,7 @@ const HGColorStudio = (() => {
 
   function peek() {
     return {
-      mode, crayon, brushI, erasing, bucket, clearAsk, cheerT, flyT, pageBox,
+      mode, marks, crayon, brushI, erasing, bucket, clearAsk, cheerT, flyT, pageBox,
       outlineId, outlineLevel, title, pickScroll, svgReady,
       tracePathI, tracePathCount: tracePaths.length,
       traceProg: tracePaths.map((t) => t.prog),

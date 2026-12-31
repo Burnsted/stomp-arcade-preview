@@ -3969,6 +3969,8 @@ const HGRunner = (() => {
       playTop + 178 + (tallScale() - 1) * 40,
       (worldLabelBottom || (playTop + 150)) + 40
     );
+    const low = H < 520 && W > H; // sideways phone: beside the path, not across her head
+    const atX = low ? W * 0.17 : W / 2, atY = low ? H * 0.6 : baseY;
     cx.save();
     cx.globalAlpha = Math.min(1, calloutT / 0.3);
     cx.font = '800 ' + size + 'px Fredoka, system-ui, sans-serif';
@@ -3977,8 +3979,8 @@ const HGRunner = (() => {
     cx.lineWidth = 7;
     cx.strokeStyle = '#5a3820';
     cx.fillStyle = '#fff3b0';
-    cx.strokeText(calloutText, W / 2, baseY);
-    cx.fillText(calloutText, W / 2, baseY);
+    cx.strokeText(calloutText, atX, atY);
+    cx.fillText(calloutText, atX, atY);
     cx.restore();
   }
 

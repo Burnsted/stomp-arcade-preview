@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.186-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.187-howto';
 /**
  * Shell + Home-tile CORE art — always precached so first paint / Home work offline.
  * Full play art (greenhouse-tiers, haven-kit, runner, CBN, …) comes from
@@ -38,6 +38,11 @@ const PRECACHE = [
   './js/my-pictures.js',
   './js/name.js',
   './js/bugbook-w1.js',
+  './js/levels-greenhouse-market-e.js',
+  './js/levels-butterflies-bees-e.js',
+  './js/levels-run-fireflies-f.js',
+  './js/achievements-e.js',
+  './js/feedback-f.js',
   './js/game.js',
   './assets/offline-manifest.json',
   './assets/asset-layout.json',
@@ -87,6 +92,7 @@ const PRECACHE = [
   './assets/bugs/ladybug.png',
   './assets/bugs/bee.png',
   './assets/hive/jar-full.png',
+  './assets/cbn-franz/04-butterfly/colored.png', // Colors tile on Home; the rest of cbn-franz is import source
   './assets/storybook/market-cart-clean.png',
   './assets/storybook/market-ladybug-keeper.png',
   './assets/brand/sunshine-toybox/sunshine-toybox-wordmark.svg',
