@@ -97,11 +97,26 @@ async function probe(vp) {
     const hits = HavensGarden.hitTestSnapshot ? HavensGarden.hitTestSnapshot() : null;
     const market = hits && hits.market ? hits.market : null;
     const landscape = innerWidth > innerHeight * 1.05;
+    const st = HGRunner.getState();
+    const flowers = (st.entities || []).filter((e) => e.kind === 'flower' && !e.taken);
+    const byType = {};
+    flowers.forEach((e) => { byType[e.type] = (byType[e.type] | 0) + 1; });
+    const targetN = byType[st.targetFlower] | 0;
+    const high = flowers.filter((e) => e.high);
+    const highOk = high.every((e) => e.type === st.targetFlower);
     return Object.assign({
       landscape,
       ver: HavensGarden.VER,
       toShop: market && market.toShop ? market.toShop : null,
-      navHome: hits && hits.navHome ? hits.navHome : null
+      navHome: hits && hits.navHome ? hits.navHome : null,
+      // Ted 186: target dominance + spelling
+      targetFlower: st.targetFlower,
+      goalKindLabel: st.goalKindLabel,
+      flowerByType: byType,
+      flowerTotal: flowers.length,
+      targetShare: flowers.length ? targetN / flowers.length : 0,
+      highCount: high.length,
+      highAllTarget: highOk
     }, p);
   });
   await ctx.close();
@@ -202,7 +217,14 @@ for (const vp of [
       name: vp.name + '.goalBarVisibleUnoverlapped',
       got: { goalHudTop: info.goalHudTop, hudClearY: info.hudClearY, goalHudBottom: info.goalHudBottom } },
     // Ted 185: no cart button anywhere during run
-    { ok: !info.toShop, name: vp.name + '.noCartButton', got: info.toShop }
+    { ok: !info.toShop, name: vp.name + '.noCartButton', got: info.toShop },
+    // Ted 186: Daisies spelling (not Daisys); target is the common pickup
+    { ok: info.goalKindLabel === 'Daisies', name: vp.name + '.daisiesSpelling', got: info.goalKindLabel },
+    { ok: info.targetShare >= 0.75,
+      name: vp.name + '.targetFlowerCommon',
+      got: { targetShare: info.targetShare, flowerByType: info.flowerByType, flowerTotal: info.flowerTotal } },
+    { ok: info.highAllTarget !== false, name: vp.name + '.highPickupsAreTarget',
+      got: { highCount: info.highCount, highAllTarget: info.highAllTarget } }
   ];
   report.checks.push({ vp: vp.name, info, results: checks });
 }
