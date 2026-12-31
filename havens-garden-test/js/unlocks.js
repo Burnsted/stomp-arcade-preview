@@ -7,10 +7,11 @@
 const HGUnlocks = (() => {
   const LADDER = [
     { id: 'butterflies', at: 15, label: 'Butterfly Catch' },
-    { id: 'meadow', at: 50, label: 'Butterfly Meadow', world: 1 },
+    // Distinct from Butterfly Catch + from Bees (hive). World runs stay world:1.
+    { id: 'meadow', at: 50, label: 'Sunny Meadow Run', world: 1 },
     { id: 'color', at: 90, label: 'Color Book' },
     { id: 'night', at: 140, label: 'Firefly Night', world: 1 },
-    { id: 'bee', at: 200, label: 'Bee Garden', world: 1 },
+    { id: 'bee', at: 200, label: 'Bee Flower Run', world: 1 },
     { id: 'greenhouse', at: 270, label: 'Greenhouse Run', world: 1 }
   ];
 

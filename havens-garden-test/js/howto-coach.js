@@ -183,10 +183,11 @@ const HGCoach = (function () {
     let fx = x;
     let fy = y;
     if (gesture === 'swipe') {
-      fx = x + Math.sin(age * 3.6) * 48 * sc;
+      // Shorter travel so the hand stays inside the how-to row (was clipping "Swipe")
+      fx = x + Math.sin(age * 3.6) * 28 * sc;
       fy = y + Math.sin(age * 7.2) * 2 * sc;
     } else if (gesture === 'drag') {
-      fx = x + Math.sin(age * 2.8) * 52 * sc;
+      fx = x + Math.sin(age * 2.8) * 36 * sc;
       fy = y + Math.cos(age * 2.2) * 8 * sc;
     } else if (gesture === 'hold') {
       const press = 0.5 + 0.5 * Math.sin(age * 2.2);

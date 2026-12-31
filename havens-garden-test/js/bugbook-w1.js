@@ -68,8 +68,26 @@ const HGBugs1 = (() => {
     }
     return DARK[id];
   }
+  function tinted(id, rgba) {
+    const im = art(id); if (!im) return null;
+    const key = id + ':hue';
+    if (!DARK[key]) {
+      const c = DARK[key] = document.createElement('canvas');
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(im, 0, 0);
+      g.globalCompositeOperation = 'source-atop';
+      g.fillStyle = rgba;
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    return DARK[key];
+  }
   function drawBug(cx, id, x, y, size, found) {
-    const im = found === false ? shadow(id) : art(id); if (!im) return false;
+    let im = found === false ? shadow(id) : art(id);
+    // Morpho (sky blue) vs Meadow (teal) looked alike at small size — nudge hues apart
+    if (found !== false && id === 'morpho') im = tinted(id, 'rgba(50,120,255,0.35)') || im;
+    if (found !== false && id === 'meadow') im = tinted(id, 'rgba(0,170,140,0.38)') || im;
+    if (!im) return false;
     cx.drawImage(im, x - size / 2, y - size / 2, size, size); return true;
   }
   function box(cx, x, y, w, h, r, fill, line, ink) {

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Ted 6:39 redlines — v0.1.137 captures:
+ * Ted 6:39 redlines — v0.1.138 captures:
  * 1) portrait home (8 equal tiles + cream pattern)
  * 2) landscape home (4×2)
  * 3) wings + spider in REAL play (no debugForceFlight / debugForceChase)
@@ -81,7 +81,7 @@ async function bootHome(page, client, W, H, label) {
       sessionStorage.setItem('hg.skipSplash', '1');
     } catch (e2) {}
   });
-  await page.goto(`http://127.0.0.1:${bootHome.port}/index.html?v=137&t=${Date.now()}`, {
+  await page.goto(`http://127.0.0.1:${bootHome.port}/index.html?v=138&t=${Date.now()}`, {
     waitUntil: 'domcontentloaded', timeout: 90000
   });
   await page.waitForFunction(() => window.HavensGarden && HavensGarden.VER && window.HGUnlocks, null, { timeout: 120000 });
@@ -126,8 +126,8 @@ async function main() {
     const client = await ctx.newCDPSession(page);
     await bootHome(page, client, 390, 844, 'portrait-home');
     await page.waitForTimeout(700);
-    await page.screenshot({ path: join(OUT, 'phone-home-portrait-137.png'), fullPage: false });
-    console.log('wrote phone-home-portrait-137.png');
+    await page.screenshot({ path: join(OUT, 'phone-home-portrait-138.png'), fullPage: false });
+    console.log('wrote phone-home-portrait-138.png');
     await ctx.close();
   }
 
@@ -140,8 +140,8 @@ async function main() {
     const client = await ctx.newCDPSession(page);
     await bootHome(page, client, 844, 390, 'landscape-home');
     await page.waitForTimeout(700);
-    await page.screenshot({ path: join(OUT, 'phone-home-landscape-137.png'), fullPage: false });
-    console.log('wrote phone-home-landscape-137.png');
+    await page.screenshot({ path: join(OUT, 'phone-home-landscape-138.png'), fullPage: false });
+    console.log('wrote phone-home-landscape-138.png');
     await ctx.close();
   }
 
@@ -253,8 +253,8 @@ async function main() {
 
     // Mid-flight beat so wings + trailing spider both read
     await page.waitForTimeout(280);
-    await page.screenshot({ path: join(OUT, 'phone-wings-spider-play-137.png'), fullPage: false });
-    console.log('wrote phone-wings-spider-play-137.png');
+    await page.screenshot({ path: join(OUT, 'phone-wings-spider-play-138.png'), fullPage: false });
+    console.log('wrote phone-wings-spider-play-138.png');
     await ctx.close();
   }
 

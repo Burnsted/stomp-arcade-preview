@@ -270,7 +270,7 @@ const HGRunner = (() => {
     market: { kit: 'Orange', say: 'Monarch wings!', dot: '#ff9a3a' },
     meadow: { kit: 'Blue', say: 'Sky wings!', dot: '#4db7ff' },
     bee: { kit: 'Yellow', say: 'Sunny wings!', dot: '#ffd24a' },
-    greenhouse: { kit: 'Pink', say: 'Fairy wings!', dot: '#f078be' },
+    greenhouse: { kit: 'Blue', say: 'Sky fairy wings!', dot: '#4db7ff' },
     night: { kit: 'Yellow', say: 'Glow wings!', dot: '#ffe66a' }
   };
   let costumesWorn = 0;
@@ -3327,13 +3327,16 @@ const HGRunner = (() => {
     // Golden glow marks it as special; the picture says what it does
     const glow = cx.createRadialGradient(x, cy, 2, x, cy, h * 0.85);
     glow.addColorStop(0, 'rgba(255, 250, 200, 0.95)');
-    glow.addColorStop(0.55, can ? 'rgba(130, 205, 255, 0.55)' : 'rgba(255, 170, 215, 0.55)');
+    glow.addColorStop(0.55, can ? 'rgba(130, 205, 255, 0.55)' : 'rgba(255, 210, 120, 0.55)');
     glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
     cx.fillStyle = glow;
     cx.beginPath();
     cx.arc(x, cy, h * 0.85, 0, 7);
     cx.fill();
-    const img = kitImg(Assets_ref, can ? ['wateringCan'] : ['butterfly01', 'bugButterfly']);
+    // Ted: glowing flight butterfly never dress-pink — yellow/orange kit only
+    const img = kitImg(Assets_ref, can
+      ? ['wateringCan']
+      : ['kitBflyYellowComposite', 'kitBflyOrangeComposite', 'butterfly02', 'butterfly01']);
     if (img && img.width) {
       const w = Math.min(h * 1.25, h * (img.width / img.height));
       const ih = w * (img.height / img.width);
@@ -4338,18 +4341,28 @@ const HGRunner = (() => {
     const tip = o.tipLine || '';
     // Tall enough for a big finger; extra bottom pad so palm never hangs into Win / Next to open
     const rowH = 100 * k;
-    const fx = x + 56 * k;
-    const fy = y + 38 * k;
+    // Tip on the left so the swipe hand never covers "Swipe"; finger sits mid-right with room to travel
+    const tipW = tip ? Math.min(w * 0.42, 150 * k) : 0;
+    const fx = x + tipW + Math.max(72 * k, (w - tipW) * 0.42);
+    const fy = y + 42 * k;
+    if (tip) {
+      let size = 22 * k;
+      cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+      const maxW = tipW - 4 * k;
+      if (cx.measureText(tip).width > maxW) size *= maxW / Math.max(1, cx.measureText(tip).width);
+      txt(cx, tip, x + 8 * k, y + 42 * k, size, '#2a4868', 'left');
+    }
     cx.save();
     cx.beginPath();
-    cx.rect(x - 4 * k, y, w + 8 * k, rowH - 6 * k);
+    // Clip only the finger band so the swipe never eats the tip text
+    cx.rect(x + tipW, y - 2 * k, w - tipW + 4 * k, rowH);
     cx.clip();
     if (window.HGCoach && HGCoach.drawFinger) {
-      HGCoach.drawFinger(cx, fx, fy, o.gesture || 'tap', t, { scale: 1.35 * Math.max(0.85, k) });
+      HGCoach.drawFinger(cx, fx, fy, o.gesture || 'tap', t, { scale: 1.2 * Math.max(0.85, k) });
     } else {
       // Local pointing-hand fallback (never a beige circle-and-stick)
-      const sc = 1.2 * Math.max(0.85, k);
-      const hx = fx + Math.sin(t * 3.6) * 36 * sc;
+      const sc = 1.1 * Math.max(0.85, k);
+      const hx = fx + Math.sin(t * 3.6) * 28 * sc;
       cx.fillStyle = '#f2c49a';
       cx.strokeStyle = '#5a4030';
       cx.lineWidth = 2.2 * sc;
@@ -4364,15 +4377,6 @@ const HGRunner = (() => {
       cx.fill(); cx.stroke();
     }
     cx.restore();
-    if (tip) {
-      // Fit tip to the right of the finger so it never piles on coins / "Next to open"
-      const tx = x + 118 * k;
-      const maxW = w - 130 * k;
-      let size = 22 * k;
-      cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
-      if (cx.measureText(tip).width > maxW) size *= maxW / Math.max(1, cx.measureText(tip).width);
-      txt(cx, tip, tx, y + 42 * k, size, '#2a4868', 'left');
-    }
     return rowH;
   }
 
