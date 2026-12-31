@@ -415,9 +415,10 @@ const CORE_KEYS = [
   'plateMeadow',
   'plateHive', // Home Hive tile vignette (blossom-tree nook)
   'homeTileGh', 'homeTileShop', 'homeTileColor', // Home Greenhouse / Market / Colors vignettes
-  'havenSkip', 'havenThreeQuarter',
+  'havenSkip', 'havenThreeQuarter', 'havenWater',
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
+  'wateringCan', // Settings Home tile (Ted 182)
   'basket',
   // Home tile icons — Butterfly / Bug Book / Hive (never pink oval / red circle / outline bee)
   'bugButterfly', 'bugLadybug', 'bugBee', 'bee01', 'jarFull',

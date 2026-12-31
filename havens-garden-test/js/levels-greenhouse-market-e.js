@@ -357,7 +357,8 @@ const HGLevelsE = (() => {
       const ph = pb - py - info, r = Math.min(aw, ph) * 0.5, mx = x + pad + aw / 2, my = py + ph / 2;
       const glow = cx.createRadialGradient(mx, my, r * 0.2, mx, my, r * 1.15); glow.addColorStop(0, 'rgba(255,222,96,0.75)'); glow.addColorStop(1, 'rgba(255,222,96,0)');
       cx.fillStyle = glow; cx.fillRect(x + pad, py, aw, ph);
-      const cw = ph * 0.62; draw1(cx, 'cheer', mx - aw * 0.28 - cw / 2, py + 4, cw, ph - 8);
+      // Ted 182: cheer fills the card slot (natural jump pose, not shrunk)
+      const cw = Math.min(aw * 0.5, ph * 0.88); draw1(cx, 'cheer', mx - aw * 0.30 - cw / 2, py + 2, cw, ph - 4);
       const L = faces(shown, n), bx = mx - aw * 0.06, bw = aw * 0.54, rows = L.length > 2 ? 2 : L.length, cols = Math.ceil(L.length / rows), ch = Math.min(ph / rows, 110);
       L.forEach((k, i) => { const cw2 = bw / cols, tx = bx + (i / rows | 0) * cw2, ty = my - ch * rows / 2 + (i % rows) * ch; drawTok(cx, k, tx + 6, ty + 5, cw2 - 12, ch - 10); tick(cx, tx + cw2 - Math.min(20, cw2 * 0.18), ty + ch - 18, Math.min(15, ch * 0.16)); });
       if (info) {
