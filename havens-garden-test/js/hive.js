@@ -262,7 +262,20 @@ const HGHive = (() => {
   function drawBee(cx, A, b, size) {
     const s = size || beeSize(), im = A.get('bee01') || A.get('bugBee');
     const bob = b.mode === 'held' ? 0 : Math.sin(b.ph * 4) * 3, shake = b.wiggle ? Math.sin(b.ph * 40) * 0.18 : 0;
+    const guidedBee = guided && b === guided;
     cx.save(); cx.translate(b.x, b.y + bob);
+    // Soft pulse on the bee the dashed arrow starts from (Ted: no pointing finger)
+    if (guidedBee && b.mode !== 'home' && b.mode !== 'in') {
+      const pulse = 0.55 + 0.45 * Math.sin(clock * 4.2);
+      const ring = cx.createRadialGradient(0, 0, s * 0.15, 0, 0, s * 0.95);
+      ring.addColorStop(0, 'rgba(255, 236, 120, ' + (0.55 * pulse) + ')');
+      ring.addColorStop(0.55, 'rgba(255, 200, 60, ' + (0.28 * pulse) + ')');
+      ring.addColorStop(1, 'rgba(255, 200, 60, 0)');
+      cx.fillStyle = ring;
+      cx.beginPath();
+      cx.arc(0, 0, s * (0.95 + 0.06 * pulse), 0, 7);
+      cx.fill();
+    }
     if (b.pollen && b.mode !== 'home') {
       const g = cx.createRadialGradient(0, 0, s * 0.2, 0, 0, s * 0.72);
       g.addColorStop(0, 'rgba(255,246,170,0.9)'); g.addColorStop(1, 'rgba(255,240,140,0)');
@@ -277,12 +290,8 @@ const HGHive = (() => {
     }
     cx.restore();
   }
-  /** A finger pointing at a ready bee when she has not tapped for a while. */
-  function helpSpot() {
-    if (done || rested < 4) return null;
-    const b = bees.find((q) => q.pollen && q.mode !== 'home' && q.mode !== 'in');
-    return b ? { x: b.x, y: b.y + beeSize() * 0.3 } : null;
-  }
+  /** Ted redline: no pointing-finger hint — dashed arrow + guided-bee glow only. */
+  function helpSpot() { return null; }
 
   return {
     PER_JAR, JARS, drawBee, drawWay, setView, start, press, drag, release, update, draw, helpSpot,

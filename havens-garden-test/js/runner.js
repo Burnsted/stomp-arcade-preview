@@ -158,8 +158,8 @@ const HGRunner = (() => {
     duck: { key: 'sbChicken', hMul: 0.5, aspect: 0.950, cap: 70, building: 0 }
   };
 
-  /** Haven body ≈ 230px on 1266px-tall Franz reference screen. */
-  const HAVEN_H_RATIO = 230 / 1266;
+  /** Ted redline: Haven ~ hive/table scale on phone (~32% portrait height). */
+  const HAVEN_H_RATIO = 0.32;
   /** Shared Franz frame 256×320; draw by content body height, keep aspect. */
   const FRAME_W = 256;
   const FRAME_H = 320;
@@ -4514,11 +4514,14 @@ const HGRunner = (() => {
     const night = results.worldId === 'night';
     const total = results.total | 0;
     const prize = opts.prize || null;
-    const k = Math.max(0.86, Math.min(1.35, Math.min((W0 - 28) / 340, (H0 - padT - 90) / 430)));
-    const w = 340 * k;
-    const h = (prize ? 420 : 334) * k;
+    // Phone landscape: fit the whole card (title → buttons) without clipping (Batch G)
+    const short = H0 < 520;
+    const kMin = short ? 0.72 : 0.86;
+    const k = Math.max(kMin, Math.min(1.35, Math.min((W0 - 28) / 340, (H0 - padT - (short ? 24 : 90)) / (prize ? 420 : 334))));
+    const w = Math.min(340 * k, W0 - 24);
+    const h = Math.min((prize ? 420 : 334) * k, H0 - padT - (short ? 8 : 16));
     const x = (W0 - w) / 2;
-    const y = padT + Math.max(14, (H0 - padT - h) * 0.3);
+    const y = padT + Math.max(short ? 6 : 14, (H0 - padT - h) * (short ? 0.12 : 0.3));
     if (!opts.skipDim) {
       cx.fillStyle = 'rgba(20,18,28,0.45)';
       cx.fillRect(0, 0, W0, H0);

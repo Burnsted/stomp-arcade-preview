@@ -40,7 +40,8 @@ const HGField = (() => {
   const width = () => Math.max(1500, W * 2.4);
   const depth = (y) => clamp((y - far()) / Math.max(1, near() - far()), 0, 1);
   const size = (y) => lerp(0.62, 1, depth(y));
-  const herHeight = () => clamp(H * 0.215, 120, 200);
+  // Ted: Haven ~25–35% phone portrait beside field props (standing)
+  const herHeight = () => clamp(H * (H < 520 ? 0.36 : 0.32), 150, Math.min(340, H * 0.38));
   const flySpan = () => Math.max(44, herHeight() * 0.3);   // small beside her, still easy to see, also on a phone held sideways
   const reach = (y) => herHeight() * 0.36 * size(y);
   const pace = () => Math.max(1, W * 0.36 / HER_SPEED);  // a wide tablet field needs longer strides

@@ -320,7 +320,9 @@ const HGFireflies = (() => {
   function drawHaven(cx, A) {
     const im = A.get('havenNight') || A.get('havenFront');
     if (!im) return;
-    const h = H * 0.27, w = h * im.width / im.height, x = Math.max(W * 0.13, w * 0.55), foot = H - 24;
+    // Ted: standing Haven ~ lantern / table scale (never over jar HUD)
+    const h = Math.min(H * (H < 520 ? 0.36 : 0.32), H - 24 - (top || 90) - 8);
+    const w = h * im.width / im.height, x = Math.max(W * 0.13, w * 0.55), foot = H - 24;
     const up = Math.sin(Math.min(1, hop / 0.6) * Math.PI) * h * 0.09, breathe = 1 + Math.sin(clock * 2) * 0.006;
     cx.fillStyle = 'rgba(0,0,0,0.28)';
     cx.beginPath(); cx.ellipse(x, foot - 4, w * 0.42, h * 0.035, 0, 0, 7); cx.fill();

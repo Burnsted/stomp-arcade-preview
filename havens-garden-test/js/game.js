@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.141-howto';
+const VER = 'v0.1.144-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -77,15 +77,34 @@ const POLLINATOR_FLAP_MS = 120;
 const WALK_BOB_PX = 6; // ±6 on walk 02/04
 const GROWING_SEC = 1.45;
 const WATER_CAN_CSS = 52; // ~44–60 CSS px finger-follow can
-const GIRL_FRAME_FRAC = 0.135; // Small vs field (Ted: too big at 25%; review still large at 16%)
-/** Nursery / greenhouse — larger so Haven reads against the beds (not microscopic). */
-const NURSERY_GIRL_FRAC = 0.22;
+/** Ted redline 11:38: Haven ~25–35% of phone-portrait height beside props (hive/table). */
+const GIRL_FRAME_FRAC = 0.32;
+/** Nursery / greenhouse — match scene prop scale (beds / table). */
+const NURSERY_GIRL_FRAC = 0.32;
 const SPARKLE_MS = 30000;
 const PLANT_FAST_SEC = 0.32; // shovel upgrade
 
 function girlFrameFrac() {
   if (state === ST.GREENHOUSE) return NURSERY_GIRL_FRAC;
   return GIRL_FRAME_FRAC;
+}
+
+/**
+ * Standing Haven height for scene screens (Bees, Market, Color, …).
+ * Phone portrait ≈ 28% of H (hive/table scale); never covers goal chrome / jar band.
+ */
+function sceneHavenH(opts) {
+  opts = opts || {};
+  const short = H < 520;
+  // Phone portrait target ~32–34% (hive/table); landscape uses more of short H
+  const frac = opts.frac != null ? opts.frac : (short ? 0.38 : (Math.min(W, H) >= 700 ? 0.28 : 0.34));
+  const feetY = opts.feetY != null ? opts.feetY : contentBottom() - 8;
+  const topClear = opts.topClear != null ? opts.topClear : padT + 110;
+  let h = H * frac;
+  if (opts.max != null) h = Math.min(h, opts.max);
+  if (opts.min != null) h = Math.max(h, opts.min);
+  h = Math.min(h, Math.max(96, feetY - topClear));
+  return h;
 }
 
 /* Drawn size (drawFlowerSprite s). Hit targets stay generous (PICK_RADIUS). */
@@ -1145,21 +1164,30 @@ function drawTrophyCelebration() {
   cx.fillStyle = 'rgba(24, 18, 12, 0.52)';
   cx.fillRect(0, 0, W, H);
 
-  const cardW = Math.min(W - 36, 320);
-  const cardH = Math.min(H * 0.72, 440);
+  // Phone landscape is short — grow the card and shrink the trophy so the
+  // badge name never sits under Yay! (Batch G).
+  const short = H < 520;
+  const cardW = Math.min(W - 36, short ? 360 : 320);
+  const cardH = Math.min(short ? H - padT - 12 : H * 0.72, short ? H - padT - 12 : 440);
   const cx0 = (W - cardW) / 2;
-  const cy0 = Math.max(padT + 28, (H - cardH) / 2 - 8);
+  const cy0 = Math.max(padT + (short ? 6 : 28), (H - cardH) / 2 - 8);
   drawUiChrome(cx0, cy0, cardW, cardH, 18, { fill: '#FFF8E7', alpha: 0.98, line: 2.8 });
 
-  drawUiText('You did it!', W / 2, cy0 + 36, {
-    font: '800 ' + (W >= 900 ? 32 : 28) + 'px Fredoka, system-ui, sans-serif',
+  const titleSize = short ? 24 : (W >= 900 ? 32 : 28);
+  drawUiText('You did it!', W / 2, cy0 + (short ? 26 : 36), {
+    font: '800 ' + titleSize + 'px Fredoka, system-ui, sans-serif',
     color: '#5a3820', halo: 0
   });
 
-  // Warm glow + big flower trophy
-  const trophyBox = Math.min(cardW * 0.62, 168);
+  const btnW = Math.min(cardW - 48, 220);
+  const btnH = short ? 42 : 48;
+  const bx = (W - btnW) / 2;
+  const by = cy0 + cardH - btnH - (short ? 12 : 22);
+  const nameRoom = n.label ? 44 : 24;
+  const trophyMax = Math.max(72, by - nameRoom - (cy0 + (short ? 34 : 52)) - 8);
+  const trophyBox = Math.min(cardW * 0.62, short ? Math.min(118, trophyMax) : 168, trophyMax);
   const tx = W / 2 - trophyBox / 2;
-  const ty = cy0 + 52;
+  const ty = cy0 + (short ? 34 : 52);
   const spark = 0.55 + 0.45 * Math.sin(trophyCelebPulse * 3.2);
   const gcx = W / 2;
   const gcy = ty + trophyBox * 0.42;
@@ -1194,7 +1222,7 @@ function drawTrophyCelebration() {
   ensureCelebButterflyArt();
   drawCelebButterfliesAround(gcx, gcy, trophyBox * 0.72, trophyCelebPulse,
     ['orange', 'blue', 'yellow', 'teal', 'purple'],
-    { s: Math.max(34, Math.min(46, trophyBox * 0.28)) });
+    { s: Math.max(short ? 26 : 34, Math.min(short ? 36 : 46, trophyBox * 0.28)) });
 
   drawStorybookBadgeMedal(
     tx, ty, trophyBox, trophyBox * 1.05,
@@ -1203,24 +1231,21 @@ function drawTrophyCelebration() {
   );
 
   const name = (n.tierLabel + ' ' + n.title).trim();
-  drawUiText(name, W / 2, ty + trophyBox * 1.08 + 8, {
-    font: '800 ' + (W >= 900 ? 20 : 18) + 'px Fredoka, system-ui, sans-serif',
+  const nameY = Math.min(ty + trophyBox * 1.08 + (short ? 4 : 8), by - nameRoom);
+  drawUiText(name, W / 2, nameY, {
+    font: '800 ' + (short ? 16 : (W >= 900 ? 20 : 18)) + 'px Fredoka, system-ui, sans-serif',
     color: '#3a2a18', halo: 0
   });
   if (n.label) {
-    drawUiText(n.label, W / 2, ty + trophyBox * 1.08 + 30, {
-      font: '700 ' + (W >= 900 ? 14 : 13) + 'px Fredoka, system-ui, sans-serif',
+    drawUiText(n.label, W / 2, nameY + (short ? 18 : 22), {
+      font: '700 ' + (short ? 12 : (W >= 900 ? 14 : 13)) + 'px Fredoka, system-ui, sans-serif',
       color: '#6a5848', halo: 0
     });
   }
 
-  const btnW = Math.min(cardW - 48, 220);
-  const btnH = 48;
-  const bx = (W - btnW) / 2;
-  const by = cy0 + cardH - btnH - 22;
   drawUiChrome(bx, by, btnW, btnH, 12, { fill: '#5ecf7a', alpha: 0.98, line: 2.4 });
   drawUiText('Yay!', W / 2, by + btnH / 2 + 2, {
-    font: '800 22px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    font: '800 ' + (short ? 20 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
   hit.trophyYay = { x: bx, y: by, w: btnW, h: btnH };
 }
@@ -1230,30 +1255,35 @@ function drawUnlockCard(n) {
   trophyCelebPulse += 1 / 60;
   cx.fillStyle = 'rgba(24, 18, 12, 0.52)';
   cx.fillRect(0, 0, W, H);
-  const k = Math.max(0.86, Math.min(1.4, Math.min((W - 28) / 340, (H - padT - 40) / 440)));
-  const w = 340 * k, h = 420 * k;
-  const x = (W - w) / 2, y = Math.max(padT + 8, (H - h) / 2);
+  // Phone landscape: shrink so Play! / Later stay on-screen (Batch G)
+  const short = H < 520;
+  const k = Math.max(short ? 0.7 : 0.86, Math.min(1.4, Math.min((W - 28) / 340, (H - padT - (short ? 12 : 40)) / 440)));
+  const w = 340 * k, h = Math.min(420 * k, H - padT - (short ? 8 : 16));
+  const x = (W - w) / 2, y = Math.max(padT + (short ? 4 : 8), (H - h) / 2);
   drawUiChrome(x, y, w, h, 4, { fill: '#FFF8E7', alpha: 1, line: 3 });
   const say = (str, ty, size, color) => drawUiText(str, W / 2, ty, {
     font: '800 ' + Math.round(size * k) + 'px Fredoka, system-ui, sans-serif', color: color, halo: 0
   });
-  say('You opened', y + 38 * k, 20, '#5a4030');
-  say(n.title, y + 72 * k, n.title.length > 14 ? 28 : 32, '#2A6A38');
-  const s = 190 * k * (1 + 0.012 * Math.sin(trophyCelebPulse * 4));
-  const px = W / 2 - s / 2, py = y + 184 * k - s / 2;
+  say('You opened', y + 38 * k, short ? 16 : 20, '#5a4030');
+  say(n.title, y + 72 * k, n.title.length > 14 ? (short ? 24 : 28) : (short ? 26 : 32), '#2A6A38');
+  const picMax = Math.max(72, (y + 294 * k) - (y + 88 * k) - 8);
+  const s = Math.min(190 * k * (1 + 0.012 * Math.sin(trophyCelebPulse * 4)), picMax);
+  const px = W / 2 - s / 2, py = y + Math.min(184 * k, 88 * k + picMax / 2) - s / 2;
   drawUnlockPicture(n.unlock, px, py, s, s);
   cx.strokeStyle = '#5a4030';
   cx.lineWidth = 3;
   cx.strokeRect(px, py, s, s);
   ensureCelebButterflyArt();
-  drawCelebButterfliesAround(W / 2, y + 184 * k, s * 0.66, trophyCelebPulse, ['orange', 'blue', 'yellow', 'teal', 'purple'], { s: 36 * k });
+  drawCelebButterfliesAround(W / 2, py + s / 2, s * 0.66, trophyCelebPulse, ['orange', 'blue', 'yellow', 'teal', 'purple'], { s: Math.max(22, 36 * k) });
   const bw = w - 56 * k, bx = x + 28 * k;
-  drawUiChrome(bx, y + 294 * k, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
-  say('Play!', y + 334 * k, 28, '#1e1814');
-  hit.unlockPlay = { x: bx, y: y + 294 * k, w: bw, h: 62 * k };
-  drawUiChrome(bx, y + 366 * k, bw, 42 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.4 });
-  say('Later', y + 394 * k, 18, '#1e1814');
-  hit.trophyYay = { x: bx, y: y + 366 * k, w: bw, h: 42 * k };
+  const playY = Math.min(y + 294 * k, y + h - 118 * k);
+  const laterY = Math.min(y + 366 * k, y + h - 50 * k);
+  drawUiChrome(bx, playY, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
+  say('Play!', playY + 40 * k, short ? 24 : 28, '#1e1814');
+  hit.unlockPlay = { x: bx, y: playY, w: bw, h: 62 * k };
+  drawUiChrome(bx, laterY, bw, 42 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.4 });
+  say('Later', laterY + 28 * k, short ? 16 : 18, '#1e1814');
+  hit.trophyYay = { x: bx, y: laterY, w: bw, h: 42 * k };
 }
 
 /** Warm Franz kit / Home-tile butterfly art for celebration + Worlds (Ted A/C). */
@@ -1755,9 +1785,10 @@ function activeGardenSize(outdoor) {
 /** Where Haven's feet are in the greenhouse or the yard: a real spot on the ground in the picture. */
 function gardenGirl() {
   const sz = activeGardenSize(gardenCam.outdoor);
-  if (!sz || !sz.girl) return { x: W * 0.5, y: H * 0.5, h: H * NURSERY_GIRL_FRAC * 1.12 };
+  if (!sz || !sz.girl) return { x: W * 0.5, y: H * 0.5, h: H * NURSERY_GIRL_FRAC * 1.05 };
   const p = nativeToScreen(sz.girl.x, sz.girl.y, sz);
-  return { x: p.x, y: p.y, h: Math.min(sz.girl.h * gardenScale(sz), H * (sz.wide ? 0.3 : 0.24)) };
+  // Ted: Haven ~ hive/table height — allow up to ~34% phone / 30% wide
+  return { x: p.x, y: p.y, h: Math.min(sz.girl.h * gardenScale(sz), H * (sz.wide ? 0.30 : 0.34)) };
 }
 
 /** Signs and trays grow with the screen, so a tablet is as easy to read as a phone. */
@@ -5715,27 +5746,29 @@ function drawMarketScene() {
   const cartFloor = sellBandTop - 6;
 
   if (usedStorybook) {
-    // Cart sits on meadow grass — leave room on the left for the ladybug keeper
-    // and clear space below for large sell buttons (never over the wheels)
+    // Ted: Haven at table height first; cart shifts right so she stays clear of Sell
+    const hh = sceneHavenH({ feetY: cartFloor, topClear: top + 16 });
+    const havenX = Math.max(48, Math.min(hh * 0.4, W * 0.22));
     const cartH = Math.min(standH * 0.88, cartFloor - top - 24);
     const cartW = cartH * (sbCart.width / sbCart.height);
-    const cartX = standX + standW * 0.58 - cartW / 2;
+    const cartX = Math.max(
+      havenX + hh * 0.55,
+      Math.min(standX + standW - cartW - 8, standX + standW * 0.62 - cartW / 2)
+    );
     const cartY = cartFloor - cartH;
+    drawHavenPose('havenPoseSell', havenX, cartFloor, hh);
     cx.drawImage(sbCart, cartX, cartY, cartW, cartH);
     standY = cartY;
     standH = cartH;
-    // One big red ladybug keeper on the grass LEFT of the cart (Ted audit S)
     if (sbLady && sbLady.width) {
-      const ladyH = Math.min(cartH * 0.72, 210);
+      const ladyH = Math.min(hh * 0.55, cartH * 0.48, 150);
       const ladyW = ladyH * (sbLady.width / sbLady.height);
-      const ladyX = Math.max(10, cartX - ladyW - 6);
-      const ladyY = cartFloor - ladyH;
-      cx.drawImage(sbLady, ladyX, ladyY, ladyW, ladyH);
-      // Haven with bouquet only when there is clear room left of the ladybug (phone/upright often too tight)
-      const hh = Math.min(ladyH * 1.05, (ladyX - 4) / 0.66);
-      if (hh > 70) drawHavenPose('havenPoseSell', ladyX - hh * 0.37, cartFloor, hh);
+      const ladyX = Math.min(cartX - ladyW - 2, Math.max(havenX + hh * 0.28, cartX - ladyW - 8));
+      if (ladyX + ladyW * 0.3 > havenX + hh * 0.15 && ladyX + ladyW < cartX + 4) {
+        cx.drawImage(sbLady, ladyX, cartFloor - ladyH, ladyW, ladyH);
+      }
     } else {
-      drawLadybugShopkeeper(Math.max(40, cartX - 70), cartFloor - 8, Math.min(120, cartH * 0.55));
+      drawLadybugShopkeeper(Math.max(havenX + hh * 0.35, cartX - 70), cartFloor - 8, Math.min(100, hh * 0.4));
     }
   } else {
     const kitComp = Assets.kitMarket && Assets.kitMarket('composite');
@@ -6354,17 +6387,24 @@ function drawGoalSigns(goal, tip) {
 function drawHiveScene() {
   HGHive.setView(W, H);
   HGHive.draw(cx, Assets, !gameCard && !hiveWinOpen);
-  // Ted Q: Haven pointing at bees (standing) — left edge, clear of jar taps
+  // Ted: standing Haven ~ hive height, left edge — never over jars / goal / medals
   if (!gameCard && !hiveWinOpen) {
-    const big = Math.min(W, H) >= 700;
-    drawHavenPose('havenPoseBees', big ? 90 : 58, contentBottom() - 8, big ? 200 : 150);
+    const feetY = contentBottom() - 8;
+    const peek = HGHive.peek && HGHive.peek();
+    const jarLeft = peek && peek.jarBoxes && peek.jarBoxes.length
+      ? Math.min.apply(null, peek.jarBoxes.map((j) => j.x))
+      : W * 0.55;
+    // Match hive/table scale (~34% phone); goal signs draw above her head
+    const hh = sceneHavenH({ feetY, topClear: padT + 100, frac: H < 520 ? 0.40 : 0.34 });
+    // Keep her sprite clear of the jar shelf (centered on feet)
+    const feetX = Math.max(52, Math.min(hh * 0.4, jarLeft - hh * 0.48));
+    drawHavenPose('havenPoseBees', feetX, feetY, hh);
   }
   hit.hiveSell = hit.hiveHomeBtn = hit.hiveAgain = null;
   if (gameCard) { drawGameCard(); return; }
   if (!hiveWinOpen) {
     drawGoalSigns('Goal: Fill the honey jars', KID_HINT.HIVE);
-    const help = HGHive.helpSpot();
-    if (help) drawFinger(help.x + 8, help.y + Math.sin(performance.now() / 260) * 7, 1);
+    // Ted redline: no pointing-finger hint — dashed arrow + bee glow only
     drawModeCoach();
     return;
   }
@@ -7572,13 +7612,16 @@ function drawCbnPage() {
       cx.arc(sx, sy, 4 + (i % 3), 0, 7);
       cx.fill();
     }
-    drawHavenPose('havenColor', W * 0.18, contentBottom() - 6, Math.min(200, H * 0.28));
+    const colorFeet = contentBottom() - 6;
+    const colorH = sceneHavenH({ feetY: colorFeet, topClear: padT + 100, frac: H < 520 ? 0.34 : 0.28 });
+    const colorX = Math.min(W * 0.18, colorH * 0.4);
+    drawHavenPose('havenColor', colorX, colorFeet, colorH);
     // Clap: quick alternate hand sparkles near shoulders
     const clap = Math.sin(performance.now() / 120);
     cx.fillStyle = 'rgba(255, 220, 120, 0.85)';
     cx.beginPath();
-    cx.arc(W * 0.18 - 28, contentBottom() - Math.min(200, H * 0.28) * 0.62 + clap * 6, 7, 0, 7);
-    cx.arc(W * 0.18 + 28, contentBottom() - Math.min(200, H * 0.28) * 0.62 - clap * 6, 7, 0, 7);
+    cx.arc(colorX - 28, colorFeet - colorH * 0.62 + clap * 6, 7, 0, 7);
+    cx.arc(colorX + 28, colorFeet - colorH * 0.62 - clap * 6, 7, 0, 7);
     cx.fill();
   }
 }
@@ -13494,7 +13537,9 @@ function frame(now) {
         if (HGBugs1.sync(EX()).length) persist('bugs1');
         if (HGBugs1.count(EX()) >= HGBugs1.TOTAL) openWorld1BugGate();
       }
-      if (state !== ST.RUNNER && state !== ST.BUTTERFLY && state !== ST.BUGBOOK && !trophyCeleb) {
+      // Hold "New bug!" while end/results cards own the screen — queue still fires after (Batch G)
+      if (state !== ST.RUNNER && state !== ST.RUN_RESULTS && state !== ST.BUTTERFLY
+          && state !== ST.BUGBOOK && !trophyCeleb) {
         HGBugs1.update(dt);
         HGBugs1.drawBanner(cx, W, padT + 58);
       }
