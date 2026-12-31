@@ -206,6 +206,9 @@ const AssetPaths = Object.assign({
   // Light Home-tile vignettes (not the heavy kit plates)
   homeTileGh: 'assets/greenhouse-tiers/home-tile.webp',
   homeTileShop: 'assets/plates/shop-stand.webp',
+  // Licensed filled Color Book page for the Home Colors tile (never blank paper)
+  homeTileColor: 'assets/cbn-franz/04-butterfly/colored.png',
+  cbnButterflyColored: 'assets/cbn-franz/04-butterfly/colored.png',
   // Franz kit v1 greenhouse (390×844) — beds.json planting spots
   plateGreenhouse: HAVEN_KIT + 'greenhouse/greenhouse-bg.png',
   plateGreenhouse2x: HAVEN_KIT + 'greenhouse/greenhouse-bg@2x.png',
@@ -248,6 +251,8 @@ const AssetPaths = Object.assign({
   // Ted O: optional head overlays — ship art later; missing files stay unloaded (no face redraw yet)
   titleHavenHead: 'assets/title/haven-head.png',
   havenHead: 'assets/character/haven-head.png',
+  // Transparent-bg face for jetpack (no cream paper box)
+  havenHeadJet: 'assets/character/haven-head-jet.png',
   // Standing poses (haven-v2) — one pose per screen
   havenFront: 'assets/haven-v2/home-stand.webp',
   havenThreeQuarter: 'assets/haven-v2/home-stand.webp',
@@ -369,7 +374,7 @@ const PACKET_FLOWERS = ['rose', 'purpletulip', 'pansy', 'yellowtulip', 'pinkdais
 const CORE_KEYS = [
   'plateMeadow',
   'plateHive', // Home Hive tile vignette (blossom-tree nook)
-  'homeTileGh', 'homeTileShop', // Home Greenhouse / Market vignettes (~160KB)
+  'homeTileGh', 'homeTileShop', 'homeTileColor', // Home Greenhouse / Market / Colors vignettes
   'havenSkip', 'havenThreeQuarter',
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
@@ -431,8 +436,8 @@ const SCENE_KEYS = {
     'kitBflyBlueLeft', 'kitBflyBlueRight', 'kitBflyBlueBody', 'kitBflyBlueComposite',
     'kitBflyYellowLeft', 'kitBflyYellowRight', 'kitBflyYellowBody', 'kitBflyYellowComposite',
     'kitBflyPinkLeft', 'kitBflyPinkRight', 'kitBflyPinkBody', 'kitBflyPinkComposite',
-    // Jetpack head crop (only head peeks above wing shield)
-    'havenHead'
+    // Jetpack head crop (face-forward, transparent bg — peeks above wing shield)
+    'havenHead', 'havenHeadJet'
   ]),
   firefly: ['meadowNight', 'meadowDay', 'havenNight', 'havenFront'],
   butterflies: [],
