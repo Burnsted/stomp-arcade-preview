@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.186-howto';
+const VER = 'v0.1.187-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -103,17 +103,26 @@ function girlFrameFrac() {
 
 /**
  * Standing Haven height for scene screens (Bees, Market, Color, …).
- * Phone portrait ≈ 28% of H (hive/table scale); never covers goal chrome / jar band.
+ * Phone portrait ≈ 30–35% of play area (hive/table scale). Sideways phone:
+ * Haven must stay at least hive height — never a tiny figure next to the hive.
  */
 function sceneHavenH(opts) {
   opts = opts || {};
   const short = H < 520;
+  const sideways = W > H * 1.05;
   // Ted 3:01: Haven ≥ hive height ~30–35% of the play area (below the top banner)
   const playH = Math.max(160, (opts.playH != null ? opts.playH : (H - Math.max(0, (chromeBannerBottom || 0) - padT))));
   const frac = opts.frac != null ? opts.frac : (short ? 0.34 : (Math.min(W, H) >= 700 ? 0.32 : 0.34));
   let h = playH * frac;
   if (opts.max != null) h = Math.min(h, opts.max);
   if (opts.min != null) h = Math.max(h, opts.min);
+  if (sideways && short) {
+    // Sideways phone: match hive body (~half the short playfield), leave room for goal signs
+    const hiveFloor = Math.max(playH * 0.55, H * 0.48);
+    h = Math.max(h, hiveFloor, opts.min || 0);
+    h = Math.min(h, playH * 0.78);
+    return h;
+  }
   h = Math.max(playH * 0.30, Math.min(playH * 0.35, h));
   return h;
 }
@@ -588,26 +597,21 @@ function viewSize() {
   let w = vv && vv.width ? vv.width : innerWidth;
   let h = vv && vv.height ? vv.height : innerHeight;
   // Ted 3:01: size from visualViewport — do not force portrait min-height in landscape
-  const landscape = w > h * 1.05;
-  const minH = landscape ? 260 : 420;
-  return {
-    w: Math.max(280, Math.round(w)),
-    h: Math.max(minH, Math.round(h)),
-    ox: vv ? vv.offsetLeft || 0 : 0,
-    oy: vv ? vv.offsetTop || 0 : 0
-  };
+  // Shorter than the smallest layout: shrink the whole picture to fit instead of cutting off the bottom
+  const minH = w > h * 1.05 ? 260 : 420, k = Math.min(1, h / minH);
+  return { w: Math.max(280, Math.round(w / k)), h: Math.max(minH, Math.round(h)), k, ox: vv ? vv.offsetLeft || 0 : 0, oy: vv ? vv.offsetTop || 0 : 0 };
 }
 function resize() {
-  dpr = Math.min(devicePixelRatio || 1, DPR_CAP);
   const vv = viewSize();
+  dpr = Math.min(devicePixelRatio || 1, DPR_CAP) * vv.k;
   W = vv.w; H = vv.h; SX = W / DW; SY = H / DH;
   if (window.HGNursery) HGNursery.setWide(W > H * 1.08);
   padB = Math.max(SAFE_UI, safeInsetBottom() + 8);
   padT = 12;
   cv.style.left = vv.ox + 'px';
   cv.style.top = vv.oy + 'px';
-  cv.style.width = W + 'px';
-  cv.style.height = H + 'px';
+  cv.style.width = W * vv.k + 'px';
+  cv.style.height = H * vv.k + 'px';
   cv.width = (W * dpr) | 0;
   cv.height = (H * dpr) | 0;
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -836,7 +840,10 @@ function journeyStopDone(id) {
     // Ted: Greenhouse stays locked until the first Flower Run is finished (a win),
     // not merely started. journeyMarkDone('run') on win is the primary gate.
     const wins = (ex.worlds && ex.worlds.wins) || {};
-    return Object.keys(wins).some((k) => (wins[k] | 0) > 0);
+    if (Object.keys(wins).some((k) => (wins[k] | 0) > 0)) return true;
+    // Never lock an older save out of a Greenhouse she already used: anything planted, grown, caught or sold counts
+    return (ex.ghBlooms | 0) > 0 || (ex.netWins | 0) > 0 || (ex.hiveWins | 0) > 0 || (((ex.stats || {}).sales) | 0) > 0
+      || [].concat(SAVE.beds || [], SAVE.outdoorBeds || []).some((b) => b && (b.grown | 0) > 0);
   }
   if (id === 'greenhouse') {
     if ((ex.ghBlooms | 0) > 0) return true;
@@ -3921,7 +3928,7 @@ function startButterflyChase(opts) {
   snapshotRuntime();
   coachModeId = 'butterflies';
   // Level cards by default; skipLevels for play-only (landscape Catch shots / tests)
-  if (!opts.skipLevels && openLevels('butterflies', { card: 1 })) return;
+  if (!(opts && opts.skipLevels) && openLevels('butterflies', opts)) return;
   if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('butterflies'); }
 }
 
@@ -4799,10 +4806,12 @@ function drawCarryCard() {
   const w = Math.min(W - 28, 360), x = (W - w) / 2, y = padT + 60;
   drawUiChrome(x, y, w, 92, 4, { fill: '#FFF8E7', alpha: 0.97, line: 2.4 });
   drawUiText('Tap to let them go!', W / 2, y + 30, { font: '800 23px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0 });
-  const gap = Math.min(56, (w - 40) / left.length);
-  left.forEach((id, i) => {
-    HGField.drawButterfly(cx, Assets, HGHomeButterflies.kitOf(id), W / 2 + (i - (left.length - 1) / 2) * gap, y + 64, Math.min(40, Math.max(22, gap)), performance.now() / 130 + i, 0);
+  // Up to 8 of them are drawn; with more, the number says how many (30 in a row were a blur)
+  const few = left.slice(0, 8), more = left.length > few.length, room = w - 40 - (more ? 50 : 0), gap = Math.min(56, room / few.length);
+  few.forEach((id, i) => {
+    HGField.drawButterfly(cx, Assets, HGHomeButterflies.kitOf(id), W / 2 - (more ? 25 : 0) + (i - (few.length - 1) / 2) * gap, y + 64, Math.min(40, Math.max(22, gap)), performance.now() / 130 + i, 0);
   });
+  if (more) drawUiText(String(left.length), x + w - 38, y + 73, { font: '800 25px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0 });
 }
 
 function resumeOuting() {
@@ -4844,7 +4853,7 @@ function bankFinishedRun(res) {
   noteRunnerAchieve(res);
   applyRunnerResultsToBasket(res);
   if (res.won || (res.total | 0) >= 10) giveSeedPacket();
-  if (res.won) journeyMarkDone('run');
+  journeyMarkDone('run'); // finished, won or not (Woz, Dec 31): the Greenhouse opens
 }
 
 function goTitleHome() {
@@ -5109,7 +5118,7 @@ function wrapCreditLines(text, maxW, font) {
 /** CC BY / license credits for Trace & Color SVG pages — full wrap, tappable source. */
 function drawCredits() {
   drawHomeCreamPattern();
-  const top = padT + 58;
+  const top = padT + 72; // clear of the banner
   const bot = contentBottom() - 12;
   drawUiText('Artist credits', W / 2, top + 8, {
     font: '800 22px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
@@ -5516,6 +5525,7 @@ function coachIdleGlowTarget() {
   const levelGlow = window.HGLevelsE && HGLevelsE.glow();
   if (levelGlow) return levelGlow;
   const id = coachModeId;
+  if (id === 'greenhouse' && carriedButterflies().length) return null; // first she lets them go, no pot lights up
   if (id === 'greenhouse' || id === 'outdoor') {
     // Prefer the actual next job bed in the visible yard (never a stray mid-bed dot)
     const guide = typeof ghGuideSpot === 'function' ? ghGuideSpot() : null;
@@ -5566,11 +5576,11 @@ function beginModeCoach(id, opts) {
 function drawModeCoach() {
   if (!window.HGCoach || !coachModeId) return;
   bindCoachHost();
-  const view = { W, H, top: padT + 40, safeBot: padB, mode: coachModeId };
+  const view = { W, H, top: padT + 40, safeBot: safeInsetBottom(), mode: coachModeId };
   HGCoach.draw(cx, view);
   const glow = coachIdleGlowTarget();
   if (glow) HGCoach.drawGlow(cx, glow);
-  if (HGCoach.peek().help) hit.coachHelp = Object.assign({}, HGCoach.peek().help);
+  hit.coachHelp = HGCoach.peek().help ? Object.assign({}, HGCoach.peek().help) : null;
   if (HGCoach.showingHowto()) hit.coachHowto = { x: 0, y: 0, w: W, h: H };
   if (HGCoach.showingGoal()) hit.coachGoal = { x: 0, y: 0, w: W, h: H };
 }
@@ -5875,7 +5885,8 @@ function enterHive(opts) {
   AudioFX.ui();
   snapshotRuntime();
   coachModeId = 'hive';
-  if (openLevels('hive', opts)) return;
+  // skipLevels for play-only shots / Bees height checks (Ted 187)
+  if (!(opts && opts.skipLevels) && openLevels('hive', opts)) return;
   if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('hive'); }
 }
 
@@ -6142,14 +6153,14 @@ function drawCbnGalleryWall(lim) {
   const frameW = Math.min(72, W * 0.16);
   const frameH = frameW * 0.85;
   const gap = 8;
-  const rowW = cols * frameW + (cols - 1) * gap;
-  const x0 = (W - rowW) / 2;
+  // Hung left and right of the middle, so Haven and the open door are never behind a picture
+  const spot = [12, W - 12 - frameW, 20 + frameW + gap, W - 20 - gap - frameW * 2];
   const y0 = padT + 168; // below seed tray / progress; still on the glass
   for (let i = 0; i < slots; i++) {
     const col = i % cols;
     const row = (i / cols) | 0;
-    const fx = x0 + col * (frameW + gap);
-    const fy = y0 + row * (frameH + gap);
+    const fx = spot[col];
+    const fy = y0 + row * (frameH + gap + 6);
     if (fy + frameH > H * 0.42) break; // stay on the glass, above Haven/beds
     cx.fillStyle = '#6b4428';
     cx.fillRect(fx - 4, fy - 4, frameW + 8, frameH + 8);
@@ -6341,11 +6352,11 @@ function drawMarketSlot(x, y, w, h, ready) {
 }
 
 /** The big yellow button under the table. */
-function drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket) {
-  const bw = Math.min(wideMarket ? 360 : 280, W - 48);
+function drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, beside) {
+  const bw = beside ? 200 : Math.min(wideMarket ? 360 : 280, W - 48);
   const bh = Math.max(sellBarH + 8, wideMarket ? 64 : 58);
-  const bx = (W - bw) / 2;
-  const by = sellBandBot - bh;
+  const bx = beside ? W - bw - 84 : (W - bw) / 2; // the ? button keeps the corner
+  const by = beside ? sellBandBot - 37 - bh / 2 : sellBandBot - bh;
   cx.fillStyle = '#FFE27A';
   cx.fillRect(bx, by, bw, bh);
   cx.strokeStyle = '#2A2218';
@@ -6391,10 +6402,12 @@ function drawMarketScene() {
   // Reserve a solid sell-button band above the bottom Sell CTA (off the cart wheels)
   const wideMarket = W >= 900;
   // Phone: taller so picture + big number + readable label all fit for a five-year-old
-  const sellRowH = wideMarket ? 78 : 92;
+  // Sideways phone: one low row with Sell all beside the goods, so Haven's head stays clear of the top bar
+  const lowMarket = H < 520 && W >= 700;
+  const sellRowH = lowMarket ? 74 : wideMarket ? 78 : 92;
   const sellBarH = 52;
-  const sellBandBot = groundY - 14;
-  const sellBandTop = sellBandBot - sellBarH - 10 - sellRowH - 8;
+  const sellBandBot = lowMarket ? groundY + 6 : groundY - 14;
+  const sellBandTop = lowMarket ? sellBandBot - sellRowH : sellBandBot - sellBarH - 10 - sellRowH - 8;
   const cartFloor = sellBandTop - 6;
 
   if (usedStorybook) {
@@ -6403,7 +6416,8 @@ function drawMarketScene() {
     const margin = 16;
     const half = havenPoseHalfW('havenFront', hh);
     const havenX = Math.max(margin + half, Math.min(hh * 0.4, W * 0.22));
-    const cartH = Math.min(standH * 0.88, cartFloor - top - 24);
+    const underSign = W > H && window.HGLevelsE && HGLevelsE.playing('market') ? 64 : 24; // the goal sign hangs over the roof sideways
+    const cartH = Math.min(standH * 0.88, cartFloor - top - underSign);
     const cartW = cartH * (sbCart.width / sbCart.height);
     const cartX = Math.max(
       havenX + hh * 0.55,
@@ -6505,7 +6519,9 @@ function drawMarketScene() {
   hit.market.spendCart = null;
   {
     const sellRowY = sellBandTop;
-    const bandH = sellRowH + sellBarH + 10;
+    const bandH = lowMarket ? sellRowH - 4 : sellRowH + sellBarH + 10;
+    const sellSide = lowMarket ? 270 : 0; // room at the right for Sell all
+    const tableW = W - 28 - (lowMarket ? 62 : 0); // sideways the floating Home has the corner
     // Picture hint: flowers → arrow → coins (in a level the goal sign has this place)
     const mLevel = window.HGLevelsE && HGLevelsE.playing('market');
     if (!mLevel) {
@@ -6533,18 +6549,18 @@ function drawMarketScene() {
 
     if (mLevel) {
       // The table shows what the goal needs: tap one to sell it, or its picture leads to where they grow
-      cx.fillStyle = '#FFF8E7'; cx.fillRect(14, sellRowY - 6, W - 28, bandH + 12);
-      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.strokeRect(14.5, sellRowY - 5.5, W - 29, bandH + 11);
+      cx.fillStyle = '#FFF8E7'; cx.fillRect(14, sellRowY - 6, tableW, bandH + 12);
+      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.strokeRect(14.5, sellRowY - 5.5, tableW - 1, bandH + 11);
       const goal = HGLevelsE.peek().have.map((k) => k[0]);
       const kinds = [['flower', flN], ['jar', jarN], ['bouquet', bq.length]].filter((k) => k[1] || goal.indexOf(k[0]) >= 0);
-      const gap = 10, sw = Math.min(230, (W - 44 - gap * (kinds.length - 1)) / Math.max(1, kinds.length));
+      const gap = 10, side = canSellAny ? sellSide : 0, sw = Math.min(230, (W - 44 - side - gap * (kinds.length - 1)) / Math.max(1, kinds.length));
       const all = canSellAny && kinds.length > 0, sh = all ? sellRowH - 8 : bandH - 8;
-      const x0 = (W - sw * kinds.length - gap * (kinds.length - 1)) / 2;
+      const x0 = (W - side - sw * kinds.length - gap * (kinds.length - 1)) / 2;
       kinds.forEach((k, i) => HGLevelsE.drawSlot(k[0], x0 + i * (sw + gap), sellRowY, sw, sh, k[1]));
-      if (all) hit.market.sellAll = drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket);
+      if (all) hit.market.sellAll = drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, lowMarket);
     } else if (!canSellAny) {
       // Empty: picture of where to get flowers + arrow to Greenhouse (hide zero counters)
-      const bx = 14, by = sellRowY - 6, bw = W - 28, bh = bandH + 12;
+      const bx = 14, by = sellRowY - 6, bw = tableW, bh = bandH + 12;
       drawUiChrome(bx, by, bw, bh, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
       drawFlowerStackProp(bx + bw * 0.22, by + bh * 0.42, 4, 36);
       cx.strokeStyle = '#5ECF7A'; cx.lineWidth = 4;
@@ -6565,10 +6581,10 @@ function drawMarketScene() {
       hit.market.toGreenhouse = { x: gx, y: gy, w: gw, h: gh };
     } else {
       cx.fillStyle = '#FFF8E7';
-      cx.fillRect(14, sellRowY - 6, W - 28, bandH + 12);
+      cx.fillRect(14, sellRowY - 6, tableW, bandH + 12);
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 2;
-      cx.strokeRect(14.5, sellRowY - 5.5, W - 29, bandH + 11);
+      cx.strokeRect(14.5, sellRowY - 5.5, tableW - 1, bandH + 11);
 
       const previewY = sellRowY + 8;
       const previewH = Math.max(36, sellRowH - 16);
@@ -6577,14 +6593,14 @@ function drawMarketScene() {
         { n: jarN, draw: (x, y, s) => drawHoneyJarProp(x, y, s) },
         { n: flN, draw: (x, y, s) => drawFlowerStackProp(x, y, Math.max(1, flN), s) }
       ].filter((s) => s.n > 0);
-      const slotW = (W - 48) / Math.max(1, slots.length);
+      const slotW = (W - 48 - sellSide) / Math.max(1, slots.length);
       slots.forEach((slot, i) => {
         const sx = 24 + i * slotW + slotW / 2;
         slot.draw(sx - 18, previewY + previewH / 2, 34);
         drawMarketCountPill(sx + 22, previewY + previewH / 2, slot.n, 1);
       });
 
-      hit.market.sellAll = drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket);
+      hit.market.sellAll = drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, lowMarket);
     }
   }
 
@@ -6771,8 +6787,9 @@ function drawBugBookScene() {
   const top = padT + 52;
   const bookX = 16;
   const bookY = top + 8;
-  const bookW = W - 32;
-  const bookH = contentBottom() - bookY - 12;
+  const low = W > H * 1.1 && H < 520;                       // sideways phone: tabs, name and count share one row, Home keeps its corner
+  const bookW = W - 32 - (low ? 60 : 0);
+  const bookH = contentBottom() - bookY - (low ? -14 : 12);
   // Storybook album — solid cream pages, square-edged
   cx.fillStyle = '#FFF8E7';
   cx.strokeStyle = '#2A2218';
@@ -6780,12 +6797,12 @@ function drawBugBookScene() {
   roundRectPath(bookX, bookY, bookW, bookH, 6);
   cx.fill();
   cx.stroke();
-  drawUiText('Bug Book', W / 2, bookY + 34, {
+  drawUiText('Bug Book', bookX + bookW / 2, bookY + (low ? 32 : 34), {
     font: '800 28px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
   });
   // Bugs | Art tabs (Ted CBN ladder — Art stickers from finished pictures)
   const tabW = Math.min(120, (bookW - 40) / 2);
-  const tabY = bookY + 48;
+  const tabY = bookY + (low ? 6 : 48);
   hit.bugBookTabs = [];
   [['bugs', 'Bugs'], ['art', 'Art']].forEach((pair, i) => {
     const tx = bookX + 16 + i * (tabW + 10);
@@ -6810,16 +6827,17 @@ function drawBugBookScene() {
     EX().badges.counters.bugsFound = Math.max(EX().badges.counters.bugsFound | 0, world1Have);
   }
   const infoY = tabY + 44;
-  drawUiText('World 1 bugs: ' + world1Have + ' / ' + world1Goal, W / 2, infoY + 10, {
+  drawUiText('World 1 bugs: ' + world1Have + ' / ' + world1Goal, low ? bookX + bookW - 110 : W / 2, low ? bookY + 29 : infoY + 10, {
     font: '800 18px Fredoka, system-ui, sans-serif', color: world1Done ? '#2A6A38' : '#5a4030', halo: 0
   });
-  let headerBot = infoY + 24;
+  let headerBot = low ? tabY + 34 : infoY + 24;
   if (world1Done) {
     openWorld1BugGate();
+    if (!low)
     drawUiText('Gate open — Botanical House!', W / 2, infoY + 30, {
       font: '800 15px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: bookW - 24
     });
-    headerBot = infoY + 48;
+    if (!low) headerBot = infoY + 48;
   } else if (window.HGBadges && !window.HGBugs1) {
     // Journey map: count + next Explorer badge on the book
     const chipW = Math.min(220, bookW - 40);
@@ -6969,7 +6987,7 @@ function enterColorHub() {
     Assets.ensureScene('cbn');
     Assets.ensureCbnPage('page-16-simple-butterfly');
   } catch (e) {}
-  beginModeCoach('color', { howtoOnly: 1 });
+  // No help card here: it was never drawn on this page, but it still ate her first tap
 }
 
 function syncColorStudioTouchAction() {
@@ -7131,9 +7149,10 @@ function drawColorChapter() {
       && feetY - hh * 0.85 < t.y + t.h - 6 && feetY > t.y + 10
     );
     // The picture list uses the whole page on a phone: never half of her at the edge
-    if (peek.mode === 'trace-pick' && gutter < half * 2) {
+    if (peek.mode === 'trace-pick') {
       const last = tiles && tiles[tiles.length - 1];
-      if (last && hx - half > last.x + last.w && !covers) drawHavenPose('havenFront', hx, feetY, hh);
+      const over = tiles && tiles.some((t) => hx - half < t.x + t.w && feetY - hh < t.y + t.h + 4);
+      if (H >= 520 && last && !over) drawHavenPose('havenFront', hx, feetY, hh);
       return;
     }
     if (covers && gutter < half) {
@@ -7176,6 +7195,12 @@ function drawColorChapter() {
       && feetY - hh < peek.pageBox.y + peek.pageBox.h - 4;
     if (overlapsPage) return;
   }
+  // Never on top of a crayon or a tool button (small sideways screens have no spare room)
+  if (!cheer) {
+    const h = peek.hits || {};
+    const busy = (h.crayons || []).concat([h.brush, h.bucket, h.eraser, h.undo, h.clear, h.done]).filter(Boolean);
+    if (busy.some((r) => hx + half > r.x - 4 && hx - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) return;
+  }
   drawHavenPose(pose, hx, feetY, hh);
 }
 
@@ -7212,6 +7237,7 @@ function enterCbnMap(opts) {
   AudioFX.ui();
   snapshotRuntime();
   syncColorStudioTouchAction();
+  if (window.HGCoach) HGCoach.markSeen('color'); // this page has its own Pick, Tap, Color! card: never two
   beginModeCoach('color', { howtoOnly: 1 });
 }
 
@@ -8398,11 +8424,13 @@ function drawCbnMap() {
   const pages = cbnCleanGalleryPages();
   cbnFlipIdx = Math.max(0, Math.min(pages.length - 1, cbnFlipIdx | 0));
 
+  // Sideways phone: both buttons sit in the title strip, so the pictures have room to be drawn and tapped
+  const low = H < 520 && W >= 700, under = padT + (low ? 112 : 148);
   drawUiChrome(16, padT + 48, W - 32, 56, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
   const bandN = cbnPagesForLevel(cbnLadderLevel).length;
   const bandDone = cbnLevelFinishCount(cbnLadderLevel);
-  drawUiText('Color Book · Level ' + cbnLadderLevel, W / 2, padT + 72, { font: '800 20px Fredoka, system-ui, sans-serif' });
-  drawUiText(bandDone + '/' + bandN, W - 28, padT + 72, {
+  drawUiText('Color by Numbers · Level ' + cbnLadderLevel, W / 2 - (W >= 700 ? 0 : 14), padT + 72, { font: '800 ' + (W >= 700 ? 22 : 18) + 'px Fredoka, system-ui, sans-serif' });
+  drawUiText(bandDone + '/' + bandN, W - (low ? 176 : 28), padT + (low ? 82 : 72), {
     font: '700 12px Fredoka, system-ui, sans-serif', align: 'right', color: '#5a4838', halo: 0
   });
   // Unlock tip under the title when Level 1/2 still needs finishes
@@ -8417,13 +8445,13 @@ function drawCbnMap() {
   }
 
   hit.cbnLevels = [];
-  const btnY = padT + 108;
-  hit.cbnMine = drawCbnButton({ x: 16, y: btnY, w: W >= 700 ? 190 : 130, h: 36 }, 'My pictures', '#ffd63c', W >= 700 ? 22 : 17);
+  const btnY = padT + (low ? 58 : 108);
+  hit.cbnMine = drawCbnButton({ x: low ? 24 : 16, y: btnY, w: W >= 700 ? 190 : 130, h: 36 }, 'My pictures', '#ffd63c', W >= 700 ? 22 : 17);
   hit.cbnFlipL = hit.cbnFlipR = hit.cbnHowtoBtn = hit.cbnHowtoGot = null;
 
-  const howSmall = W >= 700 ? { x: W - 156, y: btnY, w: 140, h: 36 } : { x: W - 92, y: btnY + 3, w: 76, h: 28 };
+  const howSmall = W >= 700 ? { x: W - (low ? 164 : 156), y: btnY, w: 140, h: 36 } : { x: W - 92, y: btnY + 3, w: 76, h: 28 };
   drawUiChrome(howSmall.x, howSmall.y, howSmall.w, howSmall.h, 4, { fill: '#ffd4a8', alpha: 0.92, line: 2 });
-  if (W >= 700) {
+  if (W >= 700 && !low) {
     drawUiChrome(216, btnY, 120, 36, 4, { fill: '#FFF8E7', alpha: 0.97, line: 2 });
     drawCoinCount('+5 each', 236, btnY + 18, 10);
     drawPrizeStrip(346, btnY - 7, Math.min(340, W - 346 - 168), 46);
@@ -8437,9 +8465,9 @@ function drawCbnMap() {
   if (showHowto) {
     // Dim the gallery so Got it is the only clear action
     cx.fillStyle = 'rgba(30,24,18,0.28)';
-    cx.fillRect(0, padT + 148, W, H - padT - 148);
-    const hy = padT + 158;
-    const hh = Math.min(220, H - hy - 80);
+    cx.fillRect(0, under, W, H - under);
+    const hy = under + (low ? 4 : 10);
+    const hh = Math.min(220, H - hy - (low ? 12 : 80));
     drawUiChrome(16, hy, W - 32, hh, 4, { fill: '#fff6e8', alpha: 0.98, line: 2.6 });
     // Picture steps + finger (not three lines of reading)
     const stepW = (W - 64) / 3;
@@ -8467,12 +8495,12 @@ function drawCbnMap() {
     ].forEach((st, i) => {
       const ax = 32 + stepW * (i + 0.5);
       st.draw(ax, artY + artS * 0.55);
-      drawUiText(st.tip, ax, artY + artS * 1.35, {
-        font: '800 14px Fredoka, system-ui, sans-serif', color: '#3a3428', halo: 0
+      drawUiText(st.tip, ax, artY + artS * 1.85, {
+        font: '800 17px Fredoka, system-ui, sans-serif', color: '#3a3428', halo: 0
       });
     });
     if (window.HGCoach && HGCoach.drawFinger) {
-      HGCoach.drawFinger(cx, W / 2, artY + artS * 0.9, 'tap', performance.now() / 1000, { scale: 0.9 });
+      HGCoach.drawFinger(cx, W / 2 + 10, artY + artS * 0.72, 'tap', performance.now() / 1000, { scale: 0.75 });
     }
     const gw = Math.min(200, W - 64);
     const gh = 44;
@@ -8485,22 +8513,22 @@ function drawCbnMap() {
     hit.cbnHowtoGot = { x: gx, y: gy, w: gw, h: gh };
   }
 
-  const tilesTop = showHowto ? padT + 390 : padT + 156;
+  const tilesTop = low ? under : showHowto ? padT + 390 : padT + 156;
   const tileGap = 10;
   // Desktop: show more whole cards; phone: 2 across
-  const perRow = W >= 1100 ? 4 : (W >= 700 ? 3 : (W >= 360 ? 2 : 1));
+  const perRow = Math.min(Math.max(2, pages.length), W >= 1100 ? 4 : (W >= 700 ? 3 : (W >= 360 ? 2 : 1))); // two pictures fill the page, no empty places
   const room = contentBottom() - tilesTop - 28;
   // Tablets show two or three rows, so the book looks full of pictures
-  const tileRows = Math.max(1, Math.min(3, Math.floor((room + tileGap) / ((W >= 700 ? 230 : 205) + tileGap))));
+  const tileRows = Math.max(1, Math.min(3, Math.ceil(pages.length / perRow), Math.floor((room + tileGap) / ((W >= 700 ? 230 : 205) + tileGap))));
   const perView = perRow * tileRows;
-  const tileW = (W - 32 - tileGap * (perRow - 1)) / perRow;
-  const tileH = Math.min(W >= 700 ? 340 : 240, (room - tileGap * (tileRows - 1)) / tileRows);
+  const tileW = (W - 32 - (low ? 56 : 0) - tileGap * (perRow - 1)) / perRow; // sideways the ? button keeps its corner
+  const tileH = Math.min(W >= 700 ? (perRow === 2 ? 520 : 340) : 240, (room - tileGap * (tileRows - 1)) / tileRows);
   const titleBand = 28; // title sits BELOW the picture — never covers art
   const start = cbnFlipIdx = cbnFlipIdx - (cbnFlipIdx % perView); // whole shelves
   hit.cbnLevels = [];
   for (let v = 0; v < perView; v++) {
     const pi = start + v;
-    if (pi >= pages.length) break;
+    if (pi >= pages.length || (low && showHowto)) break; // sideways the How to Play card has the whole page
     const page = pages[pi];
     const x = 16 + (v % perRow) * (tileW + tileGap);
     const y = tilesTop + ((v / perRow) | 0) * (tileH + tileGap);
@@ -8551,6 +8579,7 @@ function drawCbnMap() {
 
   cbnPerView = perView;
   const ay = tilesTop + (tileH * tileRows + tileGap * (tileRows - 1)) * 0.5 - 28;
+  if (low && showHowto) { drawModeCoach(); return; }
   if (cbnFlipIdx > 0) {
     drawUiChrome(4, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
     drawUiText('‹', 26, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
@@ -8562,7 +8591,7 @@ function drawCbnMap() {
     drawUiText('›', rx + 22, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
     hit.cbnFlipR = { x: rx, y: ay, w: 44, h: 56 };
   }
-  drawUiText((cbnFlipIdx + 1) + '–' + Math.min(pages.length, cbnFlipIdx + perView) + ' / ' + pages.length,
+  if (pages.length > perView) drawUiText((cbnFlipIdx + 1) + '–' + Math.min(pages.length, cbnFlipIdx + perView) + ' / ' + pages.length,
     W / 2, contentBottom() - 12, {
       font: '700 11px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
     });
@@ -8628,6 +8657,7 @@ function drawCbnPage() {
   const L = cbnPageLayout(page);
   const P = L.pic;
 
+  drawHomeCreamPattern(); // the same paper as the rest of Colors, not plain blue
   drawUiChrome(L.paper.x, L.paper.y, L.paper.w, L.paper.h, 6, { fill: '#ffffff', alpha: 1, stroke: 'rgba(30,24,20,.25)', line: 2 });
   [cbnEnsureFillCanvas(page, fill), Assets.cbnInk(stem)].forEach((img) => {
     if (!img) return;
@@ -8645,16 +8675,18 @@ function drawCbnPage() {
     if (!spot || fill[reg.id]) return;
     const q = cbnToScreen(L, spot[0], spot[1]);
     const rad = spot[2] * L.fullW;
+    // A number grows with its space (it always fits inside), so big spaces are easy to read
+    const px = Math.max(cbnNumberPx(), Math.min(cbnNumberPx() * 2.1, rad * 1.05));
     const on = (reg.n | 0) === (cbnSelected | 0);
     if (on) {
       cx.fillStyle = 'rgba(255, 212, 40, ' + (0.4 + 0.3 * glow) + ')';
-      cx.beginPath(); cx.arc(q.x, q.y, Math.min(cbnNumberPx() * 0.95, Math.max(9, rad * 0.98)), 0, 7); cx.fill();
+      cx.beginPath(); cx.arc(q.x, q.y, Math.min(px * 0.95, Math.max(9, rad * 0.98)), 0, 7); cx.fill();
     }
     if (reg === hintOne) {
       cx.strokeStyle = '#ff8a1e'; cx.lineWidth = 5;
       cx.beginPath(); cx.arc(q.x, q.y, Math.max(20, Math.min(46, rad * 1.1)) + 5 * glow, 0, 7); cx.stroke();
     }
-    cx.font = '800 ' + cbnNumberPx() + 'px Fredoka, system-ui, sans-serif';
+    cx.font = '800 ' + px + 'px Fredoka, system-ui, sans-serif';
     cx.fillStyle = '#1e1814';
     cx.fillText(String(reg.n), q.x, q.y + 1);
   });
@@ -8736,8 +8768,10 @@ function drawCbnPage() {
   const barW = L.wide ? T.w : Math.min(W - 40, 420);
   const bx = L.wide ? T.x : (W - barW) / 2;
   const by = L.wide ? T.y - 26 : L.paper.y - (W >= 700 ? 16 : 12);
-  cx.fillStyle = 'rgba(255,255,255,0.8)'; cx.fillRect(bx, by, barW, W >= 700 ? 12 : 8);
-  cx.fillStyle = '#5ecf7a'; cx.fillRect(bx, by, barW * u, W >= 700 ? 12 : 8);
+  const barH = W >= 700 ? 14 : 10;
+  cx.fillStyle = '#fff'; cx.fillRect(bx, by, barW, barH);
+  cx.fillStyle = '#5ecf7a'; cx.fillRect(bx, by, barW * u, barH);
+  cx.strokeStyle = '#5a4030'; cx.lineWidth = 2; cx.strokeRect(bx, by, barW, barH);
 
   // First-finish sparkle reveal + standing Haven claps (jump/celebrate pose)
   if (cbnRevealT > 0 && cbnPageIsComplete(page, fill)) {
@@ -8754,12 +8788,13 @@ function drawCbnPage() {
       cx.fill();
     }
     // Standing left, clear of the bottom color tray / hint
-    const trayTop = (L.tray && L.tray.y) || contentBottom() - 80;
+    const trayTop = L.wide ? L.hint.y : (L.tray && L.tray.y) || contentBottom() - 80; // sideways the crayons are a side column, so she stands above Hint
     const colorFeet = Math.min(contentBottom() - 6, trayTop - 4);
     const colorH = sceneHavenH({ feetY: colorFeet, topClear: padT + 100, frac: H < 520 ? 0.34 : 0.28 });
     const margin = 10;
     const half = colorH * 0.42;
     const colorX = Math.max(margin + half, Math.min(W * 0.16, colorH * 0.36, (L.paper && L.paper.x) ? L.paper.x - colorH * 0.2 : W * 0.16));
+    if (L.wide && colorX + half > P.x) return; // never over her picture
     drawHavenPose('havenColor', colorX, colorFeet, colorH);
     // Clap: quick alternate hand sparkles near shoulders
     const clap = Math.sin(performance.now() / 120);
@@ -10574,7 +10609,7 @@ function drawKindTray(kinds, box, title, cut) {
   trayPage %= pages;
   const show = kinds.slice(trayPage * per, trayPage * per + per);
   const w = (paged ? per : show.length) * cell + 16 + (paged ? arrow : 0), h = 92 * u;
-  const tw = Math.max(w, 190 * u), x = box.center ? (W - tw) / 2 : 12, y = box.y;
+  const tw = Math.max(w, 190 * u), x = Math.max(6, Math.min(box.center ? (W - tw) / 2 : 12, floatingHomeRect().x - 8 - tw)), y = box.y; // beside the floating Home, never under it
   const trayArt = Assets.get && Assets.get('bhGhSeedTray');
   if (trayArt && trayArt.width) {
     // H3 wooden tray under the packets (title still drawn above)
@@ -10584,7 +10619,11 @@ function drawKindTray(kinds, box, title, cut) {
     drawUiChrome(x, y, tw, h, 4, { fill: '#f4ebe0', alpha: 0.94, line: 2 });
   }
   hit.seedTray = { x, y, w: tw, h };
-  drawUiText(title, x + tw / 2, y + 17 * u, {
+  // The words sit on their own little sign: on wood and leaves nobody could read them
+  cx.font = '800 ' + Math.round(15 * u) + 'px Fredoka, system-ui, sans-serif';
+  const sign = Math.min(tw - 8, cx.measureText(title).width + 22 * u);
+  drawUiChrome(x + (tw - sign) / 2, y - 3 * u, sign, 25 * u, 6, { fill: '#FFF8E7', alpha: 1, line: 2 });
+  drawUiText(title, x + tw / 2, y + 15 * u, {
     font: '800 ' + Math.round(15 * u) + 'px Fredoka, system-ui, sans-serif',
     color: '#3a342c', halo: 0, fit: tw - 20
   });
@@ -10630,7 +10669,7 @@ function drawSeedlingTray() {
   const maxW = wide ? Math.min(W * 0.42, 360) : Math.min(W - 28, 340);
   const trayH = 78 * u;
   // Bottom tray — clear of Haven's body (she's mid-screen at 30–35% H)
-  const y = Math.max(H * 0.62, contentBottom() - trayH - Math.max(padB, 10) - 8);
+  const y = Math.max(H * 0.62, contentBottom() - trayH - Math.max(padB, 10) - 8, H - padB - 92 * u - 6); // as low as it goes, so her front pots stay in sight
   const title = freeIndoorSpot() >= 0 ? 'Pick a seed!' : 'Seeds for later';
   drawKindTray(plantKinds(), { y, maxW, center: 1 }, title, 0);
   drawDraggedFlower();
@@ -10914,7 +10953,7 @@ function drawGardenDoor() {
     // Bottom-left above the safe area — never under the watering can
     x = 12;
     y = contentBottom() - h - 18;
-    if (H < 520) { x = W - w - 10; y = padT + 106; } // sideways phone: off the first pot
+    if (H < 520) { x = W - w - 10; y = padT + 112; } // sideways phone: off the first pot
   }
   drawUiChrome(x, y, w, h, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
   cx.save();
@@ -11449,7 +11488,7 @@ function drawGreenhouse() {
         if (HGCoach.showingHowto && HGCoach.showingHowto()) HGCoach.closeHowto();
         if (HGCoach.showingGoal && HGCoach.showingGoal()) HGCoach.closeGoal();
         if (HGCoach.drawHelpButton) {
-          HGCoach.drawHelpButton(cx, { W, H, top: padT, mode: 'greenhouse', safeBot: padB });
+          HGCoach.drawHelpButton(cx, { W, H, top: padT + 40, mode: 'greenhouse', safeBot: safeInsetBottom() }); // the same place as everywhere else: it jumped onto the goal sign while she watered
           const help = HGCoach.peek && HGCoach.peek();
           if (help && help.help) hit.coachHelp = help.help;
         } else {
@@ -12104,7 +12143,7 @@ function drawGhStageDecor() {
     ? (hit.seedTray.y + hit.seedTray.h)
     : (padT + 96);
   const goalBot = (hit.ghGoalStrip && (hit.ghGoalStrip.y + hit.ghGoalStrip.h)) || (padT + 76);
-  const sy = H < 520 ? padT + 156 : Math.max(trayBot, goalBot) + 10;
+  const sy = H < 520 ? padT + 176 : Math.max(trayBot, goalBot) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? 24 : 10); // clear of a wide goal sign
   drawUiChrome(sx, sy, 54, 48, 4, { fill: '#d8c4a0', alpha: 0.82, line: 1.6 });
   hit.ghWaterShelf = { x: sx, y: sy, w: 54, h: 48 };
   const can = Assets.get('wateringCan');
@@ -12842,6 +12881,38 @@ function bannerG(name) {
 }
 let homeMenuSpot = null; // where the menu button sits inside the Home banner
 
+/** Every page but Home starts its layout under the banner. (Titles and score signs used to hide behind it.) */
+function fitUnderBanner() {
+  // Play fields keep padT=12 so the painted banner overlays without shifting geometry
+  // (Ted 184/185 Flower Run locks upright playTop to padT+56 = 68).
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU
+    || isRunnerChrome()
+    || state === ST.BUTTERFLY || state === ST.HIVE || state === ST.FIREFLY
+    || state === ST.GREENHOUSE || state === ST.MARKET) {
+    padT = 12;
+    return;
+  }
+  const landscape = W > H * 1.05, wide = W >= 900;                          // same sums as drawHomeStoryBanner
+  const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10), bw = W - pad * 2;
+  // Match drawHomeStoryBanner: runner/landscape-slim uses the short counters row.
+  const slim = (landscape && H < 700) || isRunnerChrome();
+  const bh = slim
+    ? Math.min(44, Math.max(38, Math.round(H * 0.11)))
+    : bw * (wide || W >= 700 ? 132 / 1000 : 112 / 370);
+  padT = Math.max(12, Math.round(14 + bh + 6 - 56));
+}
+/** The little painted house: go Home. */
+function drawBannerHouse(x, y, s) {
+  const u = s / 44;
+  cx.save(); cx.translate(x, y); cx.scale(u, u);
+  cx.lineJoin = 'round'; cx.strokeStyle = '#3a2415'; cx.lineWidth = 2.4;
+  cx.fillStyle = '#c96f4a'; cx.beginPath(); cx.rect(28, 8, 5, 10); cx.fill(); cx.stroke();
+  cx.fillStyle = '#ffe2a6'; cx.beginPath(); cx.rect(11, 20, 22, 17); cx.fill(); cx.stroke();
+  cx.fillStyle = '#ee5a9b'; cx.beginPath(); cx.moveTo(6, 22); cx.lineTo(22, 7); cx.lineTo(38, 22); cx.closePath(); cx.fill(); cx.stroke();
+  cx.fillStyle = '#6fbf4b'; cx.beginPath(); cx.moveTo(18, 37); cx.lineTo(18, 30); cx.arc(22, 30, 4, Math.PI, 0); cx.lineTo(26, 37); cx.closePath(); cx.fill(); cx.stroke();
+  cx.restore();
+}
+
 /**
  * Ted 180/354: Home floats bottom-right. Banner is wordmark + counters only
  * (no hamburger / Where-to). Landscape slim ~40px row.
@@ -12878,6 +12949,14 @@ function drawHomeStoryBanner(opts) {
     const rightNeed = countW * 2 + gap + pad;
     const wordMaxW = Math.max(140, W - x - rightNeed - gap);
     const wordH = Math.min(40, rowH - 2);
+    const strip = bannerG('banner-a-1024');
+    if (strip) { // the same painted banner, one row tall
+      const bw = W - pad * 2, art = bw * strip.naturalHeight / strip.naturalWidth;
+      const box = () => { cx.beginPath(); if (cx.roundRect) cx.roundRect(pad, by - 2, bw, rowH + 2, 10); else cx.rect(pad, by - 2, bw, rowH + 2); };
+      cx.save(); box(); cx.clip(); cx.drawImage(strip, pad, by - (art - rowH) * 0.8, bw, art); cx.restore();
+      cx.strokeStyle = '#3a2415'; cx.lineWidth = 2.6; box(); cx.stroke();
+      x += 10;
+    }
     const wordIm = bannerG('wordmark');
     let wordW = wordMaxW;
     if (wordIm) {
@@ -12933,28 +13012,47 @@ function drawHomeStoryBanner(opts) {
   return chromeBannerBottom;
 }
 
+/** Pages (not play fields) end above the floating Home, so it never lies on a card or button. */
+function fitAboveHome() {
+  const base = Math.max(SAFE_UI, safeInsetBottom() + 8);
+  const levelsUp = !!(window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds());
+  const cards = levelsUp && HGLevelsE.active();
+  const field = !cards && (isRunnerChrome() || state === ST.BUTTERFLY || state === ST.HIVE
+    || state === ST.FIREFLY || state === ST.GREENHOUSE);
+  const lowPhone = W > H * 1.1 && H < 520
+    && (state === ST.MENU || state === ST.MARKET || state === ST.BUGBOOK);
+  const none = lowPhone || state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS
+    || field || (cards && W > H * 1.1 && H < 700);
+  const home = floatingHomeRect();
+  padB = none || !home ? base : Math.max(base, H - home.y + 6);
+}
+
 /** Ted 180/185: round painted Home — bottom-right by default; clear of card buttons/rows. */
+let _floatingHomeDeep = 0;
 function floatingHomeRect() {
   const s = Math.max(52, Math.min(64, Math.round(Math.min(W, H) * 0.09)));
-  const peek = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
-  const phase = peek && peek.phase;
-  // Finish / help / again / trophy cards already offer Levels / Yay! — hide Home so it
-  // never covers the card, Level rows, or CTAs (Ted 185).
-  if (trophyCeleb || phase === 'finish' || phase === 'help' || phase === 'again') return null;
-  // Levels picker: park top-left under the banner, clear of Level 1–3 rows and the "?"
-  if (phase === 'levels') {
-    const top = Math.max(padT + 8, (chromeBannerBottom || padT + 56) + 6);
-    return { x: 12, y: top, w: s, h: s };
+  // I3 levels peek() → host.view() → floatingHomeRect — never re-enter peek
+  if (_floatingHomeDeep) {
+    return { x: W - s - 12, y: H - s - Math.max(10, safeInsetBottom() + 4), w: s, h: s };
   }
-  const x = W - s - 12;
-  // Leave room above bottom CTAs (Sell band, seed tray, door) so Home never covers targets
-  let lift = 14;
-  const levelsUp = !!(window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds());
-  if (state === ST.MARKET || state === ST.SHOP) lift = 118;
-  else if (state === ST.GREENHOUSE && !levelsUp) lift = 88;
-  else if (state === ST.HIVE) lift = 72;
-  const y = contentBottom() - s - lift;
-  return { x, y, w: s, h: s };
+  _floatingHomeDeep++;
+  try {
+    const peek = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
+    const phase = peek && peek.phase;
+    // Finish / help / again / trophy cards already offer Levels / Yay! — hide Home so it
+    // never covers the card, Level rows, or CTAs (Ted 185).
+    if (trophyCeleb || phase === 'finish' || phase === 'help' || phase === 'again') return null;
+    // Levels picker: park top-left under the banner, clear of Level 1–3 rows and the "?"
+    if (phase === 'levels') {
+      const top = Math.max(padT + 8, (chromeBannerBottom || padT + 56) + 6);
+      return { x: 12, y: top, w: s, h: s };
+    }
+    const x = W - s - 12;
+    const y = H - s - Math.max(10, safeInsetBottom() + 4); // one spot on every screen; pages end above it (fitAboveHome)
+    return { x, y, w: s, h: s };
+  } finally {
+    _floatingHomeDeep--;
+  }
 }
 
 function drawFloatingHome() {
@@ -13462,7 +13560,7 @@ function drawShareFriend() {
 /** Grown-up picture guide: Add to Home Screen (iPad + Android). */
 function drawHomeGuide() {
   drawMeadowBG('day');
-  const wide = W >= 900 || W >= 700;
+  const low = H < 520, wide = W >= 700 && !low; // low: a sideways phone, picture left and steps right
   const pad = wide ? 36 : 16;
   const sheetTop = padT + TOP_NAV + 8;   // below the top bar, so the title shows
   const sheetH = contentBottom() - sheetTop - 8;
@@ -13499,20 +13597,20 @@ function drawHomeGuide() {
   });
 
   // Drawn step pictures (game style — no outside images)
-  const artY = sheetTop + (wide ? 110 : 85);
-  const artH = wide ? 200 : 140;
-  drawHomeGuideArt(page.kind, W / 2, artY, Math.min(W - pad * 2 - 40, wide ? 520 : 320), artH);
+  const artY = sheetTop + (wide ? 110 : low ? 72 : 85);
+  const artH = wide ? 200 : low ? Math.min(140, contentBottom() - 92 - artY) : 140;
+  drawHomeGuideArt(page.kind, low ? W * 0.29 : W / 2, artY, Math.min(W - pad * 2 - 40, wide ? 520 : 320), artH);
 
-  let ty = artY + artH + (wide ? 28 : 18);
+  let ty = low ? artY + artH / 2 - 26 : artY + artH + (wide ? 28 : 18);
   page.steps.forEach((line, i) => {
-    drawUiText((i + 1) + '. ' + line, W / 2, ty, {
+    drawUiText((i + 1) + '. ' + line, low ? W * 0.7 : W / 2, ty, {
       font: '700 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif',
       color: '#2a2218', halo: 0
     });
     ty += wide ? 28 : 22;
   });
 
-  drawUiText((homeGuidePage % pages.length) + 1 + ' / ' + pages.length, W / 2, contentBottom() - 100, {
+  drawUiText((homeGuidePage % pages.length) + 1 + ' / ' + pages.length, low ? W / 2 + 130 : W / 2, contentBottom() - (low ? 48 : 100), {
     font: '800 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
   drawUiChrome(W / 2 - 100, contentBottom() - 80, 200, 52, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.4 });
@@ -13587,7 +13685,7 @@ function drawHomeGuideArt(kind, cx0, top, w, h) {
 function drawProblems() {
   drawMeadowBG('day');
   const pad = 16;
-  const sheetTop = padT + 12;
+  const sheetTop = padT + 58; // under the banner
   const sheetH = contentBottom() - sheetTop - 8;
   drawUiChrome(pad, sheetTop, W - pad * 2, sheetH, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.6 });
   drawUiText('Problem list', W / 2, sheetTop + 32, {
@@ -13713,7 +13811,6 @@ function drawTitlePresentation() {
       const hx = W * (wide ? 0.34 : 0.38) - hw / 2;
       const hy = H * (tallPhone ? 0.32 : 0.28) + Math.sin(t * 1.1) * 5 * motion;
       cx.drawImage(haven, hx, hy, hw, hh);
-      if (Assets.drawOptionalHead) Assets.drawOptionalHead(cx, 'titleHavenWave', hx, hy, hw, hh);
     }
   }
 
@@ -13996,8 +14093,7 @@ function update(dt) {
         claimBadges({ bestRunFlowers: done.total | 0, fullBasket: done.won ? 1 : 0 });
         bankFinishedRun(done);
         if (!done.won || !HGLevelsE.finish('run')) HGLevelsE.failed('run');
-        // Ted 180: won Flower Run → painted Go to Market prompt (not night)
-        if (done.won && done.worldId !== 'night') runGoMarketPrompt = { t: 0 };
+        // Go to Market is a picture button on the level's own finish card: a second card on top hid it
         snapshotRuntime('runner-dusk');
         return;
       }
@@ -15577,7 +15673,7 @@ function tryResumeFromSave() {
   return true;
 }
 
-if (window.HGFeedback) HGFeedback.bind({ hits: () => hit, state: () => state });
+if (window.HGFeedback) HGFeedback.bind({ hits: () => hit, state: () => state, at: ptr });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     AudioFX.suspend();
@@ -15597,10 +15693,13 @@ function frame(now) {
   const dt = Math.min(DT_CAP, (now - last) / 1000);
   last = now;
   hit = {};
+  cx.textBaseline = 'alphabetic'; // some pages leave it on 'middle', which dropped the words on the next page
   if (trophyCelebQueue.length) advanceTrophyCelebration(); // trophies held back during a run
   try { if (!(window.HGLevelsE && HGLevelsE.update(dt))) update(dt); } catch (err) {
     try { console.warn('[Haven] update', err); } catch (e0) {}
   }
+  fitUnderBanner();
+  fitAboveHome();
   // Runner fills to the bottom; avoid sky-blue clear / page-bg flashing as a seam
   const runnerChrome = isRunnerChrome();
   cx.fillStyle = runnerChrome ? '#5faa45' : '#96cdf0';
@@ -15680,9 +15779,9 @@ function frame(now) {
       }
       // Hold "New bug!" while end/results cards or active play own the screen
       // (Ted: no stacked text banners over beds — toast on Home instead)
-      if (state === ST.MENU && !placesOpen && !coinHint && !trophyCeleb) {
+      if (state === ST.MENU && !placesOpen && !coinHint && !trophyCeleb && !toastCurrent) { // one sign at a time
         HGBugs1.update(dt);
-        HGBugs1.drawBanner(cx, W, padT + 58);
+        HGBugs1.drawBanner(cx, W, H - 5, H < 520 ? 44 : W >= 700 ? 74 : 60); // under the tiles: up top it hid her name and Next
       }   // while she plays, the news waits; Home shows it
     }
   } catch (err) {
@@ -16225,14 +16324,26 @@ function sellOne(kind, r) {
 }
 if (window.HGLevelsE) {
   HGLevelsE.bind({
-    cx, view: () => ({ W, H, padT: Math.max(padT, chromeBannerBottom || padT), padB }), ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
+    cx, view: () => {
+      // Fixed home reserve — never call floatingHomeRect here (peek→view recursion)
+      const homeS = Math.max(52, Math.min(64, Math.round(Math.min(W, H) * 0.09)));
+      return {
+        W, H, padT: Math.max(padT, chromeBannerBottom || padT), padB,
+        homeR: W > H * 1.1 && H < 700 ? homeS + 14 : 0
+      };
+    }, ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
     scene: () => ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : prevState === ST.RUNNER ? 'run' : '', [ST.RUNNER]: 'run', [ST.FIREFLY]: 'night', [ST.MENU]: 'menu' })[state] || '',
     busy: () => !!(trophyCeleb || plantAnim || growAnim || placesOpen || cascadeFx),
     go: (id) => { if (id === 'hive') enterHive({ card: 1 }); else if (id === 'greenhouse') { if (carriedButterflies().length) finishBugNetRelease(); else goPlantHome(); } else if (id === 'market') enterMarket(); else if (id === 'shop') { marketSpendPrompt = null; enterShop(); } else if (id === 'plant') finishRunnerToNursery(); else goTitleHome(); },
     tap: () => AudioFX.ui(), no: () => AudioFX.rustle(), win: () => { clearToasts(); setCue(''); AudioFX.grow(); burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 }); },
     trophies: () => { const got = trophyCelebQueue.filter((q) => q && !q.unlock); trophyCelebQueue = trophyCelebQueue.filter((q) => q && q.unlock); return got; },
     medal: (m, x, y, w, h) => drawStorybookBadgeMedal(x, y, w, h, m.tier, 1, 1, 1, ({ flower: 'run', seed: 'nursery', butterfly: 'butter', color: 'color', bouquet: 'market', honey: 'hive', bug: 'bugs' })[m.icon] || 'run', { hideCount: 1 }),
-    finger: (...a) => HGCoach.drawFinger(...a),
+    // Swipe shows sideways; every other hint is an arrow coming down onto the thing, so it never covers the words under it
+    finger: (c, x, y, how, age, o) => {
+      if (how === 'swipe') { HGCoach.drawFinger(c, x, y, how, age, o); return; }
+      c.save(); c.translate(x, y - 58 * ((o && o.scale) || 1)); c.scale(1, -1);
+      HGCoach.drawFinger(c, 0, 0, how, age, o); c.restore();
+    },
     begun: (id, n) => {
       if (id === 'run') {
         clearToasts(); setCue('');
@@ -16268,7 +16379,10 @@ if (window.HGAchieveE) {
     badges: () => HGBadges.boardRows(EX()),
     cup: (x, y, w, h, tier, icon, earned) => drawStorybookBadgeMedal(x, y, w, h, tier, earned ? 1 : 0, 1, 1, icon, { hideCount: 1, mid: 1 }),
     // Straight into the level she tapped; a game she has never opened shows its level screen first
+    next: () => (JOURNEY_STOPS[journeyNextIndex()] || JOURNEY_STOPS[0]).label,
     play: (id, n) => {
+      // Not open yet: start the game that opens it (Flower Run on a new save), never a dead button
+      if (journeyStopLocked(JOURNEY_STOPS.findIndex((s) => s.id === id))) { const s = JOURNEY_STOPS[journeyNextIndex()] || JOURNEY_STOPS[0]; choosePlace(s.id === 'run' ? 'meadow' : s.id); return; }
       const was = HGLevelsE.seen(id);
       choosePlace(id);
       if (was && HGLevelsE.peek().phase === 'levels') HGLevelsE.start(id, n);
@@ -16282,6 +16396,7 @@ window.HavensGarden = {
   getBouquet: () => bouquet.slice(),
   setBouquet: (arr) => { bouquet = Array.isArray(arr) ? arr.slice() : []; SAVE.bouquet = bouquet.slice(); },
   getExtras: () => EX(),
+  sceneHavenH,
   startMeadow, startRunner, finishRunnerToNursery, applyRunnerResultsToBasket,
   /** Test helper: show the painted Go to Market prompt after a Flower Run goal. */
   forceRunGoMarketPrompt: () => { runGoMarketPrompt = { t: 0 }; },

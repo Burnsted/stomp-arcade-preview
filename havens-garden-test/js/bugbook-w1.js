@@ -114,7 +114,7 @@ const HGBugs1 = (() => {
   /* ---------- the page ---------- */
   function draw(cx, b, ex, host) {
     load(); cells = []; closeHit = null; card = null;
-    const wide = b.w > b.h * 1.15, cols = wide ? 4 : 3, rows = Math.ceil(TOTAL / cols), gap = Math.max(6, Math.min(b.w, b.h) * 0.016);
+    const wide = b.w > b.h * 1.15, cols = wide ? (b.h < 300 ? 6 : 4) : 3, rows = Math.ceil(TOTAL / cols), gap = Math.max(6, Math.min(b.w, b.h) * 0.016);
     const cw = (b.w - gap * (cols - 1)) / cols, ch = (b.h - gap * (rows - 1)) / rows, px = Math.max(12, Math.min(20, ch * 0.15, cw * 0.13));
     cx.save();
     BUGS.forEach((q, i) => {
@@ -155,12 +155,13 @@ const HGBugs1 = (() => {
     if (sign) { sign.t += dt; if (sign.t > 3.2) sign = null; }
     if (!sign && news.length) { sign = { bug: news.shift(), t: 0 }; art(sign.bug.id); }
   }
-  function drawBanner(cx, W, top) {
+  /** A small sign that rises at the bottom edge and goes away by itself. */
+  function drawBanner(cx, W, bottom, high) {
     if (!sign) return false;
-    const w = Math.min(W - 28, 380), h = 84, slide = Math.min(1, sign.t / 0.25, (3.2 - sign.t) / 0.25), x = (W - w) / 2, y = top - (1 - slide) * (h + top), q = byId(sign.bug.id);
+    const h = high || 84, w = Math.min(W - 28, h * 4.6), slide = Math.min(1, sign.t / 0.25, (3.2 - sign.t) / 0.25), x = Math.max(8, Math.min((W - w) / 2, W - 78 - w)), y = bottom - h + (1 - slide) * (h + 20), q = byId(sign.bug.id);
     cx.save(); box(cx, x, y, w, h, 12, q.tint, 3);
     drawBug(cx, q.id, x + h * 0.56, y + h / 2, h * 0.86 * (1 + Math.sin(sign.t * 8) * 0.04), true);
-    say(cx, 'New bug!', x + h + (w - h) / 2, y + h * 0.31, 19, GREEN); say(cx, q.name, x + h + (w - h) / 2, y + h * 0.66, 24, INK, w - h - 24);
+    say(cx, 'New bug!', x + h + (w - h) / 2, y + h * 0.29, h * 0.24, GREEN); say(cx, q.name, x + h + (w - h) / 2, y + h * 0.67, h * 0.32, INK, w - h - 24);
     cx.restore(); return true;
   }
   return { TOTAL, BUGS: BUGS.map((b) => b.id), WHERE, sync, count, has, list, load, ready, drawBug, draw, press, close: () => { open = null; }, update, drawBanner, peek: () => ({ open, cells, close: closeHit, sign: sign && sign.bug.id, waiting: news.length }) };

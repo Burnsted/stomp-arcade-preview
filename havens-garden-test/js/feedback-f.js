@@ -109,7 +109,8 @@ const HGFeedback = (() => {
   const screen = () => host.state() + (window.HGLevelsE ? HGLevelsE.peek().phase : '');
   function onTouch(e) {
     load();
-    touch = { x: e.clientX, y: e.clientY, at: now() };
+    const p = host && host.at ? host.at(e) : { x: e.clientX, y: e.clientY }; // the game may be drawn smaller than its page
+    touch = { x: p.x, y: p.y, at: now() };
     const b = host && buttonAt(touch.x, touch.y);
     pressed = b;
     glow = b ? { b, t: 0, no: 0, on: screen() } : null;

@@ -159,16 +159,13 @@ const HGCoach = (function () {
     const h = rect.h + pad * 2;
     cx.save();
     cx.globalAlpha = 0.22 + 0.28 * u;
-    const g = cx.createRadialGradient(
-      x + w / 2, y + h / 2, Math.min(w, h) * 0.15,
-      x + w / 2, y + h / 2, Math.max(w, h) * 0.65
-    );
+    // An oval of light that fades to nothing: a cut-off gradient left a yellow square around the pot
+    cx.translate(x + w / 2, y + h / 2); cx.scale(w * 0.68, h * 0.68);
+    const g = cx.createRadialGradient(0, 0, 0.15, 0, 0, 1);
     g.addColorStop(0, 'rgba(255, 230, 120, 0.95)');
     g.addColorStop(1, 'rgba(255, 200, 80, 0)');
     cx.fillStyle = g;
-    cx.beginPath();
-    if (cx.roundRect) cx.roundRect(x, y, w, h, 18);
-    else cx.rect(x, y, w, h);
+    cx.beginPath(); cx.arc(0, 0, 1, 0, 7);
     cx.fill();
     cx.restore();
   }
@@ -358,19 +355,22 @@ const HGCoach = (function () {
   /** Small "?" help chip — Ted 180: bottom-left (Home floats bottom-right). Market/greenhouse: top-right under chrome. */
   function drawHelpButton(cx, view) {
     helpHit = null;
-    if (!host || active()) return null;
+    if (!host || active() || view.mode === 'menu') return null;   // Home explains itself with pictures; the ? lay on a tile and opened nothing
     const W = view.W;
     const H = view.H;
     const s = 44;
     const modeId = mode || view.mode || '';
     let x = 12;
     let y;
-    if (modeId === 'market') {
+    if (modeId === 'market' && W > H * 1.1 && H < 520) {
       x = W - s - 12;
       y = (view.top || 40) + 182; // under chrome, clear of Sell + floating Home
     } else if (modeId === 'greenhouse') {
       x = W - s - 12;
-      y = (view.top || 40) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? 64 : 8);
+      y = (view.top || 40) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? (H < 520 ? 24 : 74) : 8);
+    } else if (modeId === 'hive' && W > H * 1.1 && H < 520) {
+      x = W - s - 16;
+      y = H - s - 74 - (view.safeBot || 0); // Haven stands in the left corner sideways, so it sits above Home
     } else if (modeId === 'outdoor') {
       y = H - s - 14 - (view.safeBot || 0); // bottom-left — door/Home stay on the right
     } else {
