@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.159-howto';
+const VER = 'v0.1.162-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -685,6 +685,10 @@ let cbnSelected = 1;
 /** Per-page CBN paint cache: idBuf (Uint16), fill canvas, filled set signature. */
 const cbnPaintCache = Object.create(null);
 let shopFlash = '';
+/** After Market sell: coin-pile + shop-cart CTA (picture-led). */
+let marketSpendPrompt = null; // { t, life, gained }
+/** Shop buy celebration: confetti + Yours! */
+let shopBuyFX = null; // { t, life, id }
 let spawnTypeIdx = 0;
 let backupsScroll = 0;
 let backupsListCache = [];
@@ -905,6 +909,8 @@ let plantFly = null; // { id, x0,y0,x1,y1,t,life } flower flying basket → bed
 let seedlingSel = ''; // the kind she picked in the tray
 let seedlingDrag = null; // { id, x, y, ox, oy, seed, cut }
 let trayPage = 0;
+/** Ted phone redline: seed tray stays hidden until she taps an empty pot (or is planting). */
+let seedTrayArmed = 0;
 let nurseryMode = SAVE.nurseryMode || 'look';
 let nurseryView = 'inside';
 let howtoPage = 0;
@@ -1457,12 +1463,13 @@ function drawCelebButterfliesAround(cx0, cy0, r, pulse, cols, opts) {
 
 const GH_ROW = 4; // pots per greenhouse-tiers row (front → back)
 
-/** Master Grower greenhouse: expand stage unlocks rows on the tiers plate. */
+/** Master Grower greenhouse: expand stage unlocks outdoor / house — NOT more stacked bed rows. */
 function syncGhExpandStage() {
   ensureBadges();
   const stage = window.HGBadges ? HGBadges.greenhouseExpandStage(EX()) : (EX().ghExpandStage | 0) || 1;
   EX().ghExpandStage = stage;
-  if (window.HGNursery && HGNursery.setTier) HGNursery.setTier(stage);
+  // Ted phone redline: never pile >2 bed rows. Always tiers-1 plate (2×2 beds); reuse when done.
+  if (window.HGNursery && HGNursery.setTier) HGNursery.setTier(1);
   if (stage >= 2) {
     SAVE.outdoorUnlocked = 1;
     while (SAVE.outdoorBeds.length < OUTDOOR_SLOTS) SAVE.outdoorBeds.push(null);
@@ -1471,13 +1478,10 @@ function syncGhExpandStage() {
 }
 
 function activeGhBedLimit() {
-  const stage = EX().ghExpandStage | 0 || syncGhExpandStage();
+  syncGhExpandStage();
   const n = bedCount();
-  // Stage 1 → 2 rows (8), stage 2 → 3 rows (12), stage 3 → 4 rows (16)
-  if (window.HGNursery && HGNursery.setTier) return Math.min(GH_ROW * (stage + 1), n);
-  if (stage >= 3) return Math.min(8, n);
-  if (stage >= 2) return Math.min(6, n);
-  return Math.min(4, n);
+  // Always 2 rows × 4 pots = 2 beds left + 2 beds right — never stack more on screen
+  return Math.min(GH_ROW * 2, n);
 }
 
 function ghOutdoorSlotLimit() {
@@ -1830,12 +1834,13 @@ function gardenGirl() {
 /** Signs and trays grow with the screen, so a tablet is as easy to read as a phone. */
 function gardenUi() { return Math.min(W, H) > 700 ? 1.35 : 1; }
 
-/** Playable greenhouse band — below top chrome + level HUD, above bottom cue. */
+/** Playable greenhouse band — below top chrome + level HUD, above bottom cue / bed lips. */
 function gardenPlayRect() {
   const big = Math.min(W, H) >= 700;
   // Clear progress HUD (~padT+52 + barH) and leave a little side gutter for shelf/expand
   const top = padT + (big ? 118 : 96);
-  const bot = Math.min(H - Math.max(padB, 8) - 44, H - 52);
+  // Extra bottom pad so front bed lips + pots are never cut off (Ted phone shot)
+  const bot = Math.min(H - Math.max(padB, 8) - 44, H - 52) - (big ? 28 : 36);
   const side = big ? 10 : 4;
   return { x: side, y: top, w: Math.max(80, W - side * 2), h: Math.max(140, bot - top) };
 }
@@ -2107,7 +2112,9 @@ function plantSpots() {
   const g = gh();
   if (window.HGNursery && HGNursery.ready()) {
     const sz = HGNursery.sizeForGh(SAVE.ghSize | 0);
-    return (sz.slots || []).filter((slot) => slot.active !== false).map((slot) => franzSlotToSpot(slot, 0, sz));
+    return (sz.slots || [])
+      .filter((slot) => slot.active !== false && slotIsPlantable(slot.i))
+      .map((slot) => franzSlotToSpot(slot, 0, sz));
   }
   const layout = (BED_LAYOUTS_FALLBACK[g.id] || BED_LAYOUTS_FALLBACK.S);
   const r = X(g.id === 'L' ? 30 : g.id === 'M' ? 34 : 38);
@@ -2931,9 +2938,14 @@ function drawLoopGuide() {
   cx.fill();
   cx.globalAlpha = 1;
   drawUiChrome(x - 28, y - 28, 56, 56, 16, { fill: '#fffaf0', alpha: 0.42 });
-  const cart = g.id === 'market' ? Assets.get('sbMarketCart') : null; // the store emoji says "24"
-  if (cart && cart.width) cx.drawImage(cart, x - 25, y - 25 * cart.height / cart.width, 50, 50 * cart.height / cart.width);
-  else drawUiText(g.label, x, y + 4, { font: '800 26px Fredoka, system-ui, sans-serif' });
+  // Painted place icon (never emoji glyphs)
+  const iconMap = { market: 'market', greenhouse: 'nursery', outdoor: 'nursery', bugbook: 'bugs', play: 'run' };
+  const iconKind = iconMap[g.id] || g.id;
+  try { drawPlaceTileIcon(iconKind, x, y, 22); }
+  catch (e) {
+    const cart = g.id === 'market' ? Assets.get('sbMarketCart') : null;
+    if (cart && cart.width) cx.drawImage(cart, x - 25, y - 25 * cart.height / cart.width, 50, 50 * cart.height / cart.width);
+  }
   // Glowing chevron pointing at the button
   cx.strokeStyle = `rgba(255,140,40,${0.5 + 0.5 * pulse})`;
   cx.lineWidth = 4;
@@ -3928,7 +3940,7 @@ function enterGreenhouse(mode) {
   }
   plantAnim = 0; plantAnimT = 0; plantSpot = -1; plantIsOutdoor = 0;
   plantFly = null;
-  seedlingSel = ''; seedlingDrag = null; trayPage = 0;
+  seedlingSel = ''; seedlingDrag = null; trayPage = 0; seedTrayArmed = 0;
   growAnim = 0; growT = 0;
   dayNight = 0; dayNightT = 0;
   girlPose = 'stand'; girlPoseT = 0; girlGait = 'idle';
@@ -3967,9 +3979,8 @@ function enterGreenhouse(mode) {
   pushNav('greenhouse');
   announce('Greenhouse');
   {
-    // Flowers picked and waiting, or a finished bouquet: start outside
-    const outdoor = !(EX().carrying || []).length && !!SAVE.outdoorUnlocked && ghHasJob(1) && !ghHasJob(0) ? 1 : 0;
-    resetGardenCam(outdoor);
+    // Ted: always open inside the 2×2 beds; she uses the door to go outside
+    resetGardenCam(0);
   }
   snapshotRuntime();
   // Kid coach: goal card first (1-2-3 plant/water/pick + one tip line)
@@ -4369,7 +4380,40 @@ const CUT_MAX = 12; // both beds full
 /** Flowers she has picked and not yet put in a bouquet. */
 function cutFlowers() { return EX().cut || (EX().cut = []); }
 
-/** Pick! inside: the row's flowers come outside in her arms, ready to arrange. The pots are free again. */
+/**
+ * Pick! indoor blooms into her basket and REUSE the pots (Ted phone redline).
+ * Never auto-flip to outdoor beds — door still goes outside when she chooses.
+ */
+function pickIndoorRowToBasket(rowId) {
+  const blooms = ghSpotsInRow(rowId, 0).map((s) => ({ s, b: bedAt(s.i) })).filter((x) => x.b && (x.b.grown | 0) >= 3);
+  if (!blooms.length) return { ok: false, reason: 'none' };
+  nurseryMode = 'look';
+  SAVE.step = 'ready';
+  if (bouquet.length + blooms.length > BOUQUET_GOAL) {
+    showToast('Sell at Market!');
+    return { ok: false, reason: 'full' };
+  }
+  harvestUndo = blooms.map(({ s, b }) => ({ i: s.i, bed: JSON.parse(JSON.stringify(b)), indoor: 1 }));
+  blooms.forEach(({ s, b }, n) => {
+    const id = spById(bedMix(b)[0] || 'daisy').id;
+    bouquet.push(id);
+    SAVE.beds[s.i] = null;
+    if (SAVE.album.indexOf(id) < 0) SAVE.album.push(id);
+    addPetals(s.x, s.y - 30, spById(id).c, n ? 4 : 10);
+    if (!(b.bloomNoted | 0)) noteGreenhouseBloom();
+    claimBadges({ grownType: id });
+  });
+  // Stay inside — reuse the same 2×2 beds
+  resetGardenCam(0);
+  girlPose = greenhouseStandPose();
+  girlPoseT = 0.45;
+  seedlingSel = ''; trayPage = 0; seedTrayArmed = 0;
+  setCue('');
+  snapshotRuntime('pick-indoor');
+  return { ok: true, count: blooms.length };
+}
+
+/** Legacy: move a finished indoor row into cut flowers for outdoor boxes (door / outdoor loop). */
 function transplantRowToOutdoor(rowId) {
   const earlyUnlock = ensureOutdoorForFlowerBoxes();
   const blooms = ghSpotsInRow(rowId, 0).map((s) => ({ s, b: bedAt(s.i) })).filter((x) => x.b && (x.b.grown | 0) >= 3);
@@ -4379,7 +4423,6 @@ function transplantRowToOutdoor(rowId) {
   SAVE.step = 'ready';
   if (cut.length + blooms.length > CUT_MAX) {
     showToast('Make your bouquets first!');
-    resetGardenCam(1);
     return { ok: false, reason: 'full', earlyUnlock };
   }
   harvestUndo = blooms.map(({ s, b }) => ({ i: s.i, bed: JSON.parse(JSON.stringify(b)) }));
@@ -4389,16 +4432,13 @@ function transplantRowToOutdoor(rowId) {
     SAVE.beds[s.i] = null;
     if (SAVE.album.indexOf(id) < 0) SAVE.album.push(id);
     addPetals(s.x, s.y - 30, spById(id).c, n ? 4 : 10);
-    // Already counted when the plant bloomed from watering
     if (!(b.bloomNoted | 0)) noteGreenhouseBloom();
     claimBadges({ grownType: id });
   });
-  resetGardenCam(1);
   girlPose = greenhouseStandPose();
   girlPoseT = 0.45;
-  seedlingSel = ''; trayPage = 0;
+  seedlingSel = ''; trayPage = 0; seedTrayArmed = 0;
   setCue('');
-  EX().loopStep = 'outdoor';
   snapshotRuntime('transplant');
   return { ok: true, count: blooms.length, earlyUnlock };
 }
@@ -4465,7 +4505,7 @@ function goThroughGardenDoor() {
   ensureOutdoorForFlowerBoxes();
   const goingOut = !gardenCam.outdoor;
   resetGardenCam(gardenCam.outdoor ? 0 : 1);
-  seedlingSel = ''; trayPage = 0;
+  seedlingSel = ''; trayPage = 0; seedTrayArmed = 0;
   setCue('');
   if (!gardenCam.outdoor) nurseryMode = canStartPlant() ? 'plant' : 'look';
   ghFollowT = 20; // she chose where to be
@@ -4511,7 +4551,8 @@ function goThroughGardenDoor() {
 function clipBed(spotIdx, outdoor) {
   if (!outdoor) {
     const rowId = ghRowIdForIndex(spotIdx, 0);
-    const r = transplantRowToOutdoor(rowId);
+    // Ted: pick into basket + reuse pots — never auto-jump to outdoor beds
+    const r = pickIndoorRowToBasket(rowId);
     if (r && r.ok) {
       AudioFX.pick(Math.max(1, r.count | 0));
       return true;
@@ -4838,7 +4879,7 @@ function choosePlace(id) {
   }
   if (id === 'greenhouse') { goPlantHome(); return; }
   if (id === 'hive') { enterHive({ card: 1 }); return; }
-  if (id === 'shop') { goTitleHome(); return; } // shop removed (v0.1.73)
+  if (id === 'shop') { enterShop(); return; }
   if (id === 'market') { enterMarket(); return; }
   if (id === 'bugbook') { enterBugBook(); return; }
   if (id === 'color') { enterColorHub(); return; }
@@ -5683,8 +5724,19 @@ function enterBadgeBoard() {
 /** Shop screen removed (Ted v0.1.73). Old nav / saves that ask for shop go Home. */
 function enterShop() {
   placesOpen = 0;
-  goTitleHome();
+  bankRunIfLeaving();
+  try { Assets.ensureScene('shop'); } catch (e) {}
+  state = ST.SHOP;
+  pushNav('shop');
+  shopFlash = '';
+  shopBuyFX = null;
+  marketSpendPrompt = null;
+  if (HavensGarden && HavensGarden.setCoachQuiet) {/* noop */}
+  if (window.HGCoach && HGCoach.quiet) try { HGCoach.quiet(1); } catch (e) {}
+  cue = '';
+  announce('Shop');
   AudioFX.ui();
+  snapshotRuntime();
 }
 
 function enterMarket() {
@@ -5822,11 +5874,36 @@ function drawHavenPose(poseKey, feetX, feetY, h) {
   return true;
 }
 
-/** Soft pattern accents on her rosy pink dress (flowers / bugs / garden). */
+/** Soft pattern accents / shop dress tint on her rosy pink dress. */
 function drawHavenDressPatterns(feetX, feetY, h) {
   const ex = EX();
-  if (!ex.dressPatterns) return;
   const midY = feetY - h * 0.42;
+  const dressId = ex.wornDress || '';
+  const shopItem = dressId && HGSystems.SHOP
+    ? HGSystems.SHOP.find((s) => s.id === dressId)
+    : null;
+  if (shopItem && shopItem.tint) {
+    cx.save();
+    cx.globalAlpha = 0.42;
+    cx.fillStyle = shopItem.tint;
+    cx.beginPath();
+    cx.ellipse(feetX, midY + h * 0.02, h * 0.16, h * 0.22, 0, 0, 7);
+    cx.fill();
+    // Tiny flower dots matching the dress theme
+    cx.globalAlpha = 0.9;
+    const dots = shopItem.id === 'dressSunny'
+      ? ['#FFF8E7', '#FF9A3C', '#FFE27A']
+      : ['#FFF8E7', '#9FD6F5', '#6EB5FF'];
+    dots.forEach((c, i) => {
+      const a = -0.8 + i * 0.8;
+      cx.fillStyle = c;
+      cx.beginPath();
+      cx.arc(feetX + Math.cos(a) * h * 0.09, midY + Math.sin(a) * h * 0.1, h * 0.025, 0, 7);
+      cx.fill();
+    });
+    cx.restore();
+  }
+  if (!ex.dressPatterns) return;
   const marks = [];
   if (ex.dressPatterns.flowers) marks.push({ c: '#fff6a8', s: '✿' });
   if (ex.dressPatterns.bugs) marks.push({ c: '#e23a3a', s: '•' });
@@ -6095,10 +6172,10 @@ function drawMarketScene() {
   const cartFloor = sellBandTop - 6;
 
   if (usedStorybook) {
-    // Ted: Haven at table height first; cart shifts right so she stays clear of Sell
+    // Ted: Haven with approved short pigtails (havenFront) — sell.webp has wrong ponytail
     const hh = sceneHavenH({ feetY: cartFloor, topClear: top + 16 });
     const margin = 16;
-    const half = havenPoseHalfW('havenPoseSell', hh);
+    const half = havenPoseHalfW('havenFront', hh);
     const havenX = Math.max(margin + half, Math.min(hh * 0.4, W * 0.22));
     const cartH = Math.min(standH * 0.88, cartFloor - top - 24);
     const cartW = cartH * (sbCart.width / sbCart.height);
@@ -6107,7 +6184,9 @@ function drawMarketScene() {
       Math.min(standX + standW - cartW - 8, standX + standW * 0.62 - cartW / 2)
     );
     const cartY = cartFloor - cartH;
-    drawHavenPose('havenPoseSell', havenX, cartFloor, hh);
+    drawHavenPose('havenFront', havenX, cartFloor, hh);
+    // Bouquet in her hands so she still reads as selling
+    drawBouquetProp(havenX + hh * 0.18, cartFloor - hh * 0.38, Math.max(28, hh * 0.22));
     cx.drawImage(sbCart, cartX, cartY, cartW, cartH);
     standY = cartY;
     standH = cartH;
@@ -6189,50 +6268,115 @@ function drawMarketScene() {
   marketCounterXY = { x: jarX, y: jarY };
   drawCounterJar(jarX, jarY, Math.max(28, mapS(70)), flowerPoints());
 
-  // —— ONE big Sell all! button (Ted: no more tap-per-flower) ——
+  // —— Sell band: picture-led (Ted Market phone redline) ——
   hit.market.toShop = null;
+  hit.market.toGreenhouse = null;
   hit.market.sellBouquet = null;
   hit.market.sellJar = null;
   hit.market.sellFlower = null;
   hit.market.sellBar = null;
   hit.market.sellAll = null;
+  hit.market.spendCart = null;
   {
     const sellRowY = sellBandTop;
     const bandH = sellRowH + sellBarH + 10;
-    cx.fillStyle = '#FFF8E7';
-    cx.fillRect(14, sellRowY - 6, W - 28, bandH + 12);
-    cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2;
-    cx.strokeRect(14.5, sellRowY - 5.5, W - 29, bandH + 11);
-
-    // Basket contents preview (not separate sell taps)
-    const previewY = sellRowY + 8;
-    const previewH = Math.max(36, sellRowH - 16);
-    const slots = [
-      { n: bq.length, draw: (x, y, s) => drawBouquetProp(x, y, s), label: 'Bouquets' },
-      { n: jarN, draw: (x, y, s) => drawHoneyJarProp(x, y, s), label: 'Jars' },
-      { n: flN, draw: (x, y, s) => drawFlowerStackProp(x, y, Math.max(1, flN), s), label: 'Flowers' }
-    ];
-    const slotW = (W - 48) / 3;
-    for (let i = 0; i < 3; i++) {
-      const sx = 24 + i * slotW + slotW / 2;
-      const on = slots[i].n > 0;
-      slots[i].draw(sx - 18, previewY + previewH / 2, on ? 34 : 28);
-      drawMarketCountPill(sx + 22, previewY + previewH / 2, slots[i].n, on);
+    // Picture hint: flowers → arrow → coins (replaces text-only "Sell flowers for coins!")
+    {
+      const hx = 18, hy = top + 4, hw = Math.min(200, W * 0.42), hh = 44;
+      drawUiChrome(hx, hy, hw, hh, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2 });
+      drawFlowerStackProp(hx + 22, hy + hh / 2 + 4, 3, 22);
+      cx.strokeStyle = '#E8A020';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(hx + 48, hy + hh / 2);
+      cx.lineTo(hx + hw - 58, hy + hh / 2);
+      cx.stroke();
+      cx.beginPath();
+      cx.moveTo(hx + hw - 58, hy + hh / 2);
+      cx.lineTo(hx + hw - 70, hy + hh / 2 - 8);
+      cx.lineTo(hx + hw - 70, hy + hh / 2 + 8);
+      cx.closePath();
+      cx.fillStyle = '#E8A020';
+      cx.fill();
+      if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, hx + hw - 28, hy + hh / 2, 12);
+      else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(hx + hw - 28, hy + hh / 2, 12, 0, 7); cx.fill(); }
+    }
+    // Shop cart button (awning/cart) — always available
+    {
+      const sw = 64, sh = 56;
+      const sx = W - sw - 14;
+      const sy = top + 2;
+      const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.2);
+      cx.fillStyle = '#FFE27A';
+      cx.beginPath(); cx.arc(sx + sw / 2, sy + sh / 2, 28 + pulse * 2, 0, 7); cx.fill();
+      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.4;
+      cx.beginPath(); cx.arc(sx + sw / 2, sy + sh / 2, 28 + pulse * 2, 0, 7); cx.stroke();
+      const cart = Assets.get && Assets.get('sbMarketCart');
+      if (cart && cart.width) {
+        const ih = 36, iw = ih * (cart.width / cart.height);
+        cx.drawImage(cart, sx + (sw - iw) / 2, sy + (sh - ih) / 2, iw, ih);
+      } else {
+        cx.fillStyle = '#8B5A3C';
+        cx.fillRect(sx + 14, sy + 18, 36, 22);
+        cx.fillStyle = '#E85A4A';
+        cx.fillRect(sx + 12, sy + 12, 40, 8);
+      }
+      hit.market.toShop = { x: sx, y: sy, w: sw, h: sh };
     }
 
-    const bw = Math.min(wideMarket ? 360 : 280, W - 48);
-    const bh = Math.max(sellBarH + 8, wideMarket ? 64 : 58);
-    const bx = (W - bw) / 2;
-    const by = sellBandBot - bh;
-    if (canSellAny) {
+    if (!canSellAny) {
+      // Empty: picture of where to get flowers + arrow to Greenhouse (hide zero counters)
+      const bx = 14, by = sellRowY - 6, bw = W - 28, bh = bandH + 12;
+      drawUiChrome(bx, by, bw, bh, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
+      drawFlowerStackProp(bx + bw * 0.22, by + bh * 0.42, 4, 36);
+      cx.strokeStyle = '#5ECF7A'; cx.lineWidth = 4;
+      cx.beginPath();
+      cx.moveTo(bx + bw * 0.38, by + bh * 0.45);
+      cx.lineTo(bx + bw * 0.58, by + bh * 0.45);
+      cx.stroke();
+      cx.beginPath();
+      cx.moveTo(bx + bw * 0.58, by + bh * 0.45);
+      cx.lineTo(bx + bw * 0.52, by + bh * 0.38);
+      cx.lineTo(bx + bw * 0.52, by + bh * 0.52);
+      cx.closePath(); cx.fillStyle = '#5ECF7A'; cx.fill();
+      // Greenhouse picture button
+      const gw = 88, gh = 72;
+      const gx = bx + bw * 0.68, gy = by + (bh - gh) / 2;
+      drawUiChrome(gx, gy, gw, gh, 4, { fill: '#E8F6FF', alpha: 0.98, line: 2.2 });
+      drawPlaceStoryScene('nursery', gx + 8, gy + 6, gw - 16, gh - 16);
+      hit.market.toGreenhouse = { x: gx, y: gy, w: gw, h: gh };
+    } else {
+      cx.fillStyle = '#FFF8E7';
+      cx.fillRect(14, sellRowY - 6, W - 28, bandH + 12);
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 2;
+      cx.strokeRect(14.5, sellRowY - 5.5, W - 29, bandH + 11);
+
+      const previewY = sellRowY + 8;
+      const previewH = Math.max(36, sellRowH - 16);
+      const slots = [
+        { n: bq.length, draw: (x, y, s) => drawBouquetProp(x, y, s) },
+        { n: jarN, draw: (x, y, s) => drawHoneyJarProp(x, y, s) },
+        { n: flN, draw: (x, y, s) => drawFlowerStackProp(x, y, Math.max(1, flN), s) }
+      ].filter((s) => s.n > 0);
+      const slotW = (W - 48) / Math.max(1, slots.length);
+      slots.forEach((slot, i) => {
+        const sx = 24 + i * slotW + slotW / 2;
+        slot.draw(sx - 18, previewY + previewH / 2, 34);
+        drawMarketCountPill(sx + 22, previewY + previewH / 2, slot.n, 1);
+      });
+
+      const bw = Math.min(wideMarket ? 360 : 280, W - 48);
+      const bh = Math.max(sellBarH + 8, wideMarket ? 64 : 58);
+      const bx = (W - bw) / 2;
+      const by = sellBandBot - bh;
       cx.fillStyle = '#FFE27A';
       cx.fillRect(bx, by, bw, bh);
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 3;
       cx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
       const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
-      cx.strokeStyle = `rgba(255,160,20,${0.4 + 0.45 * pulse})`;
+      cx.strokeStyle = 'rgba(255,160,20,' + (0.4 + 0.45 * pulse) + ')';
       cx.lineWidth = 3.5;
       cx.strokeRect(bx + 4.5, by + 4.5, bw - 9, bh - 9);
       const basket = Assets.get && (Assets.get('basket') || Assets.get('multiPickBasket'));
@@ -6247,33 +6391,72 @@ function drawMarketScene() {
       });
       drawCoinCount('+' + sellTotal, bx + bw * 0.52 - 10, by + bh / 2 + 16, 9);
       hit.market.sellAll = { x: bx, y: by, w: bw, h: bh, on: 1 };
-    } else {
-      cx.fillStyle = '#D8D0C4';
-      cx.fillRect(bx, by, bw, bh);
-      cx.strokeStyle = '#A89F92';
-      cx.lineWidth = 2.6;
-      cx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-      drawUiText('Sell all!', bx + bw / 2, by + bh / 2 + 2, {
-        font: '800 22px Fredoka, system-ui, sans-serif', color: '#8a8074', halo: 0
-      });
-      hit.market.sellAll = { x: bx, y: by, w: bw, h: bh, on: 0 };
     }
   }
 
-  // Next unlock strip — always visible so coins have a job
-  {
-    const stripW = Math.min(330, W - 36);
-    const stripH = 56;
-    const stripX = (W - stripW) / 2;
-    const stripY = Math.max(padT + 8, sellBandTop - stripH - 10);
-    drawPrizeStrip(stripX, stripY, stripW, stripH);
-  }
-
+  drawMarketSpendPrompt();
   drawCoinFly();
   drawMarketSaleFX();
   drawButterflies();
   drawLoopGuide();
   drawModeCoach();
+}
+
+/** After sell: coin-pile pop + shop-cart button + bouncing arrow (≤3 words). */
+function drawMarketSpendPrompt() {
+  hit.market.spendCart = null;
+  if (!marketSpendPrompt || state !== ST.MARKET) return;
+  const fx = marketSpendPrompt;
+  fx.t = (fx.t || 0);
+  const u = Math.min(1, fx.t / Math.max(0.01, fx.life || 4));
+  if (u >= 1) { marketSpendPrompt = null; return; }
+  const bounce = Math.sin(loopGuidePulse * 6) * 6;
+  const cw = Math.min(280, W - 40), ch = 120;
+  const cx0 = (W - cw) / 2, cy0 = H * 0.38 + bounce * 0.3;
+  drawUiChrome(cx0, cy0, cw, ch, 6, { fill: '#FFF8E7', alpha: 0.97, line: 2.6 });
+  // Coin pile
+  for (let i = 0; i < 5; i++) {
+    const ox = cx0 + 36 + (i % 3) * 16;
+    const oy = cy0 + 48 + Math.floor(i / 3) * 12;
+    if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, ox, oy, 14);
+    else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(ox, oy, 14, 0, 7); cx.fill(); }
+  }
+  drawUiText('Shop!', cx0 + cw * 0.32, cy0 + 22, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  // Big shop-cart button
+  const btnW = 100, btnH = 72;
+  const bx = cx0 + cw - btnW - 16, by = cy0 + (ch - btnH) / 2;
+  cx.fillStyle = '#FFE27A';
+  cx.fillRect(bx, by, btnW, btnH);
+  cx.strokeStyle = '#2A2218'; cx.lineWidth = 3;
+  cx.strokeRect(bx + 0.5, by + 0.5, btnW - 1, btnH - 1);
+  const cart = Assets.get && Assets.get('sbMarketCart');
+  if (cart && cart.width) {
+    const ih = 48, iw = ih * (cart.width / cart.height);
+    cx.drawImage(cart, bx + (btnW - iw) / 2, by + (btnH - ih) / 2, iw, ih);
+  }
+  hit.market.spendCart = { x: bx, y: by, w: btnW, h: btnH };
+  // Bouncing arrow to cart
+  const ax0 = cx0 + cw * 0.42, ay0 = cy0 + ch * 0.55;
+  const ax1 = bx + 8, ay1 = by + btnH / 2 + bounce;
+  cx.save();
+  cx.strokeStyle = '#E8A020';
+  cx.lineWidth = 5;
+  cx.setLineDash([10, 6]);
+  cx.beginPath();
+  cx.moveTo(ax0, ay0);
+  cx.quadraticCurveTo((ax0 + ax1) / 2, Math.min(ay0, ay1) - 20, ax1, ay1);
+  cx.stroke();
+  cx.setLineDash([]);
+  cx.fillStyle = '#E8A020';
+  cx.beginPath();
+  cx.moveTo(ax1 + 6, ay1);
+  cx.lineTo(ax1 - 10, ay1 - 10);
+  cx.lineTo(ax1 - 10, ay1 + 10);
+  cx.closePath();
+  cx.fill();
+  cx.restore();
 }
 
 /** Solid number box for market sell buttons (square edges, fully opaque). */
@@ -6717,54 +6900,55 @@ function drawColorChapter() {
   }
   HGColorStudio.setView(W, H, padT, padB);
   const peek0 = HGColorStudio.peek();
-  // Soft home pattern behind every Color Studio surface
-  drawHomeCreamPattern();
+  // Hub paints its own art-studio place; other modes keep cream pattern
+  if (!(peek0 && peek0.mode === 'hub')) drawHomeCreamPattern();
+  else {
+    // Soft base under studio place (nav chrome sits on top)
+    cx.fillStyle = '#F3E4C8';
+    cx.fillRect(0, 0, W, H);
+  }
   HGColorStudio.draw(cx, Assets, {
     bgDrawn: 1,
     drawCbnButterfly: drawColorHubCbnButterfly
   });
   const peek = HGColorStudio.peek();
 
-  // Hub / pick: standing Haven at approved size, clear of tiles
-  if (peek.mode === 'hub' || peek.mode === 'trace-pick') {
-    const feetY = contentBottom() - 6;
-    const tiles = peek.hits && (peek.hits.tiles || peek.hits.pics);
-    const rightEdge = tiles && tiles.length
-      ? Math.max(...tiles.map((t) => t.x + t.w))
-      : W * 0.7;
-    const gutter = Math.max(0, W - rightEdge - 10);
-    // Fit Haven into the right gutter; shrink before skipping
-    let frac = H < 520 ? 0.30 : 0.28;
-    let hh = sceneHavenH({ feetY, topClear: padT + 100, frac });
-    let half = havenPoseHalfW('havenFront', hh);
-    let hx = W - 6 - half;
-    // Prefer standing fully in the gutter when there is one
-    if (gutter > 36) {
-      while (half * 2 > gutter + 8 && frac > 0.16) {
-        frac -= 0.03;
-        hh = sceneHavenH({ feetY, topClear: padT + 100, frac });
-        half = havenPoseHalfW('havenFront', hh);
-        hx = W - 6 - half;
-      }
-      hx = Math.max(rightEdge + half + 4, Math.min(hx, W - 4 - half));
-    }
-    const covers = tiles && tiles.some((t) =>
-      hx + half > t.x + 8 && hx - half < t.x + t.w - 8
-      && feetY - hh * 0.85 < t.y + t.h - 6 && feetY > t.y + 10
-    );
-    if (covers && gutter < half) {
-      // Last resort: smaller peek from bottom-right, feet below last tile
-      const last = tiles[tiles.length - 1];
-      const peekH = Math.min(hh * 0.72, feetY - (last.y + last.h) - 4);
-      if (peekH >= 70) {
-        hh = peekH;
-        half = havenPoseHalfW('havenFront', hh);
-        hx = W - 6 - half;
-        drawHavenPose('havenFront', hx, feetY, hh);
-      }
-      return;
-    }
-    if (!covers) drawHavenPose('havenFront', hx, feetY, hh);
+  // Hub PLACE: Haven full-size beside the easel, holding a crayon (doing something)
+  if (peek.mode === 'hub') {
+    if (peek.hubTransition && peek.hubTransition.t > peek.hubTransition.life * 0.55) return;
+    const lay = peek.havenLayout;
+    const feetY = lay ? lay.feetY : contentBottom() - 6;
+    let hh = lay ? lay.h : H * 0.38;
+    hh = Math.min(H * 0.42, Math.max(H * 0.34, hh));
+    let hx = lay ? lay.feetX : W * 0.55;
+    const half = havenPoseHalfW('havenFront', hh);
+    hx = Math.max(half + 8, Math.min(W - half - 8, hx));
+    // Soft bob while painting at the easel
+    const bob = Math.sin(performance.now() / 480) * 2.5;
+    drawHavenPose('havenFront', hx, feetY + bob * 0.35, hh);
+    // Big crayon in her hand, reaching toward the easel (doing something)
+    const handX = hx - hh * 0.18;
+    const handY = feetY - hh * 0.38 + bob;
+    cx.save();
+    cx.translate(handX, handY);
+    cx.rotate(-1.05 + Math.sin(performance.now() / 380) * 0.12);
+    const cw = Math.max(9, hh * 0.048), ch = hh * 0.28;
+    cx.lineJoin = 'round';
+    cx.strokeStyle = '#4a2e1b'; cx.lineWidth = 2;
+    cx.fillStyle = '#FB8C00';
+    cx.beginPath();
+    cx.moveTo(-cw * 0.4, -ch / 2);
+    cx.lineTo(0, -ch / 2 - cw);
+    cx.lineTo(cw * 0.4, -ch / 2);
+    cx.closePath(); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.rect(-cw / 2, -ch / 2, cw, ch); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,0.45)';
+    cx.fillRect(-cw / 2 + 1, -ch * 0.3, cw - 2, ch * 0.55);
+    cx.restore();
+    return;
+  }
+  if (peek.mode === 'trace-pick') {
+    // Trace pick keeps Haven off when the grid is dense
     return;
   }
 
@@ -6885,37 +7069,41 @@ function openCbnByStem(stem) {
 function buyUpgrade(id) {
   const item = HGSystems.SHOP.find((s) => s.id === id);
   if (!item) return;
-  if (!EX().owned) EX().owned = { greenhouse: 0, shovel: 0, sparkle: 0 };
-  // Greenhouse can be bought twice (S→M, M→L). Other items: no double-buy.
-  if (id === 'greenhouse') {
-    if ((SAVE.ghSize | 0) >= 2 || EX().owned.greenhouse) {
-      shopFlash = 'Have it!';
-      return;
-    }
-    if ((SAVE.cycles | 0) < 3 && flowerPoints() < item.cost) {
-      shopFlash = 'Play more first';
-      return;
-    }
-  } else if (EX().owned[id]) {
-    shopFlash = 'Have it!';
+  if (!EX().owned) EX().owned = { greenhouse: 0, shovel: 0, sparkle: 0, dressSky: 0, dressSunny: 0, bigNet: 0, crayonSpecial: 0 };
+  if (EX().wornDress == null) EX().wornDress = '';
+  const owned = !!(EX().owned[id]);
+  // Owned dress → wear / unequip
+  if (owned && item.kind === 'dress') {
+    EX().wornDress = (EX().wornDress === id) ? '' : id;
+    shopFlash = EX().wornDress === id ? 'Wearing!' : 'Yours!';
+    shopBuyFX = { t: 0, life: 1.4, id, label: shopFlash };
+    AudioFX.ui();
+    persist('shop-wear');
+    snapshotRuntime('wear');
     return;
   }
-  if (flowerPoints() < item.cost) { shopFlash = 'Need more ✿'; return; }
+  if (owned) {
+    shopFlash = 'Yours!';
+    return;
+  }
+  if (flowerPoints() < item.cost) {
+    shopFlash = 'Need more ✿';
+    return;
+  }
   EX().flowerPoints -= item.cost;
-  if (id === 'greenhouse') {
-    SAVE.ghSize = Math.min(2, (SAVE.ghSize | 0) + 1);
-    while (SAVE.beds.length < bedCount()) SAVE.beds.push(null);
-    // Mark owned only when largest greenhouse is reached
-    if ((SAVE.ghSize | 0) >= 2) EX().owned.greenhouse = 1;
-  } else {
-    EX().owned[id] = 1;
-  }
-  if (id === 'sparkle') {
-    // Permanent multi-pick; keep until timestamp for older clients
+  EX().owned[id] = 1;
+  if (item.kind === 'dress') {
+    EX().wornDress = id;
+    shopFlash = 'Yours!';
+  } else if (id === 'sparkle') {
     EX().sparkleUntil = Date.now() + SPARKLE_MS;
+    shopFlash = 'Yours!';
+  } else {
+    shopFlash = 'Yours!';
   }
-  shopFlash = 'Yay!';
+  shopBuyFX = { t: 0, life: 1.6, id, label: 'Yours!' };
   startParty('upgrade');
+  persist('shop-buy');
   snapshotRuntime('buy');
 }
 
@@ -7143,50 +7331,203 @@ function tapFireflies(p) {
   dragging = 1;
 }
 
-function drawShopScene() {
-  const bg = Assets.get('plateShop');
-  if (bg) drawFullPlate(bg, 1);
-  else drawMeadowBG('day');
-  // Fully opaque solid panel — flower cart must not bleed through item rows
-  const px = 16, py = padT + 56, pw = W - 32, ph = contentBottom() - padT - 70;
-  cx.fillStyle = '#FFF8E7';
-  roundRectPath(px, py, pw, ph, 6);
-  cx.fill();
-  cx.strokeStyle = '#2A2218';
-  cx.lineWidth = 2.6;
-  roundRectPath(px, py, pw, ph, 6);
-  cx.stroke();
-  drawUiText('Shop', W / 2, padT + 88, { font: '800 26px Fredoka, system-ui, sans-serif' });
-  drawUiText(KID_HINT.SHOP, W / 2, padT + 116, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+function drawShopItemArt(it, x, y, s) {
+  cx.save();
+  // Full painted prop — no circular clip-art frame
+  const cx0 = x + s / 2, cy0 = y + s / 2 + s * 0.04;
+  if (it.kind === 'dress') {
+    cx.fillStyle = it.tint || '#F0789A';
+    cx.beginPath();
+    cx.moveTo(cx0, cy0 - s * 0.22);
+    cx.lineTo(cx0 + s * 0.22, cy0 + s * 0.28);
+    cx.lineTo(cx0 - s * 0.22, cy0 + s * 0.28);
+    cx.closePath();
+    cx.fill();
+    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2;
+    cx.stroke();
+    cx.fillStyle = '#FFF8E7';
+    cx.beginPath(); cx.arc(cx0, cy0 - s * 0.28, s * 0.1, 0, 7); cx.fill();
+    cx.stroke();
+    for (let i = 0; i < 3; i++) {
+      cx.fillStyle = '#FFF8E7';
+      cx.beginPath();
+      cx.arc(cx0 + (i - 1) * s * 0.08, cy0 + s * 0.05, s * 0.03, 0, 7);
+      cx.fill();
+    }
+  } else if (it.kind === 'net' || it.id === 'bigNet') {
+    cx.strokeStyle = '#8B5A3C'; cx.lineWidth = Math.max(3, s * 0.05); cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(cx0 - s * 0.22, cy0 + s * 0.28); cx.lineTo(cx0 + s * 0.05, cy0 - s * 0.05); cx.stroke();
+    cx.strokeStyle = 'rgba(120,180,220,0.85)'; cx.lineWidth = 2;
+    cx.beginPath(); cx.ellipse(cx0 + s * 0.12, cy0 - s * 0.12, s * 0.2, s * 0.16, -0.4, 0, 7); cx.stroke();
+    for (let i = -2; i <= 2; i++) {
+      cx.beginPath();
+      cx.moveTo(cx0 + s * 0.12 + i * s * 0.05, cy0 - s * 0.26);
+      cx.lineTo(cx0 + s * 0.12 + i * s * 0.05, cy0 + s * 0.02);
+      cx.stroke();
+    }
+    const fly = Assets.get('kitBflyYellowComposite') || Assets.get('butterfly02');
+    if (fly && fly.width) {
+      const fh = s * 0.28, fw = fh * (fly.width / fly.height);
+      cx.drawImage(fly, cx0 - s * 0.28, cy0 - s * 0.08, fw, fh);
+    }
+  } else if (it.kind === 'crayon' || it.id === 'crayonSpecial') {
+    [['#ff6b6b', -0.18], ['#ffd63c', 0], ['#4db7ff', 0.18], ['#c8a0ff', 0.34]].forEach(([c, u], i) => {
+      cx.save();
+      cx.translate(cx0 + u * s, cy0 + 4);
+      cx.rotate(-0.35 + i * 0.12);
+      const cw = s * 0.08, ch = s * 0.42;
+      cx.fillStyle = c;
+      cx.strokeStyle = '#2A2218'; cx.lineWidth = 1.8;
+      cx.beginPath(); cx.moveTo(-cw * 0.4, -ch / 2); cx.lineTo(0, -ch / 2 - cw); cx.lineTo(cw * 0.4, -ch / 2); cx.closePath();
+      cx.fill(); cx.stroke();
+      cx.fillRect(-cw / 2, -ch / 2, cw, ch); cx.strokeRect(-cw / 2, -ch / 2, cw, ch);
+      cx.fillStyle = 'rgba(255,255,255,0.55)'; cx.fillRect(-cw / 2 + 1, -ch * 0.2, cw - 2, ch * 0.45);
+      cx.restore();
+    });
+  } else if (it.id === 'shovel') {
+    cx.fillStyle = '#8B5A3C';
+    cx.fillRect(cx0 - s * 0.04, cy0 - s * 0.28, s * 0.08, s * 0.42);
+    cx.fillStyle = '#A0A8B0';
+    cx.beginPath();
+    cx.moveTo(cx0 - s * 0.14, cy0 + s * 0.12);
+    cx.lineTo(cx0 + s * 0.14, cy0 + s * 0.12);
+    cx.lineTo(cx0 + s * 0.1, cy0 + s * 0.32);
+    cx.lineTo(cx0 - s * 0.1, cy0 + s * 0.32);
+    cx.closePath(); cx.fill();
+    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
+  } else {
+    // Sparkle basket
+    const basket = Assets.get('basket') || Assets.get('multiPickBasket');
+    if (basket && basket.width) {
+      const bh = s * 0.5, bw = bh * (basket.width / basket.height);
+      cx.drawImage(basket, cx0 - bw / 2, cy0 - bh * 0.2, bw, bh);
+    } else {
+      cx.fillStyle = '#C48A5A';
+      cx.beginPath(); cx.ellipse(cx0, cy0 + s * 0.08, s * 0.22, s * 0.14, 0, 0, 7); cx.fill();
+    }
+    cx.fillStyle = '#FFE27A';
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.2;
+      cx.beginPath();
+      cx.arc(cx0 + Math.cos(a) * s * 0.18, cy0 - s * 0.12 + Math.sin(a) * s * 0.08, s * 0.035, 0, 7);
+      cx.fill();
+    }
+  }
+  cx.restore();
+}
+
+/** Shared sub-menu place title (nav chrome is already global via drawChrome). */
+function drawSubmenuPlaceTitle(title, subtitle) {
+  drawUiText(title, W / 2, padT + 72, {
+    font: '800 24px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
   });
+  if (subtitle) {
+    drawUiText(subtitle, W / 2, padT + 96, {
+      font: '800 14px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+    });
+  }
+}
+
+/** Shop PLACE: painted market stall with goods on the counter (not icon cards). */
+function drawShopScene() {
+  // Stall place background
+  const sky = cx.createLinearGradient(0, padT + 48, 0, H);
+  sky.addColorStop(0, '#9fd6f5');
+  sky.addColorStop(0.4, '#c8e8a8');
+  sky.addColorStop(1, '#6db84a');
+  cx.fillStyle = sky;
+  cx.fillRect(0, padT + 48, W, H - padT - 48);
+  // Awning
+  const awY = padT + 100;
+  for (let i = 0; i < 7; i++) {
+    cx.fillStyle = i % 2 ? '#E85A4A' : '#FFF8E7';
+    const x0 = 8 + i * ((W - 16) / 7);
+    cx.beginPath();
+    cx.moveTo(x0, awY);
+    cx.lineTo(x0 + (W - 16) / 7, awY);
+    cx.lineTo(x0 + (W - 16) / 7 + 4, awY + 36);
+    cx.lineTo(x0 - 4, awY + 36);
+    cx.closePath();
+    cx.fill();
+  }
+  // Counter
+  const counterY = contentBottom() - Math.min(210, H * 0.32);
+  cx.fillStyle = '#C48A5A';
+  cx.fillRect(6, counterY, W - 12, contentBottom() - counterY);
+  cx.fillStyle = '#8B5A3C';
+  cx.fillRect(6, counterY, W - 12, 14);
+  cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.2;
+  cx.strokeRect(6.5, counterY + 0.5, W - 13, contentBottom() - counterY - 1);
+
+  drawSubmenuPlaceTitle('Shop', 'Pick one!');
 
   hit.shopItems = [];
-  HGSystems.SHOP.forEach((it, i) => {
-    const y = padT + 140 + i * 72;
-    const owned = it.id === 'greenhouse'
-      ? ((SAVE.ghSize | 0) >= 2 || !!(EX().owned && EX().owned.greenhouse))
-      : !!(EX().owned && EX().owned[it.id]);
-    const ghTier = it.id === 'greenhouse' && !owned
-      ? (' → ' + (['Medium', 'Large'][Math.min(1, SAVE.ghSize | 0)]))
-      : '';
-    cx.fillStyle = owned ? '#d8d0c4' : '#f7f0e4';
-    roundRectPath(28, y, W - 56, 68, 4);
+  const items = HGSystems.SHOP || [];
+  const bob = Math.sin(performance.now() / 500) * 2.5;
+  const cols = W > H * 1.05 ? 3 : 2;
+  const gap = 12;
+  const top = padT + 118;
+  const bot = counterY - 8;
+  const cellW = (W - 28 - gap * (cols - 1)) / cols;
+  const rows = Math.ceil(items.length / cols);
+  const cellH = Math.min(150, (bot - top - gap * (rows - 1)) / rows);
+
+  items.forEach((it, i) => {
+    const c = i % cols, r = (i / cols) | 0;
+    const x = 14 + c * (cellW + gap);
+    const y = top + r * (cellH + gap) + (i % 2 ? bob * 0.4 : -bob * 0.3);
+    const owned = !!(EX().owned && EX().owned[it.id]);
+    const worn = EX().wornDress === it.id;
+    const canAfford = flowerPoints() >= it.cost;
+    const grey = !owned && !canAfford;
+    // Prop fills the cell — one painted scene, soft edge (no card chrome)
+    cx.save();
+    cx.globalAlpha = grey ? 0.5 : 1;
+    // Soft plate under the good
+    cx.fillStyle = owned ? 'rgba(200,240,200,0.55)' : 'rgba(255,248,231,0.55)';
+    cx.beginPath();
+    cx.ellipse(x + cellW / 2, y + cellH * 0.72, cellW * 0.42, cellH * 0.12, 0, 0, 7);
     cx.fill();
-    cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2.2;
-    roundRectPath(28, y, W - 56, 68, 4);
-    cx.stroke();
-    drawUiText(it.label + ghTier, 44, y + 28, { font: '800 16px Fredoka, system-ui, sans-serif', align: 'left' });
-    drawUiText(owned ? 'Owned' : (it.cost + ' ✿ · ' + it.desc), 44, y + 50, {
-      font: '700 12px system-ui', align: 'left', color: '#3a342c', halo: 3
+    if (worn) {
+      cx.strokeStyle = '#E8B923'; cx.lineWidth = 3;
+      cx.beginPath();
+      cx.ellipse(x + cellW / 2, y + cellH * 0.42, cellW * 0.4, cellH * 0.4, 0, 0, 7);
+      cx.stroke();
+    }
+    drawShopItemArt(it, x + 8, y + 2, Math.min(cellW - 16, cellH - 36));
+    cx.restore();
+    const short = it.kind === 'dress'
+      ? (it.id === 'dressSky' ? 'Sky Dress' : 'Sunny')
+      : (it.id === 'bigNet' ? 'Big Net' : it.id === 'crayonSpecial' ? 'Crayons' : it.id === 'shovel' ? 'Shovel' : 'Basket');
+    let status = owned
+      ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear') : 'Yours!')
+      : (grey ? 'Need ✿' : (it.cost + ' ✿'));
+    drawUiText(short, x + cellW / 2, y + cellH - 22, {
+      font: '800 14px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0, fit: cellW - 8
     });
-    hit.shopItems.push({ id: it.id, x: 28, y, w: W - 56, h: 68 });
+    drawUiText(status, x + cellW / 2, y + cellH - 6, {
+      font: '700 12px Fredoka, system-ui, sans-serif',
+      color: grey ? '#8a5040' : '#3a2a18', halo: 0, fit: cellW - 8
+    });
+    hit.shopItems.push({ id: it.id, x, y: top + r * (cellH + gap), w: cellW, h: cellH });
   });
+
+  // Ladybug keeper peek on counter
+  try { drawLadybugShopkeeper(W * 0.14, contentBottom() - 8, Math.min(72, H * 0.1)); } catch (e) {}
+
   if (shopFlash) {
-    drawUiText(shopFlash, W / 2, contentBottom() - 28, {
-      font: '800 14px Fredoka, system-ui, sans-serif', color: '#a05010', halo: 4
+    drawUiText(shopFlash, W / 2, counterY - 18, {
+      font: '800 16px Fredoka, system-ui, sans-serif', color: '#a05010', halo: 4
     });
+  }
+  if (shopBuyFX && shopBuyFX.t < (shopBuyFX.life || 1.5)) {
+    const u = shopBuyFX.t / (shopBuyFX.life || 1.5);
+    cx.save();
+    cx.globalAlpha = 1 - u;
+    drawUiText(shopBuyFX.label || 'Yours!', W / 2, H * 0.4 - u * 30, {
+      font: '800 28px Fredoka, system-ui, sans-serif', color: '#E8A020', halo: 6
+    });
+    cx.restore();
   }
 }
 
@@ -9100,7 +9441,8 @@ function drawPlacesMenu() {
     { id: 'greenhouse', label: 'Greenhouse', fill: '#7ec8ff', icon: 'nursery' },
     { id: 'butterflies', label: 'Butterflies', fill: '#f078be', icon: 'butter' },
     { id: 'hive', label: 'Bees', fill: '#ffd24a', icon: 'hive' },
-    { id: 'color', label: 'Colors', fill: '#c8a0ff', icon: 'color' }
+    { id: 'color', label: 'Colors', fill: '#c8a0ff', icon: 'color' },
+    { id: 'shop', label: 'Shop', fill: '#ffe08a', icon: 'market' }
   ];
   const grownItems = [
     { id: 'sound', label: muted ? 'Sound: Off' : 'Sound: On', fill: muted ? '#ff8ab0' : '#5ecf7a', icon: 'sound' },
@@ -9454,12 +9796,7 @@ function drawAchievementsScene() {
   drawUiChrome(14, sheetTop, W - 28, sheetH, 4, {
     fill: '#FFF8E7', alpha: 0.94, line: 2.4
   });
-  drawUiText('Flower Run', W / 2, sheetTop + 28, {
-    font: '800 ' + (wide ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  drawUiText('Pick a level!', W / 2, sheetTop + 52, {
-    font: '800 ' + (wide ? 17 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
-  });
+  drawSubmenuPlaceTitle('Flower Run', 'Pick a level!');
 
   const levels = journeyLevelState('run');
   const padX = wide ? 40 : 22;
@@ -9476,24 +9813,34 @@ function drawAchievementsScene() {
     let fill = '#d8d0c4';
     if (lv.done) fill = '#c8e8a8';
     else if (lv.next || lv.unlocked) fill = lv.next ? '#FFE27A' : '#FFF8E7';
-    drawUiChrome(x, by, btnW, btnH, 4, { fill, alpha: 0.97, line: lv.next ? 3.2 : 2.2 });
-    drawUiText('Level ' + lv.n, x + btnW / 2, by + (wide ? 42 : 34), {
-      font: '800 ' + (wide ? 26 : 20) + 'px Fredoka, system-ui, sans-serif',
+    // Home-tile style level card: pastel card + round storybook scene
+    cx.fillStyle = fill;
+    cx.strokeStyle = lv.next ? '#E8B923' : '#2A2218';
+    cx.lineWidth = lv.next ? 3.2 : 2.2;
+    if (cx.roundRect) { cx.beginPath(); cx.roundRect(x, by, btnW, btnH, 12); cx.fill(); cx.stroke(); }
+    else { cx.fillRect(x, by, btnW, btnH); cx.strokeRect(x, by, btnW, btnH); }
+    const labH = Math.max(22, btnH * 0.28);
+    const artBox = Math.min(btnW - 12, btnH - labH - 6);
+    const ax = x + (btnW - artBox) / 2, ay = by + 4;
+    const rr = artBox * 0.5, cx0 = ax + artBox / 2, cy0 = ay + artBox / 2;
+    cx.beginPath(); cx.arc(cx0, cy0, rr, 0, 7);
+    cx.fillStyle = '#FFF8E7'; cx.fill();
+    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
+    cx.save();
+    cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
+    const worldIds = ['meadow', 'greenhouse', 'bee'];
+    drawAchieveWorldThumb(worldIds[i] || 'meadow', cx0 - rr, cy0 - rr, rr * 2, rr * 2, !!lv.unlocked);
+    if (!lv.unlocked) {
+      cx.fillStyle = 'rgba(80,78,70,0.28)';
+      cx.fillRect(cx0 - rr, cy0 - rr, rr * 2, rr * 2);
+    }
+    cx.restore();
+    drawUiText('Level ' + lv.n, x + btnW / 2, by + btnH - labH * 0.35, {
+      font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif',
       color: lv.unlocked ? '#1e1814' : '#7a6a5a', halo: 0
     });
-    if (lv.done) drawCbnCheck(x + btnW - 34, by + 12, wide ? 28 : 22);
-    else if (!lv.unlocked) drawPadlock(x + btnW / 2, by + btnH * 0.68, 26);
-    else {
-      cx.fillStyle = '#1e1814';
-      const px = x + btnW / 2;
-      const py = by + btnH * 0.68;
-      cx.beginPath();
-      cx.moveTo(px - 8, py - 12);
-      cx.lineTo(px + 12, py);
-      cx.lineTo(px - 8, py + 12);
-      cx.closePath();
-      cx.fill();
-    }
+    if (lv.done) drawCbnCheck(x + btnW - 22, by + 8, wide ? 22 : 18);
+    else if (!lv.unlocked) drawPadlock(cx0 + rr * 0.45, cy0 + rr * 0.4, 18);
     hit.journeyLevels.push({
       n: lv.n, x, y: by, w: btnW, h: btnH,
       unlocked: lv.unlocked ? 1 : 0, done: lv.done ? 1 : 0, stopId: 'run'
@@ -9691,10 +10038,31 @@ function drawPlaceTileIcon(kind, x, y, s) {
       cx.fillRect(-box * 0.35, -box * 0.2, box * 0.7, box * 0.5);
     }
   } else if (kind === 'badges') {
-    cx.fillStyle = '#e0a020';
-    cx.fillRect(-box * 0.32, -box * 0.32, box * 0.64, box * 0.64);
-    cx.fillStyle = '#fff6e8';
-    drawUiText('★', 0, 4, { font: '800 ' + Math.round(box * 0.45) + 'px Fredoka, system-ui, sans-serif', halo: 0 });
+    // Painted medal (no star emoji / clip-art glyph)
+    cx.fillStyle = '#E8A020';
+    cx.beginPath(); cx.arc(0, -box * 0.06, box * 0.28, 0, 7); cx.fill();
+    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
+    cx.fillStyle = '#FFF6E8';
+    cx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+      const r1 = box * 0.18, r2 = box * 0.08;
+      const x1 = Math.cos(a) * r1, y1 = -box * 0.06 + Math.sin(a) * r1;
+      if (i === 0) cx.moveTo(x1, y1);
+      else cx.lineTo(x1, y1);
+      const a2 = a + Math.PI / 5;
+      cx.lineTo(Math.cos(a2) * r2, -box * 0.06 + Math.sin(a2) * r2);
+    }
+    cx.closePath(); cx.fill();
+    cx.fillStyle = '#E85A4A';
+    cx.beginPath();
+    cx.moveTo(-box * 0.12, box * 0.18);
+    cx.lineTo(0, box * 0.02);
+    cx.lineTo(box * 0.12, box * 0.18);
+    cx.lineTo(box * 0.08, box * 0.38);
+    cx.lineTo(0, box * 0.28);
+    cx.lineTo(-box * 0.08, box * 0.38);
+    cx.closePath(); cx.fill();
   } else if (kind === 'night') {
     drawAchieveWorldThumb('night', -box * 0.8, -box * 0.5, box * 1.6, box, true);
   } else if (kind === 'home') {
@@ -10037,7 +10405,7 @@ function drawKindTray(kinds, box, title, cut) {
       cx.strokeStyle = '#d99a1c'; cx.lineWidth = 2.4; cx.strokeRect(mx - cell / 2 + 3, y + 22 * u, cell - 6, h - 27 * u);
     }
     if (k.seed) drawSeedPacket(mx - 5, by - 5, k.id, u); else drawGrownFlower(k.id, mx - 5, by, 58 * u);
-    if (k.n > 1) drawTrayCount(mx + 18 * u, by - 8, k.n);
+    // Ted phone redline: seed counts (35, 34…) mean nothing to a kid — picture only
     hit.seedlings.push({ x: mx - cell / 2 + 2, y: y + 20, w: cell - 4, h: h - 20, id: k.id, seed: k.seed, cut });
   });
   if (paged) {
@@ -10051,7 +10419,7 @@ function drawDraggedFlower() {
   if (seedlingDrag.seed) drawSeedPacket(seedlingDrag.x, seedlingDrag.y, seedlingDrag.id, 1.4 * gardenUi());
   else drawGrownFlower(seedlingDrag.id, seedlingDrag.x, seedlingDrag.y + 24, 92);
 }
-/** Inside: every kind she can plant. */
+/** Inside: small bottom seed tray — never covers Haven (Ted phone redline). */
 function drawSeedlingTray() {
   hit.seedlings = [];
   hit.seedTray = null;
@@ -10060,14 +10428,17 @@ function drawSeedlingTray() {
   if (!hasPlantableSource()) return;
   // Goal card covers mid-screen — hide tray so the header isn't cut in half behind it
   if (ghCoachCard || (window.HGCoach && HGCoach.showingGoal && HGCoach.showingGoal())) return;
-  // Short landscape: beds are packed into the viewport — don't cover pots with the seed tray
-  // until she is actually planting (tray still available in plant mode).
-  if (H < 520 && nurseryMode !== 'plant') return;
+  // Only after she taps an empty pot (or already planting / dragging a seed)
+  if (!seedTrayArmed && !seedlingSel && !seedlingDrag && nurseryMode !== 'plant') return;
+  if (!seedTrayArmed && !seedlingSel && !seedlingDrag) return;
   const wide = W > H * 1.08;
-  // Keep tray in the left gutter on tablet so a long title never runs under chrome/cards
-  const maxW = wide ? Math.min(W * 0.38, 420) : W > 600 ? W * 0.44 : W - 24;
+  const u = gardenUi();
+  const maxW = wide ? Math.min(W * 0.42, 360) : Math.min(W - 28, 340);
+  const trayH = 78 * u;
+  // Bottom tray — clear of Haven's body (she's mid-screen at 30–35% H)
+  const y = Math.max(H * 0.62, contentBottom() - trayH - Math.max(padB, 10) - 8);
   const title = freeIndoorSpot() >= 0 ? 'Pick a seed!' : 'Seeds for later';
-  drawKindTray(plantKinds(), { y: padT + (Math.min(W, H) >= 700 ? 114 : 94), maxW }, title, 0);
+  drawKindTray(plantKinds(), { y, maxW, center: 1 }, title, 0);
   drawDraggedFlower();
 }
 
@@ -11080,10 +11451,7 @@ function drawStorybookBadgeMedal(x, y, w, h, tier, earned, have, need, iconKind,
     drawPlaceTileIcon(iconKind, picCx, picCy, Math.max(10, 30 * s * 0.72));
     cx.restore();
   } else {
-    drawUiText('★', picCx, picCy + 2, {
-      font: '800 ' + Math.round(picR * 1.1) + 'px Fredoka, system-ui, sans-serif',
-      color: m.dark, halo: 0
-    });
+    drawAchieveStar(picCx, picCy, Math.max(8, picR * 0.55), true);
   }
   cx.globalAlpha = soft;
 
@@ -11536,8 +11904,11 @@ function drawGhStageDecor() {
   if (stage < 2) return;
   const spark = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.2);
   const sx = 10;
-  const trayBot = (hit.seedTray && hit.seedTray.y + hit.seedTray.h) || (padT + 96);
-  const goalBot = (hit.ghGoalStrip && hit.ghGoalStrip.y + hit.ghGoalStrip.h) || (padT + 76);
+  // Bottom seed tray must not push the can off-screen — only honor mid-screen trays
+  const trayBot = (hit.seedTray && hit.seedTray.y < H * 0.5)
+    ? (hit.seedTray.y + hit.seedTray.h)
+    : (padT + 96);
+  const goalBot = (hit.ghGoalStrip && (hit.ghGoalStrip.y + hit.ghGoalStrip.h)) || (padT + 76);
   const sy = Math.max(trayBot, goalBot) + 10;
   drawUiChrome(sx, sy, 54, 48, 4, { fill: '#d8c4a0', alpha: 0.82, line: 1.6 });
   hit.ghWaterShelf = { x: sx, y: sy, w: 54, h: 48 };
@@ -11566,76 +11937,46 @@ function ghTipShows() { return false; }
 function drawGhWaterTip() { /* picture-led arrows replace text tips */ }
 
 /**
- * Dashed arrow from watering can → plant: short arc DOWN/OUT, never into HUD.
- * Clipped below the goal strip; starts at the BOTTOM of the can.
+ * One clean Bees-style dashed arrow (v0.1.157 / HGHive.drawWay).
+ * No jointed multi-bez "bone" path — Ted phone redline.
  */
 function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
-  const d = Math.hypot(x1 - x0, y1 - y0);
-  if (d < 40) return;
-  const g = gardenGirl();
-  const box = hit.sceneHaven;
-  const hx = box ? (box.x + box.w / 2) : g.x;
-  const poseH = box ? (box.poseH || box.h) : g.h;
-  const bodyHalf = box ? (box.w / 2 + 28) : Math.max(68, poseH * 0.42);
-  const feetY = box && box.feetY != null ? box.feetY : (box ? box.y + box.h : g.y);
-  const feetR = Math.max(36, poseH * 0.26);
-  const avoidLeft = hx - Math.max(bodyHalf + 8, feetR + 28);
-  const goalBot = (hit.ghGoalStrip && (hit.ghGoalStrip.y + hit.ghGoalStrip.h)) || (padT + 78);
-  const shelf = hit.ghWaterShelf;
-  // Start below the can so the stroke never paints into the top chrome
-  const startX = shelf ? shelf.x + shelf.w * 0.72 : x0 + 10;
-  const startY = shelf ? shelf.y + shelf.h + 6 : Math.max(y0 + 10, goalBot + 14);
-  const hudFloor = Math.max(goalBot + 10, startY);
-  // Arc out around Haven's left (clear of body + feet/shadow), then in to the plant
-  const laneX = Math.max(startX + 10, Math.min(avoidLeft - 8, W * 0.20));
-  const midY = startY + Math.max(50, (y1 - startY) * 0.32);
-  const bendY = startY + Math.max(100, (y1 - startY) * 0.58);
-  const pts = [];
-  const pushBez = (ax, ay, bx, by, cx0, cy0, n) => {
-    for (let i = 0; i <= n; i++) {
-      const u = i / n, uu = 1 - u;
-      pts.push({
-        x: uu * uu * ax + 2 * uu * u * cx0 + u * u * bx,
-        y: uu * uu * ay + 2 * uu * u * cy0 + u * u * by
-      });
-    }
-  };
-  pushBez(startX, startY, laneX, midY, startX + 20, startY + 30, 8);
-  pushBez(laneX, midY, laneX + (x1 - laneX) * 0.22, bendY, laneX + 6, (midY + bendY) / 2, 10);
-  // Final approach: stay left of feet until past Haven, then curve into the pot
-  const approachX = Math.min(x1, Math.max(laneX, avoidLeft - 4));
-  pushBez(laneX + (x1 - laneX) * 0.22, bendY, x1, y1, (approachX + x1) * 0.5, Math.max(bendY, feetY + feetR + 8), 14);
-  for (let i = 0; i < pts.length; i++) {
-    const p = pts[i];
-    if (p.y < hudFloor) p.y = hudFloor;
-    // Never cross Haven's body or the contact shadow under her feet
-    const bodyTop = box ? box.y : (g.y - poseH);
-    if (p.y >= bodyTop - 4 && p.y <= feetY + feetR + 16 && p.x > avoidLeft) {
-      p.x = avoidLeft;
-    }
+  const col = color || '#2a9fd8';
+  if (window.HGHive && HGHive.drawWay) {
+    HGHive.drawWay(cx, x0, y0, x1, y1, 28, 18, t, col);
+    return;
   }
-  const tip = pts[pts.length - 1];
-  const back = pts[Math.max(0, pts.length - 4)];
+  const d = Math.hypot(x1 - x0, y1 - y0);
+  if (d < 50) return;
+  const mx = (x0 + x1) / 2;
+  const my = Math.min(y0, y1) - Math.min(90, d * 0.25);
+  const at = (u) => ({
+    x: (1 - u) * (1 - u) * x0 + 2 * u * (1 - u) * mx + u * u * x1,
+    y: (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * my + u * u * y1
+  });
+  const u0 = Math.min(0.3, 28 * 0.6 / d);
+  const end = 1 - Math.min(0.4, 18 / d);
+  const tip = at(end);
+  const back = at(end - Math.min(0.3, 30 / d));
   const a = Math.atan2(tip.y - back.y, tip.x - back.x);
   const path = () => {
     cx.beginPath();
-    pts.forEach((p, i) => { if (i) cx.lineTo(p.x, p.y); else cx.moveTo(p.x, p.y); });
+    for (let i = 0; i <= 24; i++) {
+      const p = at(u0 + (end - u0 - Math.min(0.2, 18 / d)) * i / 24);
+      if (i) cx.lineTo(p.x, p.y); else cx.moveTo(p.x, p.y);
+    }
   };
   cx.save();
-  // Hard clip: never paint into top HUD / chrome
-  cx.beginPath();
-  cx.rect(0, hudFloor - 2, W, H - hudFloor + 2);
-  cx.clip();
-  cx.lineCap = 'round';
+  cx.lineCap = 'butt';
   cx.lineJoin = 'round';
-  cx.setLineDash([16, 8]);
+  cx.setLineDash([17, 8]);
   cx.lineDashOffset = -t * 26;
   cx.strokeStyle = '#fff8e7';
-  cx.lineWidth = 12;
+  cx.lineWidth = 15;
   path();
   cx.stroke();
-  cx.strokeStyle = color || '#2a9fd8';
-  cx.lineWidth = 7;
+  cx.strokeStyle = col;
+  cx.lineWidth = 9;
   path();
   cx.stroke();
   cx.setLineDash([]);
@@ -11643,13 +11984,13 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
   cx.rotate(a);
   cx.beginPath();
   cx.moveTo(6, 0);
-  cx.lineTo(-24, -16);
-  cx.lineTo(-24, 16);
+  cx.lineTo(-28, -20);
+  cx.lineTo(-28, 20);
   cx.closePath();
   cx.strokeStyle = '#fff8e7';
-  cx.lineWidth = 5;
+  cx.lineWidth = 6;
   cx.stroke();
-  cx.fillStyle = color || '#2a9fd8';
+  cx.fillStyle = col;
   cx.fill();
   cx.restore();
 }
@@ -11792,13 +12133,23 @@ function cbnCleanGalleryPages() {
   return cbnLadderGalleryPages(cbnLadderLevel || cbnPlayableLevel());
 }
 
-/** One small picture-led goal strip: bloomed flowers toward level goal (absolute count). */
+/** Bloomed pots on the 2×2 bed view — clear picture count (not lifetime 12/12). */
+function ghBedBloomProgress() {
+  const need = Math.max(1, activeGhBedLimit());
+  let have = 0;
+  for (let i = 0; i < need; i++) {
+    const b = bedAt(i);
+    if (b && (b.grown | 0) >= 3) have++;
+  }
+  return { have, need };
+}
+
+/** One small picture-led goal strip: flowers blooming in the pots you see. */
 function drawGhProgressHud() {
   hit.ghGoalStrip = null;
-  const info = ghLevelInfo();
-  // Absolute blooms / level goal — matches plant checks kids see (not a confusing 0/band).
-  const have = Math.min(info.goal, info.blooms | 0);
-  const need = info.goal;
+  const prog = ghBedBloomProgress();
+  const have = prog.have;
+  const need = prog.need;
   if (ghGoalShownHave < 0) ghGoalShownHave = have;
   if (have > ghGoalShownHave) {
     ghGoalPlus = { t: 0, life: 0.9, n: have - ghGoalShownHave };
@@ -11808,7 +12159,8 @@ function drawGhProgressHud() {
   }
   const stripH = 32;
   const stripW = 108;
-  const bx = (W - stripW) / 2;
+  // Top-right — never sit on Haven's head (she's center)
+  const bx = W - stripW - 10;
   const by = padT + 48;
   drawUiChrome(bx, by, stripW, stripH, 4, { fill: '#fff8e7', alpha: 0.94, line: 1.8 });
   // Bloomed flower picture (not a bare number) — kids read the picture first
@@ -13097,6 +13449,13 @@ function update(dt) {
   if ((state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) && window.HGColorStudio) {
     HGColorStudio.setView(W, H, padT, padB);
     const tickR = HGColorStudio.tick(dt);
+    if (tickR && tickR.hubGo) {
+      const id = tickR.hubGo;
+      if (id === 'cbn') enterCbnMap({ level: journeyLevelPick || cbnPlayableLevel() });
+      else if (id === 'free') enterColorStudio('free');
+      else if (id === 'trace') enterColorStudio('trace-pick');
+      AudioFX.ui();
+    }
     if (tickR && tickR.flyDone && kidArtFlyPending) {
       kidArtFlyPending = 0;
       // Drawing landed — show greenhouse gallery wall
@@ -13163,6 +13522,14 @@ function update(dt) {
   updateButterflies(dt);
   if (cascadeFx) updateCascadeWow(dt);
   if (coinFly.length) updateCoinFly(dt);
+  if (marketSpendPrompt) {
+    marketSpendPrompt.t = (marketSpendPrompt.t || 0) + dt;
+    if (marketSpendPrompt.t >= (marketSpendPrompt.life || 5)) marketSpendPrompt = null;
+  }
+  if (shopBuyFX) {
+    shopBuyFX.t = (shopBuyFX.t || 0) + dt;
+    if (shopBuyFX.t >= (shopBuyFX.life || 1.6)) shopBuyFX = null;
+  }
   if (marketSaleFX) {
     marketSaleFX.t += dt;
     if (marketSaleFX.t >= marketSaleFX.life) marketSaleFX = null;
@@ -13462,10 +13829,13 @@ function onDown(e) {
     HGColorStudio.setView(W, H, padT, padB);
     const r = HGColorStudio.press(p.x, p.y, p.id);
     if (!r) return;
-    if (r.type === 'hub') {
-      if (r.id === 'cbn') enterCbnMap({ level: journeyLevelPick || cbnPlayableLevel() });
-      else if (r.id === 'free') enterColorStudio('free');
-      else if (r.id === 'trace') enterColorStudio('trace-pick');
+    if (r.type === 'hub' || r.type === 'hub-pending') {
+      // hub-pending: expand animation finishes via tick → hubGo
+      if (r.type === 'hub') {
+        if (r.id === 'cbn') enterCbnMap({ level: journeyLevelPick || cbnPlayableLevel() });
+        else if (r.id === 'free') enterColorStudio('free');
+        else if (r.id === 'trace') enterColorStudio('trace-pick');
+      }
       AudioFX.ui();
       return;
     }
@@ -13869,6 +14239,9 @@ function onDown(e) {
   }
   if (state === ST.MARKET) {
     const m = hit.market || {};
+    if (m.spendCart && inRect(p, m.spendCart)) { marketSpendPrompt = null; enterShop(); return; }
+    if (m.toShop && inRect(p, m.toShop)) { enterShop(); return; }
+    if (m.toGreenhouse && inRect(p, m.toGreenhouse)) { enterGreenhouse('look'); return; }
     if (m.sellAll && inRect(p, m.sellAll) && m.sellAll.on) {
       const hadBq = ((EX().marketBouquets || []).length | 0) > 0;
       const r = HGLoop.sellAll(EX(), bouquet, hiveShelf.length, (n) => {
@@ -13879,12 +14252,12 @@ function onDown(e) {
         SAVE.bouquet = bouquet.slice();
         const cx0 = m.sellAll.x + m.sellAll.w / 2;
         const cy0 = m.sellAll.y + m.sellAll.h / 2;
-        // Fun coin shower sized to the haul
         const shower = Math.min(28, 8 + Math.floor(r.gained / 2));
         burstCoinFly(cx0, cy0, shower);
         burstButterflies(10, cx0, cy0);
         beginMarketSaleFX(r.gained);
-        showToast('+' + r.gained + ' coins!');
+        marketSpendPrompt = { t: 0, life: 5.5, gained: r.gained | 0 };
+        showToast('+' + r.gained + '!');
         AudioFX.ui();
         persist('market');
         journeyMarkDone('market');
@@ -14086,6 +14459,12 @@ function handleGreenhouseTap(p) {
       const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
       if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
       if (bedHasRoom(bed) && hasPlantableSource()) {
+        seedTrayArmed = 1;
+        if (!seedlingSel && !seedlingDrag) {
+          setCue('Pick a seed!');
+          AudioFX.ui();
+          return;
+        }
         const pref = resolveTraySelection();
         doPlantAt(idx, outdoor, pref);
         return;
@@ -14108,7 +14487,7 @@ function handleGreenhouseTap(p) {
   }
   if (nurseryMode === 'ready' || nurseryMode === 'look') {
     const outdoor = 0;
-    // Tap empty pot with seeds/flowers available → plant immediately
+    // Tap empty pot → open bottom seed tray (never auto-cover Haven with mid-screen tray)
     if (hasPlantableSource()) {
       const emptyIdx = pickSpotExclusive(p, outdoor, { emptyOnly: 1 });
       if (emptyIdx >= 0) {
@@ -14116,7 +14495,13 @@ function handleGreenhouseTap(p) {
         if (bedHasRoom(bed) && !(bed && (bed.grown | 0))) {
           nurseryMode = 'plant';
           SAVE.step = 'plant';
-          doPlantAt(emptyIdx, outdoor, resolveTraySelection());
+          seedTrayArmed = 1;
+          if (seedlingSel) {
+            doPlantAt(emptyIdx, outdoor, seedlingSel);
+          } else {
+            setCue('Pick a seed!');
+            AudioFX.ui();
+          }
           return;
         }
       }
@@ -14133,18 +14518,21 @@ function handleGreenhouseTap(p) {
         doWaterAt(idx, outdoor);
         return;
       }
-      // Empty pot + seeds/flowers → plant
+      // Empty pot + seeds/flowers → arm bottom tray
       if (hasPlantableSource() && bedHasRoom(b) && !(b && (b.grown | 0))) {
         nurseryMode = 'plant';
         SAVE.step = 'plant';
-        doPlantAt(idx, outdoor, resolveTraySelection());
+        seedTrayArmed = 1;
+        if (seedlingSel) doPlantAt(idx, outdoor, seedlingSel);
+        else { setCue('Pick a seed!'); AudioFX.ui(); }
         return;
       }
       if (b && b.grown) { celebrateBed(idx, outdoor); return; }
       if (hasPlantableSource() && bedHasRoom(b)) {
-        setCue(KID_HINT.GREENHOUSE);
+        setCue('Pick a seed!');
         nurseryMode = 'plant';
         SAVE.step = 'plant';
+        seedTrayArmed = 1;
         AudioFX.ui();
         return;
       }
@@ -14724,7 +15112,7 @@ function frame(now) {
     else if (state === ST.GREENHOUSE) drawGreenhouse();
     else if (state === ST.HIVE) drawHiveScene();
     else if (state === ST.FIREFLY) drawFirefliesScene();
-    else if (state === ST.SHOP) { goTitleHome(); drawMenu(); } // shop removed (v0.1.73)
+    else if (state === ST.SHOP) drawShopScene();
     else if (state === ST.MARKET) drawMarketScene();
     else if (state === ST.BUGBOOK) drawBugBookScene();
     else if (state === ST.ACHIEVE) drawAchievementsScene();

@@ -41,6 +41,9 @@ const HGColorStudio = (() => {
   let tracePathI = 0;
   let svgReady = 0;
   let hideHost = null;
+  let hubIdleT = 0;
+  let hubTransition = null; // { id, t, life, rect }
+  let havenLayout = null; // { feetX, feetY, h, crayon } for host Haven draw
 
   function contentTop() { return view.padT + 64; }
 
@@ -486,6 +489,8 @@ const HGColorStudio = (() => {
   }
 
   function startHub() {
+    hubTransition = null;
+    havenLayout = null;
     mode = 'hub'; title = 'Colors'; clearAsk = 0; cheerT = 0; flyT = 0; drawing = 0; hits = {};
   }
   function startFree() {
@@ -574,134 +579,480 @@ const HGColorStudio = (() => {
     cx.fillText('Color', bx + bw * 0.78, y + 22);
   }
 
-  function drawHubScribble(cx, x, y, s) {
+  /** Soft meadow wash inside a round storybook port (Home-tile lighting). */
+  function paintHubSky(cx, x, y, w, h) {
+    const g = cx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, '#9fd6f5');
+    g.addColorStop(0.45, '#c8e8a8');
+    g.addColorStop(1, '#6db84a');
+    cx.fillStyle = g;
+    cx.fillRect(x, y, w, h);
+    cx.fillStyle = 'rgba(255,255,255,0.55)';
+    cx.beginPath();
+    cx.ellipse(x + w * 0.28, y + h * 0.18, w * 0.16, h * 0.06, 0, 0, 7);
+    cx.ellipse(x + w * 0.72, y + h * 0.14, w * 0.14, h * 0.05, 0, 0, 7);
+    cx.fill();
+  }
+
+  function drawCrayonStick(cx, x, y, len, ang, col) {
     cx.save();
     cx.translate(x, y);
-    cx.fillStyle = '#FFFDE7';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.4;
+    cx.rotate(ang);
+    const cw = Math.max(6, len * 0.14), ch = len;
+    cx.lineJoin = 'round';
+    cx.strokeStyle = '#4a2e1b'; cx.lineWidth = 2;
+    cx.fillStyle = col;
     cx.beginPath();
-    if (cx.roundRect) cx.roundRect(-s * 0.48, -s * 0.38, s * 0.96, s * 0.76, 10);
-    else cx.rect(-s * 0.48, -s * 0.38, s * 0.96, s * 0.76);
+    cx.moveTo(-cw * 0.42, -ch / 2);
+    cx.lineTo(0, -ch / 2 - cw * 1.05);
+    cx.lineTo(cw * 0.42, -ch / 2);
+    cx.closePath();
     cx.fill(); cx.stroke();
-    [
-      [-0.12, '#FB8C00', 0.16],
-      [0.0, '#43A047', 0.15],
-      [0.12, '#1E88E5', 0.14]
-    ].forEach(([oy, col, lw]) => {
-      cx.strokeStyle = col; cx.lineWidth = s * lw; cx.lineCap = 'round'; cx.lineJoin = 'round';
-      cx.beginPath();
-      cx.moveTo(-s * 0.34, oy * s + s * 0.06);
-      cx.bezierCurveTo(-s * 0.18, oy * s - s * 0.28, -s * 0.02, oy * s + s * 0.3, s * 0.08, oy * s - s * 0.04);
-      cx.bezierCurveTo(s * 0.18, oy * s - s * 0.28, s * 0.28, oy * s + s * 0.22, s * 0.36, oy * s + s * 0.02);
-      cx.stroke();
-    });
+    cx.beginPath(); cx.rect(-cw / 2, -ch / 2, cw, ch); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,0.45)';
+    cx.fillRect(-cw / 2 + 1, -ch * 0.34, cw - 2, ch * 0.62);
     cx.restore();
   }
 
-  function drawHubTraceSunflower(cx, x, y, s) {
-    cx.save();
-    cx.translate(x, y);
-    cx.fillStyle = '#FFFDE7';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.4;
+  function blitAsset(cx, Assets, key, cx0, cy0, hh) {
+    if (!Assets || !Assets.get) return false;
+    const img = Assets.get(key);
+    if (!img || !img.width) return false;
+    const ww = hh * (img.width / Math.max(1, img.height));
+    cx.drawImage(img, cx0 - ww / 2, cy0 - hh / 2, ww, hh);
+    return true;
+  }
+
+  /** Free Draw tile: painted kid picture on an easel with crayons. */
+  function drawHubFreeScene(cx, x, y, w, h, Assets) {
+    paintHubSky(cx, x, y, w, h);
+    const easelX = x + w * 0.48, easelY = y + h * 0.58;
+    cx.strokeStyle = '#8B5A3C'; cx.lineWidth = Math.max(3, w * 0.028); cx.lineCap = 'round';
     cx.beginPath();
-    if (cx.roundRect) cx.roundRect(-s * 0.48, -s * 0.42, s * 0.96, s * 0.84, 10);
-    else cx.rect(-s * 0.48, -s * 0.42, s * 0.96, s * 0.84);
-    cx.fill(); cx.stroke();
-    const cy0 = -s * 0.06;
-    const petals = 8;
-    for (let i = 0; i < petals; i++) {
-      const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
-      if (Math.cos(a) >= 0.15) continue;
-      const px = Math.cos(a) * s * 0.28;
-      const py = cy0 + Math.sin(a) * s * 0.28;
+    cx.moveTo(easelX - w * 0.2, easelY + h * 0.3);
+    cx.lineTo(easelX, easelY - h * 0.34);
+    cx.lineTo(easelX + w * 0.2, easelY + h * 0.3);
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(easelX - w * 0.14, easelY + h * 0.1);
+    cx.lineTo(easelX + w * 0.14, easelY + h * 0.1);
+    cx.stroke();
+    const pw = w * 0.48, ph = h * 0.52;
+    cx.save();
+    cx.translate(easelX, easelY - h * 0.08);
+    cx.rotate(-0.06);
+    cx.fillStyle = 'rgba(40,28,16,0.22)';
+    cx.fillRect(-pw / 2 + 3, -ph / 2 + 4, pw, ph);
+    cx.fillStyle = '#fffdf6';
+    cx.fillRect(-pw / 2, -ph / 2, pw, ph);
+    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+    cx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+    // Painted meadow wash on the page
+    const pg = cx.createLinearGradient(0, -ph / 2, 0, ph / 2);
+    pg.addColorStop(0, '#B8E4F8');
+    pg.addColorStop(0.55, '#D8F0B8');
+    pg.addColorStop(1, '#7EC85A');
+    cx.globalAlpha = 0.55;
+    cx.fillStyle = pg;
+    cx.fillRect(-pw / 2 + 4, -ph / 2 + 4, pw - 8, ph - 8);
+    cx.globalAlpha = 1;
+    // Real painted flower sprites on the paper (Home-tile weight)
+    if (!blitAsset(cx, Assets, 'flowerSunflower', -pw * 0.12, ph * 0.05, ph * 0.55)) {
       cx.fillStyle = '#FFD54F';
-      cx.beginPath();
-      cx.ellipse(px * 0.55, cy0 + (py - cy0) * 0.55, s * 0.1, s * 0.16, a, 0, 7);
-      cx.fill();
+      cx.beginPath(); cx.arc(-pw * 0.12, 0, pw * 0.12, 0, 7); cx.fill();
     }
-    cx.fillStyle = '#6D4C41';
-    cx.beginPath(); cx.arc(0, cy0, s * 0.12, 0, 7); cx.fill();
-    cx.strokeStyle = '#66BB6A'; cx.lineWidth = Math.max(3, s * 0.04); cx.lineCap = 'round';
-    cx.beginPath(); cx.moveTo(0, cy0 + s * 0.12); cx.quadraticCurveTo(s * 0.02, cy0 + s * 0.28, 0, cy0 + s * 0.38); cx.stroke();
-    cx.fillStyle = '#81C784';
-    cx.beginPath(); cx.ellipse(-s * 0.14, cy0 + s * 0.28, s * 0.1, s * 0.05, -0.6, 0, 7); cx.fill();
-    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.2; cx.setLineDash([4, 4]); cx.lineCap = 'round';
-    for (let i = 0; i < petals; i++) {
-      const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
-      if (Math.cos(a) < 0.15) continue;
-      const px = Math.cos(a) * s * 0.28;
-      const py = cy0 + Math.sin(a) * s * 0.28;
+    blitAsset(cx, Assets, 'flowerDaisy', pw * 0.18, ph * 0.12, ph * 0.32);
+    blitAsset(cx, Assets, 'kitBflyOrangeComposite', pw * 0.05, -ph * 0.18, ph * 0.28)
+      || blitAsset(cx, Assets, 'butterfly02', pw * 0.05, -ph * 0.18, ph * 0.28);
+    cx.restore();
+    drawCrayonStick(cx, x + w * 0.78, y + h * 0.7, h * 0.34, 0.4, '#ff6b6b');
+    drawCrayonStick(cx, x + w * 0.88, y + h * 0.68, h * 0.32, 0.55, '#ffd63c');
+    drawCrayonStick(cx, x + w * 0.96, y + h * 0.66, h * 0.3, 0.7, '#4db7ff');
+    // Haven beside the easel (painted sprite)
+    const haven = Assets && Assets.get && (Assets.get('havenFront') || Assets.get('havenColor'));
+    if (haven && haven.width) {
+      const hh = h * 0.55, hw = hh * (haven.width / haven.height);
+      cx.drawImage(haven, x + w * 0.02, y + h - hh - 2, hw, hh);
+    }
+  }
+
+  /** Trace & Color art: painted sunflower page half-traced, crayon mid-stroke. */
+  function drawHubTraceScene(cx, x, y, w, h, Assets, opts) {
+    opts = opts || {};
+    if (!opts.skipSky) paintHubSky(cx, x, y, w, h);
+    const pw = w * 0.64, ph = h * 0.74;
+    cx.save();
+    cx.translate(x + w * 0.4, y + h * 0.48);
+    cx.rotate(-0.04);
+    cx.fillStyle = 'rgba(40,28,16,0.22)';
+    cx.fillRect(-pw / 2 + 3, -ph / 2 + 4, pw, ph);
+    cx.fillStyle = '#fffdf6';
+    cx.fillRect(-pw / 2, -ph / 2, pw, ph);
+    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+    cx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+    // Clip left half → painted sunflower sprite; right half → dashed outline
+    cx.save();
+    cx.beginPath();
+    cx.rect(-pw / 2, -ph / 2, pw * 0.52, ph);
+    cx.clip();
+    if (!blitAsset(cx, Assets, 'flowerSunflower', -pw * 0.02, ph * 0.06, ph * 0.78)) {
+      const cy0 = -ph * 0.08;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+        cx.fillStyle = i % 2 ? '#FFD54F' : '#FFB300';
+        cx.beginPath();
+        cx.ellipse(Math.cos(a) * pw * 0.16, cy0 + Math.sin(a) * pw * 0.16, pw * 0.08, pw * 0.12, a, 0, 7);
+        cx.fill();
+      }
+      cx.fillStyle = '#6D4C41';
+      cx.beginPath(); cx.arc(0, cy0, pw * 0.1, 0, 7); cx.fill();
+    }
+    cx.restore();
+    // Right half dashed trace
+    cx.save();
+    cx.beginPath();
+    cx.rect(0, -ph / 2, pw / 2, ph);
+    cx.clip();
+    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4; cx.setLineDash([5, 4]); cx.lineCap = 'round';
+    const cy0 = -ph * 0.08;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      if (Math.cos(a) < -0.05) continue;
       cx.beginPath();
-      cx.ellipse(px * 0.55, cy0 + (py - cy0) * 0.55, s * 0.1, s * 0.16, a, 0, 7);
+      cx.ellipse(Math.cos(a) * pw * 0.16, cy0 + Math.sin(a) * pw * 0.16, pw * 0.08, pw * 0.12, a, 0, 7);
       cx.stroke();
     }
-    cx.beginPath(); cx.arc(0, cy0, s * 0.12, -Math.PI * 0.35, Math.PI * 0.55); cx.stroke();
+    cx.beginPath(); cx.arc(0, cy0, pw * 0.1, -Math.PI * 0.5, Math.PI * 0.5); cx.stroke();
     cx.setLineDash([]);
     cx.restore();
+    cx.restore();
+    drawCrayonStick(cx, x + w * 0.8, y + h * 0.4, h * 0.38, 0.5, '#FB8C00');
+    cx.strokeStyle = '#FB8C00'; cx.lineWidth = Math.max(3.5, w * 0.022); cx.lineCap = 'round';
+    cx.beginPath();
+    cx.moveTo(x + w * 0.58, y + h * 0.3);
+    cx.quadraticCurveTo(x + w * 0.68, y + h * 0.26, x + w * 0.74, y + h * 0.34);
+    cx.stroke();
   }
 
+  /** Color-by-Numbers art: half-colored butterfly page + numbered spots + crayons. */
+  function drawHubCbnScene(cx, x, y, w, h, helpers, Assets, opts) {
+    opts = opts || {};
+    if (!opts.skipSky) paintHubSky(cx, x, y, w, h);
+    const pw = w * 0.58, ph = h * 0.7;
+    const px = x + w * 0.36 - pw / 2, py = y + h * 0.48 - ph / 2;
+    cx.save();
+    cx.translate(px + pw / 2, py + ph / 2);
+    cx.rotate(-0.05);
+    cx.fillStyle = 'rgba(40,28,16,0.22)';
+    cx.fillRect(-pw / 2 + 3, -ph / 2 + 4, pw, ph);
+    cx.fillStyle = '#fffdf6';
+    cx.fillRect(-pw / 2, -ph / 2, pw, ph);
+    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+    cx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+    cx.restore();
+    // Prefer Home Colors tile art / painted CBN butterfly
+    const colored = Assets && Assets.get && (Assets.get('homeTileColor') || Assets.get('cbnButterflyColored'));
+    if (colored && colored.width) {
+      const pad = Math.min(pw, ph) * 0.08;
+      const availW = pw - pad * 2, availH = ph - pad * 2;
+      const scale = Math.min(availW / colored.width, availH / colored.height);
+      const dw = colored.width * scale, dh = colored.height * scale;
+      cx.drawImage(colored, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+    } else if (helpers && typeof helpers.drawCbnButterfly === 'function') {
+      helpers.drawCbnButterfly(px + pw * 0.06, py + ph * 0.08, pw * 0.88, ph * 0.82);
+    } else {
+      blitAsset(cx, Assets, 'kitBflyOrangeComposite', px + pw * 0.45, py + ph * 0.48, ph * 0.55);
+    }
+    // Half-page white veil so it reads as half-colored + number spots
+    cx.fillStyle = 'rgba(255,253,246,0.55)';
+    cx.fillRect(px + pw * 0.52, py + 4, pw * 0.46, ph - 8);
+    [[0.28, 0.36, '1'], [0.48, 0.3, '2'], [0.4, 0.58, '3'], [0.66, 0.42, '4']].forEach(([u, v, n]) => {
+      const nx = px + pw * u, ny = py + ph * v;
+      cx.fillStyle = '#FFE27A';
+      cx.beginPath(); cx.arc(nx, ny, Math.max(9, w * 0.038), 0, 7); cx.fill();
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 1.8; cx.stroke();
+      cx.fillStyle = '#3a2a18';
+      cx.font = '800 ' + Math.round(Math.max(10, w * 0.042)) + 'px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(n, nx, ny + 1);
+    });
+    drawCrayonStick(cx, x + w * 0.78, y + h * 0.55, h * 0.34, 0.4, '#ff6b6b');
+    drawCrayonStick(cx, x + w * 0.88, y + h * 0.52, h * 0.32, 0.55, '#c8a0ff');
+    drawCrayonStick(cx, x + w * 0.96, y + h * 0.5, h * 0.28, 0.7, '#4db7ff');
+  }
+
+  /** Cozy art-studio room wash — original painted place (Home-tile lighting). */
+  function paintStudioPlace(cx, W, H, padT, padB) {
+    // Soft wall → warm floor
+    const wall = cx.createLinearGradient(0, padT + 48, 0, H);
+    wall.addColorStop(0, '#F3E4C8');
+    wall.addColorStop(0.42, '#E8D4B0');
+    wall.addColorStop(0.55, '#C8A070');
+    wall.addColorStop(1, '#A87848');
+    cx.fillStyle = wall;
+    cx.fillRect(0, padT + 48, W, H - padT - 48);
+    // Window light from left
+    const glow = cx.createRadialGradient(W * 0.08, padT + 120, 10, W * 0.08, padT + 120, W * 0.55);
+    glow.addColorStop(0, 'rgba(255,248,220,0.55)');
+    glow.addColorStop(1, 'rgba(255,248,220,0)');
+    cx.fillStyle = glow;
+    cx.fillRect(0, padT + 48, W, H * 0.55);
+    // Window panes
+    const wx = 10, wy = padT + 70, ww = Math.min(78, W * 0.2), wh = Math.min(110, H * 0.16);
+    cx.fillStyle = '#9FD6F5';
+    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(wx, wy, ww, wh, 6); else cx.rect(wx, wy, ww, wh);
+    cx.fill(); cx.stroke();
+    cx.strokeStyle = 'rgba(90,64,48,0.55)'; cx.lineWidth = 1.6;
+    cx.beginPath();
+    cx.moveTo(wx + ww / 2, wy); cx.lineTo(wx + ww / 2, wy + wh);
+    cx.moveTo(wx, wy + wh / 2); cx.lineTo(wx + ww, wy + wh / 2);
+    cx.stroke();
+    // Curtain soft
+    cx.fillStyle = 'rgba(240,120,154,0.35)';
+    cx.fillRect(wx - 4, wy, 10, wh);
+    cx.fillRect(wx + ww - 6, wy, 10, wh);
+    // Shelf strip
+    cx.fillStyle = '#8B5A3C';
+    cx.fillRect(W * 0.28, padT + 78, W * 0.62, 8);
+    cx.fillStyle = '#A07040';
+    cx.fillRect(W * 0.28, padT + 86, W * 0.62, 4);
+    // Tiny jars on shelf
+    [['#F48FB1', 0.34], ['#FFD54F', 0.42], ['#81C784', 0.5], ['#64B5F6', 0.58]].forEach(([c, u]) => {
+      cx.fillStyle = c;
+      cx.beginPath(); cx.ellipse(W * u, padT + 70, 7, 10, 0, 0, 7); cx.fill();
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 1.4; cx.stroke();
+    });
+    // Floor boards
+    cx.strokeStyle = 'rgba(90,64,48,0.18)'; cx.lineWidth = 1.2;
+    const floorY = H * 0.55;
+    for (let i = 0; i < 8; i++) {
+      const y = floorY + i * ((H - padB - floorY) / 8);
+      cx.beginPath(); cx.moveTo(0, y); cx.lineTo(W, y); cx.stroke();
+    }
+  }
+
+  function drawPropLabel(cx, x, y, w, text) {
+    cx.fillStyle = '#FFF8E7';
+    cx.strokeStyle = '#2A2218';
+    cx.lineWidth = 2;
+    const tw = Math.min(w - 4, Math.max(56, text.length * 11 + 18));
+    const th = 26;
+    const lx = x + (w - tw) / 2, ly = y;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(lx, ly, tw, th, 8); else cx.rect(lx, ly, tw, th);
+    cx.fill(); cx.stroke();
+    cx.fillStyle = '#3a2a18';
+    cx.font = '800 14px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText(text, lx + tw / 2, ly + th / 2 + 1);
+  }
+
+  function sparkles(cx, x, y, n, t) {
+    for (let i = 0; i < n; i++) {
+      const a = t * 1.7 + i * 1.3;
+      const r = 10 + (i % 3) * 8;
+      const px = x + Math.cos(a) * r;
+      const py = y + Math.sin(a * 1.3) * r * 0.6;
+      const s = 2 + (Math.sin(a * 2) * 0.5 + 0.5) * 2.5;
+      cx.fillStyle = 'rgba(255,230,120,' + (0.45 + 0.4 * Math.sin(a)) + ')';
+      cx.beginPath();
+      cx.moveTo(px, py - s);
+      cx.lineTo(px + s * 0.35, py);
+      cx.lineTo(px, py + s);
+      cx.lineTo(px - s * 0.35, py);
+      cx.closePath();
+      cx.fill();
+    }
+  }
+
+  /**
+   * Colors PLACE: cozy art-studio corner.
+   * Three big tappable painted props fill the room — not icons-in-boxes.
+   * Labels: Numbers / Draw / Trace. Haven stands at the easel (host draws her).
+   */
   function drawHub(cx, W, H, padT, padB, Assets, helpers) {
     hits = { tiles: [] };
+    havenLayout = null;
     if (!(helpers && helpers.bgDrawn)) {
       cx.fillStyle = '#FFF6E5';
       cx.fillRect(0, 0, W, H);
     }
-    drawTitle(cx, W);
-    const tiles = [
-      { id: 'cbn', label: 'Color by Numbers', fill: '#E8D5F5' },
-      { id: 'free', label: 'Free Draw', fill: '#FFE0B2' },
-      { id: 'trace', label: 'Trace & Color', fill: '#C8E6C9' }
-    ];
-    const gap = 14;
+    paintStudioPlace(cx, W, H, padT, padB);
+    // Shared place title
+    cx.fillStyle = '#3a2a18';
+    cx.font = '800 24px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.fillText('Colors', W / 2, padT + 72);
+
     const landscape = W > H * 1.05;
-    const topY = contentTop() + 40;
-    const botY = H - padB - (landscape ? 24 : 20);
+    const bob = Math.sin(hubIdleT * 2.2) * 3;
+    const top = contentTop() + 28;
+    const bot = H - padB - 8;
+
+    // Layout: big easel (Numbers) left-center, paper+cup (Draw) mid-right,
+    // tracing page (Trace) lower-right / bottom. Haven feet near easel.
+    let props;
     if (landscape) {
-      const tw = Math.min(220, (W - 48 - gap * 2) / 3);
-      const th = Math.min(botY - topY, 300);
-      let x = (W - (tw * 3 + gap * 2)) / 2;
-      tiles.forEach((t) => {
-        drawHubTile(cx, x, topY, tw, th, t, helpers);
-        hits.tiles.push({ id: t.id, x, y: topY, w: tw, h: th });
-        x += tw + gap;
-      });
+      const ph = Math.min(bot - top - 20, H * 0.62);
+      const pw = Math.min(200, (W - 48) / 3.2);
+      const y0 = top + 10 + bob * 0.3;
+      props = [
+        { id: 'cbn', label: 'Numbers', x: 24, y: y0, w: pw * 1.15, h: ph },
+        { id: 'free', label: 'Draw', x: 24 + pw * 1.25, y: y0 + 12, w: pw, h: ph * 0.85 },
+        { id: 'trace', label: 'Trace', x: 24 + pw * 2.35, y: y0 + 20, w: pw, h: ph * 0.8 }
+      ];
     } else {
-      const havenStrip = Math.min(118, W * 0.28);
-      const tw = Math.min(W - 24 - havenStrip, 268);
-      const th = Math.min(142, (botY - topY - gap * 2) / 3);
-      const x = 14;
-      let y = topY;
-      tiles.forEach((t) => {
-        drawHubTile(cx, x, y, tw, th, t, helpers);
-        hits.tiles.push({ id: t.id, x, y, w: tw, h: th });
-        y += th + gap;
-      });
+      const easelW = Math.min(168, W * 0.44);
+      const easelH = Math.min(280, (bot - top) * 0.72);
+      const easelX = 12;
+      const easelY = top + 8 + bob;
+      const drawW = Math.min(130, W * 0.34);
+      const drawH = Math.min(160, easelH * 0.55);
+      const drawX = W - drawW - 14;
+      const drawY = top + 18 + bob * 0.6;
+      const traceW = Math.min(150, W * 0.4);
+      const traceH = Math.min(150, (bot - top) * 0.38);
+      const traceX = W - traceW - 18;
+      const traceY = bot - traceH - 36 + bob * 0.4;
+      props = [
+        { id: 'cbn', label: 'Numbers', x: easelX, y: easelY, w: easelW, h: easelH },
+        { id: 'free', label: 'Draw', x: drawX, y: drawY, w: drawW, h: drawH },
+        { id: 'trace', label: 'Trace', x: traceX, y: traceY, w: traceW, h: traceH }
+      ];
     }
+
+    // Expanding tap transition overlay target
+    const expandId = hubTransition && hubTransition.t < hubTransition.life ? hubTransition.id : null;
+    const expandU = expandId
+      ? Math.min(1, hubTransition.t / Math.max(0.05, hubTransition.life))
+      : 0;
+
+    props.forEach((p) => {
+      let x = p.x, y = p.y, w = p.w, h = p.h;
+      if (expandId === p.id) {
+        // Expand toward full screen
+        x = p.x + (8 - p.x) * expandU;
+        y = p.y + (padT + 56 - p.y) * expandU;
+        w = p.w + (W - 16 - p.w) * expandU;
+        h = p.h + (H - padT - padB - 80 - p.h) * expandU;
+      } else if (expandId) {
+        // Others fade/slide away
+        cx.save();
+        cx.globalAlpha = Math.max(0, 1 - expandU * 1.4);
+        y += expandU * 40;
+      }
+      drawStudioProp(cx, x, y, w, h, p, helpers, Assets, bob);
+      if (!(expandId && expandId !== p.id)) {
+        hits.tiles.push({ id: p.id, x: p.x, y: p.y, w: p.w, h: p.h });
+      }
+      if (expandId && expandId !== p.id) cx.restore();
+    });
+
+    // Haven stands full-size at the Numbers easel (clear of Trace/Draw props)
+    const easel = props[0];
+    const drawP = props[1];
+    const feetY = Math.min(bot - 4, easel.y + easel.h * 0.98);
+    const hh = Math.min(H * 0.40, Math.max(H * 0.34, easel.h * 0.78));
+    // Plant her just right of the easel, left of the Draw paper
+    let feetX = easel.x + easel.w * 0.92;
+    feetX = Math.min(feetX, (drawP ? drawP.x - hh * 0.15 : W * 0.5));
+    feetX = Math.max(easel.x + easel.w * 0.55, feetX);
+    havenLayout = {
+      feetX, feetY, h: hh,
+      crayon: 1,
+      arm: 'paint',
+      clearOf: hits.tiles.slice()
+    };
+    sparkles(cx, easel.x + easel.w * 0.55, easel.y + 20, 4, hubIdleT);
   }
 
-  function drawHubTile(cx, x, y, w, h, t, helpers) {
-    cx.fillStyle = t.fill;
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.6;
+  /** One complete painted prop scene that fills its rect (not a small icon). */
+  function drawStudioProp(cx, x, y, w, h, p, helpers, Assets, bob) {
+    cx.save();
+    // Soft shadow on floor
+    cx.fillStyle = 'rgba(60,40,20,0.18)';
     cx.beginPath();
-    if (cx.roundRect) cx.roundRect(x, y, w, h, 14); else cx.rect(x, y, w, h);
-    cx.fill(); cx.stroke();
-    const artS = Math.min(w, h) * 0.72;
-    const ax = x + w / 2, ay = y + h * 0.40;
-    if (t.id === 'cbn' && helpers && typeof helpers.drawCbnButterfly === 'function') {
-      helpers.drawCbnButterfly(ax - artS / 2, ay - artS / 2, artS, artS);
-    } else if (t.id === 'free') {
-      drawHubScribble(cx, ax, ay, artS);
+    cx.ellipse(x + w / 2, y + h - 4, w * 0.42, 8, 0, 0, 7);
+    cx.fill();
+    if (p.id === 'cbn') {
+      // Wooden easel + number page filling the prop
+      cx.strokeStyle = '#8B5A3C'; cx.lineWidth = Math.max(4, w * 0.04); cx.lineCap = 'round';
+      cx.beginPath();
+      cx.moveTo(x + w * 0.12, y + h * 0.95);
+      cx.lineTo(x + w * 0.5, y + h * 0.08);
+      cx.lineTo(x + w * 0.88, y + h * 0.95);
+      cx.stroke();
+      cx.beginPath();
+      cx.moveTo(x + w * 0.22, y + h * 0.58);
+      cx.lineTo(x + w * 0.78, y + h * 0.58);
+      cx.stroke();
+      const pw = w * 0.72, ph = h * 0.58;
+      const px = x + (w - pw) / 2, py = y + h * 0.12;
+      cx.fillStyle = 'rgba(40,28,16,0.2)';
+      cx.fillRect(px + 3, py + 4, pw, ph);
+      cx.fillStyle = '#fffdf6';
+      cx.fillRect(px, py, pw, ph);
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+      cx.strokeRect(px, py, pw, ph);
+      cx.save();
+      cx.beginPath(); cx.rect(px + 2, py + 2, pw - 4, ph - 4); cx.clip();
+      drawHubCbnScene(cx, px, py, pw, ph, helpers, Assets, { skipSky: 1 });
+      cx.restore();
+    } else if (p.id === 'free') {
+      // Blank paper pad + crayon cup — fills the prop
+      const padX = x + w * 0.08, padY = y + h * 0.08, padW = w * 0.55, padH = h * 0.7;
+      cx.fillStyle = 'rgba(40,28,16,0.18)';
+      cx.fillRect(padX + 3, padY + 4, padW, padH);
+      cx.fillStyle = '#fffdf6';
+      cx.fillRect(padX, padY, padW, padH);
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+      cx.strokeRect(padX, padY, padW, padH);
+      // Faint kid sketch start
+      cx.strokeStyle = 'rgba(90,64,48,0.25)'; cx.lineWidth = 2; cx.lineCap = 'round';
+      cx.beginPath();
+      cx.moveTo(padX + padW * 0.2, padY + padH * 0.55);
+      cx.quadraticCurveTo(padX + padW * 0.45, padY + padH * 0.2, padX + padW * 0.75, padY + padH * 0.5);
+      cx.stroke();
+      // Crayon cup
+      const cupX = x + w * 0.68, cupY = y + h * 0.45, cupW = w * 0.26, cupH = h * 0.38;
+      cx.fillStyle = '#C48A5A';
+      cx.beginPath();
+      cx.moveTo(cupX, cupY);
+      cx.lineTo(cupX + cupW, cupY);
+      cx.lineTo(cupX + cupW * 0.9, cupY + cupH);
+      cx.lineTo(cupX + cupW * 0.1, cupY + cupH);
+      cx.closePath(); cx.fill();
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2; cx.stroke();
+      ['#ff6b6b', '#ffd63c', '#4db7ff', '#c8a0ff'].forEach((c, i) => {
+        drawCrayonStick(cx, cupX + cupW * (0.25 + i * 0.18), cupY + 4 + (i % 2) * 3, cupH * 0.7, -0.15 + i * 0.08, c);
+      });
+      // Tiny daisy sticker on paper corner (painted)
+      blitAsset(cx, Assets, 'flowerDaisy', padX + padW * 0.7, padY + padH * 0.75, padH * 0.28);
     } else {
-      drawHubTraceSunflower(cx, ax, ay, artS);
+      // Sunflower tracing page on a low table — fills prop
+      cx.fillStyle = '#A87848';
+      cx.fillRect(x + 4, y + h * 0.72, w - 8, h * 0.16);
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2;
+      cx.strokeRect(x + 4, y + h * 0.72, w - 8, h * 0.16);
+      const pw = w * 0.86, ph = h * 0.68;
+      const px = x + (w - pw) / 2, py = y + h * 0.04;
+      cx.fillStyle = 'rgba(40,28,16,0.2)';
+      cx.fillRect(px + 3, py + 4, pw, ph);
+      cx.fillStyle = '#fffdf6';
+      cx.fillRect(px, py, pw, ph);
+      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+      cx.strokeRect(px, py, pw, ph);
+      cx.save();
+      cx.beginPath(); cx.rect(px + 2, py + 2, pw - 4, ph - 4); cx.clip();
+      drawHubTraceScene(cx, px, py, pw, ph, Assets, { skipSky: 1 });
+      cx.restore();
     }
-    cx.fillStyle = '#3a2a18';
-    cx.font = '800 ' + Math.round(Math.min(18, w * 0.08)) + 'px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'center';
-    cx.textBaseline = 'middle';
-    cx.fillText(t.label, x + w / 2, y + h - 20);
+    drawPropLabel(cx, x, y + h - 22 + Math.sin(hubIdleT * 2 + (p.id === 'cbn' ? 0 : 1)) * 1.5, w, p.label);
+    // Gentle idle sparkle near prop
+    if (p.id !== 'cbn') sparkles(cx, x + w * 0.85, y + 16, 2, hubIdleT + 1);
+    cx.restore();
   }
 
   function drawTracePick(cx, W, H, padT, padB) {
@@ -740,6 +1091,7 @@ const HGColorStudio = (() => {
     cx.beginPath();
     cx.rect(0, top - 2, W, viewH + 4);
     cx.clip();
+    const pastels = ['#E8D5F5', '#FFE0B2', '#C8E6C9', '#BBDEFB', '#F8BBD0', '#FFF9C4'];
     list.forEach((o, i) => {
       const col = i % cols, row = (i / cols) | 0;
       const x = 16 + col * (tw + gap);
@@ -748,28 +1100,63 @@ const HGColorStudio = (() => {
         hits.pics.push({ id: o.id, x, y, w: tw, h: th });
         return;
       }
-      cx.fillStyle = o.fill || '#FFF8E7';
-      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.2;
+      // Home-tile card: pastel rounded + round painted port + label
+      cx.fillStyle = o.fill || pastels[i % pastels.length];
+      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.2;
       cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, tw, th, 12); else cx.rect(x, y, tw, th);
       cx.fill(); cx.stroke();
+      const labH = Math.max(16, th * 0.18);
+      const artBox = Math.min(tw - 10, th - labH - 4);
+      const ax0 = x + (tw - artBox) / 2, ay0 = y + 4;
+      const rr = artBox * 0.5, cx0 = ax0 + artBox / 2, cy0 = ay0 + artBox / 2;
+      cx.beginPath(); cx.arc(cx0, cy0, rr, 0, 7);
+      cx.fillStyle = '#FFF8E7'; cx.fill();
+      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
+      cx.save();
+      cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
+      paintHubSky(cx, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       const entry = svgCache[o.id + '-L' + outlineLevel];
-      const ax = x + tw / 2, ay = y + th * 0.42, s = Math.min(tw, th) * 0.55;
+      const s = artBox * 0.72;
       if (entry && entry.img) {
         const iw = entry.img.width || entry.vb.w, ih = entry.img.height || entry.vb.h;
         const sc = Math.min(s / iw, s / ih);
         const dw = iw * sc, dh = ih * sc;
-        cx.drawImage(entry.img, ax - dw / 2, ay - dh / 2, dw, dh);
+        // Painted under-wash + multiply tint so line-art thumbs read colored-in
+        const fills = [
+          ['#F48FB1', '#CE93D8'], ['#EF5350', '#FFCDD2'], ['#FFD54F', '#FFE082'],
+          ['#FFB300', '#FFF176'], ['#F48FB1', '#F8BBD0'], ['#A5D6A7', '#C8E6C9'],
+          ['#64B5F6', '#BBDEFB'], ['#EF9A9A', '#FFCDD2'], ['#81C784', '#C5E1A5'],
+          ['#A1887F', '#D7CCC8']
+        ][i % 10];
+        cx.fillStyle = fills[0];
+        cx.beginPath();
+        cx.ellipse(cx0, cy0 + dh * 0.02, dw * 0.42, dh * 0.42, 0, 0, 7);
+        cx.fill();
+        cx.fillStyle = fills[1];
+        cx.globalAlpha = 0.55;
+        cx.beginPath();
+        cx.ellipse(cx0 - dw * 0.1, cy0 - dh * 0.08, dw * 0.22, dh * 0.22, 0, 0, 7);
+        cx.fill();
+        cx.globalAlpha = 1;
+        cx.drawImage(entry.img, cx0 - dw / 2, cy0 - dh / 2, dw, dh);
+        cx.globalCompositeOperation = 'multiply';
+        cx.globalAlpha = 0.35;
+        cx.fillStyle = fills[0];
+        cx.fillRect(cx0 - dw / 2, cy0 - dh / 2, dw, dh);
+        cx.globalCompositeOperation = 'source-over';
+        cx.globalAlpha = 1;
       } else {
         cx.fillStyle = '#5a4030';
         cx.font = '700 12px Fredoka, system-ui, sans-serif';
-        cx.textAlign = 'center';
-        cx.fillText('…', ax, ay);
+        cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.fillText('…', cx0, cy0);
         loadSvg(o.id, outlineLevel);
       }
+      cx.restore();
       cx.fillStyle = '#3a2a18';
       cx.font = '800 13px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText(o.label, x + tw / 2, y + th - 14);
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(o.label, x + tw / 2, y + th - labH * 0.4);
       hits.pics.push({ id: o.id, x, y, w: tw, h: th });
     });
     cx.restore();
@@ -1010,8 +1397,12 @@ const HGColorStudio = (() => {
     }
     if (flyT > 0) return { type: 'ui' };
     if (mode === 'hub') {
+      if (hubTransition) return { type: 'ui' };
       const t = (hits.tiles || []).find((r) => inHit(p, r));
-      if (t) return { type: 'hub', id: t.id };
+      if (t) {
+        hubTransition = { id: t.id, t: 0, life: 0.38, rect: { x: t.x, y: t.y, w: t.w, h: t.h } };
+        return { type: 'hub-pending', id: t.id };
+      }
       return null;
     }
     if (mode === 'trace-pick') {
@@ -1111,10 +1502,19 @@ const HGColorStudio = (() => {
   }
 
   function tick(dt) {
+    hubIdleT += dt;
     if (cheerT > 0) cheerT = Math.max(0, cheerT - dt);
     if (flyT > 0) {
       flyT = Math.max(0, flyT - dt);
       if (flyT <= 0) return { flyDone: 1 };
+    }
+    if (hubTransition) {
+      hubTransition.t += dt;
+      if (hubTransition.t >= hubTransition.life) {
+        const id = hubTransition.id;
+        hubTransition = null;
+        return { hubGo: id };
+      }
     }
     return null;
   }
@@ -1136,7 +1536,9 @@ const HGColorStudio = (() => {
       tracePathI, tracePathCount: tracePaths.length,
       traceProg: tracePaths.map((t) => t.prog),
       outlines: catalog().map((o) => o.id),
-      hits: JSON.parse(JSON.stringify(hits))
+      hits: JSON.parse(JSON.stringify(hits)),
+      havenLayout: havenLayout ? Object.assign({}, havenLayout) : null,
+      hubTransition: hubTransition ? { id: hubTransition.id, t: hubTransition.t, life: hubTransition.life } : null
     };
   }
 

@@ -1,0 +1,23 @@
+{
+  "name": "havens-garden",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Haven's Garden consolidated \u2014 toddler flower-run (Ted Plan A)",
+  "scripts": {
+    "stamp:sync": "node scripts/sync-stamp.mjs",
+    "stamp:check": "node scripts/check-stamp.mjs",
+    "pretest": "node scripts/check-stamp.mjs",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ci": "node scripts/check-stamp.mjs && playwright test --reporter=list,json",
+    "test:bot": "playwright test tests/12-bot-play-smoke.spec.js --reporter=list",
+    "test:cbn": "playwright test tests/13-cbn-real-input.spec.js --reporter=list",
+    "cbn:seed": "node scripts/cbn-seed-placeholders.mjs",
+    "cbn:import": "node scripts/cbn-import-franz.mjs",
+    "serve": "node scripts/static-server.mjs",
+    "cbn:fixture": "rm -rf assets/cbn-franz/daisy-easy && cp -R scripts/fixtures/cbn-daisy assets/cbn-franz/daisy-easy && node scripts/cbn-import-franz.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

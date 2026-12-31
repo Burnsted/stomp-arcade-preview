@@ -3,10 +3,14 @@
    CBN: 8 extra-easy + 12 easy + 12 hard (32). Masks RGB-packed 16-bit IDs. */
 
 const HGSystems = (() => {
+  /** Kid shop — prices reachable in ~2–4 Market trips (~16 coins per 8 flowers). */
   const SHOP = [
-    { id: 'greenhouse', label: 'Bigger greenhouse', cost: 50, desc: 'More beds to plant' },
-    { id: 'shovel', label: 'Shovel', cost: 10, desc: 'Faster planting' },
-    { id: 'sparkle', label: 'Multi-pick basket', cost: 15, desc: 'Pick 2 flowers at once' }
+    { id: 'dressSky', label: 'Sky Dress', cost: 12, desc: 'Blue sky flowers', kind: 'dress', tint: '#6EB5FF' },
+    { id: 'dressSunny', label: 'Sunny Dress', cost: 16, desc: 'Sunshine flowers', kind: 'dress', tint: '#FFD45A' },
+    { id: 'bigNet', label: 'Big Net', cost: 20, desc: 'Catch butterflies easier', kind: 'net' },
+    { id: 'crayonSpecial', label: 'Special Crayons', cost: 24, desc: 'Glitter colors', kind: 'crayon' },
+    { id: 'shovel', label: 'Shovel', cost: 10, desc: 'Faster planting', kind: 'tool' },
+    { id: 'sparkle', label: 'Sparkle Basket', cost: 15, desc: 'Pick 2 at once', kind: 'tool' }
   ];
 
   const CBN_COLOR_HEX = {
@@ -111,7 +115,13 @@ const HGSystems = (() => {
     e.bugs.ladybug = Math.max(0, e.bugs.ladybug | 0);
     e.bugs.grasshopper = Math.max(0, e.bugs.grasshopper | 0);
     e.bugs.butterfly = Math.max(0, e.bugs.butterfly | 0);
-    if (!e.owned || typeof e.owned !== 'object') e.owned = { greenhouse: 0, shovel: 0, sparkle: 0 };
+    if (!e.owned || typeof e.owned !== 'object') {
+      e.owned = { greenhouse: 0, shovel: 0, sparkle: 0, dressSky: 0, dressSunny: 0, bigNet: 0, crayonSpecial: 0 };
+    }
+    ['dressSky', 'dressSunny', 'bigNet', 'crayonSpecial', 'shovel', 'sparkle', 'greenhouse'].forEach((k) => {
+      if (e.owned[k] == null) e.owned[k] = 0;
+    });
+    if (!e.wornDress) e.wornDress = '';
     // Alias prior id names → current owned flags
     if (src.owned && src.owned.multiPick) e.owned.sparkle = src.owned.multiPick | e.owned.sparkle | 0;
     if (src.multiPickBasket) e.owned.sparkle = 1;

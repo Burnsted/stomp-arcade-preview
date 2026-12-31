@@ -3360,11 +3360,40 @@ const HGRunner = (() => {
     return Math.max(minX, Math.min(maxX, gx));
   }
 
-  /** Ted: ONE painted wings image (no body / antennae / mid flowers). Top V open for her head. */
+  /** Force alpha=255 on painted pixels only (no invented rectangle fill). */
+  const opaqueWingCache = Object.create(null);
+  function opaqueWingPaint(img, key) {
+    if (!img || !img.width) return null;
+    const k = key + ':v6:' + img.width + 'x' + img.height;
+    if (opaqueWingCache[k]) return opaqueWingCache[k];
+    try {
+      const c = document.createElement('canvas');
+      c.width = img.width | 0;
+      c.height = img.height | 0;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const id = x.getImageData(0, 0, c.width, c.height);
+      const d = id.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 12) d[i + 3] = 255;
+      }
+      x.putImageData(id, 0, 0);
+      opaqueWingCache[k] = c;
+      return c;
+    } catch (e) {
+      return img;
+    }
+  }
+
+  /**
+   * Ted: ONE painted wing composite (L/R slid together in the PNG so bases meet).
+   * No navy T-fill. Top V open for the v0.1.159 rear head.
+   */
   function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
     const kitName = COSTUMES[worldId] ? COSTUMES[worldId].kit : 'Orange';
-    let paint = Assets && Assets.get && Assets.get('kitBfly' + kitName + 'Composite');
-    if (!(paint && paint.width)) {
+    const kit = 'kitBfly' + kitName;
+    let comp = Assets && Assets.get && Assets.get(kit + 'Composite');
+    if (!(comp && comp.width)) {
       try {
         if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
         if (Assets && Assets.loadKeys) {
@@ -3374,23 +3403,29 @@ const HGRunner = (() => {
           ]);
         }
       } catch (e) {}
-      paint = Assets && Assets.get && Assets.get('kitBfly' + kitName + 'Composite');
-      if (!(paint && paint.width)) return gx;
+      comp = Assets && Assets.get && Assets.get(kit + 'Composite');
+      if (!(comp && comp.width)) return gx;
     }
+    const paint = opaqueWingPaint(comp, kit) || comp;
     const hinge = (Assets.kitButterflyHinge && Assets.kitButterflyHinge())
       || (window.KIT_BFLY_HINGE) || { x: 256, y: 246, canvas: 512 };
     const canvas = hinge.canvas || 512;
-    const hx = hinge.x, hy = hinge.y;
-    const upperPx = 182, lowerPx = 160, spanPx = upperPx + lowerPx;
+    const hx = hinge.x;
+    const hy = hinge.y;
+    const upperPx = 182;
+    const lowerPx = 160;
+    const spanPx = upperPx + lowerPx;
     const neckY = gy - drawH * 0.90;
     const needH = (gy + drawH * 0.06) - neckY;
     let sc = Math.max(needH / spanPx, (drawH * 1.1) / 300) * 0.72;
-    let scX = sc, scY = sc;
+    let scX = sc;
+    let scY = sc;
     for (let guard = 0; guard < 8; guard++) {
       const halfTry = wingHalfWidth(scX);
       if (halfTry * 2 + 16 <= W * 0.96) break;
       const factor = Math.max(0.5, (W * 0.96 - 16) / (halfTry * 2));
-      scX *= factor; scY *= factor;
+      scX *= factor;
+      scY *= factor;
     }
     const halfW = wingHalfWidth(scX);
     const wx = clampWingCenterX(gx, halfW);
@@ -3401,23 +3436,18 @@ const HGRunner = (() => {
     cx.save();
     cx.scale(scX, scY);
     cx.translate(-hx, -hy);
+    cx.globalAlpha = 1;
     cx.drawImage(paint, 0, 0, canvas, canvas);
     cx.restore();
     cx.restore();
     drawMonarchRunnerWings._last = {
       wx, neckY, hingeY, scY, halfW,
-      // Upper-wing V gap on the 512 kit (~110px) scaled — head should match this
-      gapW: Math.max(28, 110 * scY),
-      notchY: neckY + 28 * scY
+      gapW: Math.max(26, 72 * scY),
+      notchY: neckY + 22 * scY
     };
     return wx;
   }
 
-  /**
-   * Ted: painted rear head from approved run art — golden blonde strands, part,
-   * short side pigtails + RED ties. Sits in the top V like a butterfly's head.
-   * No face, shoulders, or dress. No ellipse clip (that killed the pigtails).
-   */
   function drawJetpackHead(cx, gx, gy, drawH) {
     const meta = drawMonarchRunnerWings._last || {};
     const notchY = meta.notchY != null ? meta.notchY : (gy - drawH * 0.82);
