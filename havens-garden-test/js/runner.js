@@ -304,6 +304,8 @@ const HGRunner = (() => {
   let cottageCooldownZ = 0;
   /** Flowers flying into the basket (picked) or tumbling away (bumped). */
   let flyPicks = [];
+  /** Flower peeking from the basket — level target so kids see what counts. */
+  let handFlower = null;
   let shakeT = 0;
   let bumpEaseT = 0;
   let jumpHintT = 0;
@@ -566,6 +568,7 @@ const HGRunner = (() => {
     winFlowers = opts.goal ? Math.max(1, opts.goal | 0) : GOAL_STEPS[Math.min(GOAL_STEPS.length - 1, wins)];
     targetFlower = (opts.targetFlower && SPECIES.indexOf(opts.targetFlower) >= 0) ? opts.targetFlower : null;
     flyPicks = [];
+    handFlower = null;
     shakeT = 0;
     bumpEaseT = 0;
     jumpHintT = 0;
@@ -1112,16 +1115,28 @@ const HGRunner = (() => {
       const bk = BUG_KINDS[(salt + (rng() * BUG_KINDS.length) | 0) % BUG_KINDS.length];
       entities.push({ kind: 'bug', type: bk, lane: laneIdx, z: z, high: 0, taken: 0 });
     } else {
-      entities.push({ kind: 'flower', type: pickType(salt), lane: laneIdx, z: z, high: high ? 1 : 0, taken: 0 });
+      // Ted 186: high/air pickups are always the level target (×n reads on what counts).
+      const type = (high && targetFlower) ? targetFlower : pickType(salt);
+      entities.push({ kind: 'flower', type: type, lane: laneIdx, z: z, high: high ? 1 : 0, taken: 0 });
     }
+  }
+
+  /** Kid-facing plural for goal HUD / celebration (Daisy → Daisies). */
+  function flowerPlural(kind) {
+    if (!kind) return 'Flowers';
+    if (kind === 'daisy') return 'Daisies';
+    if (kind === 'bluebell') return 'Bluebells';
+    return kind.charAt(0).toUpperCase() + kind.slice(1) + 's';
   }
 
   function pickType(i) {
     if (isNight()) return 'firefly';
-    // Bias toward the level's target so 20/30/40 stays reachable; other kinds still appear.
-    // Ted 185: deterministic bias — never consume obstacle RNG (kept fence/log spawn = 177).
-    if (targetFlower && ((i * 7 + 3) % 10) < 7) return targetFlower;
-    return SPECIES[i % SPECIES.length];
+    // Ted 186: target is the common path flower; other kinds appear less often.
+    // Deterministic — never consume obstacle RNG (kept fence/log spawn = 177).
+    if (!targetFlower) return SPECIES[i % SPECIES.length];
+    if (((i * 7 + 3) % 20) < 18) return targetFlower; // ~90% target
+    const others = SPECIES.filter((s) => s !== targetFlower);
+    return others[((i * 3) + 1) % others.length];
   }
 
   /** Puts her wings on and lays a long ribbon of flowers in the air, winding from lane to lane. */
@@ -1135,7 +1150,9 @@ const HGRunner = (() => {
     const len = Math.min(22, COSTUME_SEC * (SCROLL_MAX + levelSpeed()) * FLIGHT_BOOST * 0.01 * 0.8);
     for (let z = 1.5, i = 0; z < len; z += 0.75, i++) {
       const L = Math.max(0, Math.min(2, Math.round(1 + Math.sin(i / 2.6) * 1.2)));
-      entities.push({ kind: 'flower', type: pickType((i / 3) | 0), lane: L, z: z, high: 1, taken: 0 });
+      // Ted 186: air ribbon is all target flowers so ×n / high picks match the goal
+      const type = targetFlower || pickType((i / 3) | 0);
+      entities.push({ kind: 'flower', type: type, lane: L, z: z, high: 1, taken: 0 });
     }
   }
 
@@ -1540,17 +1557,19 @@ const HGRunner = (() => {
           }
         } else if (e.kind === 'flower') {
           collected[e.type] = (collected[e.type] | 0) + 1;
-          // Level target flower only counts toward the goal; others still hop into the basket
+          // Level target flower only counts toward the goal
           const counts = !targetFlower || e.type === targetFlower;
           if (counts) {
             totalPicked++;
             notePick(e.type);
+            handFlower = e.type;
+            // The flower hops into her basket, so a pick reads as a pick
+            flyPicks.push({ type: e.type, x: laneCentersAt(zToY(e.z))[e.lane], y: zToY(e.z), t: 0, life: 0.26, into: 1 });
           } else {
+            // Ted 186: non-target sparkles only — basket/hand stays the goal flower
             pickFlash = Math.max(pickFlash, 0.35);
             burstSparks(laneX, havenFootY() - H * 0.18, 5, '#ffe08a');
           }
-          // The flower hops into her basket, so a pick reads as a pick
-          flyPicks.push({ type: e.type, x: laneCentersAt(zToY(e.z))[e.lane], y: zToY(e.z), t: 0, life: 0.26, into: 1 });
         } else {
           // Bugs & seeds: juice; never enter flower basket byColor.
           // When a level names a target flower, bugs/seeds do not count toward that goal.
@@ -3988,6 +4007,13 @@ const HGRunner = (() => {
 
   /** Picked flowers arc into the basket; bumped ones tumble away. */
   function drawFlyPicks(cx, Assets) {
+    // Ted 186: goal flower peeks from the basket so kids always see what counts
+    const intoFlight = flyPicks.some((f) => f.into && f.t < f.life);
+    if (handFlower && flightT <= 0 && !intoFlight) {
+      const bx = laneX - H * 0.035;
+      const by = havenFootY() - H * 0.07;
+      drawPick(cx, Assets, handFlower, bx, by, 34);
+    }
     flyPicks.forEach((f) => {
       const u = Math.min(1, f.t / f.life);
       let x, y, h;
@@ -4357,7 +4383,7 @@ const HGRunner = (() => {
           : 'flowerSunflower';
     const flower = inLevel && window.Assets && Assets.get(hudKey);
     const pw = flower && flower.width ? 40 : 0;
-    const kindLabel = targetFlower ? (targetFlower.charAt(0).toUpperCase() + targetFlower.slice(1) + 's') : 'Flowers';
+    const kindLabel = flowerPlural(targetFlower);
     if (pw) {
       const k = Math.min(36 / flower.width, 42 / flower.height);
       cx.drawImage(flower, px + 28 - flower.width * k / 2, py + 25 - flower.height * k / 2, flower.width * k, flower.height * k);
@@ -4410,7 +4436,7 @@ const HGRunner = (() => {
     cx.fillStyle = '#1e1814';
     cx.font = '800 20px Fredoka, system-ui, sans-serif';
     const doneLabel = isNight() ? ' Fireflies!'
-      : (targetFlower ? (' ' + targetFlower.charAt(0).toUpperCase() + targetFlower.slice(1) + 's!') : ' Flowers!');
+      : (' ' + flowerPlural(targetFlower) + '!');
     cx.fillText(winFlowers + ' / ' + winFlowers + doneLabel, W / 2, cy0 + 74);
     cx.font = '700 14px Fredoka, system-ui, sans-serif';
     cx.fillStyle = '#5a5248';
@@ -4821,6 +4847,8 @@ const HGRunner = (() => {
       collected: Object.assign({}, collected),
       byColor: Object.assign({}, collected),
       targetFlower: targetFlower,
+      goalKindLabel: flowerPlural(targetFlower),
+      handFlower: handFlower,
       stumbles: stumbles,
       scrapeKneeT: scrapeKneeT,
       invulnT: invulnT,
