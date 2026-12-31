@@ -48,131 +48,226 @@ const HGColorStudio = (() => {
     return out;
   }
 
-  /** Smooth storybook outlines — dense curve samples (normalized 0..1). */
+  /** Closed petal / lobe helper (attach near body). */
+  function lobe(cx0, cy0, tipX, tipY, bulge, n) {
+    const mx = (cx0 + tipX) / 2, my = (cy0 + tipY) / 2;
+    const dx = tipX - cx0, dy = tipY - cy0;
+    const px = -dy * bulge, py = dx * bulge;
+    return joinSegs([
+      sampleBezier(pt(cx0, cy0), pt(mx + px, my + py), pt(tipX + px * 0.35, tipY + py * 0.35), pt(tipX, tipY), n),
+      sampleBezier(pt(tipX, tipY), pt(tipX - px * 0.35, tipY - py * 0.35), pt(mx - px, my - py), pt(cx0, cy0), n)
+    ]);
+  }
+
+  /** Smooth storybook cartoon outlines — L1 simple, L2 detail, L3 more. */
   function butterflySegs(detail) {
-    const body = sampleBezier(pt(0.5, 0.22), pt(0.5, 0.35), pt(0.5, 0.55), pt(0.5, 0.72), 10);
-    const LW = joinSegs([
-      sampleBezier(pt(0.5, 0.38), pt(0.32, 0.18), pt(0.12, 0.22), pt(0.16, 0.42), 14),
-      sampleBezier(pt(0.16, 0.42), pt(0.22, 0.58), pt(0.38, 0.56), pt(0.5, 0.48), 12)
+    // Plump rounded body (clear oval — never a stick)
+    const body = sampleEllipse(0.5, 0.5, 0.085, 0.2, 26);
+    // Four separated wing lobes (upper larger, lower smaller)
+    const UL = joinSegs([
+      sampleBezier(pt(0.46, 0.38), pt(0.32, 0.22), pt(0.14, 0.2), pt(0.12, 0.36), 14),
+      sampleBezier(pt(0.12, 0.36), pt(0.18, 0.48), pt(0.34, 0.5), pt(0.46, 0.42), 12)
     ]);
-    const RW = joinSegs([
-      sampleBezier(pt(0.5, 0.38), pt(0.68, 0.18), pt(0.88, 0.22), pt(0.84, 0.42), 14),
-      sampleBezier(pt(0.84, 0.42), pt(0.78, 0.58), pt(0.62, 0.56), pt(0.5, 0.48), 12)
+    const UR = joinSegs([
+      sampleBezier(pt(0.54, 0.38), pt(0.68, 0.22), pt(0.86, 0.2), pt(0.88, 0.36), 14),
+      sampleBezier(pt(0.88, 0.36), pt(0.82, 0.48), pt(0.66, 0.5), pt(0.54, 0.42), 12)
     ]);
-    const antL = sampleBezier(pt(0.5, 0.24), pt(0.44, 0.16), pt(0.38, 0.1), pt(0.34, 0.08), 8);
-    const antR = sampleBezier(pt(0.5, 0.24), pt(0.56, 0.16), pt(0.62, 0.1), pt(0.66, 0.08), 8);
-    if (detail <= 1) return [body, LW, RW];
-    if (detail === 2) return [body, LW, RW, antL, antR];
-    const spotL = sampleEllipse(0.28, 0.36, 0.04, 0.05, 10);
-    const spotR = sampleEllipse(0.72, 0.36, 0.04, 0.05, 10);
-    return [body, LW, RW, antL, antR, spotL, spotR];
+    const LL = joinSegs([
+      sampleBezier(pt(0.46, 0.52), pt(0.34, 0.58), pt(0.2, 0.68), pt(0.22, 0.8), 12),
+      sampleBezier(pt(0.22, 0.8), pt(0.34, 0.78), pt(0.44, 0.68), pt(0.48, 0.56), 12)
+    ]);
+    const LR = joinSegs([
+      sampleBezier(pt(0.54, 0.52), pt(0.66, 0.58), pt(0.8, 0.68), pt(0.78, 0.8), 12),
+      sampleBezier(pt(0.78, 0.8), pt(0.66, 0.78), pt(0.56, 0.68), pt(0.52, 0.56), 12)
+    ]);
+    const out = [body, UL, UR, LL, LR];
+    if (detail <= 1) return out;
+    // Curled antennae with tip dots
+    const antL = sampleBezier(pt(0.48, 0.32), pt(0.4, 0.2), pt(0.3, 0.12), pt(0.22, 0.1), 12);
+    const antR = sampleBezier(pt(0.52, 0.32), pt(0.6, 0.2), pt(0.7, 0.12), pt(0.78, 0.1), 12);
+    out.push(antL, antR, sampleEllipse(0.22, 0.1, 0.028, 0.028, 10), sampleEllipse(0.78, 0.1, 0.028, 0.028, 10));
+    if (detail === 2) return out;
+    // Inner wing spots (L3)
+    out.push(
+      sampleEllipse(0.26, 0.34, 0.055, 0.06, 12),
+      sampleEllipse(0.74, 0.34, 0.055, 0.06, 12),
+      sampleEllipse(0.3, 0.68, 0.04, 0.045, 10),
+      sampleEllipse(0.7, 0.68, 0.04, 0.045, 10)
+    );
+    return out;
   }
   function ladybugSegs(detail) {
-    const shell = sampleEllipse(0.5, 0.55, 0.28, 0.32, 28, Math.PI * 1.05, Math.PI * 2 + Math.PI * -0.05);
-    const head = sampleEllipse(0.5, 0.28, 0.14, 0.12, 18);
-    const split = [pt(0.5, 0.3), pt(0.5, 0.86)];
+    const shell = sampleEllipse(0.5, 0.56, 0.3, 0.3, 32);
+    const head = sampleEllipse(0.5, 0.28, 0.15, 0.12, 20);
+    const split = sampleBezier(pt(0.5, 0.32), pt(0.5, 0.48), pt(0.5, 0.68), pt(0.5, 0.84), 10);
+    const out = [shell, head, split];
+    if (detail <= 1) return out;
+    // Spots + short legs
     const spots = [
-      sampleEllipse(0.38, 0.48, 0.045, 0.05, 10),
-      sampleEllipse(0.62, 0.48, 0.045, 0.05, 10),
-      sampleEllipse(0.42, 0.68, 0.04, 0.045, 10),
-      sampleEllipse(0.58, 0.68, 0.04, 0.045, 10)
+      sampleEllipse(0.36, 0.48, 0.05, 0.055, 12),
+      sampleEllipse(0.64, 0.48, 0.05, 0.055, 12),
+      sampleEllipse(0.4, 0.68, 0.045, 0.05, 12),
+      sampleEllipse(0.6, 0.68, 0.045, 0.05, 12)
     ];
-    if (detail <= 1) return [shell, head, split];
-    if (detail === 2) return [shell, head, split, spots[0], spots[1], spots[2]];
-    const antL = sampleBezier(pt(0.42, 0.2), pt(0.36, 0.12), pt(0.3, 0.08), pt(0.26, 0.06), 8);
-    const antR = sampleBezier(pt(0.58, 0.2), pt(0.64, 0.12), pt(0.7, 0.08), pt(0.74, 0.06), 8);
-    return [shell, head, split, ...spots, antL, antR];
+    const legs = [
+      sampleBezier(pt(0.28, 0.58), pt(0.18, 0.62), pt(0.12, 0.7), pt(0.1, 0.78), 8),
+      sampleBezier(pt(0.72, 0.58), pt(0.82, 0.62), pt(0.88, 0.7), pt(0.9, 0.78), 8),
+      sampleBezier(pt(0.32, 0.72), pt(0.22, 0.78), pt(0.16, 0.84), pt(0.14, 0.9), 8),
+      sampleBezier(pt(0.68, 0.72), pt(0.78, 0.78), pt(0.84, 0.84), pt(0.86, 0.9), 8)
+    ];
+    out.push(...spots.slice(0, 3), legs[0], legs[1]);
+    if (detail === 2) return out;
+    const antL = sampleBezier(pt(0.42, 0.2), pt(0.34, 0.12), pt(0.28, 0.08), pt(0.24, 0.06), 8);
+    const antR = sampleBezier(pt(0.58, 0.2), pt(0.66, 0.12), pt(0.72, 0.08), pt(0.76, 0.06), 8);
+    out.push(spots[3], legs[2], legs[3], antL, antR,
+      sampleEllipse(0.5, 0.58, 0.04, 0.045, 10));
+    return out;
   }
   function sunflowerSegs(detail) {
-    const center = sampleEllipse(0.5, 0.38, 0.12, 0.12, 20);
-    const stem = sampleBezier(pt(0.5, 0.5), pt(0.5, 0.62), pt(0.5, 0.75), pt(0.5, 0.9), 10);
-    const petals = [];
+    const center = sampleEllipse(0.5, 0.36, 0.13, 0.13, 24);
+    const stem = sampleBezier(pt(0.5, 0.5), pt(0.5, 0.62), pt(0.52, 0.76), pt(0.5, 0.9), 12);
     const n = detail <= 1 ? 6 : (detail === 2 ? 8 : 10);
+    const petals = [];
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 - Math.PI / 2;
       const ox = Math.cos(a), oy = Math.sin(a);
-      petals.push(sampleBezier(
-        pt(0.5 + ox * 0.12, 0.38 + oy * 0.12),
-        pt(0.5 + ox * 0.22 - oy * 0.08, 0.38 + oy * 0.22 + ox * 0.08),
-        pt(0.5 + ox * 0.22 + oy * 0.08, 0.38 + oy * 0.22 - ox * 0.08),
-        pt(0.5 + ox * 0.12, 0.38 + oy * 0.12),
-        10
-      ));
+      const base = pt(0.5 + ox * 0.13, 0.36 + oy * 0.13);
+      const tip = pt(0.5 + ox * 0.32, 0.36 + oy * 0.32);
+      petals.push(lobe(base.x, base.y, tip.x, tip.y, 0.45, 12));
     }
-    const leafL = sampleBezier(pt(0.5, 0.7), pt(0.38, 0.68), pt(0.28, 0.74), pt(0.34, 0.82), 10);
-    const leafR = sampleBezier(pt(0.5, 0.72), pt(0.62, 0.7), pt(0.72, 0.76), pt(0.66, 0.84), 10);
-    if (detail <= 1) return [center, stem, ...petals.slice(0, 6)];
-    return [center, stem, ...petals, leafL, leafR];
+    const out = [center, stem, ...petals];
+    if (detail <= 1) return out;
+    const leafL = joinSegs([
+      sampleBezier(pt(0.5, 0.68), pt(0.36, 0.64), pt(0.24, 0.7), pt(0.28, 0.82), 12),
+      sampleBezier(pt(0.28, 0.82), pt(0.38, 0.78), pt(0.46, 0.74), pt(0.5, 0.72), 10)
+    ]);
+    out.push(leafL);
+    if (detail === 2) return out;
+    const leafR = joinSegs([
+      sampleBezier(pt(0.5, 0.7), pt(0.64, 0.66), pt(0.76, 0.72), pt(0.72, 0.84), 12),
+      sampleBezier(pt(0.72, 0.84), pt(0.62, 0.8), pt(0.54, 0.76), pt(0.5, 0.74), 10)
+    ]);
+    // Seed dots ring in center
+    out.push(leafR,
+      sampleEllipse(0.46, 0.34, 0.02, 0.02, 8),
+      sampleEllipse(0.54, 0.34, 0.02, 0.02, 8),
+      sampleEllipse(0.5, 0.4, 0.02, 0.02, 8));
+    return out;
   }
   function beeSegs(detail) {
-    const body = sampleEllipse(0.48, 0.52, 0.22, 0.14, 24);
-    const head = sampleEllipse(0.28, 0.5, 0.09, 0.09, 16);
-    const stripe1 = [pt(0.4, 0.4), pt(0.4, 0.64)];
-    const stripe2 = [pt(0.5, 0.4), pt(0.5, 0.64)];
-    const stripe3 = [pt(0.58, 0.42), pt(0.58, 0.62)];
-    const wingL = sampleBezier(pt(0.42, 0.42), pt(0.3, 0.22), pt(0.48, 0.18), pt(0.5, 0.4), 14);
-    const wingR = sampleBezier(pt(0.52, 0.42), pt(0.64, 0.22), pt(0.46, 0.18), pt(0.48, 0.4), 14);
-    if (detail <= 1) return [body, head, stripe1, stripe2];
-    if (detail === 2) return [body, head, stripe1, stripe2, stripe3, wingL, wingR];
-    const stinger = sampleBezier(pt(0.68, 0.52), pt(0.74, 0.5), pt(0.8, 0.5), pt(0.84, 0.52), 6);
-    const antL = sampleBezier(pt(0.24, 0.44), pt(0.18, 0.36), pt(0.14, 0.3), pt(0.12, 0.28), 6);
-    const antR = sampleBezier(pt(0.24, 0.56), pt(0.18, 0.62), pt(0.14, 0.68), pt(0.12, 0.7), 6);
-    return [body, head, stripe1, stripe2, stripe3, wingL, wingR, stinger, antL, antR];
+    const body = sampleEllipse(0.5, 0.52, 0.24, 0.15, 28);
+    const head = sampleEllipse(0.28, 0.5, 0.1, 0.1, 18);
+    // Curved belly stripes (not straight sticks)
+    const stripe1 = sampleBezier(pt(0.4, 0.4), pt(0.38, 0.5), pt(0.38, 0.56), pt(0.4, 0.64), 10);
+    const stripe2 = sampleBezier(pt(0.5, 0.38), pt(0.48, 0.5), pt(0.48, 0.56), pt(0.5, 0.66), 10);
+    const out = [body, head, stripe1, stripe2];
+    if (detail <= 1) return out;
+    const stripe3 = sampleBezier(pt(0.58, 0.4), pt(0.56, 0.5), pt(0.56, 0.56), pt(0.58, 0.64), 10);
+    const wingL = sampleBezier(pt(0.42, 0.4), pt(0.28, 0.18), pt(0.48, 0.14), pt(0.52, 0.38), 16);
+    const wingR = sampleBezier(pt(0.52, 0.4), pt(0.66, 0.18), pt(0.46, 0.14), pt(0.48, 0.38), 16);
+    out.push(stripe3, wingL, wingR);
+    if (detail === 2) return out;
+    const stinger = joinSegs([
+      sampleBezier(pt(0.72, 0.5), pt(0.78, 0.48), pt(0.84, 0.5), pt(0.88, 0.52), 8),
+      sampleBezier(pt(0.88, 0.52), pt(0.84, 0.54), pt(0.78, 0.56), pt(0.72, 0.54), 8)
+    ]);
+    const antL = sampleBezier(pt(0.22, 0.44), pt(0.16, 0.34), pt(0.12, 0.28), pt(0.1, 0.26), 8);
+    const antR = sampleBezier(pt(0.22, 0.56), pt(0.16, 0.64), pt(0.12, 0.7), pt(0.1, 0.72), 8);
+    const tipL = sampleEllipse(0.1, 0.26, 0.018, 0.018, 8);
+    const tipR = sampleEllipse(0.1, 0.72, 0.018, 0.018, 8);
+    out.push(stinger, antL, antR, tipL, tipR);
+    return out;
   }
   function tulipSegs(detail) {
-    const stem = sampleBezier(pt(0.5, 0.55), pt(0.5, 0.68), pt(0.5, 0.8), pt(0.5, 0.9), 10);
+    const stem = sampleBezier(pt(0.5, 0.52), pt(0.5, 0.64), pt(0.5, 0.78), pt(0.5, 0.9), 12);
+    // Cup with three petal tips
     const cup = joinSegs([
-      sampleBezier(pt(0.5, 0.55), pt(0.32, 0.48), pt(0.28, 0.28), pt(0.4, 0.2), 12),
-      sampleBezier(pt(0.4, 0.2), pt(0.5, 0.3), pt(0.6, 0.2), pt(0.6, 0.2), 8),
-      sampleBezier(pt(0.6, 0.2), pt(0.72, 0.28), pt(0.68, 0.48), pt(0.5, 0.55), 12)
+      sampleBezier(pt(0.5, 0.52), pt(0.3, 0.48), pt(0.26, 0.28), pt(0.36, 0.16), 14),
+      sampleBezier(pt(0.36, 0.16), pt(0.42, 0.26), pt(0.48, 0.22), pt(0.5, 0.14), 10),
+      sampleBezier(pt(0.5, 0.14), pt(0.52, 0.22), pt(0.58, 0.26), pt(0.64, 0.16), 10),
+      sampleBezier(pt(0.64, 0.16), pt(0.74, 0.28), pt(0.7, 0.48), pt(0.5, 0.52), 14)
     ]);
-    const leaf = sampleBezier(pt(0.5, 0.72), pt(0.36, 0.7), pt(0.26, 0.78), pt(0.32, 0.86), 10);
-    if (detail <= 1) return [stem, cup];
-    if (detail === 2) return [stem, cup, leaf];
-    const leafR = sampleBezier(pt(0.5, 0.74), pt(0.64, 0.72), pt(0.74, 0.8), pt(0.68, 0.88), 10);
-    return [stem, cup, leaf, leafR];
+    const out = [stem, cup];
+    if (detail <= 1) return out;
+    const leafL = joinSegs([
+      sampleBezier(pt(0.5, 0.7), pt(0.36, 0.66), pt(0.24, 0.74), pt(0.3, 0.86), 12),
+      sampleBezier(pt(0.3, 0.86), pt(0.4, 0.8), pt(0.46, 0.76), pt(0.5, 0.74), 10)
+    ]);
+    out.push(leafL);
+    if (detail === 2) return out;
+    const leafR = joinSegs([
+      sampleBezier(pt(0.5, 0.72), pt(0.64, 0.68), pt(0.76, 0.76), pt(0.7, 0.88), 12),
+      sampleBezier(pt(0.7, 0.88), pt(0.6, 0.82), pt(0.54, 0.78), pt(0.5, 0.76), 10)
+    ]);
+    // Mid petal crease
+    out.push(leafR, sampleBezier(pt(0.5, 0.22), pt(0.5, 0.32), pt(0.5, 0.42), pt(0.5, 0.5), 8));
+    return out;
   }
   function snailSegs(detail) {
     const body = joinSegs([
-      sampleBezier(pt(0.7, 0.62), pt(0.5, 0.7), pt(0.28, 0.72), pt(0.22, 0.8), 12),
-      sampleBezier(pt(0.22, 0.8), pt(0.4, 0.86), pt(0.7, 0.86), pt(0.82, 0.78), 12),
-      sampleBezier(pt(0.82, 0.78), pt(0.78, 0.68), pt(0.74, 0.64), pt(0.7, 0.62), 8)
+      sampleBezier(pt(0.72, 0.6), pt(0.55, 0.68), pt(0.32, 0.74), pt(0.2, 0.8), 14),
+      sampleBezier(pt(0.2, 0.8), pt(0.38, 0.88), pt(0.68, 0.88), pt(0.84, 0.78), 14),
+      sampleBezier(pt(0.84, 0.78), pt(0.8, 0.68), pt(0.76, 0.62), pt(0.72, 0.6), 10)
     ]);
-    const shell = sampleEllipse(0.55, 0.48, 0.18, 0.18, 24);
-    const spiral = sampleBezier(pt(0.55, 0.48), pt(0.62, 0.42), pt(0.58, 0.36), pt(0.5, 0.38), 12);
-    const eyeL = sampleBezier(pt(0.72, 0.58), pt(0.78, 0.48), pt(0.8, 0.4), pt(0.78, 0.36), 8);
-    const eyeR = sampleBezier(pt(0.74, 0.6), pt(0.84, 0.52), pt(0.88, 0.46), pt(0.86, 0.4), 8);
-    if (detail <= 1) return [body, shell];
-    if (detail === 2) return [body, shell, spiral, eyeL];
-    return [body, shell, spiral, eyeL, eyeR];
+    const shell = sampleEllipse(0.52, 0.46, 0.2, 0.2, 28);
+    const out = [body, shell];
+    if (detail <= 1) return out;
+    // Spiral into shell
+    const spiral = joinSegs([
+      sampleBezier(pt(0.52, 0.46), pt(0.62, 0.4), pt(0.6, 0.32), pt(0.5, 0.34), 12),
+      sampleBezier(pt(0.5, 0.34), pt(0.42, 0.38), pt(0.44, 0.48), pt(0.52, 0.5), 12),
+      sampleBezier(pt(0.52, 0.5), pt(0.56, 0.46), pt(0.54, 0.42), pt(0.5, 0.44), 10)
+    ]);
+    const eyeL = sampleBezier(pt(0.74, 0.58), pt(0.8, 0.48), pt(0.84, 0.38), pt(0.82, 0.32), 10);
+    out.push(spiral, eyeL, sampleEllipse(0.82, 0.32, 0.025, 0.025, 8));
+    if (detail === 2) return out;
+    const eyeR = sampleBezier(pt(0.76, 0.62), pt(0.86, 0.54), pt(0.9, 0.44), pt(0.88, 0.38), 10);
+    out.push(eyeR, sampleEllipse(0.88, 0.38, 0.025, 0.025, 8),
+      sampleBezier(pt(0.22, 0.82), pt(0.16, 0.84), pt(0.12, 0.86), pt(0.1, 0.88), 6));
+    return out;
   }
   function canSegs(detail) {
+    // Rounded tank — no sharp corner sticks
     const tank = joinSegs([
-      [pt(0.28, 0.42), pt(0.28, 0.78)],
-      sampleBezier(pt(0.28, 0.78), pt(0.4, 0.84), pt(0.6, 0.84), pt(0.72, 0.78), 10),
-      [pt(0.72, 0.78), pt(0.72, 0.42)],
-      sampleBezier(pt(0.72, 0.42), pt(0.6, 0.36), pt(0.4, 0.36), pt(0.28, 0.42), 10)
+      sampleBezier(pt(0.3, 0.4), pt(0.28, 0.52), pt(0.28, 0.68), pt(0.32, 0.8), 12),
+      sampleBezier(pt(0.32, 0.8), pt(0.42, 0.86), pt(0.58, 0.86), pt(0.68, 0.8), 12),
+      sampleBezier(pt(0.68, 0.8), pt(0.72, 0.68), pt(0.72, 0.52), pt(0.7, 0.4), 12),
+      sampleBezier(pt(0.7, 0.4), pt(0.58, 0.34), pt(0.42, 0.34), pt(0.3, 0.4), 12)
     ]);
-    const spout = sampleBezier(pt(0.72, 0.52), pt(0.84, 0.42), pt(0.9, 0.38), pt(0.92, 0.48), 10);
-    const handle = sampleBezier(pt(0.4, 0.4), pt(0.4, 0.26), pt(0.6, 0.26), pt(0.62, 0.4), 12);
-    if (detail <= 1) return [tank, spout, handle];
-    const rose = sampleEllipse(0.92, 0.48, 0.035, 0.04, 10);
-    if (detail === 2) return [tank, spout, handle, rose];
-    const band = sampleBezier(pt(0.34, 0.58), pt(0.45, 0.56), pt(0.55, 0.56), pt(0.66, 0.58), 8);
-    return [tank, spout, handle, rose, band];
+    const spout = joinSegs([
+      sampleBezier(pt(0.7, 0.5), pt(0.82, 0.4), pt(0.9, 0.36), pt(0.94, 0.46), 12),
+      sampleBezier(pt(0.94, 0.46), pt(0.9, 0.52), pt(0.82, 0.56), pt(0.72, 0.56), 10)
+    ]);
+    const handle = sampleBezier(pt(0.4, 0.38), pt(0.38, 0.22), pt(0.62, 0.22), pt(0.64, 0.38), 14);
+    const out = [tank, spout, handle];
+    if (detail <= 1) return out;
+    const rose = sampleEllipse(0.94, 0.46, 0.04, 0.045, 12);
+    out.push(rose);
+    if (detail === 2) return out;
+    out.push(
+      sampleBezier(pt(0.34, 0.58), pt(0.44, 0.56), pt(0.56, 0.56), pt(0.66, 0.58), 10),
+      sampleEllipse(0.5, 0.48, 0.06, 0.04, 10),
+      sampleBezier(pt(0.94, 0.42), pt(0.98, 0.4), pt(1.0, 0.44), pt(0.98, 0.48), 6)
+    );
+    return out;
   }
   function heartSegs(detail) {
     const heart = joinSegs([
-      sampleBezier(pt(0.5, 0.78), pt(0.22, 0.55), pt(0.18, 0.32), pt(0.36, 0.22), 14),
-      sampleBezier(pt(0.36, 0.22), pt(0.46, 0.18), pt(0.5, 0.28), pt(0.5, 0.36), 10),
-      sampleBezier(pt(0.5, 0.36), pt(0.5, 0.28), pt(0.54, 0.18), pt(0.64, 0.22), 10),
-      sampleBezier(pt(0.64, 0.22), pt(0.82, 0.32), pt(0.78, 0.55), pt(0.5, 0.78), 14)
+      sampleBezier(pt(0.5, 0.82), pt(0.18, 0.58), pt(0.14, 0.28), pt(0.34, 0.18), 16),
+      sampleBezier(pt(0.34, 0.18), pt(0.44, 0.12), pt(0.5, 0.24), pt(0.5, 0.34), 12),
+      sampleBezier(pt(0.5, 0.34), pt(0.5, 0.24), pt(0.56, 0.12), pt(0.66, 0.18), 12),
+      sampleBezier(pt(0.66, 0.18), pt(0.86, 0.28), pt(0.82, 0.58), pt(0.5, 0.82), 16)
     ]);
-    if (detail <= 1) return [heart];
-    const shine = sampleBezier(pt(0.38, 0.36), pt(0.36, 0.32), pt(0.4, 0.3), pt(0.44, 0.34), 8);
-    if (detail === 2) return [heart, shine];
-    const shine2 = sampleBezier(pt(0.58, 0.34), pt(0.6, 0.3), pt(0.64, 0.32), pt(0.62, 0.36), 8);
-    return [heart, shine, shine2];
+    const out = [heart];
+    if (detail <= 1) return out;
+    const shine = sampleBezier(pt(0.36, 0.34), pt(0.32, 0.28), pt(0.36, 0.24), pt(0.42, 0.3), 10);
+    out.push(shine);
+    if (detail === 2) return out;
+    out.push(
+      sampleBezier(pt(0.58, 0.3), pt(0.62, 0.24), pt(0.68, 0.28), pt(0.64, 0.34), 10),
+      sampleEllipse(0.42, 0.42, 0.03, 0.035, 8)
+    );
+    return out;
   }
 
   const OUTLINES = [
@@ -588,7 +683,8 @@ const HGColorStudio = (() => {
 
   function drawCuteThumb(cx, id, x, y, s, filled) {
     const o = outlineById(id);
-    const segs = o.make(2);
+    const detail = Math.max(1, Math.min(3, outlineLevel | 0));
+    const segs = o.make(detail);
     cx.save();
     cx.translate(x, y);
     if (filled) {
@@ -603,15 +699,21 @@ const HGColorStudio = (() => {
         cx.fillStyle = '#C62828';
         cx.beginPath(); cx.ellipse(0, 4, s * 0.32, s * 0.28, 0, 0, 7); cx.fill();
         cx.fillStyle = '#1e1814';
+        cx.beginPath(); cx.ellipse(0, -s * 0.18, s * 0.14, s * 0.1, 0, 0, 7); cx.fill();
         [[-0.12, -0.02], [0.12, 0.02], [-0.08, 0.14], [0.1, 0.14]].forEach(([ox, oy]) => {
           cx.beginPath(); cx.arc(ox * s, oy * s, s * 0.045, 0, 7); cx.fill();
         });
       } else if (id === 'bee') {
         cx.fillStyle = '#FFCA28';
         cx.beginPath(); cx.ellipse(0, 2, s * 0.3, s * 0.18, 0, 0, 7); cx.fill();
-        cx.strokeStyle = '#1e1814'; cx.lineWidth = 2;
-        cx.beginPath(); cx.moveTo(-s * 0.1, -s * 0.1); cx.lineTo(-s * 0.1, s * 0.14); cx.stroke();
-        cx.beginPath(); cx.moveTo(s * 0.05, -s * 0.1); cx.lineTo(s * 0.05, s * 0.14); cx.stroke();
+        cx.fillStyle = '#FFE082';
+        cx.beginPath(); cx.arc(-s * 0.22, 0, s * 0.09, 0, 7); cx.fill();
+        cx.strokeStyle = '#1e1814'; cx.lineWidth = 2.4; cx.lineCap = 'round';
+        cx.beginPath(); cx.moveTo(-s * 0.06, -s * 0.12); cx.quadraticCurveTo(-s * 0.08, 0, -s * 0.06, s * 0.14); cx.stroke();
+        cx.beginPath(); cx.moveTo(s * 0.08, -s * 0.12); cx.quadraticCurveTo(s * 0.06, 0, s * 0.08, s * 0.14); cx.stroke();
+        cx.fillStyle = 'rgba(255,255,255,0.7)';
+        cx.beginPath(); cx.ellipse(-s * 0.02, -s * 0.22, s * 0.12, s * 0.08, -0.4, 0, 7); cx.fill();
+        cx.beginPath(); cx.ellipse(s * 0.1, -s * 0.22, s * 0.12, s * 0.08, 0.4, 0, 7); cx.fill();
       } else if (id === 'sunflower') {
         cx.fillStyle = '#FFD54F';
         for (let i = 0; i < 8; i++) {
@@ -623,12 +725,28 @@ const HGColorStudio = (() => {
         cx.fillStyle = '#6D4C41';
         cx.beginPath(); cx.arc(0, 0, s * 0.12, 0, 7); cx.fill();
       } else if (id === 'butterfly') {
+        // Four painted wing lobes + plump body
         cx.fillStyle = '#CE93D8';
-        cx.beginPath(); cx.ellipse(-s * 0.18, 0, s * 0.22, s * 0.28, -0.35, 0, 7); cx.fill();
-        cx.beginPath(); cx.ellipse(s * 0.18, 0, s * 0.22, s * 0.28, 0.35, 0, 7); cx.fill();
+        cx.beginPath(); cx.ellipse(-s * 0.2, -s * 0.08, s * 0.2, s * 0.22, -0.4, 0, 7); cx.fill();
+        cx.beginPath(); cx.ellipse(s * 0.2, -s * 0.08, s * 0.2, s * 0.22, 0.4, 0, 7); cx.fill();
         cx.fillStyle = '#F48FB1';
-        cx.beginPath(); cx.ellipse(-s * 0.14, s * 0.06, s * 0.1, s * 0.12, -0.2, 0, 7); cx.fill();
-        cx.beginPath(); cx.ellipse(s * 0.14, s * 0.06, s * 0.1, s * 0.12, 0.2, 0, 7); cx.fill();
+        cx.beginPath(); cx.ellipse(-s * 0.16, s * 0.16, s * 0.12, s * 0.14, -0.25, 0, 7); cx.fill();
+        cx.beginPath(); cx.ellipse(s * 0.16, s * 0.16, s * 0.12, s * 0.14, 0.25, 0, 7); cx.fill();
+        cx.fillStyle = '#7E57C2';
+        cx.beginPath(); cx.ellipse(0, s * 0.02, s * 0.07, s * 0.18, 0, 0, 7); cx.fill();
+        if (detail >= 2) {
+          cx.strokeStyle = '#5a4030'; cx.lineWidth = 1.8; cx.lineCap = 'round';
+          cx.beginPath(); cx.moveTo(0, -s * 0.14); cx.quadraticCurveTo(-s * 0.12, -s * 0.28, -s * 0.22, -s * 0.3); cx.stroke();
+          cx.beginPath(); cx.moveTo(0, -s * 0.14); cx.quadraticCurveTo(s * 0.12, -s * 0.28, s * 0.22, -s * 0.3); cx.stroke();
+          cx.fillStyle = '#5a4030';
+          cx.beginPath(); cx.arc(-s * 0.22, -s * 0.3, s * 0.03, 0, 7); cx.fill();
+          cx.beginPath(); cx.arc(s * 0.22, -s * 0.3, s * 0.03, 0, 7); cx.fill();
+        }
+        if (detail >= 3) {
+          cx.fillStyle = '#FFD54F';
+          cx.beginPath(); cx.arc(-s * 0.2, -s * 0.08, s * 0.05, 0, 7); cx.fill();
+          cx.beginPath(); cx.arc(s * 0.2, -s * 0.08, s * 0.05, 0, 7); cx.fill();
+        }
       } else if (id === 'heart') {
         cx.fillStyle = '#F06292';
         cx.beginPath();
@@ -700,6 +818,73 @@ const HGColorStudio = (() => {
     cx.restore();
   }
 
+  /** Chooser Trace tile: painted half + dotted half sunflower (clear, not faint gray). */
+  function drawHubTraceSunflower(cx, x, y, s) {
+    cx.save();
+    cx.translate(x, y);
+    // Paper card
+    cx.fillStyle = '#FFFDE7';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.4;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(-s * 0.48, -s * 0.42, s * 0.96, s * 0.84, 10);
+    else cx.rect(-s * 0.48, -s * 0.42, s * 0.96, s * 0.84);
+    cx.fill(); cx.stroke();
+
+    const cy0 = -s * 0.06;
+    const petals = 8;
+    // Left/bottom half: painted yellow petals
+    for (let i = 0; i < petals; i++) {
+      const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
+      // Paint petals on left and bottom (angles ~90° to 270°)
+      const painted = Math.cos(a) < 0.15;
+      const px = Math.cos(a) * s * 0.28;
+      const py = cy0 + Math.sin(a) * s * 0.28;
+      if (painted) {
+        cx.fillStyle = '#FFD54F';
+        cx.beginPath();
+        cx.ellipse(px * 0.55, cy0 + (py - cy0) * 0.55, s * 0.1, s * 0.16, a, 0, 7);
+        cx.fill();
+        cx.strokeStyle = '#F9A825';
+        cx.lineWidth = 1.5;
+        cx.stroke();
+      }
+    }
+    // Painted brown center (left half emphasis) + green stem leaf
+    cx.fillStyle = '#6D4C41';
+    cx.beginPath(); cx.arc(0, cy0, s * 0.12, 0, 7); cx.fill();
+    cx.fillStyle = '#8D6E63';
+    cx.beginPath(); cx.arc(-s * 0.02, cy0 - s * 0.02, s * 0.05, 0, 7); cx.fill();
+    cx.strokeStyle = '#66BB6A'; cx.lineWidth = Math.max(3, s * 0.04); cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(0, cy0 + s * 0.12); cx.quadraticCurveTo(s * 0.02, cy0 + s * 0.28, 0, cy0 + s * 0.38); cx.stroke();
+    cx.fillStyle = '#81C784';
+    cx.beginPath();
+    cx.ellipse(-s * 0.14, cy0 + s * 0.28, s * 0.1, s * 0.05, -0.6, 0, 7);
+    cx.fill();
+
+    // Right/top half: clear dotted outline (trace remaining)
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.2;
+    cx.setLineDash([4, 4]);
+    cx.lineCap = 'round';
+    for (let i = 0; i < petals; i++) {
+      const a = (i / petals) * Math.PI * 2 - Math.PI / 2;
+      if (Math.cos(a) < 0.15) continue; // skip painted side
+      const px = Math.cos(a) * s * 0.28;
+      const py = cy0 + Math.sin(a) * s * 0.28;
+      cx.beginPath();
+      cx.ellipse(px * 0.55, cy0 + (py - cy0) * 0.55, s * 0.1, s * 0.16, a, 0, 7);
+      cx.stroke();
+    }
+    // Dotted arc of center + stem tip on trace side
+    cx.beginPath();
+    cx.arc(0, cy0, s * 0.12, -Math.PI * 0.35, Math.PI * 0.55);
+    cx.stroke();
+    cx.setLineDash([]);
+    // Soft yellow wash under painted half so it reads “colored”
+    cx.restore();
+  }
+
   function drawHub(cx, W, H, padT, padB, Assets, helpers) {
     hits = { tiles: [] };
     // Background drawn by game (home cream). Soft panel if none.
@@ -758,7 +943,7 @@ const HGColorStudio = (() => {
     } else if (t.id === 'free') {
       drawHubScribble(cx, ax, ay, artS);
     } else {
-      drawCuteThumb(cx, 'sunflower', ax, ay, artS, false);
+      drawHubTraceSunflower(cx, ax, ay, artS);
     }
     cx.fillStyle = '#3a2a18';
     cx.font = '800 ' + Math.round(Math.min(18, w * 0.08)) + 'px Fredoka, system-ui, sans-serif';
