@@ -249,7 +249,8 @@ const HGLevelsE = (() => {
   }
 
   function drawLevels(cx, v) {
-    const G = GAMES[shown], top = v.padT + 54, bot = v.H - v.padB - 10, wide = v.W > v.H * 1.1, big = Math.min(v.W, v.H) >= 700;
+    // padT already clears the shared Home+menu banner A (Ted 3:01 — no play triangle)
+    const G = GAMES[shown], top = v.padT + 8, bot = v.H - v.padB - 10, wide = v.W > v.H * 1.1, big = Math.min(v.W, v.H) >= 700;
     const m = big ? 28 : 14, th = wide && !big ? 34 : big ? 58 : 44;
     host.pattern();
     text(cx, G.title, v.W / 2, top + th / 2, big ? 40 : th * 0.7, INK, v.W - 130);
@@ -312,7 +313,7 @@ const HGLevelsE = (() => {
   function barBox(v) {
     const G = GAMES[cur.game], big = Math.min(v.W, v.H) >= 700, n = barList(cur.game, cur.level).length;
     const h = big ? G.barBig || 58 : G.bar || 42, w = Math.min(v.W - (n > 2 ? 24 : 132), Math.max(big ? 230 : 150, n * h * (n > 2 && !big ? 1.75 : 2.5) + 20));
-    return { x: (v.W - w) / 2, y: v.padT + 50, w, h };
+    return { x: (v.W - w) / 2, y: v.padT + 8, w, h };
   }
   function drawBar(cx, v) {
     const b = barBox(v), g = cur.game, list = barList(g, cur.level);
@@ -323,7 +324,7 @@ const HGLevelsE = (() => {
   function drawCard(cx, v) {
     const G = GAMES[shown], lost = phase === 'again', helping = phase === 'help';
     cx.fillStyle = 'rgba(20,18,28,0.45)'; cx.fillRect(0, 0, v.W, v.H);
-    const top = v.padT + 52, room = v.H - v.padB - top - 8, side = room < 430 && v.W > 640;
+    const top = v.padT + 8, room = v.H - v.padB - top - 8, side = room < 430 && v.W > 640;
     const w = Math.min(v.W - 24, side ? 720 : 520), h = Math.min(room, side ? 320 : helping ? 420 : 560), x = (v.W - w) / 2, y = top + (room - h) / 2;
     const rise = Math.min(1, t / 0.25); cx.save(); cx.translate(0, (1 - rise) * 30); cx.globalAlpha = rise;
     box(cx, x, y, w, h, 16, CREAM, LINE, 4);

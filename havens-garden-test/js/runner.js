@@ -107,7 +107,8 @@ const HGRunner = (() => {
   /** A bump drops this many flowers and lets the chaser gain. */
   const BUMP_DROP = 2;
   /** Per-run flower goal — clear, achievable target for a 5yo outing. */
-  const GOAL_STEPS = [30, 50, 70, 90, 110, 130];
+  // Ted 3:01: level goals are 20/30/40 from levels-run-fireflies-f.js; these are open-run fallbacks
+  const GOAL_STEPS = [20, 30, 40, 50, 70, 90];
   /** Every so many flowers she wins coins and a burst of speed; a full basket wins more. */
   const BOOST_EVERY = 10;
   const BOOST_SEC = 2.4;
@@ -115,6 +116,8 @@ const HGRunner = (() => {
   const BOOST_COINS = 3;
   const WIN_COINS = 10;
   let winFlowers = GOAL_STEPS[0];
+  /** When set (daisy/tulip/sunflower), only that kind counts toward the level goal. */
+  let targetFlower = null;
   /** Combo window (seconds) between picks. */
   const COMBO_WINDOW = 1.6;
   /** Goal-complete celebration hold (butterflies, not confetti). */
@@ -560,6 +563,7 @@ const HGRunner = (() => {
     level = Math.min(TOP_LEVEL, wins + 1);
     scroll = SCROLL0 + levelSpeed();
     winFlowers = opts.goal ? Math.max(1, opts.goal | 0) : GOAL_STEPS[Math.min(GOAL_STEPS.length - 1, wins)];
+    targetFlower = (opts.targetFlower && SPECIES.indexOf(opts.targetFlower) >= 0) ? opts.targetFlower : null;
     flyPicks = [];
     shakeT = 0;
     bumpEaseT = 0;
@@ -1110,7 +1114,12 @@ const HGRunner = (() => {
     }
   }
 
-  function pickType(i) { return isNight() ? 'firefly' : SPECIES[i % SPECIES.length]; }
+  function pickType(i) {
+    if (isNight()) return 'firefly';
+    // Bias toward the level's target so 20/30/40 stays reachable; other kinds still appear
+    if (targetFlower && rng() < 0.65) return targetFlower;
+    return SPECIES[i % SPECIES.length];
+  }
 
   /** Puts her wings on and lays a long ribbon of flowers in the air, winding from lane to lane. */
   function startFlight() {
@@ -1528,14 +1537,24 @@ const HGRunner = (() => {
           }
         } else if (e.kind === 'flower') {
           collected[e.type] = (collected[e.type] | 0) + 1;
-          totalPicked++;
-          notePick(e.type);
+          // Level target flower only counts toward the goal; others still hop into the basket
+          const counts = !targetFlower || e.type === targetFlower;
+          if (counts) {
+            totalPicked++;
+            notePick(e.type);
+          } else {
+            pickFlash = Math.max(pickFlash, 0.35);
+            burstSparks(laneX, havenFootY() - H * 0.18, 5, '#ffe08a');
+          }
           // The flower hops into her basket, so a pick reads as a pick
           flyPicks.push({ type: e.type, x: laneCentersAt(zToY(e.z))[e.lane], y: zToY(e.z), t: 0, life: 0.26, into: 1 });
         } else {
-          // Bugs & seeds: juice + outing count, never enter flower basket byColor
-          totalPicked++;
-          notePick(e.kind === 'bug' ? 'daisy' : 'sunflower');
+          // Bugs & seeds: juice; never enter flower basket byColor.
+          // When a level names a target flower, bugs/seeds do not count toward that goal.
+          if (!targetFlower) {
+            totalPicked++;
+            notePick(e.kind === 'bug' ? 'daisy' : 'sunflower');
+          }
           pickFlash = Math.max(pickFlash, 0.45);
           burstSparks(laneX, havenFootY() - H * 0.18, 7, e.kind === 'bug' ? '#FF6BA8' : '#FFD400');
           if (e.kind === 'bug') spawnCeleButterflies(laneX, havenFootY() - H * 0.22, 3);
@@ -4351,13 +4370,18 @@ const HGRunner = (() => {
     cx.fillStyle = '#1e1814';
     cx.font = '800 18px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    const flower = inLevel && window.Assets && Assets.get('flowerSunflower');
+    const hudKey = targetFlower === 'daisy' ? 'flowerDaisy'
+      : targetFlower === 'tulip' ? 'flowerTulip'
+        : targetFlower === 'bluebell' ? 'flowerBluebell'
+          : 'flowerSunflower';
+    const flower = inLevel && window.Assets && Assets.get(hudKey);
     const pw = flower && flower.width ? 40 : 0;
+    const kindLabel = targetFlower ? (targetFlower.charAt(0).toUpperCase() + targetFlower.slice(1) + 's') : 'Flowers';
     if (pw) {
       const k = Math.min(36 / flower.width, 42 / flower.height);
       cx.drawImage(flower, px + 28 - flower.width * k / 2, py + 25 - flower.height * k / 2, flower.width * k, flower.height * k);
       cx.fillText(have + ' / ' + winFlowers, W / 2 + pw / 2, py + 19);
-    } else cx.fillText('Goal: ' + have + ' / ' + winFlowers + (isNight() ? ' Fireflies' : ' Flowers'), W / 2, py + 18);
+    } else cx.fillText('Goal: ' + have + ' / ' + winFlowers + (isNight() ? ' Fireflies' : ' ' + kindLabel), W / 2, py + 18);
 
     // Chunky progress bar
     const barX = px + 14 + pw;
@@ -4404,7 +4428,9 @@ const HGRunner = (() => {
     cx.fillText(isNight() ? 'Jar Full!' : 'Basket Full!', W / 2, cy0 + 42);
     cx.fillStyle = '#1e1814';
     cx.font = '800 20px Fredoka, system-ui, sans-serif';
-    cx.fillText(winFlowers + ' / ' + winFlowers + (isNight() ? ' Fireflies!' : ' Flowers!'), W / 2, cy0 + 74);
+    const doneLabel = isNight() ? ' Fireflies!'
+      : (targetFlower ? (' ' + targetFlower.charAt(0).toUpperCase() + targetFlower.slice(1) + 's!') : ' Flowers!');
+    cx.fillText(winFlowers + ' / ' + winFlowers + doneLabel, W / 2, cy0 + 74);
     cx.font = '700 14px Fredoka, system-ui, sans-serif';
     cx.fillStyle = '#5a5248';
     cx.fillText('You did it — butterflies cheer!', W / 2, cy0 + 102);
@@ -4485,7 +4511,11 @@ const HGRunner = (() => {
         }
       } },
       { art: (x, y, s) => {
-        const f = Assets && Assets.get && (Assets.get('flowerDaisy') || Assets.get('flowerSunflower'));
+        const key = targetFlower === 'tulip' ? 'flowerTulip'
+          : targetFlower === 'sunflower' ? 'flowerSunflower'
+            : targetFlower === 'bluebell' ? 'flowerBluebell'
+              : 'flowerDaisy';
+        const f = Assets && Assets.get && (Assets.get(key) || Assets.get('flowerDaisy') || Assets.get('flowerSunflower'));
         if (f && f.width) {
           const ih = s * 0.85, iw = ih * f.width / f.height;
           cx.drawImage(f, x - iw / 2, y - ih, iw, ih);
@@ -4499,11 +4529,15 @@ const HGRunner = (() => {
         }
       } }
     ];
+    const kindTip = targetFlower === 'daisy' ? 'Pick daisies!'
+      : targetFlower === 'tulip' ? 'Pick tulips!'
+        : targetFlower === 'sunflower' ? 'Pick sunflowers!'
+          : 'Swipe, pick, fill your basket!';
     drawStartCard(cx, { W, H, top: playTop }, goalCardT, {
       title: night ? theme().name : 'Flower Run',
       level, verb: night ? 'Catch' : 'Pick', count: winFlowers,
       pick: null, who: null, prize: null, coins: 0,
-      tip: night ? 'Catch fireflies before night falls!' : 'Swipe, pick, fill your basket!',
+      tip: night ? 'Catch fireflies before night falls!' : kindTip,
       tipLine: night ? 'Slide the jar!' : '',
       gesture: night ? 'drag' : null,
       steps,
@@ -4541,14 +4575,14 @@ const HGRunner = (() => {
   }
 
   /**
-   * How-to row: big animated finger actually doing the move + short line beside it.
+   * How-to row: Bees-style painted arrow doing the move + short line beside it.
    * Lives between the goal/steps row and the coin / "Next to open" block.
    */
   function drawHowtoRow(cx, o, x, y, w, k, t) {
     const tip = o.tipLine || '';
-    // Tall enough for a big finger; extra bottom pad so palm never hangs into Win / Next to open
+    // Tall enough for the painted arrow; extra bottom pad clear of Win / Next to open
     const rowH = 100 * k;
-    // Tip on the left so the swipe hand never covers "Swipe"; finger sits mid-right with room to travel
+    // Tip on the left so the swipe arrow never covers "Swipe"
     const tipW = tip ? Math.min(w * 0.42, 150 * k) : 0;
     const fx = x + tipW + Math.max(72 * k, (w - tipW) * 0.42);
     const fy = y + 42 * k;
@@ -4561,27 +4595,27 @@ const HGRunner = (() => {
     }
     cx.save();
     cx.beginPath();
-    // Clip only the finger band so the swipe never eats the tip text
+    // Clip only the arrow band so the swipe never eats the tip text
     cx.rect(x + tipW, y - 2 * k, w - tipW + 4 * k, rowH);
     cx.clip();
     if (window.HGCoach && HGCoach.drawFinger) {
       HGCoach.drawFinger(cx, fx, fy, o.gesture || 'tap', t, { scale: 1.2 * Math.max(0.85, k) });
     } else {
-      // Local pointing-hand fallback (never a beige circle-and-stick)
+      // Local Bees-style arrow fallback
       const sc = 1.1 * Math.max(0.85, k);
       const hx = fx + Math.sin(t * 3.6) * 28 * sc;
-      cx.fillStyle = '#f2c49a';
-      cx.strokeStyle = '#5a4030';
-      cx.lineWidth = 2.2 * sc;
-      cx.beginPath();
-      cx.ellipse(hx + 2 * sc, fy + 6 * sc, 12 * sc, 14 * sc, 0.15, 0, 7);
-      cx.fill(); cx.stroke();
-      cx.beginPath();
-      cx.moveTo(hx - 2 * sc, fy - 4 * sc);
-      cx.quadraticCurveTo(hx - 3 * sc, fy - 30 * sc, hx, fy - 34 * sc);
-      cx.quadraticCurveTo(hx + 5 * sc, fy - 36 * sc, hx + 5 * sc, fy - 8 * sc);
-      cx.closePath();
-      cx.fill(); cx.stroke();
+      cx.lineCap = 'round';
+      cx.setLineDash([10 * sc, 6 * sc]);
+      cx.lineDashOffset = -t * 22;
+      cx.strokeStyle = '#fff8e7'; cx.lineWidth = 11 * sc;
+      cx.beginPath(); cx.moveTo(hx - 36 * sc, fy); cx.lineTo(hx, fy); cx.stroke();
+      cx.strokeStyle = '#2a9fd8'; cx.lineWidth = 6.5 * sc;
+      cx.beginPath(); cx.moveTo(hx - 36 * sc, fy); cx.lineTo(hx, fy); cx.stroke();
+      cx.setLineDash([]);
+      cx.translate(hx, fy);
+      cx.beginPath(); cx.moveTo(5 * sc, 0); cx.lineTo(-18 * sc, -12 * sc); cx.lineTo(-18 * sc, 12 * sc); cx.closePath();
+      cx.strokeStyle = '#fff8e7'; cx.lineWidth = 4 * sc; cx.stroke();
+      cx.fillStyle = '#2a9fd8'; cx.fill();
     }
     cx.restore();
     return rowH;
@@ -4589,7 +4623,7 @@ const HGRunner = (() => {
 
   /**
    * Start card (Ted: keep phone portrait simple — ~4 visual elements).
-   * Layout: title · one short tip · (1-2-3 steps OR finger, never both) · Go!
+   * Layout: title · one short tip · (1-2-3 steps OR arrow, never both) · Go!
    * Win N / Next to open moved off the card (finish screen / prize strip in-mode).
    * o = { title, level, verb, count, pick, who, tip, tipLine, gesture,
    *       steps, stepsLabel, coins, prize, tiers }
@@ -4599,7 +4633,7 @@ const HGRunner = (() => {
     const u = Math.min(1, t / 0.2);
     const phone = H >= W || W < 700;
     const hasSteps = !!(o.steps && o.steps.length);
-    // Ted: steps OR finger — not both stacked (finger ring was flickering under flowers)
+    // Ted: steps OR arrow — not both stacked
     const showHowto = !hasSteps && !!(o.gesture || o.tipLine);
     const tipLine = o.tipLine || o.tip || '';
     // One clear goal tip (prefer story tip, else tipLine)
@@ -4804,6 +4838,8 @@ const HGRunner = (() => {
       runSec: RUN_SEC,
       total: totalPicked,
       collected: Object.assign({}, collected),
+      byColor: Object.assign({}, collected),
+      targetFlower: targetFlower,
       stumbles: stumbles,
       scrapeKneeT: scrapeKneeT,
       invulnT: invulnT,
@@ -5047,7 +5083,9 @@ const HGRunner = (() => {
   }
   function debugSetCollected(byColor) {
     collected = Object.assign({ daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 }, byColor || {});
-    totalPicked = SPECIES.reduce((n, id) => n + (collected[id] | 0), 0);
+    totalPicked = targetFlower
+      ? (collected[targetFlower] | 0)
+      : SPECIES.reduce((n, id) => n + (collected[id] | 0), 0);
     if (results) {
       results.byColor = Object.assign({}, collected);
       results.total = totalPicked;

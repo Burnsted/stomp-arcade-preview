@@ -1110,38 +1110,45 @@ const HGColorStudio = (() => {
   }
 
   /**
-   * Painted Haven butterfly pointer for Trace start (Home-tile sprite),
-   * not crude clip-art fingers. Soft glow + bob toward the start dot.
+   * Bees-style painted arrow at Trace start (Ted: no pointing hands).
+   * Keeps butterfly outline + paper frame; arrow points at the numbered start.
    */
   function drawStorybookPointer(cx, x, y, ang) {
-    cx.save();
-    cx.translate(x, y);
     const bob = Math.sin(performance.now() / 260) * 3;
-    // Soft contact glow at tip
-    cx.fillStyle = 'rgba(255, 220, 120, 0.38)';
+    const tipX = x + Math.cos(ang) * 10;
+    const tipY = y + Math.sin(ang) * 10 + bob;
+    const shaft = 48;
+    const sx = tipX - Math.cos(ang) * shaft;
+    const sy = tipY - Math.sin(ang) * shaft;
+    const t = performance.now() / 1000;
+    cx.save();
+    cx.fillStyle = 'rgba(255, 220, 120, 0.36)';
     cx.beginPath();
-    cx.arc(Math.cos(ang) * 8, Math.sin(ang) * 8 - 6 + bob, 18, 0, 7);
+    cx.arc(tipX, tipY, 16, 0, 7);
     cx.fill();
-    const bf = (window.Assets && Assets.get && (Assets.get('butterfly01') || Assets.get('bugButterfly') || Assets.get('butterfly02'))) || null;
-    if (bf && bf.complete && bf.naturalWidth) {
-      const s = 56;
-      cx.translate(-4, -10 + bob);
-      cx.rotate(ang * 0.15);
-      cx.drawImage(bf, -s * 0.5, -s * 0.55, s, s * 0.9);
-    } else if (window.HGCoach && HGCoach.drawFinger) {
-      HGCoach.drawFinger(cx, 0, 18 + bob, 'tap', (performance.now() / 1000) % 4, { scale: 0.85 });
-    } else {
-      // Tiny painted butterfly fallback
-      cx.translate(0, bob);
-      cx.fillStyle = '#7EC8FF';
-      cx.beginPath(); cx.ellipse(-12, 0, 14, 9, -0.45, 0, 7); cx.fill();
-      cx.beginPath(); cx.ellipse(12, 0, 14, 9, 0.45, 0, 7); cx.fill();
-      cx.fillStyle = '#F6C94A';
-      cx.beginPath(); cx.ellipse(-10, -2, 6, 4, -0.45, 0, 7); cx.fill();
-      cx.beginPath(); cx.ellipse(10, -2, 6, 4, 0.45, 0, 7); cx.fill();
-      cx.fillStyle = '#3a2a18';
-      cx.fillRect(-2.5, -14, 5, 28);
-    }
+    cx.lineCap = 'round';
+    cx.lineJoin = 'round';
+    cx.setLineDash([11, 7]);
+    cx.lineDashOffset = -t * 22;
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 12;
+    cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(tipX, tipY); cx.stroke();
+    cx.strokeStyle = '#2a9fd8';
+    cx.lineWidth = 7;
+    cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(tipX, tipY); cx.stroke();
+    cx.setLineDash([]);
+    cx.translate(tipX, tipY);
+    cx.rotate(ang);
+    cx.beginPath();
+    cx.moveTo(5, 0);
+    cx.lineTo(-20, -13);
+    cx.lineTo(-20, 13);
+    cx.closePath();
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 4.5;
+    cx.stroke();
+    cx.fillStyle = '#2a9fd8';
+    cx.fill();
     cx.restore();
   }
 
@@ -1211,11 +1218,11 @@ const HGColorStudio = (() => {
       if (d) {
         const pulse = 1 + 0.14 * Math.sin(performance.now() / 180);
         const ang = d.next ? Math.atan2(d.next.y - d.y, d.next.x - d.x) : 0;
-        // Painted Haven butterfly pointer (Home-tile sprite) — not clip-art fingers
-        const hx = d.x - Math.cos(ang) * 48 - Math.sin(ang) * 6;
-        const hy = d.y - Math.sin(ang) * 48 + Math.cos(ang) * 6 + 36;
+        // Bees-style arrow at the numbered start (Ted: no pointing hands)
+        const hx = d.x - Math.cos(ang) * 52 - Math.sin(ang) * 4;
+        const hy = d.y - Math.sin(ang) * 52 + Math.cos(ang) * 4;
         drawStorybookPointer(cx, hx, hy, ang);
-        // Numbered start dot + direction arrow
+        // Numbered start dot + small path direction tick
         cx.fillStyle = '#FFD54F';
         cx.beginPath(); cx.arc(d.x, d.y, 15 * pulse, 0, 7); cx.fill();
         cx.strokeStyle = '#E65100'; cx.lineWidth = 3;

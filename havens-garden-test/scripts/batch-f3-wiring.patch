@@ -1,0 +1,40 @@
+diff --git a/arcade/havens-garden/index.html b/arcade/havens-garden/index.html
+index 9edfa81..3358167 100644
+--- a/arcade/havens-garden/index.html
++++ b/arcade/havens-garden/index.html
+@@ -266,6 +266,7 @@
+   <script src="js/levels-butterflies-bees-e.js"></script>
+   <script src="js/levels-run-fireflies-f.js"></script>
+   <script src="js/achievements-e.js"></script>
++  <script src="js/feedback-f.js"></script>
+   <script src="js/game.js"></script>
+ </body>
+ </html>
+diff --git a/arcade/havens-garden/js/game.js b/arcade/havens-garden/js/game.js
+index 667e58f..9d1eec1 100644
+--- a/arcade/havens-garden/js/game.js
++++ b/arcade/havens-garden/js/game.js
+@@ -8742,6 +8742,7 @@ function cbnTap(p) {
+       cbnOnFirstFinish(page);
+     }
+     journeyMarkDone('color');
++    if (window.HGFeedback) HGFeedback.play('level');
+     cue = 'Done!';
+     startParty('bigger');
+     claimBadges({});
+@@ -15146,6 +15147,7 @@ function tryResumeFromSave() {
+   return true;
+ }
+ 
++if (window.HGFeedback) HGFeedback.bind({ hits: () => hit, state: () => state });
+ document.addEventListener('visibilitychange', () => {
+   if (document.hidden) {
+     AudioFX.suspend();
+@@ -15235,6 +15237,7 @@ function frame(now) {
+     }
+     // Trophy celebration draws above chrome so Yay! is always tappable
+     drawTrophyCelebration();
++    if (window.HGFeedback) HGFeedback.draw(cx);
+     // World 1 Bug Book: read finds from her save twice a second; "New bug!" waits for a quiet moment
+     if (window.HGBugs1 && state !== ST.BOOT && state !== ST.TITLE) {
+       bugSyncT -= dt;
