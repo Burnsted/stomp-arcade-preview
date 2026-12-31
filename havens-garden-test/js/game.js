@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.156-howto';
+const VER = 'v0.1.157-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -11575,15 +11575,19 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
   const g = gardenGirl();
   const box = hit.sceneHaven;
   const hx = box ? (box.x + box.w / 2) : g.x;
-  const bodyHalf = box ? (box.w / 2 + 24) : Math.max(64, g.h * 0.42);
+  const poseH = box ? (box.poseH || box.h) : g.h;
+  const bodyHalf = box ? (box.w / 2 + 28) : Math.max(68, poseH * 0.42);
+  const feetY = box && box.feetY != null ? box.feetY : (box ? box.y + box.h : g.y);
+  const feetR = Math.max(36, poseH * 0.26);
+  const avoidLeft = hx - Math.max(bodyHalf + 8, feetR + 28);
   const goalBot = (hit.ghGoalStrip && (hit.ghGoalStrip.y + hit.ghGoalStrip.h)) || (padT + 78);
   const shelf = hit.ghWaterShelf;
   // Start below the can so the stroke never paints into the top chrome
   const startX = shelf ? shelf.x + shelf.w * 0.72 : x0 + 10;
   const startY = shelf ? shelf.y + shelf.h + 6 : Math.max(y0 + 10, goalBot + 14);
   const hudFloor = Math.max(goalBot + 10, startY);
-  // Arc out around Haven's left, then in to the plant
-  const laneX = Math.max(startX + 10, Math.min(hx - bodyHalf - 16, W * 0.22));
+  // Arc out around Haven's left (clear of body + feet/shadow), then in to the plant
+  const laneX = Math.max(startX + 10, Math.min(avoidLeft - 8, W * 0.20));
   const midY = startY + Math.max(50, (y1 - startY) * 0.32);
   const bendY = startY + Math.max(100, (y1 - startY) * 0.58);
   const pts = [];
@@ -11597,10 +11601,18 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
     }
   };
   pushBez(startX, startY, laneX, midY, startX + 20, startY + 30, 8);
-  pushBez(laneX, midY, laneX + (x1 - laneX) * 0.25, bendY, laneX + 8, (midY + bendY) / 2, 10);
-  pushBez(laneX + (x1 - laneX) * 0.25, bendY, x1, y1, (laneX + x1) * 0.55, (bendY + y1) / 2, 12);
+  pushBez(laneX, midY, laneX + (x1 - laneX) * 0.22, bendY, laneX + 6, (midY + bendY) / 2, 10);
+  // Final approach: stay left of feet until past Haven, then curve into the pot
+  const approachX = Math.min(x1, Math.max(laneX, avoidLeft - 4));
+  pushBez(laneX + (x1 - laneX) * 0.22, bendY, x1, y1, (approachX + x1) * 0.5, Math.max(bendY, feetY + feetR + 8), 14);
   for (let i = 0; i < pts.length; i++) {
-    if (pts[i].y < hudFloor) pts[i].y = hudFloor;
+    const p = pts[i];
+    if (p.y < hudFloor) p.y = hudFloor;
+    // Never cross Haven's body or the contact shadow under her feet
+    const bodyTop = box ? box.y : (g.y - poseH);
+    if (p.y >= bodyTop - 4 && p.y <= feetY + feetR + 16 && p.x > avoidLeft) {
+      p.x = avoidLeft;
+    }
   }
   const tip = pts[pts.length - 1];
   const back = pts[Math.max(0, pts.length - 4)];
@@ -12301,14 +12313,7 @@ function drawHomeStoryBanner(opts) {
   cx.fillText(title, titleCenter, titleY);
   cx.restore();
 
-  // World line under the wordmark, still above the counter chips
-  const subY = titleY + size * 0.52 + 2;
-  if (!landscape && subY < chipY - 4) {
-    drawUiText('World 1 · Sunny Meadow', titleCenter, subY, {
-      font: '800 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif',
-      color: '#6A5840', halo: 0
-    });
-  }
+  // No jammed subtitle under the wordmark — title owns the ribbon; chips sit below.
 
   return by + bh + (landscape ? 6 : 8);
 }

@@ -2908,8 +2908,11 @@ const HGRunner = (() => {
     }
 
     farEnts.forEach(drawEntity);
+    // During boost, mud/logs stay UNDER the painted wings (never over them)
+    if (flightT > 0) nearObs.forEach(drawEntity);
 
     // Haven — rear view; drawn BEFORE near-field logs so obstacles sit in front
+    // (except during jetpack: wings cover body and must sit above mud)
     const havenH = H * HAVEN_H_RATIO;
     let bob = 0;
     if (flightT > 0) {
@@ -2990,9 +2993,11 @@ const HGRunner = (() => {
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      // Wings + head share the clamped center so edge lanes stay fully on screen
-      const wingX = drawMonarchRunnerWings(cx, hxDraw, gy, drawH, leanTilt);
-      drawJetpackHead(cx, wingX != null ? wingX : hxDraw, gy, drawH, himg);
+      // ONE painted butterfly, then face-forward bust on top nested into the V
+      // (shoulders sit in the notch; wings underneath cover the rest of her body).
+      const wx = clampWingCenterX(hxDraw, wingHalfWidth(drawH * 0.55));
+      drawMonarchRunnerWings(cx, wx, gy, drawH, leanTilt);
+      drawJetpackHead(cx, wx, gy, drawH, himg);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
       cx.translate(hxDraw, gy);
@@ -3066,7 +3071,8 @@ const HGRunner = (() => {
     drawChaser(cx);
 
     // Near obstacles AFTER Haven — fixes visual overlap on logs in her lane
-    nearObs.forEach(drawEntity);
+    // (skipped while flying; already drawn under wings above)
+    if (flightT <= 0) nearObs.forEach(drawEntity);
 
     // Collect sparkles + celebration butterflies (never confetti)
     sparks.forEach((s) => {
@@ -3363,109 +3369,152 @@ const HGRunner = (() => {
     return Math.max(minX, Math.min(maxX, gx));
   }
 
+  /** Cache: one sealed painted butterfly — opaque spine, top V notch kept for Haven. */
+  const opaqueWingCache = Object.create(null);
+  function opaqueWingComposite(comp, kitName) {
+    if (!comp || !comp.width) return null;
+    const key = kitName + ':v4:' + comp.width + 'x' + comp.height;
+    if (opaqueWingCache[key]) return opaqueWingCache[key];
+    try {
+      const c = document.createElement('canvas');
+      const W0 = comp.width | 0;
+      const H0 = comp.height | 0;
+      c.width = W0;
+      c.height = H0;
+      const x = c.getContext('2d');
+      x.drawImage(comp, 0, 0);
+      const id = x.getImageData(0, 0, W0, H0);
+      const d = id.data;
+      const cx0 = (W0 / 2) | 0;
+      // 1) Force opaque wherever painted
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] > 12) d[i + 3] = 255;
+      }
+      // 2) Seal hairline center gaps only (never bridge the top V-notch for Haven).
+      for (let y = 160; y < H0 - 70; y++) {
+        let leftX = -1, rightX = -1;
+        for (let x0 = cx0 - 48; x0 < cx0; x0++) {
+          if (d[(y * W0 + x0) * 4 + 3] >= 200) leftX = x0;
+        }
+        for (let x0 = cx0 + 48; x0 > cx0; x0--) {
+          if (d[(y * W0 + x0) * 4 + 3] >= 200) rightX = x0;
+        }
+        if (leftX < 0 || rightX < 0) continue;
+        const gap = rightX - leftX;
+        // Skip wide gaps (V-notch / open morpho); only close hairline seams
+        if (gap < 2 || gap > 28) continue;
+        for (let x0 = leftX; x0 <= rightX; x0++) {
+          const i = (y * W0 + x0) * 4;
+          if (d[i + 3] >= 200) continue;
+          const li = (y * W0 + leftX) * 4;
+          const ri = (y * W0 + rightX) * 4;
+          const t = (x0 - leftX) / Math.max(1, gap);
+          d[i] = (d[li] * (1 - t) + d[ri] * t) | 0;
+          d[i + 1] = (d[li + 1] * (1 - t) + d[ri + 1] * t) | 0;
+          d[i + 2] = (d[li + 2] * (1 - t) + d[ri + 2] * t) | 0;
+          d[i + 3] = 255;
+        }
+      }
+      x.putImageData(id, 0, 0);
+      opaqueWingCache[key] = c;
+      return c;
+    } catch (e) {
+      return comp;
+    }
+  }
+
   function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
-    // One solid procedural sprite (no left/right kit halves — those seam down the middle).
+    // Painted kit composite — ONE whole drawImage (never left/right halves → no spine seam).
     const kitName = COSTUMES[worldId] ? COSTUMES[worldId].kit : 'Orange';
-    const wingColors = {
-      Blue: { fill: '#4db7ff', mid: '#2a8ae0', edge: '#1e1814', spot: '#fff8e7' },
-      Orange: { fill: '#f07828', mid: '#d85810', edge: '#1e1814', spot: '#fff8e7' },
-      Yellow: { fill: '#f0c030', mid: '#d8a018', edge: '#1e1814', spot: '#fff8e7' },
-      Pink: { fill: '#e868a8', mid: '#c84888', edge: '#1e1814', spot: '#fff8e7' }
-    };
-    const col = wingColors[kitName] || wingColors.Blue;
+    const kit = 'kitBfly' + kitName;
+    let comp = Assets && Assets.get && Assets.get(kit + 'Composite');
+    if (!(comp && comp.width)) {
+      try {
+        if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
+        if (Assets && Assets.loadKeys) {
+          Assets.loadKeys(['kitBflyOrangeComposite', 'kitBflyBlueComposite',
+            'kitBflyYellowComposite', 'kitBflyPinkComposite']);
+        }
+      } catch (e) {}
+      comp = Assets && Assets.get && Assets.get(kit + 'Composite');
+      if (!(comp && comp.width)) return gx;
+    }
+    const paint = opaqueWingComposite(comp, kitName) || comp;
+    const hinge = (Assets.kitButterflyHinge && Assets.kitButterflyHinge())
+      || (window.KIT_BFLY_HINGE) || { x: 256, y: 246, canvas: 512 };
+    const canvas = hinge.canvas || 512;
+    const hx = hinge.x;
+    const hy = hinge.y;
     const jet = flightT > 0;
+    // Opaque upper lobes start ~y=64 → ~182px above hinge; head sits in the top notch
+    const upperPx = 182;
+    const lowerPx = 160;
+    const spanPx = upperPx + lowerPx;
+    const neckY = gy - drawH * 0.88;
+    const needH = (gy + drawH * 0.08) - neckY;
+    let sc = Math.max(needH / spanPx, (drawH * 1.15) / 300) * 0.72;
+    let scX = sc * (jet ? 1.02 : 1.0);
+    let scY = sc;
+    // Uniform scale only — never split left/right (that reopens a center seam)
     const flap = jet
-      ? (0.98 + 0.02 * Math.sin(performance.now() / 140))
-      : (0.84 + 0.16 * Math.sin(performance.now() / 75));
-    // Head emerges above upper tips; wings cover neck→feet
-    const neckY = gy - drawH * 0.86;
-    const wingH = drawH * 1.15;
-    let halfW = drawH * 0.72 * flap;
-    for (let guard = 0; guard < 6; guard++) {
-      if (halfW * 2 + 16 <= W * 0.96) break;
-      halfW *= 0.92;
+      ? (0.997 + 0.003 * Math.sin(performance.now() / 140))
+      : (0.94 + 0.06 * Math.sin(performance.now() / 75));
+    for (let guard = 0; guard < 8; guard++) {
+      const halfTry = wingHalfWidth(scX * flap);
+      const pad = 8;
+      if (halfTry * 2 + pad * 2 <= W * 0.96) break;
+      const factor = Math.max(0.5, (W * 0.96 - pad * 2) / (halfTry * 2));
+      scX *= factor;
+      scY *= factor;
     }
+    const halfW = wingHalfWidth(scX * flap);
     const wx = clampWingCenterX(gx, halfW);
-    const topY = neckY;
-    const midY = neckY + wingH * 0.42;
-    const botY = neckY + wingH;
+    const hingeY = neckY + upperPx * scY;
     cx.save();
-    cx.translate(wx, 0);
-    if (leanTilt) {
-      cx.translate(0, midY);
-      cx.rotate(leanTilt * 0.15);
-      cx.translate(0, -midY);
-    }
-    function fillLobe(side, up) {
-      const ox = side * halfW * (up ? 0.48 : 0.42);
-      const oy = up ? (topY + wingH * 0.22) : (midY + wingH * 0.28);
-      const rw = halfW * (up ? 0.58 : 0.5);
-      const rh = wingH * (up ? 0.32 : 0.28);
-      const rot = side * (up ? -0.18 : 0.22);
-      cx.beginPath();
-      cx.ellipse(ox, oy, rw, rh, rot, 0, 7);
-      cx.fill();
-      cx.stroke();
-    }
-    // Opaque underpaint — full wing silhouette, zero dirt leak
-    cx.fillStyle = col.fill;
+    cx.translate(wx, hingeY);
+    if (leanTilt) cx.rotate(leanTilt * 0.18);
+    // Soft fringe clip — keep upper tips; leave the top V notch open for Haven's head
     cx.beginPath();
-    cx.moveTo(0, topY + 4);
-    cx.bezierCurveTo(-halfW * 0.2, topY - 4, -halfW * 0.95, topY + wingH * 0.1, -halfW * 0.92, topY + wingH * 0.35);
-    cx.bezierCurveTo(-halfW * 0.9, topY + wingH * 0.55, -halfW * 0.7, botY - 8, -halfW * 0.15, botY - 4);
-    cx.lineTo(halfW * 0.15, botY - 4);
-    cx.bezierCurveTo(halfW * 0.7, botY - 8, halfW * 0.9, topY + wingH * 0.55, halfW * 0.92, topY + wingH * 0.35);
-    cx.bezierCurveTo(halfW * 0.95, topY + wingH * 0.1, halfW * 0.2, topY - 4, 0, topY + 4);
-    cx.closePath();
-    cx.fill();
-    // Decorative lobes on top (same fill — no seam)
-    cx.fillStyle = col.fill;
-    cx.strokeStyle = col.edge;
-    cx.lineWidth = Math.max(3, drawH * 0.025);
-    fillLobe(-1, 1); fillLobe(1, 1); fillLobe(-1, 0); fillLobe(1, 0);
-    // Eyespot dots
-    cx.fillStyle = col.edge;
-    [[-0.55, 0.18], [0.55, 0.18], [-0.48, 0.62], [0.48, 0.62]].forEach(([u, v]) => {
-      const sx = u * halfW, sy = topY + v * wingH;
-      cx.beginPath(); cx.arc(sx, sy, drawH * 0.045, 0, 7); cx.fill();
-      cx.fillStyle = col.spot;
-      cx.beginPath(); cx.arc(sx, sy, drawH * 0.018, 0, 7); cx.fill();
-      cx.fillStyle = col.edge;
-    });
-    // White rim dots along outer edges
-    cx.fillStyle = col.spot;
-    for (let i = 0; i < 7; i++) {
-      const t = i / 6;
-      cx.beginPath();
-      cx.arc(-halfW * (0.85 - t * 0.15), topY + wingH * (0.12 + t * 0.7), drawH * 0.012, 0, 7);
-      cx.arc(halfW * (0.85 - t * 0.15), topY + wingH * (0.12 + t * 0.7), drawH * 0.012, 0, 7);
-      cx.fill();
-    }
-    // Solid spine (covers any residual center)
-    cx.fillStyle = '#2a2218';
-    cx.beginPath();
-    cx.ellipse(0, midY, Math.max(7, drawH * 0.055), wingH * 0.42, 0, 0, 7);
-    cx.fill();
+    cx.rect(-halfW - 4, -upperPx * scY + 2, (halfW + 4) * 2, drawH * 2.2);
+    cx.clip();
+    cx.save();
+    cx.scale(scX * flap, scY);
+    cx.translate(-hx, -hy);
+    // ONE whole painted butterfly (opaque where painted — mud stays under)
+    cx.drawImage(paint, 0, 0, canvas, canvas);
+    cx.restore();
     cx.restore();
     return wx;
   }
 
   /**
-   * Face-forward Haven head emerges from the TOP of the wings (not the back of her hair).
-   * Body stays hidden under the wing shield. No cream paper box.
+   * Face-forward Haven (head + shoulders) emerges from the TOP center of the wings.
+   * Natural bust scale — no cropped-torso look, no rear-of-hair run pose.
+   * Wings cover the rest of her body. Mud/path stays under the wing sprite.
    */
   function drawJetpackHead(cx, gx, gy, drawH, himg) {
     const face = (Assets && Assets.get && (Assets.get('havenHeadJet') || Assets.get('havenHead')
-      || Assets.get('titleHavenHead'))) || himg;
-    if (!(face && face.width)) return;
-    // Wing tips sit near neckY; seat chin just into the wing notch
-    const wingTop = gy - drawH * 0.86;
-    const headH = drawH * 0.46;
-    const headW = headH * (face.width / Math.max(1, face.height));
-    // Chin nests into the wing V (no floating gap)
-    const headTop = wingTop - headH * 0.78;
-    // Transparent-bg face sheet — no clip hole, no paper box
-    cx.drawImage(face, gx - headW / 2, headTop, headW, headH);
+      || Assets.get('titleHavenHead'))) || null;
+    // Match wing neckY — upper tips / V-notch
+    const wingTop = gy - drawH * 0.88;
+    if (face && face.width) {
+      // Natural bust scale (~head 30% of body). No hard crop clip.
+      const bustH = drawH * 0.46;
+      const bustW = bustH * (face.width / Math.max(1, face.height));
+      // Chin nests into the wing V; face + shoulders emerge from the TOP center
+      const chinY = wingTop + drawH * 0.08;
+      const bustTop = chinY - bustH * 0.70;
+      cx.drawImage(face, gx - bustW / 2, bustTop, bustW, bustH);
+      return;
+    }
+    if (!(himg && himg.width)) return;
+    const chinY = wingTop + drawH * 0.06;
+    cx.save();
+    cx.beginPath();
+    cx.rect(gx - drawH * 0.4, gy - drawH * 1.2, drawH * 0.8, chinY - (gy - drawH * 1.2) + 4);
+    cx.clip();
+    drawHavenFrame(cx, himg, gx, gy - drawH * 0.05, drawH);
+    cx.restore();
   }
 
   function drawHavenAccent(cx, x, y, h, accent) {
