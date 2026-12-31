@@ -3,6 +3,10 @@
  * Batch G: HUD / Haven / "?" overlap audit — every scene screen.
  * Viewports: phone portrait, phone landscape, tablet.
  * Fails if Haven clips the screen edge, or Haven / medals-count / "?" overlap.
+ *
+ * Ted redline (Dec 31): also fail if any two HUD/text elements' boxes intersect,
+ * or if any text banner covers an interactive play object — including mid-level
+ * Greenhouse (L3 + Botanical House unlocked) and after a level-up, not just fresh load.
  */
 import { chromium } from '@playwright/test';
 import fs from 'fs';
@@ -114,6 +118,64 @@ function noteOk(size, mode, info) {
   console.log('ok', size, mode, info || '');
 }
 
+/** Collect text/HUD boxes that must not stack or cover play objects. */
+function collectTextHud(hits, coach) {
+  const boxes = [];
+  const push = (name, r, kind) => {
+    if (!r || !(r.w > 0) || !(r.h > 0)) return;
+    // Icon-only controls (cart / door) are not text banners
+    if (r.kind === 'cart' || r.kind === 'icon' || r.kind === 'goal') {
+      if (kind === 'banner') return;
+      boxes.push({ name, kind: r.kind || kind || 'hud', x: r.x, y: r.y, w: r.w, h: r.h });
+      return;
+    }
+    boxes.push({ name, kind: kind || 'hud', x: r.x, y: r.y, w: r.w, h: r.h });
+  };
+  push('goalStrip', hits.ghGoalStrip, 'hud');
+  push('expandCard', hits.ghExpandCard, 'banner');
+  push('waterTip', hits.ghWaterTip, 'banner');
+  push('toMarket', hits.ghToMarket, hits.ghToMarket && hits.ghToMarket.kind === 'cart' ? 'hud' : 'banner');
+  push('gardenDoor', hits.gardenDoor, hits.gardenDoor && hits.gardenDoor.kind === 'icon' ? 'hud' : 'banner');
+  push('gate', hits.gate, 'banner');
+  push('cue', hits.cueBanner || hits.cue, 'banner');
+  push('toast', hits.toast, 'banner');
+  (hits.ghRowSigns || []).forEach((s, i) => push('rowSign' + i, s, 'banner'));
+  const help = hits.coachHelp || (coach && coach.help) || null;
+  push('help', help, 'hud');
+  const howto = coach && (coach.howto || coach.goal);
+  if (howto) push('coachCard', howto, 'banner');
+  return boxes;
+}
+
+function auditTextOverlap(size, mode, textBoxes, playSpots) {
+  // Any two HUD/text boxes intersecting
+  for (let i = 0; i < textBoxes.length; i++) {
+    for (let j = i + 1; j < textBoxes.length; j++) {
+      const a = textBoxes[i], b = textBoxes[j];
+      // Help chip may sit near goal strip on small phones — only fail banner↔banner / banner↔hud
+      if (a.kind === 'hud' && b.kind === 'hud') continue;
+      const ov = overlaps(a, b);
+      if (ov) {
+        noteIssue(size, mode, 'hud-text-overlap', {
+          a: a.name, b: b.name, ov, boxes: [a, b]
+        });
+      }
+    }
+  }
+  // Text banners must not cover interactive play objects (beds/pots)
+  const banners = textBoxes.filter((b) => b.kind === 'banner');
+  (playSpots || []).forEach((spot, si) => {
+    banners.forEach((ban) => {
+      const ov = overlaps(ban, spot);
+      if (ov && ov.area >= 40) {
+        noteIssue(size, mode, 'banner-covers-play', {
+          banner: ban.name, spot: si, ov, bannerBox: ban, spotBox: spot
+        });
+      }
+    });
+  });
+}
+
 async function checkScene(page, size, mode, w, h, hudKey) {
   // Force a paint so hit maps are current
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -149,7 +211,12 @@ async function checkScene(page, size, mode, w, h, hudKey) {
       haven,
       help,
       hud,
-      state: HavensGarden.getState && HavensGarden.getState()
+      hits,
+      coach,
+      spots: (hits.spots || []).map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h })),
+      state: HavensGarden.getState && HavensGarden.getState(),
+      shownCue: HavensGarden.shownCue ? HavensGarden.shownCue() : '',
+      ghHud: HavensGarden.getGhHudHits ? HavensGarden.getGhHudHits() : null
     };
   }, { hudKey, viewW: w, viewH: h });
 
@@ -190,12 +257,37 @@ async function checkScene(page, size, mode, w, h, hudKey) {
     const ov = overlaps(snap.hud, snap.help);
     if (ov) noteIssue(size, mode, 'hud-vs-help', { ov, hud: snap.hud, help: snap.help });
   }
+
+  // Ted redline: stacked / overlapping text banners + covering play objects
+  const textBoxes = collectTextHud(snap.hits || {}, snap.coach || {});
+  auditTextOverlap(size, mode, textBoxes, snap.spots || []);
+
+  // Greenhouse must not resurrect the old stacked copy Ted photographed
+  if (mode.startsWith('greenhouse')) {
+    const banned = ['Tap Water!', 'Sell flowers', 'Flower beds', 'Water again', 'House ready!'];
+    const cue = String(snap.shownCue || '');
+    banned.forEach((b) => {
+      if (cue.indexOf(b) >= 0) noteIssue(size, mode, 'banned-gh-text', { cue, banned: b });
+    });
+    if (snap.ghHud && snap.ghHud.expandCard) {
+      noteIssue(size, mode, 'gh-expand-card-present', { card: snap.ghHud.expandCard });
+    }
+    if (snap.ghHud && snap.ghHud.rowSigns && snap.ghHud.rowSigns.some((s) => /water/i.test(s.label || ''))) {
+      noteIssue(size, mode, 'gh-water-row-sign', { signs: snap.ghHud.rowSigns });
+    }
+    // Mid-level must expose a guide arrow (picture-led how-to)
+    if (mode === 'greenhouse-l3-mid' && !(snap.ghHud && snap.ghHud.guideArrow)) {
+      noteIssue(size, mode, 'missing-gh-guide-arrow', { ghHud: snap.ghHud });
+    }
+  }
+
   if (!report.issues.some((i) => i.size === size && i.mode === mode)) {
     noteOk(size, mode, {
       havenX: snap.haven ? Math.round(snap.haven.x) : null,
       havenH: snap.haven ? Math.round(snap.haven.poseH != null ? snap.haven.poseH : snap.haven.h) : null,
       hudX: snap.hud ? Math.round(snap.hud.x) : null,
-      helpX: snap.help ? Math.round(snap.help.x) : null
+      helpX: snap.help ? Math.round(snap.help.x) : null,
+      textBoxes: textBoxes.length
     });
   }
   return snap;
@@ -286,7 +378,7 @@ async function runSize(browser, w, h, label) {
   await dismiss(page, client, w, h);
   await checkScene(page, label, 'market', w, h, 'marketSell');
 
-  // --- GREENHOUSE (standing? + ?) ---
+  // --- GREENHOUSE fresh ---
   await page.evaluate(() => {
     if (HavensGarden.clearTrophyCelebration) HavensGarden.clearTrophyCelebration();
     if (HavensGarden.enterGreenhouse) HavensGarden.enterGreenhouse();
@@ -295,6 +387,33 @@ async function runSize(browser, w, h, label) {
   await page.waitForTimeout(400);
   await dismiss(page, client, w, h);
   await checkScene(page, label, 'greenhouse', w, h, null);
+
+  // --- GREENHOUSE mid-level: Ted L3 + Botanical House unlocked ---
+  await page.evaluate(() => {
+    if (HavensGarden.setCoachQuiet) HavensGarden.setCoachQuiet(1);
+    if (HavensGarden.enterGreenhouse) HavensGarden.enterGreenhouse('water');
+    if (HavensGarden.forceNurseryInside) HavensGarden.forceNurseryInside();
+    if (HavensGarden.debugSeedTedGreenhouseL3) HavensGarden.debugSeedTedGreenhouseL3();
+    if (HavensGarden.forceNurseryInside) HavensGarden.forceNurseryInside();
+  });
+  await page.waitForTimeout(450);
+  await dismiss(page, client, w, h);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await checkScene(page, label, 'greenhouse-l3-mid', w, h, null);
+  const ghShot = path.join(OUT, 'batch-g-haven-hud-gh-l3-' + label + '.png');
+  await page.screenshot({ path: ghShot });
+  report.shots.push(ghShot);
+
+  // --- GREENHOUSE after a bloom / level-up flash ---
+  await page.evaluate(() => {
+    try {
+      if (HavensGarden.noteGreenhouseBloom) HavensGarden.noteGreenhouseBloom();
+      if (HavensGarden.noteGreenhouseBloom) HavensGarden.noteGreenhouseBloom();
+    } catch (e) {}
+  });
+  await page.waitForTimeout(350);
+  await dismiss(page, client, w, h);
+  await checkScene(page, label, 'greenhouse-after-levelup', w, h, null);
 
   // --- BUTTERFLIES ---
   await page.evaluate(() => {

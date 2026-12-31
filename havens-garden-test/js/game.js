@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.152-howto';
+const VER = 'v0.1.153-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -44,6 +44,18 @@ const GH_LEVELS = [
   { name: 'Sunny Blooms', goal: 6 },
   { name: 'Master Florist', goal: 12 }
 ];
+/** Ted redline: each plant needs its own taps — 2 waters to bloom (3 on Master Florist). */
+function ghSipsToBloom() {
+  const info = ghLevelInfo();
+  return (info && info.level >= 3) ? 3 : 2;
+}
+/** True when a planted pot still needs watering sips (not yet bloomed). */
+function ghPlantThirsty(b) {
+  if (!ghBedPlanted(b)) return false;
+  if ((b.grown | 0) >= 3 && (b.sips | 0) >= ghSipsToBloom()) return false;
+  if ((b.grown | 0) >= 3 && (b.watered | 0)) return false;
+  return (b.grown | 0) < 3 || (b.sips | 0) < ghSipsToBloom();
+}
 const SEED_CYCLE = ['daisy', 'tulip', 'sunflower', 'bluebell'];
 
 const BOUQUET_GOAL = 20;
@@ -300,7 +312,8 @@ function normalizeBed(b) {
     watered: b.watered ? 1 : 0,
     grown: Math.min(3, b.grown | 0),
     squash: b.squash != null ? b.squash : 1,
-    pendingGrow: b.pendingGrow ? 1 : 0
+    pendingGrow: b.pendingGrow ? 1 : 0,
+    sips: Math.max(0, b.sips | 0)
   };
   if (b.fromIndoor) out.fromIndoor = 1;
   return out;
@@ -2127,12 +2140,13 @@ function ghRowIdForIndex(spotIdx, outdoor) {
 function ghBedPlanted(b) {
   return !!(b && ((b.grown | 0) > 0 || bedMix(b).length));
 }
-/** Sync grown + watered across planted pots in one row. Keeps max grown (no progress loss). */
+/** Outdoor rows still share a bouquet stage. Indoor plants water/grow individually (Ted). */
 function ghSyncRow(rowId, outdoor) {
+  if (!outdoor) return;
   const idxs = ghSpotsInRow(rowId, outdoor).map((s) => s.i);
   const planted = [];
   idxs.forEach((i) => {
-    const b = outdoor ? outdoorAt(i) : bedAt(i);
+    const b = outdoorAt(i);
     if (ghBedPlanted(b)) planted.push(b);
   });
   if (planted.length < 2) return;
@@ -2169,7 +2183,7 @@ function ghRowAction(rowId, outdoor) {
   })).filter((x) => ghBedPlanted(x.b));
   if (!planted.length) return null;
   const grown = Math.max.apply(null, planted.map((x) => x.b.grown | 0));
-  const needsWater = planted.some((x) => !x.b.watered && (x.b.grown | 0) < 3);
+  const needsWater = planted.some((x) => ghPlantThirsty(x.b));
   let cx = 0;
   // Centered aisle X (Ted still); Haven stands higher up so signs stay below her
   const topY = Math.min.apply(null, planted.map((x) => x.s.y));
@@ -2216,7 +2230,7 @@ function ghHasJob(outdoor) {
     if (cutFlowers().length && freeOutdoorSpot() >= 0) return true;
     return ghAllRowActions(1).some((a) => a.action !== 'wait'); // To cart!, Get honey! or Sell!
   }
-  return SAVE.beds.some((b) => ghBedPlanted(b) && ((b.grown | 0) >= 3 ? cutFlowers().length + GH_ROW <= CUT_MAX : !b.watered));
+  return SAVE.beds.some((b) => ghBedPlanted(b) && ((b.grown | 0) >= 3 ? cutFlowers().length + GH_ROW <= CUT_MAX : ghPlantThirsty(b)));
 }
 /**
  * Keep the next job in front of her. If this side has nothing to do and the other does, go there.
@@ -3917,10 +3931,9 @@ function enterGreenhouse(mode) {
     SAVE.step = 'plant';
     if (!SAVE.taughtPlant) teach = 1;
   } else if (nurseryMode === 'water') {
-    setCue(gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!');
+    setCue(''); // Ted: dashed arrows teach watering — no text banner
     teach = 0;
     waterPtr = null; // can lives in Haven's hand until finger is down
- 
   } else if (nurseryMode === 'growing') {
     setCue('Watch them grow!');
     teach = 0;
@@ -4144,38 +4157,68 @@ function finishPlant() {
 
 function doWaterAt(spotIdx, outdoor) {
   if (nurseryMode !== 'water' && nurseryMode !== 'plant' && nurseryMode !== 'look' && nurseryMode !== 'ready') return;
-  // Ted: water the whole row together so stages stay clear
-  const rowId = ghRowIdForIndex(spotIdx, outdoor);
-  const idxs = ghSpotsInRow(rowId, outdoor).map((s) => s.i);
-  const targets = idxs.length ? idxs : [spotIdx];
-  let wateredAny = false;
-  let splashAt = null;
-  targets.forEach((i) => {
-    const b = outdoor ? outdoorAt(i) : bedAt(i);
-    if (!b || b.watered) return;
-    if (!(b.grown | 0) && !bedMix(b).length) return;
-    b.watered = 1;
-    b.soilWet = 1;
-    b.squash = 0.78;
-    wateredAny = true;
-    if (!splashAt) splashAt = spotXY(i, outdoor);
-  });
-  if (!wateredAny) return;
-  ghSyncRow(rowId, outdoor);
-  const p = splashAt || spotXY(spotIdx, outdoor);
-  burstWaterDrops(p.x, p.y - 4, quiet ? 10 : 18);
-  girlPose = 'water';
-  girlPoseT = 0.7;
-  party = { t: 0.9, kind: 'water' };
-  AudioFX.water();
-  cue = 'Water!';
-  snapshotRuntime('water');
-  if (allUnwateredDone()) {
-    SAVE.step = 'growing';
-    nurseryMode = 'growing';
-    cue = 'Growing…';
-    beginGrowing();
+  // Ted redline: water ONE plant at a time (never a whole bed/row).
+  const b = outdoor ? outdoorAt(spotIdx) : bedAt(spotIdx);
+  if (!b) return;
+  if (!(b.grown | 0) && !bedMix(b).length) return;
+  if ((b.grown | 0) >= 3) return;
+  const need = ghSipsToBloom();
+  // Resume sip progress from current stage so mid-grown plants need fewer taps
+  if (!(b.sips | 0) && (b.grown | 0) > 0) {
+    b.sips = Math.min(need - 1, Math.round(((b.grown | 0) / 3) * need));
   }
+  b.sips = (b.sips | 0) + 1;
+  b.soilWet = 1;
+  b.squash = 0.72;
+  const p = spotXY(spotIdx, outdoor);
+  burstWaterDrops(p.x, p.y - 4, quiet ? 8 : 14);
+  girlPose = 'water';
+  girlPoseT = 0.55;
+  party = { t: 0.55, kind: 'water' };
+  AudioFX.water();
+  cue = ''; // picture-led arrows — no "Water!" banner
+  // Visual stage tracks sip progress (seed → bud → bloom)
+  const before = b.grown | 0;
+  b.grown = Math.min(3, Math.max(1, Math.ceil((b.sips / need) * 3)));
+  if (b.sips >= need) {
+    b.grown = 3;
+    b.watered = 1;
+    b.sips = need;
+    if (before < 3) {
+      addSpark(p.x, p.y - 10);
+      addPetals(p.x, p.y - 6, '#ffe08a', quiet ? 4 : 10);
+    }
+    ghMaybeSparkleBed(spotIdx, outdoor);
+  } else {
+    b.watered = 0;
+  }
+  snapshotRuntime('water');
+  // Soft perk-up tween
+  b.squash = 1.18;
+}
+
+/** When every plant in a planter/row is bloomed, sparkle and remember for the next-bed arrow. */
+let ghBedCompleteFx = null; // { t, x, y, rowId, outdoor }
+function ghMaybeSparkleBed(spotIdx, outdoor) {
+  const rowId = ghRowIdForIndex(spotIdx, outdoor);
+  const spots = ghSpotsInRow(rowId, outdoor);
+  if (!spots.length) return;
+  const planted = spots.map((s) => ({
+    s,
+    b: outdoor ? outdoorAt(s.i) : bedAt(s.i)
+  })).filter((x) => ghBedPlanted(x.b));
+  if (!planted.length) return;
+  if (!planted.every((x) => (x.b.grown | 0) >= 3)) return;
+  let cx = 0, cy = 0;
+  planted.forEach((x) => { cx += x.s.x; cy += x.s.y; });
+  cx /= planted.length;
+  cy /= planted.length;
+  for (let i = 0; i < (quiet ? 4 : 8); i++) {
+    addSpark(cx + (Math.random() - 0.5) * 40, cy - 8 + (Math.random() - 0.5) * 24);
+  }
+  addPetals(cx, cy - 10, '#fff3a0', quiet ? 6 : 14);
+  AudioFX.grow();
+  ghBedCompleteFx = { t: 1.4, x: cx, y: cy, rowId, outdoor: outdoor ? 1 : 0 };
 }
 
 function allUnwateredDone() {
@@ -4628,6 +4671,8 @@ function goTitleHome() {
       persist('howto-seen');
     }
   }
+  // Ted: "House ready!" lives as a brief Home toast — never a Greenhouse banner
+  maybeToastHouseReady();
 }
 
 function goBackNav() {
@@ -8537,14 +8582,17 @@ function drawBasketFlowers(bx, by, ids, flyingId, flowerScale) {
   }
 }
 
-/** True when a Water / Water again aisle sign is the current bed job. */
+/** True when any planted pot still needs watering sips. */
 function bedsNeedWaterJob() {
   try {
-    const rows = ghAllRowActions(0) || [];
-    if (rows.some((a) => a && a.action === 'water')) return true;
+    for (let i = 0; i < bedCount(); i++) {
+      if (ghPlantThirsty(bedAt(i))) return true;
+    }
     if (SAVE && SAVE.outdoorUnlocked) {
-      const out = ghAllRowActions(1) || [];
-      if (out.some((a) => a && a.action === 'water')) return true;
+      const olim = ghOutdoorSlotLimit();
+      for (let i = 0; i < olim; i++) {
+        if (ghPlantThirsty(outdoorAt(i))) return true;
+      }
     }
   } catch (e) {}
   return false;
@@ -10127,7 +10175,7 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
     const idleGlow = !!(window.HGCoach && HGCoach.idleReady() && isGuide);
     const potHl = !!(wantPot && plantReady && bedHasRoom(b) && isGuide && idleGlow);
     if (wantPot) drawEmptyPot(s, { highlight: potHl || (wantPot && plantReady && bedHasRoom(b) && isGuide && idleGlow) });
-    let hl = (nurseryMode === 'water' && b && !b.watered) ||
+    let hl = (nurseryMode === 'water' && ghPlantThirsty(b)) ||
       ((nurseryMode === 'ready' || nurseryMode === 'look') && b && (b.grown | 0) >= 3);
     hl = hl && isGuide && idleGlow;
     drawBedHighlight(s, (hl && !wantPot) || potHl);
@@ -10207,49 +10255,56 @@ function drawBouquetTray() {
     hit.gardenDoor = hit.seedTray; // tap → back inside to grow/pick
   }
 }
-/** Door to the other half of the garden.
- *  Keep it OFF the right-side Next Greenhouse card (Ted overlap fix). */
+/** Door to the other half of the garden — picture-led only (no "Flower beds" text). */
 function drawGardenDoor() {
   if (hit.gardenDoor) return;
-  const w = 128, h = 44;
+  const w = 52, h = 44;
   let x, y;
   if (gardenCam.outdoor) {
-    // Outside: top-right is free (no expand card)
     x = W - w - 10;
     y = padT + 62;
   } else {
-    // Inside: never share the Next Greenhouse row (phone was side-by-side cramped)
     const shelf = hit.ghWaterShelf;
     const sell = hit.ghToMarket;
-    const tipBot = ghTipShows() ? (padT + 188 + GH_TIP_H) : 0;
-    const card = hit.ghExpandCard;
     const leftBot = Math.max(
       shelf ? shelf.y + shelf.h : 0,
       sell ? sell.y + sell.h : 0,
-      tipBot,
-      card ? card.y + card.h : 0,
-      padT + 188
+      padT + 120
     );
     x = 12;
-    y = leftBot + 12;
+    y = leftBot + 10;
   }
-  drawUiChrome(x, y, w, h, 4, { fill: gardenCam.outdoor ? '#e8f4ff' : '#d8f0c0', alpha: 0.95, line: 2.2 });
-  drawUiText(gardenCam.outdoor ? 'Greenhouse' : 'Flower beds', x + w / 2, y + 29, { font: '800 17px Fredoka, system-ui, sans-serif', halo: 0 });
-  hit.gardenDoor = { x, y, w, h };
+  // Small pictogram door — no word label (Ted redline)
+  drawUiChrome(x, y, w, h, 4, { fill: gardenCam.outdoor ? '#e8f4ff' : '#d8f0c0', alpha: 0.9, line: 2 });
+  cx.save();
+  cx.strokeStyle = '#2a4828';
+  cx.fillStyle = gardenCam.outdoor ? '#6aaee8' : '#7ecf6a';
+  cx.lineWidth = 2;
+  cx.beginPath();
+  cx.roundRect(x + 14, y + 8, 24, 28, 3);
+  cx.fill();
+  cx.stroke();
+  cx.beginPath();
+  cx.arc(x + 32, y + 22, 2.2, 0, 7);
+  cx.fillStyle = '#fff8e7';
+  cx.fill();
+  cx.restore();
+  hit.gardenDoor = { x, y, w, h, kind: 'icon' };
 }
 
-/** Center aisle signs: Water / Water again / Pick! — one label per row stage. */
+/** Outdoor aisle signs only (Pick / To cart) — never Water/Water again text indoors. */
 function drawGhRowSigns(outdoorFlag) {
   hit.ghRowSigns = [];
+  // Ted redline: indoor water coaching is dashed arrows + glow — no stacked text signs.
+  if (!outdoorFlag) return;
   const actions = ghAllRowActions(outdoorFlag).slice().sort((a, b) => (b.y | 0) - (a.y | 0));
   actions.forEach((a) => {
-    if (!a || a.action === 'wait') return; // keep Growing… as cue only, not a blocking sign
+    if (!a || a.action === 'wait' || a.action === 'water') return;
     const label = a.label;
-    const big = a.action === 'pick' || a.action === 'market' || a.action === 'honey' || a.action === 'sell' || label.length > 8;
-    const u = gardenUi(), font = '800 ' + Math.round((big ? 17 : 16) * u) + 'px Fredoka, system-ui, sans-serif';
+    const u = gardenUi(), font = '800 ' + Math.round(16 * u) + 'px Fredoka, system-ui, sans-serif';
     cx.font = font;
-    const tw = Math.max((big ? 86 : 72) * u, cx.measureText(label).width + 28 * u);
-    const th = (big ? 36 : 34) * u;
+    const tw = Math.max(72 * u, cx.measureText(label).width + 28 * u);
+    const th = 34 * u;
     const x = a.x - tw / 2;
     const y = a.y - th * 0.35;
     drawUiChrome(x, y, tw, th, 4, { fill: a.fill, alpha: 0.98, line: 2.4 });
@@ -10261,23 +10316,46 @@ function drawGhRowSigns(outdoorFlag) {
   });
 }
 
-/** 3-step progress under each pot: Seed/Sprout → Growing Bud → Full Bloom. */
+/** Droplet meter under each plant (sip progress) + bloom check pip when done. */
 function drawStagePips(s, b) {
-  if (!b || !(b.grown | 0)) return;
-  const grown = Math.min(3, Math.max(0, b.grown | 0));
-  const pipR = 3.2;
-  const gap = 9;
-  const totalW = gap * 2;
+  if (!ghBedPlanted(b)) return;
+  const need = ghSipsToBloom();
+  let sips = b.sips | 0;
+  if (!sips && (b.grown | 0) > 0 && (b.grown | 0) < 3) {
+    sips = Math.min(need - 1, Math.round(((b.grown | 0) / 3) * need));
+  }
+  if ((b.grown | 0) >= 3) sips = need;
   const y = s.y + Math.max(10, (s.hitH || 44) * 0.18);
+  const gap = 8;
+  const totalW = gap * (need - 1);
   const x0 = s.x - totalW / 2;
-  for (let i = 0; i < 3; i++) {
-    const filled = grown > i;
+  for (let i = 0; i < need; i++) {
+    const filled = sips > i;
+    const px = x0 + i * gap;
+    // Droplet shape
     cx.beginPath();
-    cx.arc(x0 + i * gap, y, pipR, 0, 7);
-    cx.fillStyle = filled ? (grown >= 3 ? '#f0a020' : '#7ecf6a') : 'rgba(255,248,230,0.55)';
+    cx.moveTo(px, y - 4.5);
+    cx.bezierCurveTo(px + 4, y - 1, px + 3.5, y + 3.5, px, y + 4.5);
+    cx.bezierCurveTo(px - 3.5, y + 3.5, px - 4, y - 1, px, y - 4.5);
+    cx.fillStyle = filled ? '#5eb8e8' : 'rgba(255,248,230,0.5)';
     cx.fill();
-    cx.strokeStyle = 'rgba(60,40,20,0.45)';
+    cx.strokeStyle = 'rgba(40,70,90,0.45)';
     cx.lineWidth = 1;
+    cx.stroke();
+  }
+  if ((b.grown | 0) >= 3) {
+    // Tiny bloom check — picture-led bed progress
+    cx.fillStyle = '#58b947';
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 1.6;
+    cx.beginPath();
+    cx.arc(s.x + totalW / 2 + 10, y, 5, 0, 7);
+    cx.fill();
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(s.x + totalW / 2 + 7, y);
+    cx.lineTo(s.x + totalW / 2 + 9.2, y + 2.2);
+    cx.lineTo(s.x + totalW / 2 + 13, y - 2);
     cx.stroke();
   }
 }
@@ -10652,31 +10730,44 @@ function drawGreenhouse() {
   hit.gardenDoor = null;
   if (nurseryView === 'inside' && !carrying) { if (outside) drawBouquetTray(); else drawSeedlingTray(); }
 
-  // 3-level Greenhouse progression header (square-edged, no pills)
-  // Seed tray draws first (above) so expand card can clear its bounds
-  hit.ghExpandCard = hit.ghWaterShelf = null;
+  // One small picture-led goal strip (no stacked banners / expand card)
+  hit.ghExpandCard = hit.ghWaterShelf = hit.ghGoalStrip = null;
   if (nurseryView === 'inside' && !carrying && !outside) {
     drawGhProgressHud();
-    drawGhExpandCard();
     drawGhStageDecor();
   }
 
+  // Sell = cart icon only (Ted redline — no "Sell flowers" text button)
   hit.ghToMarket = null;
   if (nurseryView === 'inside' && !carrying && !outside && bouquet.length > 0 && !growAnim && !plantAnim) {
-    // Left column under water shelf — keep clear of Next Greenhouse on the right
-    const card = hit.ghExpandCard;
-    const mx = 12;
-    const mw = Math.min(150, W * 0.35);
-    let my = card ? card.y : padT + 188;
-    if (ghTipShows()) my += GH_TIP_H + 8;
-    if (hit.ghWaterShelf) my = Math.max(my, hit.ghWaterShelf.y + hit.ghWaterShelf.h + 8);
-    drawUiChrome(mx, my, mw, 40, 4, { fill: '#ffe08a', alpha: 0.95, line: 2.2 });
-    drawUiText('Sell flowers', mx + mw / 2, my + 26, {
-      font: '800 16px Fredoka, system-ui, sans-serif', halo: 0
-    });
-    hit.ghToMarket = { x: mx, y: my, w: mw, h: 40 };
+    const cart = Assets.get('sbMarketCart');
+    const cw = 56, ch = 56;
+    const mx = W - cw - 12;
+    const my = contentBottom() - ch - 18;
+    cx.save();
+    cx.globalAlpha = 0.35 + 0.35 * (0.55 + 0.45 * Math.sin(loopGuidePulse * 3));
+    cx.fillStyle = '#FFD400';
+    cx.beginPath();
+    cx.arc(mx + cw / 2, my + ch / 2, 30, 0, 7);
+    cx.fill();
+    cx.globalAlpha = 1;
+    if (cart && cart.width) {
+      const ih = 44;
+      const iw = ih * cart.width / cart.height;
+      cx.drawImage(cart, mx + (cw - iw) / 2, my + (ch - ih) / 2, iw, ih);
+    } else {
+      drawUiChrome(mx, my, cw, ch, 12, { fill: '#fffaf0', alpha: 0.9 });
+      cx.fillStyle = '#c45a3a';
+      cx.fillRect(mx + 14, my + 18, 28, 18);
+      cx.fillStyle = '#e8e0d0';
+      cx.beginPath();
+      cx.arc(mx + 20, my + 40, 5, 0, 7);
+      cx.arc(mx + 36, my + 40, 5, 0, 7);
+      cx.fill();
+    }
+    cx.restore();
+    hit.ghToMarket = { x: mx, y: my, w: cw, h: ch, kind: 'cart' };
   }
-  // Door after left-stack hits exist so it can clear Next Greenhouse
   if (nurseryView === 'inside' && !carrying && !growAnim) drawGardenDoor();
 
   const canLeave = !growAnim && !plantAnim && (nurseryMode === 'ready' || nurseryMode === 'look' ||
@@ -10691,29 +10782,46 @@ function drawGreenhouse() {
     hit.gate = null;
   }
 
-  if (!growAnim && !carrying && !(outside && hit.seedTray)) drawCue();
+  // Suppress Water! / Water the pots! cue while picture-led arrows teach
+  if (!growAnim && !carrying && !(outside && hit.seedTray)) {
+    const m = activeToastText() || cue;
+    if (!(m === 'Water!' || m === 'Water the pots!' || m === 'Water the beds!' || m === 'Water again' || m === 'Tap Water!')) {
+      drawCue();
+    }
+  }
   drawWaterDrops();
   drawParty();
   drawCascadeWow();
-  // Celebration butterflies only (bloom / harvest / level-up) — never idle ambient
   drawButterflies();
-  // Redraw expand card above FX butterflies so "Grand house…" text stays readable
-  if (nurseryView === 'inside' && !carrying && !outside) drawGhExpandCard();
-  // Haven deeper in the aisle (near doors), then centered signs in front of her
   if (nurseryView !== 'enter' && nurseryView !== 'exit') {
     drawHomeButterflies();
     if (nurseryView === 'inside' && !carrying) drawGhRowSigns(!!gardenCam.outdoor);
   }
-  // Water tip after Haven so phone text is never covered by her head / edge-clipped
-  if (nurseryView === 'inside' && !carrying && !outside) drawGhWaterTip();
+  // Bees-style dashed arrow + plant glow (replaces stacked text tips)
+  if (nurseryView === 'inside' && !carrying && !outside) drawGhWaterGuide();
   if (nurseryView === 'inside') drawCarryCard();
   drawCoinFly();
-  if (!carrying) drawLoopGuide();
-  // How-to / goal / ? / idle glow (above play, under homeCard)
+  // Cart icon already drawn as ghToMarket — skip duplicate loopGuide cart in GH
+  if (!carrying && !(state === ST.GREENHOUSE && hit.ghToMarket)) drawLoopGuide();
   if (!homeCard && !carrying) {
     if (outside) coachModeId = 'outdoor';
     else if (coachModeId === 'outdoor') coachModeId = 'greenhouse';
-    drawModeCoach();
+    // Skip finger howto when thirsty plants have an arrow guide (Ted: arrows only)
+    if (state === ST.GREENHOUSE && !outside && bedsNeedWaterJob() && hit.ghGuideArrow && window.HGCoach) {
+      try {
+        if (HGCoach.showingHowto && HGCoach.showingHowto()) HGCoach.closeHowto();
+        if (HGCoach.showingGoal && HGCoach.showingGoal()) HGCoach.closeGoal();
+        if (HGCoach.drawHelpButton) {
+          HGCoach.drawHelpButton(cx, { W, H, top: padT, mode: 'greenhouse', safeBot: padB });
+          const help = HGCoach.peek && HGCoach.peek();
+          if (help && help.help) hit.coachHelp = help.help;
+        } else {
+          drawModeCoach();
+        }
+      } catch (e) { drawModeCoach(); }
+    } else {
+      drawModeCoach();
+    }
   }
   if (homeCard) drawHomeCard();
 }
@@ -11315,13 +11423,11 @@ function ghGuideSpot() {
     if (o >= 0) return { i: o, outdoor: 1 };
   }
   for (let idx = 0; idx < bedCount(); idx++) {
-    const b = bedAt(idx);
-    if (b && !b.watered && (b.grown | 0) < 3 && ((b.grown | 0) || bedMix(b).length)) return { i: idx, outdoor: 0 };
+    if (ghPlantThirsty(bedAt(idx))) return { i: idx, outdoor: 0 };
   }
   const olim = ghOutdoorSlotLimit();
   for (let idx = 0; idx < olim; idx++) {
-    const b = outdoorAt(idx);
-    if (b && !b.watered && (b.grown | 0) < 3 && ((b.grown | 0) || bedMix(b).length)) return { i: idx, outdoor: 1 };
+    if (ghPlantThirsty(outdoorAt(idx))) return { i: idx, outdoor: 1 };
   }
   if (nurseryMode === 'ready' || nurseryMode === 'look') {
     for (let idx = 0; idx < bedCount(); idx++) {
@@ -11336,67 +11442,33 @@ function ghGuideSpot() {
   return null;
 }
 
+/** Ted redline: no expand / "House ready!" card in the Greenhouse — toast on Home instead. */
 function drawGhExpandCard() {
   hit.ghExpandCard = null;
-  if (!window.HGBadges || nurseryView !== 'inside') return;
-  const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
-  const meta = HGBadges.expandMeta(stage);
-  const next = HGBadges.nextBadge('greenhouse', EX());
-  const big = Math.min(W, H) >= 700;
-  const bugsLeftGate = Math.max(0, WORLD1_BUG_GOAL - world1BugsFound());
-  const botanicalViaBugs = stage >= 2 && !(EX().world1BugGate) && bugsLeftGate > 0;
-  const showNeed = botanicalViaBugs || !!(next && !next.complete && stage < 3);
-  const cardW = big ? 230 : Math.min(156, W * 0.42);
-  const cardH = big ? (showNeed ? 78 : 62) : (showNeed ? 58 : 44);
-  const cx0 = W - cardW - 10;
-  // Always sit BELOW the seed-tray band with ≥20px clear gap so borders never touch
-  const tray = hit.seedTray;
-  const trayBot = tray ? (tray.y + tray.h) : (padT + 96);
-  const cy0 = Math.max(padT + 188, trayBot + 20);
-  hit.ghExpandCard = { x: cx0, y: cy0, w: cardW, h: cardH };
-  drawUiChrome(cx0, cy0, cardW, cardH, 4, { fill: '#e8f4ff', alpha: 0.92, line: 2 });
-  if (next && next.complete && stage >= 3) {
-    drawUiText('House ready!', cx0 + cardW / 2, cy0 + (big ? 25 : 16), {
-      font: '800 11px Fredoka, system-ui, sans-serif', color: '#2a4828', halo: 0, fit: cardW - 12
-    });
-    drawUiText(meta.name, cx0 + cardW / 2, cy0 + (big ? 48 : 32), {
-      font: '700 9px Fredoka, system-ui, sans-serif', color: '#4a5848', halo: 0, fit: cardW - 12
-    });
-    return;
-  }
-  // Stage 1 → Sunny Conservatory; Stage 3 → Butterfly Botanical House
-  const nextName = stage < 3 ? HGBadges.expandMeta(stage + 1).name : meta.name;
-  // Home path says find 12 bugs for Botanical House — match that here (don't say grow flowers)
-  drawUiText('Next Greenhouse', cx0 + cardW / 2, cy0 + (big ? 18 : 12), {
-    font: '800 ' + (big ? 18 : 10) + 'px Fredoka, system-ui, sans-serif', color: '#2a3848', halo: 0, fit: cardW - 12
-  });
-  drawUiText(nextName, cx0 + cardW / 2, cy0 + (big ? 40 : 26), {
-    font: '700 ' + (big ? 16 : 8) + 'px Fredoka, system-ui, sans-serif', color: '#4a5048', halo: 0, fit: cardW - 12
-  });
-  if (botanicalViaBugs) {
-    drawUiText('Find all ' + WORLD1_BUG_GOAL + ' bugs!', cx0 + cardW / 2, cy0 + (big ? 64 : 46), {
-      font: '700 ' + (big ? 14 : 9) + 'px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: cardW - 12
-    });
-  } else if (showNeed) {
-    const left = Math.max(0, (next.need | 0) - (next.have | 0));
-    const line = left <= 0 ? 'Almost ready!' : ('Grow ' + left + ' more flower' + (left === 1 ? '' : 's'));
-    drawUiText(line, cx0 + cardW / 2, cy0 + (big ? 64 : 46), {
-      font: '700 ' + (big ? 14 : 9) + 'px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: cardW - 12
-    });
-  }
 }
 
-/** Stage 2+: the watering-can shelf. */
+/** Brief Home toast when Butterfly Botanical House is unlocked (once). */
+function maybeToastHouseReady() {
+  try {
+    const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
+    if (stage < 3) return;
+    if (EX().ghHouseReadyToasted) return;
+    EX().ghHouseReadyToasted = 1;
+    showToast('Butterfly Botanical House!');
+    persist('house-ready-toast');
+  } catch (e) {}
+}
+
+/** Stage 2+: the watering-can shelf (left, clear of beds and the goal strip). */
 function drawGhStageDecor() {
   hit.ghWaterShelf = null;
   const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
   if (stage < 2) return;
   const spark = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.2);
-  // Watering-can shelf — below seed tray / expand row so nothing overlaps
   const sx = 10;
   const trayBot = (hit.seedTray && hit.seedTray.y + hit.seedTray.h) || (padT + 96);
-  const cardBot = (hit.ghExpandCard && hit.ghExpandCard.y + hit.ghExpandCard.h) || trayBot;
-  const sy = Math.max(trayBot, cardBot) + 8;
+  const goalBot = (hit.ghGoalStrip && hit.ghGoalStrip.y + hit.ghGoalStrip.h) || (padT + 76);
+  const sy = Math.max(trayBot, goalBot) + 10;
   drawUiChrome(sx, sy, 54, 48, 4, { fill: '#d8c4a0', alpha: 0.82, line: 1.6 });
   hit.ghWaterShelf = { x: sx, y: sy, w: 54, h: 48 };
   const can = Assets.get('wateringCan');
@@ -11416,36 +11488,91 @@ function drawGhStageDecor() {
   cx.arc(sx + 44, sy + 8, 3 + spark * 2, 0, 7);
   cx.fill();
   cx.restore();
-  // Ted v0.1.73: no "Rare" butterfly tile on the right — watering shelf + expand card stay.
 }
 
-/** Compact watering tip when the next guided action is water.
- *  Phone (390 / 412): keep the full bubble + "Tip: tap the watering can!" on-screen —
- *  clamp X so neither left nor right edge clips; size to measured text. */
-const GH_TIP_H = 32;
-function ghTipShows() {
+/** Compact watering tip — removed (Ted: arrows only, no "Tap Water!" text). */
+const GH_TIP_H = 0;
+function ghTipShows() { return false; }
+function drawGhWaterTip() { /* picture-led arrows replace text tips */ }
+
+/**
+ * Bees-style dashed animated arrow: watering can → first thirsty plant,
+ * then to the next; after a bed blooms, arrow points at the next bed.
+ * Soft glow on the target plant. No finger, no text.
+ */
+function drawGhWaterGuide() {
+  hit.ghGuideArrow = null;
+  if (nurseryView !== 'inside' || gardenCam.outdoor) return;
+  if (growAnim || plantAnim || upgradeAnim) return;
+  if (nurseryMode === 'plant' && !bedsNeedWaterJob()) return;
   const guide = ghGuideSpot();
-  if (!guide || nurseryMode === 'plant') return false;
-  const b = guide.outdoor ? outdoorAt(guide.i) : bedAt(guide.i);
-  // grown flowers are ready to pick, not thirsty: their sign says Pick!
-  return !!(b && !b.watered && (b.grown | 0) < 3 && ((b.grown | 0) || bedMix(b).length));
-}
-function drawGhWaterTip() {
-  if (!ghTipShows()) return;
-  const tipMsg = 'Tap Water!';
-  const tipFont = '800 16px Fredoka, system-ui, sans-serif';
-  const margin = 12;
-  const tipW = Math.min(150, W * 0.35);
-  const shelf = hit.ghWaterShelf;
-  const tray = hit.seedTray;
-  const card = hit.ghExpandCard;
-  // Beside the watering-can shelf when there is one, else below the flower tray — never on top of it.
-  const tipX = shelf ? shelf.x + shelf.w + 8 : margin;
-  const tipY = shelf ? shelf.y + 8 : (card ? card.y : (tray ? tray.y + tray.h + 12 : padT + 96));
-  drawUiChrome(tipX, tipY, tipW, GH_TIP_H, 4, { fill: '#dff4ff', alpha: 0.95, line: 1.8 });
-  drawUiText(tipMsg, tipX + tipW / 2, tipY + 22, {
-    font: tipFont, color: '#2a4858', halo: 0
-  });
+  // Prefer next bed after a just-completed row sparkle
+  let target = null;
+  if (ghBedCompleteFx && ghBedCompleteFx.t > 0) {
+    const rows = [];
+    plantSpots().forEach((s) => {
+      const id = ghRowId(s);
+      if (rows.indexOf(id) < 0) rows.push(id);
+    });
+    const cur = String(ghBedCompleteFx.rowId);
+    const ix = rows.indexOf(cur);
+    for (let r = ix + 1; r < rows.length; r++) {
+      const spots = ghSpotsInRow(rows[r], 0);
+      for (let i = 0; i < spots.length; i++) {
+        if (ghPlantThirsty(bedAt(spots[i].i))) {
+          target = { i: spots[i].i, outdoor: 0, s: spots[i] };
+          break;
+        }
+      }
+      if (target) break;
+    }
+  }
+  if (!target && guide && !guide.outdoor) {
+    const spots = plantSpots();
+    const s = spots.find((q) => q.i === guide.i) || spots[guide.i];
+    if (s && ghPlantThirsty(bedAt(s.i))) target = { i: s.i, outdoor: 0, s };
+  }
+  if (!target) return;
+  const s = target.s;
+  const hx = s.hitX != null ? s.hitX : s.x - (s.hitW || 44) / 2;
+  const hy = s.hitY != null ? s.hitY : s.y - (s.hitH || 44) * 0.7;
+  const hw = s.hitW || 44;
+  const hh = s.hitH || 44;
+  // Gentle glow on the thirsty plant
+  const pulse = 0.55 + 0.45 * Math.sin((typeof loopGuidePulse === 'number' ? loopGuidePulse : performance.now() / 1000) * 4.2);
+  cx.save();
+  const ring = cx.createRadialGradient(s.x, s.y - 6, hw * 0.12, s.x, s.y - 6, hw * 0.85);
+  ring.addColorStop(0, 'rgba(255, 236, 120, ' + (0.5 * pulse) + ')');
+  ring.addColorStop(0.55, 'rgba(120, 200, 255, ' + (0.28 * pulse) + ')');
+  ring.addColorStop(1, 'rgba(120, 200, 255, 0)');
+  cx.fillStyle = ring;
+  cx.beginPath();
+  cx.ellipse(s.x, s.y - 4, hw * (0.7 + 0.06 * pulse), hh * (0.55 + 0.05 * pulse), 0, 0, 7);
+  cx.fill();
+  cx.restore();
+  // Arrow from watering can (shelf or Haven's hand) to the plant
+  let x0, y0;
+  if (wateringHeld && waterPtr) {
+    x0 = waterPtr.x;
+    y0 = waterPtr.y;
+  } else if (hit.ghWaterShelf) {
+    x0 = hit.ghWaterShelf.x + hit.ghWaterShelf.w * 0.55;
+    y0 = hit.ghWaterShelf.y + hit.ghWaterShelf.h * 0.45;
+  } else {
+    const g = gardenGirl();
+    x0 = g.x + g.h * 0.12;
+    y0 = g.y - g.h * 0.42;
+  }
+  const x1 = s.x;
+  const y1 = s.y - Math.max(10, hh * 0.25);
+  const t = (typeof loopGuidePulse === 'number' ? loopGuidePulse : performance.now() / 1000);
+  if (window.HGHive && HGHive.drawWay) {
+    HGHive.drawWay(cx, x0, y0, x1, y1, 28, 18, t, '#2a9fd8');
+  }
+  hit.ghGuideArrow = {
+    x0, y0, x1, y1,
+    target: { x: hx, y: hy, w: hw, h: hh, i: target.i }
+  };
 }
 
 let cbnPerView = 4;
@@ -11454,35 +11581,36 @@ function cbnCleanGalleryPages() {
   return cbnLadderGalleryPages(cbnLadderLevel || cbnPlayableLevel());
 }
 
-/** Square-edged warm storybook bar: Level X of 3 + bloom goal. */
+/** One small picture-led goal strip: flower icon + "2/6" — never covers beds. */
 function drawGhProgressHud() {
+  hit.ghGoalStrip = null;
   const info = ghLevelInfo();
-  const big = Math.min(W, H) >= 700;
-  const barW = Math.min(W - 24, big ? 400 : 340);
-  const barH = big ? 54 : 36;
-  const bx = (W - barW) / 2;
-  const by = padT + 52;
-  drawUiChrome(bx, by, barW, barH, 4, { fill: '#f6e6c8', alpha: 0.94, line: 2.2 });
-  const title = info.complete
-    ? 'Master Florist!'
-    : ('Level ' + info.level + ' of ' + info.levels + ': ' + info.name);
-  drawUiText(title, W / 2, by + (big ? 21 : 13), {
-    font: '800 ' + (big ? 18 : 12) + 'px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
+  const stripH = 28;
+  const stripW = 86;
+  const bx = (W - stripW) / 2;
+  const by = padT + 48;
+  drawUiChrome(bx, by, stripW, stripH, 4, { fill: '#fff8e7', alpha: 0.92, line: 1.8 });
+  // Flower pictogram
+  const fx = bx + 16;
+  const fy = by + stripH / 2;
+  cx.save();
+  cx.fillStyle = '#f0a020';
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    cx.beginPath();
+    cx.ellipse(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 4.2, 3.2, a, 0, 7);
+    cx.fill();
+  }
+  cx.fillStyle = '#ffe66a';
+  cx.beginPath();
+  cx.arc(fx, fy, 3.2, 0, 7);
+  cx.fill();
+  cx.restore();
+  const count = info.complete ? (info.need + '/' + info.need) : (info.have + '/' + info.need);
+  drawUiText(count, bx + 54, by + 19, {
+    font: '800 15px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
   });
-  const goalLine = info.complete
-    ? 'All blooms grown!'
-    : ('Pick ' + info.need + ' flowers: ' + info.have + ' / ' + info.need);
-  drawUiText(goalLine, W / 2, by + (big ? 42 : 28), {
-    font: '700 ' + (big ? 18 : 12) + 'px Fredoka, system-ui, sans-serif', color: '#6a4a28', halo: 0
-  });
-  // Progress fill under the bar
-  const fillW = barW - 16;
-  const pct = info.complete ? 1 : (info.need > 0 ? info.have / info.need : 0);
-  cx.fillStyle = 'rgba(90, 60, 30, 0.18)';
-  cx.fillRect(bx + 8, by + barH - 5, fillW, 3);
-  cx.fillStyle = '#e09040';
-  cx.fillRect(bx + 8, by + barH - 5, fillW * Math.max(0, Math.min(1, pct)), 3);
-  // Ted v0.1.82: no Bronze chip under the level bar (keep Level / Grow lines only)
+  hit.ghGoalStrip = { x: bx, y: by, w: stripW, h: stripH, kind: 'goal' };
 }
 
 /** Warm hand-painted vignette filling a Home storybook tile (square edges). */
@@ -12587,6 +12715,10 @@ function update(dt) {
     stickerSpark = stickerSpark.filter((s) => s.t < s.life);
   }
   loopGuidePulse += dt;
+  if (ghBedCompleteFx) {
+    ghBedCompleteFx.t -= dt;
+    if (ghBedCompleteFx.t <= 0) ghBedCompleteFx = null;
+  }
   if (window.HGCoach) HGCoach.update(dt);
   if (cbnHintPulse > 0) cbnHintPulse = Math.max(0, cbnHintPulse - dt);
   flowerPops.forEach((p) => { p.t += dt; });
@@ -13354,7 +13486,7 @@ function onDown(e) {
       SAVE.step = 'water';
       wateringHeld = 1;
       waterPtr = { x: hit.ghWaterShelf.x + hit.ghWaterShelf.w / 2, y: hit.ghWaterShelf.y + hit.ghWaterShelf.h / 2 };
-      setCue('Tap a thirsty pot!');
+      setCue('');
       HGCoach && HGCoach.noteInput();
       return;
     }
@@ -13463,7 +13595,7 @@ function handleGreenhouseTap(p) {
   if (hit.ghWaterShelf && inRect(p, hit.ghWaterShelf)) {
     nurseryMode = 'water';
     SAVE.step = 'water';
-    setCue('Tap a thirsty pot!');
+    setCue('');
     AudioFX.ui();
     return;
   }
@@ -13473,8 +13605,8 @@ function handleGreenhouseTap(p) {
     const idx = pickSpotExclusive(p, outdoor, { allowOccupied: 1 });
     if (idx >= 0) {
       const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
-      // Grown flowers pick on tap — never water a ready bloom
-      if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
+      // Bloomed flowers pick on tap — never water a finished bloom
+      if (bed && (bed.grown | 0) >= 3 && !ghPlantThirsty(bed)) { clipBed(idx, outdoor); return; }
       doWaterAt(idx, outdoor);
       return;
     }
@@ -13498,7 +13630,9 @@ function handleGreenhouseTap(p) {
     if (idx >= 0) {
       const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
       if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
-      if (bed && (bed.grown | 0) > 0 && (bed.grown | 0) < 3 && !bed.watered) {
+      if (bed && ghPlantThirsty(bed)) {
+        nurseryMode = 'water';
+        SAVE.step = 'water';
         doWaterAt(idx, outdoor);
         return;
       }
@@ -13526,9 +13660,11 @@ function handleGreenhouseTap(p) {
     if (idx >= 0) {
       const b = outdoor ? outdoorAt(idx) : bedAt(idx);
       // Fully grown → clip into basket (scissors)
-      if (b && (b.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
-      // Mid-stage → water to advance
-      if (b && (b.grown | 0) > 0 && (b.grown | 0) < 3 && !b.watered) {
+      if (b && (b.grown | 0) >= 3 && !ghPlantThirsty(b)) { clipBed(idx, outdoor); return; }
+      // Mid-stage → water to advance (individual plant)
+      if (b && ghPlantThirsty(b)) {
+        nurseryMode = 'water';
+        SAVE.step = 'water';
         doWaterAt(idx, outdoor);
         return;
       }
@@ -14173,11 +14309,16 @@ function frame(now) {
         if (HGBugs1.sync(EX()).length) persist('bugs1');
         if (HGBugs1.count(EX()) >= HGBugs1.TOTAL) openWorld1BugGate();
       }
-      // Hold "New bug!" while end/results cards own the screen — queue still fires after (Batch G)
+      // Hold "New bug!" while end/results cards or active play own the screen
+      // (Ted: no stacked text banners over beds — toast on Home instead)
+      const playBusy = state === ST.GREENHOUSE || state === ST.HIVE || state === ST.FIREFLY
+        || state === ST.MARKET || state === ST.COLOR_STUDIO || state === ST.CBN;
       if (state !== ST.RUNNER && state !== ST.RUN_RESULTS && state !== ST.BUTTERFLY
-          && state !== ST.BUGBOOK && !trophyCeleb) {
+          && state !== ST.BUGBOOK && !playBusy && !trophyCeleb) {
         HGBugs1.update(dt);
         HGBugs1.drawBanner(cx, W, padT + 58);
+      } else if (playBusy) {
+        HGBugs1.update(dt); // drain queue silently; never draw over play
       }
     }
   } catch (err) {
@@ -14828,8 +14969,49 @@ window.HavensGarden = {
   getGhHudHits: () => ({
     seedTray: hit.seedTray ? Object.assign({}, hit.seedTray) : null,
     expandCard: hit.ghExpandCard ? Object.assign({}, hit.ghExpandCard) : null,
-    waterShelf: hit.ghWaterShelf ? Object.assign({}, hit.ghWaterShelf) : null
+    waterShelf: hit.ghWaterShelf ? Object.assign({}, hit.ghWaterShelf) : null,
+    goalStrip: hit.ghGoalStrip ? Object.assign({}, hit.ghGoalStrip) : null,
+    toMarket: hit.ghToMarket ? Object.assign({}, hit.ghToMarket) : null,
+    guideArrow: hit.ghGuideArrow ? Object.assign({}, hit.ghGuideArrow) : null,
+    rowSigns: (hit.ghRowSigns || []).map((s) => Object.assign({}, s)),
+    gardenDoor: hit.gardenDoor ? Object.assign({}, hit.gardenDoor) : null
   }),
+  /** Reproduce Ted redline: Greenhouse Level 3 + Botanical House unlocked, mixed thirsty beds. */
+  debugSeedTedGreenhouseL3: () => {
+    ensureBedCapacity();
+    syncGhExpandStage();
+    EX().ghBlooms = 6; // Level 3 of 3 (Master Florist band)
+    EX().ghExpandStage = 3;
+    EX().world1BugGate = 1;
+    EX().ghHouseReadyToasted = 0;
+    // Drain any pending "New bug!" banner so GH stays picture-led
+    try {
+      if (window.HGBugs1 && HGBugs1.peek) {
+        while ((HGBugs1.peek().waiting || []).length) HGBugs1.update(10);
+        HGBugs1.update(10);
+      }
+    } catch (e) {}
+    const lim = Math.min(bedCount(), activeGhBedLimit());
+    const kinds = ['daisy', 'tulip', 'sunflower', 'bluebell'];
+    // Mixed mid-level: some bloomed, some buds, some thirsty seeds (matches Ted screenshot)
+    const grownBySlot = [3, 3, 2, 2, 0, 0, 1, 1];
+    for (let i = 0; i < lim; i++) {
+      const g = grownBySlot[i % grownBySlot.length];
+      SAVE.beds[i] = {
+        mix: [kinds[i % kinds.length]],
+        watered: g >= 3 ? 1 : 0,
+        grown: g,
+        squash: 1,
+        pendingGrow: 0,
+        sips: g >= 3 ? ghSipsToBloom() : (g > 0 ? Math.round((g / 3) * ghSipsToBloom()) : 0)
+      };
+    }
+    nurseryMode = 'water';
+    SAVE.step = 'water';
+    cue = '';
+    persist('ted-gh-l3');
+    return { ok: true, blooms: EX().ghBlooms | 0, stage: EX().ghExpandStage | 0, beds: lim };
+  },
   getCbnGalleryHits: () => (hit.cbnLevels || []).map((t) => Object.assign({}, t)),
   getButterflyDiscovery: () => newButterfly ? Object.assign({}, newButterfly) : null,
   selectRunWorld, currentRunWorldId, isWorldUnlocked, ensureWorldProgress, RUN_WORLDS,
