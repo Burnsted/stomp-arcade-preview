@@ -74,7 +74,7 @@ if (!fs.existsSync(path.join(OUT, 'assets/share/havens-garden-qr.png'))) {
   process.exit(1);
 }
 
-/** Ted 184: Flower Run upright geometry must stay locked to v0.1.177. */
+/** Ted 184/185: Flower Run upright geometry + goal bar clear of banner + no cart chip. */
 try {
   console.log('Running Flower Run visreg…');
   execSync(`node "${path.join(ROOT, 'scripts/flower-run-visreg.mjs')}" "${ROOT}"`, {

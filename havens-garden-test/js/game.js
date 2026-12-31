@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.184-howto';
+const VER = 'v0.1.185-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -3731,7 +3731,7 @@ function startRunner(resetBouquet, opts) {
   // Ted 184: enter RUNNER before setViewport so playfieldTop locks to v0.1.177 upright geometry
   state = ST.RUNNER;
   if (window.HGRunner) {
-    HGRunner.setViewport(W, H, playfieldTop(), playfieldBot());
+    HGRunner.setViewport(W, H, playfieldTop(), playfieldBot(), chromeBannerBottom || 0);
     if (typeof HGRunner.setOnHit === 'function') {
       HGRunner.setOnHit(() => { try { AudioFX.ouch(); } catch (e) {} });
     }
@@ -6528,28 +6528,8 @@ function drawMarketScene() {
       if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, hx + hw - 28, hy + hh / 2, 12);
       else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(hx + hw - 28, hy + hh / 2, 12, 0, 7); cx.fill(); }
     }
-    // Shop cart button (awning/cart) — always available
-    {
-      const sw = 64, sh = 56;
-      const sx = W - sw - 14;
-      const sy = mLevel ? top + 58 : top + 2; // clear of a wide goal sign
-      const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.2);
-      cx.fillStyle = '#FFE27A';
-      cx.beginPath(); cx.arc(sx + sw / 2, sy + sh / 2, 28 + pulse * 2, 0, 7); cx.fill();
-      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.4;
-      cx.beginPath(); cx.arc(sx + sw / 2, sy + sh / 2, 28 + pulse * 2, 0, 7); cx.stroke();
-      const cart = Assets.get && Assets.get('sbMarketCart');
-      if (cart && cart.width) {
-        const ih = 36, iw = ih * (cart.width / cart.height);
-        cx.drawImage(cart, sx + (sw - iw) / 2, sy + (sh - ih) / 2, iw, ih);
-      } else {
-        cx.fillStyle = '#8B5A3C';
-        cx.fillRect(sx + 14, sy + 18, 36, 22);
-        cx.fillStyle = '#E85A4A';
-        cx.fillRect(sx + 12, sy + 12, 40, 8);
-      }
-      hit.market.toShop = { x: sx, y: sy, w: sw, h: sh };
-    }
+    // Ted 185: no floating Market/Shop cart chip (bhShopHome / toShop) — Shop via Home tile / Places
+    hit.market.toShop = null;
 
     if (mLevel) {
       // The table shows what the goal needs: tap one to sell it, or its picture leads to where they grow
@@ -11290,7 +11270,7 @@ function drawRunnerScene() {
   }
   // Hold screen while runner art loads (or debug force): meadow path, not flat green
   if (runArtWaiting || window.__forceGetReady) {
-    HGRunner.setViewport(W, H, playfieldTop(), playfieldBot());
+    HGRunner.setViewport(W, H, playfieldTop(), playfieldBot(), chromeBannerBottom || 0);
     if (typeof HGRunner.drawGetReady === 'function') {
       HGRunner.drawGetReady(cx, Assets);
     } else {
@@ -11301,7 +11281,7 @@ function drawRunnerScene() {
     drawUiText('Get ready!', W / 2, H * 0.42, { font: '800 34px Fredoka, system-ui, sans-serif', halo: 4 });
     return;
   }
-  HGRunner.setViewport(W, H, playfieldTop(), playfieldBot());
+  HGRunner.setViewport(W, H, playfieldTop(), playfieldBot(), chromeBannerBottom || 0);
   // Layer: world → dim → butterflies (edges) → opaque results card (counts stay readable)
   HGRunner.draw(cx, Assets, { skipResults: state === ST.RUN_RESULTS || !!(window.HGLevelsE && HGLevelsE.playing('run')), level: !!(window.HGLevelsE && HGLevelsE.holds()) });
   if (state === ST.RUN_RESULTS) {
@@ -12874,7 +12854,9 @@ function drawHomeStoryBanner(opts) {
   const bugsHave = Math.min(WORLD1_BUG_GOAL, world1BugsFound());
   if (bugsHave >= WORLD1_BUG_GOAL) openWorld1BugGate();
 
-  const slim = landscape && H < 700;
+  // Ted 185: during Flower Run / results, always use the slim counters row so the
+  // Goal HUD at playTop+4 stays fully visible under the banner (177 playfield lock).
+  const slim = (landscape && H < 700) || isRunnerChrome();
   const by = padT + 2;
   homeMenuSpot = null;
   hit.navPlaces = null;
@@ -12951,9 +12933,19 @@ function drawHomeStoryBanner(opts) {
   return chromeBannerBottom;
 }
 
-/** Ted 180: round painted Home — same bottom-right spot every screen (safe-area aware). */
+/** Ted 180/185: round painted Home — bottom-right by default; clear of card buttons/rows. */
 function floatingHomeRect() {
   const s = Math.max(52, Math.min(64, Math.round(Math.min(W, H) * 0.09)));
+  const peek = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
+  const phase = peek && peek.phase;
+  // Finish / help / again / trophy cards already offer Levels / Yay! — hide Home so it
+  // never covers the card, Level rows, or CTAs (Ted 185).
+  if (trophyCeleb || phase === 'finish' || phase === 'help' || phase === 'again') return null;
+  // Levels picker: park top-left under the banner, clear of Level 1–3 rows and the "?"
+  if (phase === 'levels') {
+    const top = Math.max(padT + 8, (chromeBannerBottom || padT + 56) + 6);
+    return { x: 12, y: top, w: s, h: s };
+  }
   const x = W - s - 12;
   // Leave room above bottom CTAs (Sell band, seed tray, door) so Home never covers targets
   let lift = 14;
@@ -12972,6 +12964,7 @@ function drawFloatingHome() {
     return;
   }
   const r = floatingHomeRect();
+  if (!r) { hit.navHome = null; return; }
   cx.save();
   // Soft round plate + painted house (Ted 354: never bhShopHome cart)
   cx.fillStyle = 'rgba(255, 248, 231, 0.92)';
@@ -13989,7 +13982,7 @@ function update(dt) {
   if (state === ST.GREENHOUSE) followNextGardenJob(dt);
   if (state === ST.RUNNER || state === ST.RUN_RESULTS) {
     if (window.HGRunner) {
-      HGRunner.setViewport(W, H, playfieldTop(), playfieldBot());
+      HGRunner.setViewport(W, H, playfieldTop(), playfieldBot(), chromeBannerBottom || 0);
       // Freeze the run while a trophy celebration card is up
       const done = (!runIntroOpen && !placesOpen && !trophyCeleb && !runArtWaiting) ? HGRunner.update(dt) : null;
       if (state === ST.RUNNER && !done && !placesOpen && !trophyCeleb) {
@@ -16546,7 +16539,18 @@ window.HavensGarden = {
     sellBouquet: null,
     sellJar: null,
     sellFlower: null,
-    sellBar: hit.market && hit.market.sellAll ? Object.assign({}, hit.market.sellAll) : null
+    sellBar: hit.market && hit.market.sellAll ? Object.assign({}, hit.market.sellAll) : null,
+    // Ted 185: must stay null — no floating Market/Shop cart chip
+    toShop: hit.market && hit.market.toShop ? Object.assign({}, hit.market.toShop) : null,
+    spendCart: hit.market && hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null
+  }),
+  /** Ted 185 pre-publish: chrome + market cart / Home hits for visreg. */
+  hitTestSnapshot: () => ({
+    navHome: hit.navHome ? Object.assign({}, hit.navHome) : null,
+    market: hit.market ? {
+      toShop: hit.market.toShop ? Object.assign({}, hit.market.toShop) : null,
+      spendCart: hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null
+    } : { toShop: null, spendCart: null }
   }),
   getCbnMapUi: () => ({
     mine: hit.cbnMine ? Object.assign({}, hit.cbnMine) : null,
