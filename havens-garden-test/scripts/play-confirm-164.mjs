@@ -630,10 +630,10 @@ const browser = await chromium.launch({ headless: true });
 const results = [];
 try {
   results.push(await runDevice(browser, 'phone-fresh', { width: 390, height: 844 }, FRESH, {
-    boost: 'ted-169-boost.png',
-    gh: 'ted-169-gh-after-3.png',
-    shop: 'ted-169-shop.png',
-    colors: 'ted-169-colors.png'
+    boost: 'ted-171-boost.png',
+    gh: 'ted-170-gh-after-3.png',
+    shop: 'ted-170-shop.png',
+    colors: 'ted-170-colors.png'
   }));
   results.push(await runDevice(browser, 'phone-progress', { width: 390, height: 844 }, PROGRESS, {}));
   results.push(await runDevice(browser, 'tablet-fresh', { width: 820, height: 1180 }, FRESH, {}));
@@ -678,9 +678,9 @@ const report = {
     gh: r.gh, shop: r.shop && { worn: r.shop.worn, owned: r.shop.owned, spend: r.shop.spend },
     boost: r.boost, colors: r.colors, run: r.run, fireflies: r.fireflies, achievements: r.achievements
   })),
-  shots: ['ted-169-boost.png', 'ted-169-gh-after-3.png', 'ted-169-shop.png', 'ted-169-colors.png']
+  shots: ['ted-171-boost.png', 'ted-170-gh-after-3.png', 'ted-170-shop.png', 'ted-170-colors.png']
     .map((n) => path.join(OUT, n))
 };
-fs.writeFileSync(path.join(OUT, 'ted-169-play-report.json'), JSON.stringify(report, null, 2));
+fs.writeFileSync(path.join(OUT, 'ted-171-play-report.json'), JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));
 process.exit(findings.length ? 2 : 0);

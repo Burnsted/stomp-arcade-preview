@@ -2995,10 +2995,8 @@ const HGRunner = (() => {
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      // ONE painted butterfly + rear head (pigtails) nested in the top V.
-      const wx = clampWingCenterX(hxDraw, wingHalfWidth(drawH * 0.55));
-      drawMonarchRunnerWings(cx, wx, gy, drawH, leanTilt);
-      drawJetpackHead(cx, wx, gy, drawH);
+      // ONE baked PNG (wings meeting + rear head) — shadow only besides it.
+      drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
       cx.translate(hxDraw, gy);
@@ -3359,6 +3357,60 @@ const HGRunner = (() => {
     const maxX = W - pad - halfW;
     if (maxX <= minX) return W * 0.5;
     return Math.max(minX, Math.min(maxX, gx));
+  }
+
+  /**
+   * Ted: ONE finished boost PNG offline (wings meeting + rear head).
+   * drawImage once; soft ground shadow only — nothing else over/under.
+   */
+  function drawBakedBoost(cx, gx, gy, drawH, leanTilt) {
+    const kitName = (COSTUMES[worldId] && COSTUMES[worldId].kit) || 'Blue';
+    const key = 'runner_haven_boost_' + String(kitName).toLowerCase();
+    let img = Assets && Assets.get && Assets.get(key);
+    if (!(img && img.width)) {
+      try {
+        if (Assets && Assets.loadKeys) {
+          Assets.loadKeys([
+            'runner_haven_boost_blue', 'runner_haven_boost_orange',
+            'runner_haven_boost_yellow', 'runner_haven_boost_pink'
+          ]);
+        }
+      } catch (e) {}
+      img = Assets && Assets.get && Assets.get(key);
+    }
+    if (!(img && img.width)) {
+      // Fallback only if bake missing — still one piece, no head overlay
+      return drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt);
+    }
+    // Scale so the baked figure (head→lower tips) covers Haven's body
+    const needH = drawH * 1.2;
+    const sc = needH / img.height;
+    let dw = img.width * sc;
+    let dh = img.height * sc;
+    if (dw > W * 0.98) {
+      const f = (W * 0.98) / dw;
+      dw *= f; dh *= f;
+    }
+    const wx = clampWingCenterX(gx, dw * 0.48);
+    // Feet near gy; head sits well above (baked head is near top of PNG)
+    const top = gy - dh * 0.96;
+    // Soft contact shadow under the figure (only extra draw)
+    cx.save();
+    cx.fillStyle = 'rgba(40, 28, 12, 0.28)';
+    cx.beginPath();
+    cx.ellipse(wx, gy + 2, dw * 0.2, Math.max(6, drawH * 0.032), 0, 0, 7);
+    cx.fill();
+    cx.restore();
+    cx.save();
+    if (leanTilt) {
+      cx.translate(wx, top + dh * 0.55);
+      cx.rotate(leanTilt * 0.1);
+      cx.drawImage(img, -dw / 2, -dh * 0.55, dw, dh);
+    } else {
+      cx.drawImage(img, wx - dw / 2, top, dw, dh);
+    }
+    cx.restore();
+    return wx;
   }
 
   /** Force alpha=255 on painted pixels only; strip navy T / mid+lower sliver completely. */

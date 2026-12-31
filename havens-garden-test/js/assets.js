@@ -60,6 +60,9 @@ const RUNNER_FILES = [
   'haven-run-01.png', 'haven-run-02.png', 'haven-run-03.png',
   'haven-run-04.png', 'haven-run-05.png', 'haven-run-06.png',
   'haven-boost-head.png',
+  // Baked ONE-piece boost: wings meeting + rear head (no runtime composite)
+  'haven-boost-blue.png', 'haven-boost-orange.png',
+  'haven-boost-yellow.png', 'haven-boost-pink.png',
   'haven-jump.png', 'haven-duck.png',
   'haven-lean-left.png', 'haven-lean-right.png',
   'haven-stumble.png', 'haven-pick.png',
