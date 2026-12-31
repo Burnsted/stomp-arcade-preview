@@ -2990,8 +2990,9 @@ const HGRunner = (() => {
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      drawMonarchRunnerWings(cx, hxDraw, gy, drawH, leanTilt);
-      drawJetpackHead(cx, hxDraw, gy, drawH, himg);
+      // Wings + head share the clamped center so edge lanes stay fully on screen
+      const wingX = drawMonarchRunnerWings(cx, hxDraw, gy, drawH, leanTilt);
+      drawJetpackHead(cx, wingX != null ? wingX : hxDraw, gy, drawH, himg);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
       cx.translate(hxDraw, gy);
@@ -3345,27 +3346,43 @@ const HGRunner = (() => {
    * Left + right wings share a hinge and overlap at the spine (no cute butterfly
    * face — that kit body faces the camera). Haven's body is not drawn underneath.
    */
+  /** Half-width of composite butterfly art (opaque tips ≈ x 44..468 on 512 canvas). */
+  function wingHalfWidth(scX) {
+    return Math.max(36, (256 - 40) * scX + 2);
+  }
+
+  /** Clamp butterfly center so both tips stay on screen in every lane. */
+  function clampWingCenterX(gx, halfW) {
+    const pad = 6;
+    const minX = pad + halfW;
+    const maxX = W - pad - halfW;
+    if (maxX <= minX) return W * 0.5;
+    return Math.max(minX, Math.min(maxX, gx));
+  }
+
   function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
-    // Full butterfly (upper + lower lobes) like v0.1.135 — every kit color
+    // Prefer seamless composite (no left/right spine seam). Fallback: squeezed halves.
     const kitName = COSTUMES[worldId] ? COSTUMES[worldId].kit : 'Orange';
     const kit = 'kitBfly' + kitName;
+    let comp = Assets && Assets.get && Assets.get(kit + 'Composite');
     let left = Assets && Assets.get && Assets.get(kit + 'Left');
     let right = Assets && Assets.get && Assets.get(kit + 'Right');
-    if (!(left && left.width && right && right.width)) {
+    if (!(comp && comp.width) && !(left && left.width && right && right.width)) {
       try {
         if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
         if (Assets && Assets.loadKeys) {
-          // Preload this kit + every wing color so any world pick works
           const keys = [];
           ['Orange', 'Blue', 'Yellow', 'Pink'].forEach((c) => {
-            keys.push('kitBfly' + c + 'Left', 'kitBfly' + c + 'Right', 'kitBfly' + c + 'Composite');
+            keys.push('kitBfly' + c + 'Left', 'kitBfly' + c + 'Right',
+              'kitBfly' + c + 'Body', 'kitBfly' + c + 'Composite');
           });
           Assets.loadKeys(keys);
         }
       } catch (e) {}
+      comp = Assets && Assets.get && Assets.get(kit + 'Composite');
       left = Assets && Assets.get && Assets.get(kit + 'Left');
       right = Assets && Assets.get && Assets.get(kit + 'Right');
-      if (!(left && left.width && right && right.width)) return;
+      if (!(comp && comp.width) && !(left && left.width && right && right.width)) return gx;
     }
     const hinge = (Assets.kitButterflyHinge && Assets.kitButterflyHinge())
       || (window.KIT_BFLY_HINGE) || { x: 256, y: 246, canvas: 512 };
@@ -3373,72 +3390,92 @@ const HGRunner = (() => {
     const hx = hinge.x;
     const hy = hinge.y;
     const jet = flightT > 0;
-    // Wing art (512): opaque upper lobes ~150px above hinge (alpha fringe higher).
-    // FULL butterfly (both upper + lower lobes), sized like v0.1.135, with the
-    // VISIBLE top edge at her neck so only head + pigtails poke above.
-    const upperPx = 150; // opaque upper tip (not soft alpha fringe)
-    const lowerPx = 170;
+    // Opaque upper lobes start ~y=64 → ~182px above hinge; use that so head sits in the notch
+    const upperPx = 182;
+    const lowerPx = 160;
     const spanPx = upperPx + lowerPx;
-    const neckY = gy - drawH * 0.82; // wing TOP sits under chin; head peeks above
-    const needH = (gy + drawH * 0.14) - neckY;
-    const sc = Math.max(needH / spanPx, (drawH * 1.12) / 300);
-    const scX = sc * (jet ? 1.26 : 1.08);
-    const scY = sc;
-    const hingeY = neckY + upperPx * scY;
+    // Outer upper-wing tips (V-notch at center sits lower — head nests into it)
+    const neckY = gy - drawH * 0.88;
+    const needH = (gy + drawH * 0.06) - neckY;
+    // ~55–65% of v0.1.138; shrink until both tips fit with margin
+    let sc = Math.max(needH / spanPx, (drawH * 1.0) / 300) * 0.55;
+    let scX = sc * (jet ? 1.02 : 1.0);
+    let scY = sc;
     const flap = jet
-      ? (0.990 + 0.010 * Math.sin(performance.now() / 140))
+      ? (0.997 + 0.003 * Math.sin(performance.now() / 140))
       : (0.84 + 0.16 * Math.sin(performance.now() / 75));
+    for (let guard = 0; guard < 8; guard++) {
+      const halfTry = wingHalfWidth(scX * flap);
+      const pad = 8;
+      if (halfTry * 2 + pad * 2 <= W * 0.96) break;
+      const factor = Math.max(0.5, (W * 0.96 - pad * 2) / (halfTry * 2));
+      scX *= factor;
+      scY *= factor;
+    }
+    const halfW = wingHalfWidth(scX * flap);
+    const wx = clampWingCenterX(gx, halfW);
+    const hingeY = neckY + upperPx * scY;
     cx.save();
-    cx.translate(gx, hingeY);
-    if (leanTilt) cx.rotate(leanTilt * 0.2);
-    // Keep FULL upper+lower lobes; only trim soft alpha fringe above the neck line
-    // so Haven's head can sit clearly on top of the wing edge.
+    cx.translate(wx, hingeY);
+    if (leanTilt) cx.rotate(leanTilt * 0.18);
+    // Soft fringe clip above neck only
     cx.beginPath();
-    cx.rect(-drawH * 1.6, -upperPx * scY, drawH * 3.2, drawH * 2.2);
+    cx.rect(-halfW - 4, -upperPx * scY + 2, (halfW + 4) * 2, drawH * 2.2);
     cx.clip();
-    const pull = jet ? 58 : 0;
-    cx.save();
-    cx.scale(scX * flap, scY);
-    cx.translate(-hx + pull, -hy);
-    cx.drawImage(left, 0, 0, canvas, canvas);
-    cx.restore();
-    cx.save();
-    cx.scale(scX * flap, scY);
-    cx.translate(-hx - pull, -hy);
-    cx.drawImage(right, 0, 0, canvas, canvas);
-    cx.restore();
-    // Center blot closes the spine seam (still full wing art, no body/face kit)
-    if (jet) {
+    const drawHalf = (img, sidePull) => {
+      cx.save();
+      cx.scale(scX * flap, scY);
+      cx.translate(-hx + sidePull, -hy);
+      cx.drawImage(img, 0, 0, canvas, canvas);
+      cx.restore();
+    };
+    if (comp && comp.width) {
+      cx.save();
+      cx.scale(scX * flap, scY);
+      cx.translate(-hx, -hy);
+      cx.drawImage(comp, 0, 0, canvas, canvas);
+      cx.restore();
+    } else if (left && right) {
+      drawHalf(left, 32);
+      drawHalf(right, -32);
+    }
+    // Art only meets at ~1px on the upper spine — re-draw squeezed halves inside a
+    // narrow spine clip so the dirt path never reads as a vertical seam line.
+    // (No solid blotch — that read as a dark seam down the middle.)
+    if (left && left.width && right && right.width) {
       cx.save();
       cx.beginPath();
-      cx.ellipse(0, drawH * 0.12, drawH * 0.2, drawH * 0.58, 0, 0, 7);
+      cx.rect(-drawH * 0.16, -upperPx * scY * 0.25, drawH * 0.32, drawH * 1.2);
       cx.clip();
-      cx.scale(scX * 1.06, scY);
-      cx.translate(-hx + 80, -hy);
-      cx.drawImage(left, 0, 0, canvas, canvas);
+      drawHalf(left, 34);
+      drawHalf(right, -34);
+      drawHalf(left, 18);
+      drawHalf(right, -18);
       cx.restore();
     }
     cx.restore();
+    return wx;
   }
 
   /**
-   * Head + pigtails ABOVE the wing TOP: draw full Haven, clip away everything
-   * at/below the neck so dress/shoulders stay under the wing shield.
+   * Head + pigtails tucked snugly at the TOP CENTER of the upper wings.
    */
   function drawJetpackHead(cx, gx, gy, drawH, himg) {
     if (!(himg && himg.width)) return;
-    // Show head + pigtails down through the chin line so they clearly sit ON TOP of
-    // the wing edge (wings already drawn underneath).
-    const chinY = gy - drawH * 0.78; // slightly below wing TOP so head overlaps the edge
+    // Chin sits deep in the upper-wing V-notch (below outer tip height at neckY)
+    const chinY = gy - drawH * 0.62;
     cx.save();
     cx.beginPath();
-    const top = gy - drawH * 1.15;
-    cx.rect(gx - drawH * 0.6, top, drawH * 1.2, chinY - top);
+    const top = gy - drawH * 1.14;
+    // Clip so only head/pigtails show; chin line is the V-notch seat
+    cx.rect(gx - drawH * 0.48, top, drawH * 0.96, chinY - top + 5);
     cx.clip();
-    if (!drawHavenFrame(cx, himg, gx, gy, drawH)) {
+    // Drop the pose so the chin nests into the V (covers composite face)
+    const headGy = gy + drawH * 0.20;
+    if (!drawHavenFrame(cx, himg, gx, headGy, drawH)) {
       cx.fillStyle = 'rgba(45,36,28,0.9)';
       cx.beginPath();
-      cx.ellipse(gx, gy - drawH * 0.92, drawH * 0.14, drawH * 0.12, 0, 0, 7);
+      cx.ellipse(gx, chinY - drawH * 0.05, drawH * 0.13, drawH * 0.11, 0, 0, 7);
       cx.fill();
     }
     cx.restore();
@@ -4771,6 +4808,12 @@ const HGRunner = (() => {
     laneAnim = dir < 0 ? -1 : 1;
     laneX = laneXs()[lane];
   }
+  /** Test helper: jump to an absolute lane index 0..2. */
+  function debugSetLane(i) {
+    lane = Math.max(0, Math.min(LANES - 1, i | 0));
+    laneAnim = 0;
+    laneX = laneXs()[lane];
+  }
   /** Test helper — replace near-field entities for screenshot evidence. */
   function debugSetEntities(list) {
     entities = (list || []).map((e) => Object.assign({}, e));
@@ -4862,7 +4905,7 @@ const HGRunner = (() => {
     reset, setViewport, update, draw, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
     onPointerDown, onPointerMove, onPointerUp,
     changeLane, tryJump, tryDuck,
-    debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetEntities, debugSetCollected,
+    debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetLane, debugSetEntities, debugSetCollected,
     debugAdvance, debugClearPowers, debugForceHit, debugClearScrape, debugHoldScrape,
     debugCollideObstacle, setOnHit, setOnPick,
     debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, debugForceFlight, spawnMommyHen,

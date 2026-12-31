@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.138-howto';
+const VER = 'v0.1.139-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -11162,27 +11162,6 @@ function drawMenu() {
         cx.lineWidth = 3;
         cx.stroke();
       }
-      // Next arrow tucked at tile's left edge
-      const ax = x + 6, ay = cy0;
-      cx.save();
-      cx.fillStyle = '#FF9A2A';
-      cx.beginPath();
-      cx.moveTo(ax + 34, ay);
-      cx.lineTo(ax + 12, ay - 12);
-      cx.lineTo(ax + 12, ay - 5);
-      cx.lineTo(ax, ay - 5);
-      cx.lineTo(ax, ay + 5);
-      cx.lineTo(ax + 12, ay + 5);
-      cx.lineTo(ax + 12, ay + 12);
-      cx.closePath();
-      cx.fill();
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 1.8;
-      cx.stroke();
-      drawUiText('Next', ax + 18, ay + 3, {
-        font: '800 ' + (landscape ? 10 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-      });
-      cx.restore();
     }
 
     if (isGate) {
@@ -11235,6 +11214,38 @@ function drawMenu() {
     drawUiText(label, x + cellW / 2, y + cellH - labH * 0.28, {
       font: labFont, color: locked ? '#5a4a3a' : '#1e1814', halo: 0
     });
+
+    // Readable "Next" badge ON TOP of the art (top-left inside tile) — never under the circle
+    if (isNext) {
+      const bw = landscape ? 48 : 56;
+      const bh = landscape ? 20 : 24;
+      const bx = x + 8;
+      const by = y + 8;
+      cx.save();
+      cx.fillStyle = '#FF9A2A';
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 2;
+      if (cx.roundRect) {
+        cx.beginPath();
+        cx.roundRect(bx, by, bw, bh, 6);
+        cx.fill();
+        cx.stroke();
+      } else {
+        cx.fillRect(bx, by, bw, bh);
+        cx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+      }
+      cx.fillStyle = '#1e1814';
+      cx.beginPath();
+      cx.moveTo(bx + bw - 6, by + bh / 2);
+      cx.lineTo(bx + bw - 14, by + 5);
+      cx.lineTo(bx + bw - 14, by + bh - 5);
+      cx.closePath();
+      cx.fill();
+      drawUiText('Next', bx + bw * 0.40, by + bh * 0.72, {
+        font: '800 ' + (landscape ? 12 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+      });
+      cx.restore();
+    }
 
     const rect = {
       id: isGate ? 'gate' : stop.id,
