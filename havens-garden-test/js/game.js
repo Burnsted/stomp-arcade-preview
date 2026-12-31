@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.168-howto';
+const VER = 'v0.1.169-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -12053,12 +12053,19 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
   const dropX = side > 0
     ? Math.max(x1 + 22, hx + bodyHalf, W * 0.84)
     : Math.min(x1 - 22, hx - bodyHalf, W * 0.16);
-  // Flat top ALWAYS clear above her hair + pigtails (ignore shelf Y — that caused the face slash)
-  const apexY = Math.max(padT + 100, headTop - 72);
-  // Climb stays on her outside hip so the rise doesn't cut her torso
-  const climbX = side > 0
-    ? Math.min(x0, hx - bodyHalf * 0.85)
-    : Math.max(x0, hx + bodyHalf * 0.85);
+  // Flat top under the HUD / above her hair (smaller Y = higher). Never let shelf Y pull this down.
+  const belowHud = padT + 148;
+  const aboveHair = headTop - 96;
+  let apexY = Math.min(belowHud, aboveHair);
+  apexY = Math.max(padT + 100, apexY);
+  // If origin & plant are on the same side of Haven, keep the whole arc on that side
+  // (never invent a cross-body climbX — that was slashing her face).
+  const sameSide = (x0 - hx) * (x1 - hx) > 0;
+  const climbX = sameSide
+    ? x0
+    : (side > 0
+      ? Math.min(x0, hx - bodyHalf * 0.9)
+      : Math.max(x0, hx + bodyHalf * 0.9));
   const pts = [];
   const pushBez = (ax, ay, bx, by, cpx, cpy, n) => {
     for (let i = 0; i <= n; i++) {
@@ -12069,8 +12076,8 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
       });
     }
   };
-  // 1) climb outside her  2) cross above Haven  3) drop to plant
-  pushBez(x0, y0, climbX, apexY, climbX - side * 10, (y0 + apexY) / 2, 10);
+  // 1) climb  2) cross above Haven (or stay on her outside)  3) drop to plant
+  pushBez(x0, y0, climbX, apexY, climbX - side * 8, (y0 + apexY) / 2, 10);
   pushBez(climbX, apexY, dropX, apexY, (climbX + dropX) / 2, apexY - 18, 14);
   pushBez(dropX, apexY, x1, y1, dropX + (x1 - dropX) * 0.12, (apexY + y1) / 2, 16);
   const tip = pts[pts.length - 1];
