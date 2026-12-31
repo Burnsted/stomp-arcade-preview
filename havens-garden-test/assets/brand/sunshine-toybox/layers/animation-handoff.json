@@ -1,0 +1,94 @@
+{
+  "studio": "Sunshine Toybox",
+  "concept": "Concept A \u2014 Heirloom Storybook Woodcraft (Locked)",
+  "canvas": {
+    "width": 1024,
+    "height": 1024,
+    "unit": "px"
+  },
+  "palette": {
+    "canvasCream": "#FEF9E9",
+    "sunshineAmber": "#C77A16",
+    "cedarEspresso": "#4A2E1B",
+    "goldAccent": "#D99B38"
+  },
+  "hingePivot": {
+    "leftHingePx": {
+      "x": 488,
+      "y": 444
+    },
+    "rightHingePx": {
+      "x": 696,
+      "y": 488
+    },
+    "centerPivotPx": {
+      "x": 592,
+      "y": 466
+    },
+    "transformOriginCss": "57.8% 45.5%",
+    "hingeAxisAngleDeg": 11.9
+  },
+  "sunburstOrigin": {
+    "centerPx": {
+      "x": 495,
+      "y": 545
+    },
+    "transformOriginCss": "48.3% 53.2%"
+  },
+  "layers": [
+    {
+      "file": "layer-1-box-base.png",
+      "zIndex": 1,
+      "role": "Static honey-oak wooden box base + brass clasp",
+      "blendMode": "normal"
+    },
+    {
+      "file": "layer-3-lid-open.png",
+      "zIndex": 2,
+      "role": "Hinged honey-oak lid + brass hinges (rotates open around hingePivot)",
+      "transformOrigin": "57.8% 45.5%",
+      "blendMode": "normal"
+    },
+    {
+      "file": "layer-2-sunburst-rays.png",
+      "zIndex": 3,
+      "role": "Golden-hour sunbeams & floating sunlit motes rising from interior",
+      "transformOrigin": "48.3% 53.2%",
+      "blendMode": "normal",
+      "optionalAdditiveBlend": "screen"
+    }
+  ],
+  "recommendedSplashTimeline": {
+    "totalDurationMs": 1400,
+    "steps": [
+      {
+        "phase": "1-lid-pop-open",
+        "target": "layer-3-lid-open.png",
+        "startMs": 120,
+        "durationMs": 480,
+        "easing": "cubic-bezier(0.22, 1.28, 0.36, 1)",
+        "from": "rotateX(58deg) rotateZ(-8deg) translateY(14px)",
+        "to": "rotateX(0deg) rotateZ(0deg) translateY(0px)"
+      },
+      {
+        "phase": "2-sunbeam-bloom",
+        "target": "layer-2-sunburst-rays.png",
+        "startMs": 300,
+        "durationMs": 550,
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "from": "scale(0.35) translateY(28px); opacity: 0",
+        "to": "scale(1) translateY(0px); opacity: 1"
+      },
+      {
+        "phase": "3-wordmark-fade-up",
+        "target": "sunshine-toybox-wordmark.svg",
+        "startMs": 520,
+        "durationMs": 480,
+        "easing": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "from": "translateY(14px); opacity: 0",
+        "to": "translateY(0px); opacity: 1"
+      }
+    ],
+    "reducedMotion": "When prefers-reduced-motion: reduce is active, render final open state immediately with a gentle 250ms opacity fade-in (no lid rotation or scale bounce)."
+  }
+}
