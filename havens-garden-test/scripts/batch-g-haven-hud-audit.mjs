@@ -167,6 +167,17 @@ async function checkScene(page, size, mode, w, h, hudKey) {
     const clip = clipped(snap.haven, snap.W || w, snap.H || h);
     if (clip) noteIssue(size, mode, 'haven-clipped', { clip, haven: snap.haven, view: { W: snap.W, H: snap.H } });
   }
+  // Ted 11:38: Haven ~ hive height — at least 25% of viewport on phone portrait
+  if (size === 'phone-portrait' && snap.haven && (mode === 'hive' || mode === 'night' || mode === 'market')) {
+    const viewH = snap.H || h;
+    const poseH = (snap.haven.poseH != null) ? snap.haven.poseH : snap.haven.h;
+    const minH = viewH * 0.25;
+    if (!(poseH >= minH - 0.5)) {
+      noteIssue(size, mode, 'haven-too-small', {
+        poseH: Math.round(poseH), minH: Math.round(minH), frac: +(poseH / viewH).toFixed(3)
+      });
+    }
+  }
   if (snap.haven && snap.hud) {
     const ov = overlaps(snap.haven, snap.hud);
     if (ov) noteIssue(size, mode, 'haven-vs-hud', { ov, haven: snap.haven, hud: snap.hud });
@@ -182,6 +193,7 @@ async function checkScene(page, size, mode, w, h, hudKey) {
   if (!report.issues.some((i) => i.size === size && i.mode === mode)) {
     noteOk(size, mode, {
       havenX: snap.haven ? Math.round(snap.haven.x) : null,
+      havenH: snap.haven ? Math.round(snap.haven.poseH != null ? snap.haven.poseH : snap.haven.h) : null,
       hudX: snap.hud ? Math.round(snap.hud.x) : null,
       helpX: snap.help ? Math.round(snap.help.x) : null
     });

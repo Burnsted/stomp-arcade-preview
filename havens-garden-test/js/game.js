@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.146-howto';
+const VER = 'v0.1.147-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -6409,29 +6409,25 @@ function drawGoalSigns(goal, tip) {
 function drawHiveScene() {
   HGHive.setView(W, H, null, padB);
   HGHive.draw(cx, Assets, !gameCard && !hiveWinOpen);
-  // Ted: standing Haven left of jars counter; fully on-screen with margin; never cover medals / ?
+  // Ted 11:38 / 144: standing Haven ~ hive height — never shrink to fit HUD
   if (!gameCard && !hiveWinOpen) {
+    const feetY = contentBottom() - 8;
     const peek = HGHive.peek && HGHive.peek();
     const medals = peek && peek.medals;
     const jarLeft = peek && peek.jarBoxes && peek.jarBoxes.length
       ? Math.min.apply(null, peek.jarBoxes.map((j) => j.x))
       : W * 0.55;
-    const helpTop = H - 44 - 14 - padB;
-    const medalsElevated = !!(medals && medals.y + medals.h <= helpTop + 2);
-    // When the strip sits above "?", Haven stands on the floor (full size) left of it
-    const feetY = medalsElevated
-      ? contentBottom() - 8
-      : (medals ? Math.min(contentBottom() - 8, medals.y - 2) : contentBottom() - 8);
-    const margin = 20;
-    const clearRight = medals ? medals.x - 10 : jarLeft - 8;
-    let hh = sceneHavenH({ feetY, topClear: padT + 100, frac: H < 520 ? 0.40 : 0.34 });
-    let half = havenPoseHalfW('havenPoseBees', hh);
-    let feetX = Math.max(margin + half, Math.min(Math.max(hh * 0.42, W * 0.18), clearRight - half));
-    while (hh > 96 && (feetX + half > clearRight || feetX - half < margin)) {
-      hh *= 0.92;
-      half = havenPoseHalfW('havenPoseBees', hh);
-      feetX = Math.max(margin + half, Math.min(Math.max(hh * 0.42, W * 0.18), clearRight - half));
+    const margin = 16;
+    // Match hive/table scale (~34% phone); goal signs draw above her head
+    const hh = sceneHavenH({ feetY, topClear: padT + 100, frac: H < 520 ? 0.40 : 0.34 });
+    const half = havenPoseHalfW('havenPoseBees', hh);
+    // Stay left of jars; if medals share her vertical span, stay left of the strip too
+    let clearRight = jarLeft - 8;
+    if (medals && medals.y < feetY && medals.y + medals.h > feetY - hh) {
+      clearRight = Math.min(clearRight, medals.x - 8);
     }
+    // Never shrink hh — only pick a feetX that stays on-screen with a small margin
+    let feetX = Math.max(margin + half, Math.min(hh * 0.4, clearRight - half));
     feetX = Math.max(margin + half, Math.min(feetX, W - margin - half));
     drawHavenPose('havenPoseBees', feetX, feetY, hh);
   }

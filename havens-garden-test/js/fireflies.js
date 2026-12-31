@@ -319,40 +319,28 @@ const HGFireflies = (() => {
     }
   }
   let lastHaven = null;
-  /** Lantern-count strip: bottom-center between Haven and "?", or above "?" when too wide. */
+  /**
+   * Lantern-count strip — under the goal / head band (top), never in Haven's standing zone.
+   * Ted: move HUD to make room; never shrink standing Haven to fit the strip.
+   */
   function countBox() {
     const h = Math.min(W, H) >= 700 ? 54 : 42;
     const w = h * 0.82 * LANTERNS + h * 0.5;
-    const helpS = 44, helpPad = 12, helpGap = 10;
-    const helpLeft = W - helpS - helpPad;
-    const helpY = H - helpS - 14 - safeBot;
-    const leftKeep = Math.min(Math.max(W * 0.30, 100), 150);
-    const rightKeep = helpLeft - helpGap;
-    let x = leftKeep + Math.max(0, (rightKeep - leftKeep) / 2);
-    let y = helpY + helpS - h - 4;
-    if (w > rightKeep - leftKeep || y + h > helpY + 2) {
-      x = Math.max(leftKeep + w / 2, Math.min(W / 2, helpLeft - helpGap - w / 2));
-      y = helpY - h - 8;
-    }
+    const x = W / 2;
+    // Just below the goal/tip band (setView headTop)
+    const y = Math.max((top || 150) - 4, 96);
     return { x, y, w, h, left: x - w / 2, top: y };
   }
   function drawHaven(cx, A) {
     const im = A.get('havenNight') || A.get('havenFront');
     lastHaven = null;
     if (!im) return;
-    // Ted: standing Haven ~ lantern scale; fully on-screen; clear of count / "?"
+    // Ted: standing Haven ~ lantern / hive scale; fully on-screen; never shrink for HUD
     const margin = 16;
-    const box = countBox();
-    const foot = Math.min(H - 24, box.y - 4);
-    let h = Math.min(H * (H < 520 ? 0.36 : 0.32), foot - (top || 90) - 8);
-    let w = h * im.width / im.height;
-    const clearRight = box.left - 8;
-    let x = Math.max(margin + w / 2, Math.min(W * 0.20, clearRight - w / 2));
-    while (h > 96 && (x - w / 2 < margin || x + w / 2 > clearRight)) {
-      h *= 0.92;
-      w = h * im.width / im.height;
-      x = Math.max(margin + w / 2, Math.min(W * 0.20, clearRight - w / 2));
-    }
+    const foot = Math.min(H - 24, H - safeBot - 8);
+    const h = Math.min(H * (H < 520 ? 0.36 : 0.32), Math.max(96, foot - (top || 90) - 8));
+    const w = h * im.width / im.height;
+    let x = Math.max(margin + w / 2, Math.min(W * 0.18, W * 0.28));
     x = Math.max(margin + w / 2, Math.min(x, W - margin - w / 2));
     const up = Math.sin(Math.min(1, hop / 0.6) * Math.PI) * h * 0.09, breathe = 1 + Math.sin(clock * 2) * 0.006;
     const drawH = h * breathe;
@@ -360,7 +348,7 @@ const HGFireflies = (() => {
     cx.fillStyle = 'rgba(0,0,0,0.28)';
     cx.beginPath(); cx.ellipse(x, foot - 4, w * 0.42, h * 0.035, 0, 0, 7); cx.fill();
     cx.drawImage(im, x - w / 2, dy, w, drawH);
-    lastHaven = { x: x - w / 2, y: dy, w, h: drawH, feetX: x, feetY: foot };
+    lastHaven = { x: x - w / 2, y: dy, w, h: drawH, feetX: x, feetY: foot, poseH: h };
   }
   /** The glass jar around (x, y), w wide. inside() draws what is in it, behind the glass edge. */
   function drawJar(cx, x, y, w, inside, light) {

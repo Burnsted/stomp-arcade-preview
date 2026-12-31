@@ -152,31 +152,30 @@ const HGHive = (() => {
     return { have, filled: b.counters.jarsFilled | 0, need: have < n ? mode[HGBadges.TIERS[have]].goal : 0 };
   }
   /**
-   * Jars counter strip — bottom-center between standing Haven (left) and the "?" chip (right).
-   * Keeps full star+count width; if that won't clear "?", sits just above the chip (same safeBot).
+   * Jars counter strip — under the jar rack (right), never in Haven's bottom standing zone.
+   * Ted: move HUD to make room; never shrink standing Haven to fit the strip.
    */
   function medalsBox() {
     const u = Math.max(0.8, Math.min(1.25, Math.min(W, H) / 640));
     // Layout needs ~250u (stars at 34/76/118, count text centered at 192)
-    const w = Math.min(250 * u, Math.max(200, W * 0.62));
+    const w = Math.min(250 * u, Math.max(200, W * 0.58));
     const h = 66 * u;
-    const helpS = 44, helpPad = 12, helpGap = 10;
-    // Match howto-coach drawHelpButton: H - s - 14 - safeBot
+    // Centered under the shelf / jar rack
+    let x = px(SHELF.x + SHELF.w / 2) - w / 2;
+    x = Math.max(8, Math.min(x, W - w - 8));
+    let y = py(SHELF.y + SHELF.h) + 6;
+    // Stay clear of the "?" chip (bottom-right)
+    const helpS = 44, helpPad = 12, helpGap = 8;
     const helpLeft = W - helpS - helpPad;
     const helpY = H - helpS - 14 - safeBot;
-    const leftKeep = Math.min(Math.max(W * 0.30, 100), 150);
-    const rightKeep = helpLeft - helpGap;
-    let x = leftKeep + Math.max(0, (rightKeep - leftKeep - w) / 2);
-    x = Math.max(8, Math.min(x, rightKeep - w));
-    let y = Math.min(Math.max(py(SHELF.y + SHELF.h) + 6, helpY + helpS - h - 4), helpY + helpS - h - 2);
-    // Never share the "?" box — park just above the chip, right-aligned so Haven keeps room
-    if (x + w > helpLeft - 4 || y + h > helpY + 2) {
-      // Compact strip above "?": stars+count still fit; frees left gutter for Haven
-      const aw = Math.min(w, 184);
-      x = helpLeft - aw - helpGap;
-      y = helpY - h - 8;
-      return { x, y, w: aw, h, u };
+    if (x + w > helpLeft - 4 && y + h > helpY) {
+      y = Math.min(y, helpY - h - 8);
+      x = Math.min(x, helpLeft - w - helpGap);
+      x = Math.max(8, x);
     }
+    // Prefer staying under the rack; never drop into the bottom safe/help band
+    y = Math.min(y, helpY - h - 6);
+    y = Math.max(py(SHELF.y) + 8, y);
     return { x, y, w, h, u };
   }
   function drawMedals(cx) {
