@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.181-howto';
+const VER = 'v0.1.182-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -9567,9 +9567,9 @@ function drawPlacesMenu() {
   hit.places = [];
 }
 
-/** Ted 3:54 Settings — Sound tab + Grown-ups tab (Worlds / Badges / Bug Book / Share / Credits / A2HS). */
+/** Ted 182: Settings — meadow paper + painted storybook cards (no blank paper / flat text). */
 function drawSettings() {
-  drawHomeCreamPattern();
+  drawMeadowBG('day');
   const wide = W >= 900;
   const landscape = W > H * 1.05;
   const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
@@ -9578,13 +9578,16 @@ function drawSettings() {
   const panelX = pad;
   const panelY = bannerBot + 8;
   const panelW = W - pad * 2;
-  const panelH = Math.max(180, contentBottom() - panelY - 12);
-  drawUiChrome(panelX, panelY, panelW, panelH, 12, { fill: '#FFF8E7', alpha: 0.96, line: 2.4 });
-  drawUiText('Settings', W / 2, panelY + (big ? 36 : 28), {
+  const panelBot = contentBottom() - 8;
+  const panelH = Math.max(180, panelBot - panelY);
+
+  // Soft storybook panel over meadow (not empty cream void)
+  drawUiChrome(panelX, panelY, panelW, panelH, 14, { fill: '#FFF8E7', alpha: 0.88, line: 2.6 });
+  drawUiText('Settings', W / 2, panelY + (big ? 34 : 26), {
     font: '800 ' + (big ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0
   });
 
-  const tabY = panelY + (big ? 52 : 42);
+  const tabY = panelY + (big ? 48 : 40);
   const tabH = big ? 40 : 34;
   const tabGap = 8;
   const tabW = (panelW - 28 - tabGap) / 2;
@@ -9597,7 +9600,7 @@ function drawSettings() {
   tabs.forEach((tab, i) => {
     const tx = panelX + 14 + i * (tabW + tabGap);
     const on = settingsTab === tab.id;
-    drawUiChrome(tx, tabY, tabW, tabH, 8, {
+    drawUiChrome(tx, tabY, tabW, tabH, 10, {
       fill: on ? '#FFE08A' : '#EFE6D8', alpha: 0.98, line: on ? 2.6 : 2
     });
     drawUiText(tab.label, tx + tabW / 2, tabY + tabH * 0.68, {
@@ -9607,53 +9610,81 @@ function drawSettings() {
     hit.settingsTabs.push({ id: tab.id, x: tx, y: tabY, w: tabW, h: tabH });
   });
 
-  const bodyY = tabY + tabH + 14;
-  const bodyH = panelY + panelH - bodyY - 14;
-  if (settingsTab === 'sound') {
-    const rowH = Math.min(88, Math.max(64, bodyH * 0.28));
-    const rowW = Math.min(panelW - 40, 420);
-    const rx = panelX + (panelW - rowW) / 2;
-    const ry = bodyY + 8;
-    drawUiChrome(rx, ry, rowW, rowH, 10, {
-      fill: muted ? '#ffb0c4' : '#8fe0a0', alpha: 0.98, line: 2.2
-    });
-    drawUiText(muted ? 'Sound: Off' : 'Sound: On', rx + rowW / 2, ry + rowH * 0.58, {
-      font: '800 ' + (big ? 24 : 20) + 'px Fredoka, system-ui, sans-serif',
+  const bodyY = tabY + tabH + 12;
+  const bodyH = panelY + panelH - bodyY - 12;
+  const paintCard = (it, ix, iy, tw, th) => {
+    const pastel = it.fill || '#FFE8C8';
+    cx.save();
+    cx.fillStyle = pastel;
+    cx.strokeStyle = '#2A2218';
+    cx.lineWidth = 2.2;
+    if (cx.roundRect) {
+      cx.beginPath();
+      cx.roundRect(ix, iy, tw, th, 12);
+      cx.fill();
+      cx.stroke();
+    } else {
+      cx.fillRect(ix, iy, tw, th);
+      cx.strokeRect(ix + 0.5, iy + 0.5, tw - 1, th - 1);
+    }
+    cx.restore();
+    const labH = Math.max(16, th * 0.18);
+    const artBox = Math.min(tw - 10, th - labH - 6);
+    const ax = ix + (tw - artBox) / 2;
+    const ay = iy + 4;
+    const rr = artBox * 0.5;
+    const cx0 = ax + artBox / 2;
+    const cy0 = ay + artBox / 2;
+    cx.save();
+    cx.beginPath();
+    cx.arc(cx0, cy0, rr, 0, 7);
+    cx.fillStyle = '#FFF8E7';
+    cx.fill();
+    cx.strokeStyle = '#2A2218';
+    cx.lineWidth = 2;
+    cx.stroke();
+    cx.beginPath();
+    cx.arc(cx0, cy0, rr - 1, 0, 7);
+    cx.clip();
+    drawPlaceStoryScene(it.scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
+    cx.restore();
+    drawUiText(it.label, ix + tw / 2, iy + th - labH * 0.28, {
+      font: '800 ' + (landscape ? 12 : (big ? 15 : 13)) + 'px Fredoka, system-ui, sans-serif',
       color: '#1e1814', halo: 0
     });
-    hit.settingsItems.push({ id: 'sound', x: rx, y: ry, w: rowW, h: rowH });
-    drawUiText('Tap to turn sound on or off.', W / 2, ry + rowH + (big ? 36 : 28), {
-      font: '700 ' + (big ? 16 : 13) + 'px Fredoka, system-ui, sans-serif',
-      color: '#5a4a3a', halo: 0
-    });
+    hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tw, h: th });
+  };
+
+  if (settingsTab === 'sound') {
+    const cardW = Math.min(panelW - 36, landscape ? 280 : 240);
+    const cardH = Math.min(bodyH - 36, landscape ? 180 : 220);
+    const rx = panelX + (panelW - cardW) / 2;
+    const ry = bodyY + Math.max(4, (bodyH - cardH - 28) / 2);
+    paintCard({
+      id: 'sound',
+      label: muted ? 'Sound: Off' : 'Sound: On',
+      fill: muted ? '#F0C8D0' : '#C8ECA0',
+      scene: 'sound'
+    }, rx, ry, cardW, cardH);
   } else {
     const items = [
-      { id: 'achieve', label: 'Worlds', fill: '#FFD15C', icon: 'run' },
-      { id: 'badges', label: 'Badge Board', fill: '#ffd4a8', icon: 'badges' },
-      { id: 'bugbook', label: 'Bug Book', fill: '#b8f2c0', icon: 'bugs' },
-      { id: 'share', label: 'Share', fill: '#c8e8ff', icon: 'share' },
-      { id: 'credits', label: 'Artist credits', fill: '#f0e6d8', icon: 'color' },
-      { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#d8f0c0', icon: 'homescreen' },
-      { id: 'problems', label: 'Problems', fill: '#f0d0d0', icon: 'sound' }
+      { id: 'achieve', label: 'Worlds', fill: '#FFE078', scene: 'run' },
+      { id: 'badges', label: 'Badge Board', fill: '#FFC898', scene: 'badges' },
+      { id: 'bugbook', label: 'Bug Book', fill: '#C8ECA0', scene: 'bugs' },
+      { id: 'share', label: 'Share', fill: '#B0DCFA', scene: 'share' },
+      { id: 'credits', label: 'Artist credits', fill: '#E8D8C8', scene: 'credits' },
+      { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#D8F0C0', scene: 'homescreen' },
+      { id: 'problems', label: 'Problems', fill: '#F0D0D0', scene: 'howto' }
     ];
     const cols = landscape ? 4 : 2;
     const gap = 8;
     const rows = Math.ceil(items.length / cols);
     const tileW = (panelW - 28 - gap * (cols - 1)) / cols;
-    const tileH = Math.min(big ? 100 : 78, (bodyH - gap * (rows - 1)) / rows);
-    const iconS = Math.min(big ? 48 : 36, tileH * 0.42);
+    const tileH = Math.min(big ? 128 : 108, (bodyH - gap * (rows - 1)) / rows);
     items.forEach((it, i) => {
       const c = i % cols;
       const r = (i / cols) | 0;
-      const ix = panelX + 14 + c * (tileW + gap);
-      const iy = bodyY + r * (tileH + gap);
-      drawUiChrome(ix, iy, tileW, tileH, 8, { fill: it.fill, alpha: 0.96, line: 2.1 });
-      drawPlaceTileIcon(it.icon, ix + tileW / 2, iy + tileH * 0.38, iconS);
-      drawUiText(it.label, ix + tileW / 2, iy + tileH - 12, {
-        font: '800 ' + (big ? 15 : 12) + 'px Fredoka, system-ui, sans-serif',
-        color: '#1e1814', halo: 0
-      });
-      hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tileW, h: tileH });
+      paintCard(it, panelX + 14 + c * (tileW + gap), bodyY + r * (tileH + gap), tileW, tileH);
     });
   }
 }
@@ -12567,39 +12598,81 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
       cx.restore();
     });
   } else if (kind === 'botanical' || kind === 'gate') {
-    // Distinct glass house (not Greenhouse plate) — soft gray silhouette when locked caller dims
-    const sky = cx.createLinearGradient(x, y, x, y + h);
-    sky.addColorStop(0, '#B8D8F0');
-    sky.addColorStop(0.55, '#D8E8C8');
-    sky.addColorStop(1, '#7ABA58');
-    cx.fillStyle = sky;
-    cx.fillRect(x, y, w, h);
-    // Glasshouse frame
-    const gx0 = x + w * 0.18, gy0 = y + h * 0.22, gw = w * 0.64, gh = h * 0.58;
-    cx.fillStyle = 'rgba(200, 230, 245, 0.85)';
-    cx.strokeStyle = '#4a5a48';
-    cx.lineWidth = 2.4;
+    // Ted 182: painted greenhouse plate (storybook, never flat wireframe)
+    try { Assets.loadKeys && Assets.loadKeys(['homeTileGh', 'plateGreenhouse']); } catch (e0) {}
+    const gh = Assets.get('homeTileGh') || Assets.get('plateGreenhouse');
+    if (!plateCover(gh, 0.02, 0.98)) {
+      plateCover(Assets.get('plateMeadow'), 0.15, 0.9);
+      blit(Assets.get('kitPotBloom') || Assets.get('flowerSunflower'), x + w * 0.35, y + h * 0.62, h * 0.42);
+      blit(Assets.get('flowerTulip'), x + w * 0.68, y + h * 0.66, h * 0.36);
+    }
+    blit(Assets.get('kitBflyOrangeComposite') || Assets.get('butterfly02'), x + w * 0.18, y + h * 0.22, h * 0.18);
+  } else if (kind === 'settings') {
+    // Ted 182: painted watering can + sun hat on meadow (no flat gear / sun line-art)
+    try { Assets.loadKeys && Assets.loadKeys(['wateringCan', 'havenWater', 'plateMeadow']); } catch (e0) {}
+    plateCover(Assets.get('plateMeadow'), 0.18, 0.94);
+    blit(Assets.get('flowerDaisy'), x + w * 0.18, y + h * 0.78, h * 0.26);
+    blit(Assets.get('flowerTulip'), x + w * 0.82, y + h * 0.76, h * 0.3);
+    // Straw sun hat (painted soft discs — not a flat vector sun)
+    const hx = x + w * 0.68, hy = y + h * 0.36;
+    cx.fillStyle = '#F0C860';
     cx.beginPath();
-    cx.moveTo(gx0, gy0 + gh * 0.28);
-    cx.lineTo(gx0 + gw * 0.5, gy0);
-    cx.lineTo(gx0 + gw, gy0 + gh * 0.28);
-    cx.lineTo(gx0 + gw, gy0 + gh);
-    cx.lineTo(gx0, gy0 + gh);
+    cx.ellipse(hx, hy + h * 0.04, w * 0.26, h * 0.09, 0, 0, 7);
+    cx.fill();
+    cx.fillStyle = '#E8A828';
+    cx.beginPath();
+    cx.ellipse(hx, hy, w * 0.12, h * 0.11, 0, 0, 7);
+    cx.fill();
+    cx.fillStyle = '#C88820';
+    cx.beginPath();
+    cx.ellipse(hx, hy + h * 0.02, w * 0.12, h * 0.035, 0, 0, 7);
+    cx.fill();
+    const can = Assets.get('wateringCan');
+    if (!blit(can, x + w * 0.38, y + h * 0.62, h * 0.62)) {
+      // Procedural painted can if asset still warming
+      cx.fillStyle = '#5ecf9a';
+      cx.strokeStyle = '#2a5a40';
+      cx.lineWidth = Math.max(1.5, h * 0.015);
+      cx.beginPath();
+      cx.moveTo(x + w * 0.28, y + h * 0.48);
+      cx.lineTo(x + w * 0.52, y + h * 0.48);
+      cx.lineTo(x + w * 0.48, y + h * 0.78);
+      cx.lineTo(x + w * 0.32, y + h * 0.78);
+      cx.closePath();
+      cx.fill();
+      cx.stroke();
+      cx.beginPath();
+      cx.moveTo(x + w * 0.52, y + h * 0.55);
+      cx.quadraticCurveTo(x + w * 0.68, y + h * 0.5, x + w * 0.62, y + h * 0.68);
+      cx.stroke();
+    }
+  } else if (kind === 'sound') {
+    // Painted meadow + songbird / bell picture (on = bird singing, off = quiet)
+    plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
+    blit(Assets.get('flowerBluebell'), x + w * 0.28, y + h * 0.62, h * 0.4);
+    // Soft painted bell body
+    cx.fillStyle = muted ? '#c8b8a8' : '#E8B923';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = Math.max(1.6, h * 0.02);
+    cx.beginPath();
+    cx.moveTo(x + w * 0.62, y + h * 0.28);
+    cx.quadraticCurveTo(x + w * 0.82, y + h * 0.42, x + w * 0.78, y + h * 0.62);
+    cx.lineTo(x + w * 0.46, y + h * 0.62);
+    cx.quadraticCurveTo(x + w * 0.42, y + h * 0.42, x + w * 0.62, y + h * 0.28);
     cx.closePath();
     cx.fill();
     cx.stroke();
-    // Panes
     cx.beginPath();
-    cx.moveTo(gx0 + gw * 0.5, gy0);
-    cx.lineTo(gx0 + gw * 0.5, gy0 + gh);
-    cx.moveTo(gx0, gy0 + gh * 0.28);
-    cx.lineTo(gx0 + gw, gy0 + gh * 0.28);
-    cx.moveTo(gx0, gy0 + gh * 0.64);
-    cx.lineTo(gx0 + gw, gy0 + gh * 0.64);
-    cx.stroke();
-    // Tiny butterflies outside
-    blit(Assets.get('kitBflyOrangeComposite') || Assets.get('butterfly02'), x + w * 0.22, y + h * 0.28, h * 0.22);
-    blit(Assets.get('kitBflyBlueComposite') || Assets.get('butterfly03'), x + w * 0.78, y + h * 0.36, h * 0.18);
+    cx.arc(x + w * 0.62, y + h * 0.68, h * 0.05, 0, 7);
+    cx.fillStyle = '#5a4030';
+    cx.fill();
+    if (!muted) {
+      blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.78, y + h * 0.32, h * 0.28);
+    }
+  } else if (kind === 'credits') {
+    plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
+    blit(Assets.get('havenThreeQuarter') || Assets.get('havenFront'), x + w * 0.32, y + h * 0.58, h * 0.78);
+    blit(Assets.get('flowerTulip'), x + w * 0.72, y + h * 0.62, h * 0.4);
   } else if (kind === 'market') {
     plateCover(Assets.get('homeTileShop') || Assets.get('plateShop') || Assets.get('plateMeadow'), 0.1, 0.95);
     // Cart / basket on the left so any painted price stays readable
@@ -12866,7 +12939,8 @@ function floatingHomeRect() {
 }
 
 function drawFloatingHome() {
-  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) {
+  // Ted 182: Home FAB does nothing on the Home page — hide it there only
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU) {
     hit.navHome = null;
     return;
   }
@@ -13087,36 +13161,19 @@ function drawMenu() {
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 2;
       cx.stroke();
-      // Simple gear mark (Settings) — no emoji
       cx.save();
-      cx.translate(cx0, cy0);
-      cx.strokeStyle = '#5a4030';
-      cx.fillStyle = '#d4b896';
-      cx.lineWidth = Math.max(2, rr * 0.08);
       cx.beginPath();
-      cx.arc(0, 0, rr * 0.28, 0, 7);
-      cx.fill();
-      cx.stroke();
-      for (let k = 0; k < 6; k++) {
-        const a = k * Math.PI / 3;
-        cx.beginPath();
-        cx.moveTo(Math.cos(a) * rr * 0.38, Math.sin(a) * rr * 0.38);
-        cx.lineTo(Math.cos(a) * rr * 0.62, Math.sin(a) * rr * 0.62);
-        cx.stroke();
-      }
-      cx.beginPath();
-      cx.arc(0, 0, rr * 0.12, 0, 7);
-      cx.fillStyle = '#FFF8E7';
-      cx.fill();
+      cx.arc(cx0, cy0, rr - 1, 0, 7);
+      cx.clip();
+      drawPlaceStoryScene('settings', cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       cx.restore();
       cx.restore();
     } else if (isGate) {
-      // Own Botanical House art (glass silhouette) — never Greenhouse plate reuse
+      // Painted Botanical House vignette (Ted 182) — soft dim when locked, never flat wireframe
       cx.save();
-      if (locked) cx.globalAlpha = 0.72;
       cx.beginPath();
       cx.arc(cx0, cy0, rr, 0, 7);
-      cx.fillStyle = locked ? '#E8E4D8' : '#FFF8E7';
+      cx.fillStyle = '#FFF8E7';
       cx.fill();
       cx.strokeStyle = '#2A2218';
       cx.lineWidth = 2;
@@ -13125,14 +13182,9 @@ function drawMenu() {
       cx.beginPath();
       cx.arc(cx0, cy0, rr - 1, 0, 7);
       cx.clip();
-      if (locked) {
-        // Grayed glass-house silhouette
-        cx.fillStyle = '#C8C4B8';
-        cx.fillRect(cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-      }
       drawPlaceStoryScene('botanical', cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       if (locked) {
-        cx.fillStyle = 'rgba(80, 78, 70, 0.28)';
+        cx.fillStyle = 'rgba(60, 58, 50, 0.22)';
         cx.fillRect(cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       }
       cx.restore();
