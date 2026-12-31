@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.179-howto';
+const VER = 'v0.1.180-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -733,6 +733,8 @@ const cbnPaintCache = Object.create(null);
 let shopFlash = '';
 /** After Market sell: coin-pile + shop-cart CTA (picture-led). */
 let marketSpendPrompt = null; // { t, life, gained }
+/** Ted 180: after a won Flower Run — painted Go to Market (basket + arrow), Go / Later. */
+let runGoMarketPrompt = null; // { t } or null
 /** Shop buy celebration: confetti + Yours! */
 let shopBuyFX = null; // { t, life, id }
 let spawnTypeIdx = 0;
@@ -1596,7 +1598,11 @@ function pickSp() {
   spawnTypeIdx++;
   return sp;
 }
-function playfieldTop() { return Math.max(padT + 56, chromeBannerBottom || (padT + 56)); }
+function playfieldTop() {
+  // Ted 180: follow the real banner bottom (slim landscape row can be under 56px)
+  const bot = chromeBannerBottom || (padT + 56);
+  return Math.max(padT + 8, bot);
+}
 function isRunnerChrome() {
   return state === ST.RUNNER || state === ST.RUN_RESULTS
     || (state === ST.PAUSED && prevState === ST.RUNNER);
@@ -2990,12 +2996,14 @@ function drawLoopGuide() {
   if (cascadeFx) return;
   // Market: only the one big red ladybug stays — no glowing 🐞 loop chip (Ted audit S)
   if (state === ST.MARKET) return;
+  // Ted 180: never an always-on Market chip at bottom-right (Home floats there; Run prompt + menu instead)
+  if (g.id === 'market') return;
   // Never point at the place she is already in
   if ((state === ST.MARKET && g.id === 'market') || (state === ST.BUGBOOK && g.id === 'bugbook')) return;
   const pulse = 0.55 + 0.45 * Math.sin(loopGuidePulse * 4);
-  const x = W - 52;
-  // In the Market, sit above the stock cards so it never covers the Sell button
-  const y = contentBottom() - (state === ST.MARKET ? 270 : 70);
+  // Sit bottom-LEFT so it never fights floating Home (bottom-right)
+  const x = 52;
+  const y = contentBottom() - 70;
   hit.loopGuide = { x: x - 36, y: y - 36, w: 72, h: 72, go: g.go };
   cx.save();
   cx.globalAlpha = 0.35 + 0.4 * pulse;
@@ -5692,43 +5700,58 @@ function drawCatchButterfly(b, sx, sy) {
 /** Top of the Catch playfield: below banner A, and below a slim goal strip in landscape. */
 function butterflyPlayTop() {
   const landscape = W > H * 1.05 || H < 520;
-  return playfieldTop() + (landscape ? 40 : 78);
+  // Ted 180: landscape chrome is one slim row — keep the catch strip thin so Haven keeps height
+  if (window.HGLevelsE && HGLevelsE.playing('butterflies') && HGLevelsE.holds()) {
+    return Math.max(playfieldTop() + (landscape ? 4 : 8), HGLevelsE.barBottom() + 4);
+  }
+  return playfieldTop() + (landscape ? 34 : 78);
 }
 
 /** The counter over the field, and a small banner the first time she meets a kind. */
 function drawButterflyHud() {
   if (gameCard) return;
+  const landscape = W > H * 1.05 || H < 520;
   if (window.HGLevelsE && HGLevelsE.holds()) {               // the goal is in the level's own bar
+    // Ted 180: landscape — no second hanging "New:" strip over Haven; toast instead
     if (newButterfly && HGLevelsE.playing('butterflies') && !HGLevelsE.active()) {
-      const nw = Math.min(W - 28, 300), ny = HGLevelsE.barBottom() + 8;
-      drawUiChrome((W - nw) / 2, ny, nw, 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
-      drawUiText('New: ' + newButterfly.name + '!', W / 2, ny + 27, { font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0, fit: nw - 16 });
+      if (landscape) {
+        try { showToast('New: ' + newButterfly.name + '!'); } catch (e) {}
+        newButterfly = null;
+      } else {
+        const nw = Math.min(W - 28, 300), ny = HGLevelsE.barBottom() + 8;
+        drawUiChrome((W - nw) / 2, ny, nw, 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
+        drawUiText('New: ' + newButterfly.name + '!', W / 2, ny + 27, { font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0, fit: nw - 16 });
+      }
     }
     return;
   }
-  // Ted 3:01: sit under banner A; landscape uses one slim row so Haven keeps height
-  const landscape = W > H * 1.05 || H < 520;
-  const w = Math.min(W - 28, landscape ? 420 : 360), x = (W - w) / 2;
-  const y = playfieldTop() + 2;
-  const ph = landscape ? 36 : 74;
-  drawUiChrome(x, y, w, ph, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2.4 });
+  // Ted 180: landscape keeps ONE slim chrome row — catch count is a thin strip inside reserved playTop, never a stacked banner
+  const w = Math.min(W - 28, landscape ? 380 : 360), x = (W - w) / 2;
+  const y = playfieldTop() + 1;
   if (landscape) {
-    drawUiText('Catch ' + HGField.goal + '  ·  ' + Math.min(HGField.goal, HGField.caught.length) + '/' + HGField.goal, W / 2, y + ph * 0.68, {
-      font: '800 16px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0, fit: w - 16
+    const ph = 28;
+    drawUiChrome(x, y, w, ph, 4, { fill: '#FFF8E7', alpha: 0.92, line: 2 });
+    const label = newButterfly
+      ? ('New: ' + newButterfly.name + '!')
+      : ('Catch ' + HGField.goal + '  ·  ' + Math.min(HGField.goal, HGField.caught.length) + '/' + HGField.goal);
+    drawUiText(label, W / 2, y + ph * 0.68, {
+      font: '800 15px Fredoka, system-ui, sans-serif', color: newButterfly ? '#1e3a18' : '#1e1814', halo: 0, fit: w - 16
     });
-  } else {
-    drawUiText('Catch ' + HGField.goal + ' butterflies!', W / 2, y + 24, {
-      font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-    });
-    HGField.drawSlots(cx, Assets, { x: x + 20, y: y + 30, w: w - 40, h: 40 });
+    return;
   }
+  const ph = 74;
+  drawUiChrome(x, y, w, ph, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2.4 });
+  drawUiText('Catch ' + HGField.goal + ' butterflies!', W / 2, y + 24, {
+    font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  HGField.drawSlots(cx, Assets, { x: x + 20, y: y + 30, w: w - 40, h: 40 });
   if (newButterfly) {
     const ny = y + ph + 4;
-    drawUiChrome(x, ny, w, landscape ? 32 : 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
-    drawUiText('New: ' + newButterfly.name + '!', W / 2, ny + (landscape ? 22 : 27), {
-      font: '800 ' + (landscape ? 15 : 19) + 'px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0
+    drawUiChrome(x, ny, w, 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
+    drawUiText('New: ' + newButterfly.name + '!', W / 2, ny + 27, {
+      font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0
     });
-  } else if (!landscape && !HGField.caught.length && HGField.idleFor < 6 && !HGField.over) {
+  } else if (!HGField.caught.length && HGField.idleFor < 6 && !HGField.over) {
     drawUiChrome(x, y + 82, w, 40, 4, { fill: '#e2f3ff', alpha: 0.96, line: 2.2 });
     drawUiText('Hold your finger to run!', W / 2, y + 109, {
       font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3448', halo: 0
@@ -9368,9 +9391,8 @@ function togglePauseGame() {
 }
 
 /**
- * Ted 2:55: every screen uses painted banner A (full width), Home left + menu right.
- * No back triangle, no text title, no pause next to a play-looking icon —
- * Pause lives in the Places menu (and games can still open that menu).
+ * Ted 180: painted banner A across the top (menu + counters; no Home in the bar).
+ * Home floats bottom-right on every screen. Pause lives in the Places menu.
  */
 function drawChrome() {
   hit.mute = null;
@@ -9383,9 +9405,8 @@ function drawChrome() {
     return;
   }
 
-  // MENU draws the banner inside drawMenu — only wire menu hit from homeMenuSpot
+  // MENU draws the banner inside drawMenu — wire menu hit; Home still floats BR
   if (state === ST.MENU) {
-    hit.navHome = null;
     if (homeMenuSpot) {
       const m = homeMenuSpot, tap = Math.max(48, m.w);
       const im = bannerG('button-menu');
@@ -9395,17 +9416,20 @@ function drawChrome() {
       hit.navPlaces = null;
     }
     hit.verChip = { x: W - 170, y: padT + 58, w: 160, h: 18 };
+    drawFloatingHome();
     if (runIntroOpen) drawRunIntro();
-    if (placesOpen) drawPlacesMenu();
+    if (placesOpen && !runGoMarketPrompt) drawPlacesMenu();
+    if (runGoMarketPrompt) drawRunGoMarketPrompt();
     return;
   }
 
-  // Every other screen: same painted banner A as Home
+  // Every other screen: same painted banner A (no Home in the bar)
   const wide = W >= 900;
   const landscape = W > H * 1.05;
   const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
-  const bannerBot = drawHomeStoryBanner({ wide, landscape, pad, showHome: true });
+  const bannerBot = drawHomeStoryBanner({ wide, landscape, pad });
   hit.verChip = { x: W - 170, y: Math.max(padT + 58, bannerBot - 8), w: 160, h: 18 };
+  drawFloatingHome();
 
   if (state !== ST.HOWTO
       && state !== ST.SHOP && state !== ST.BUGBOOK && state !== ST.ACHIEVE
@@ -9422,7 +9446,8 @@ function drawChrome() {
   }
 
   if (runIntroOpen) drawRunIntro();
-  if (placesOpen) drawPlacesMenu();
+  if (placesOpen && !runGoMarketPrompt) drawPlacesMenu();
+  if (runGoMarketPrompt) drawRunGoMarketPrompt();
 }
 
 function drawTopNavIcon(id, x, fill, kind) {
@@ -11237,8 +11262,8 @@ function drawRunnerScene() {
 function drawButterflyScene() {
   const lvBar = window.HGLevelsE && HGLevelsE.playing('butterflies') && HGLevelsE.bar();
   const landscape = W > H * 1.05 || H < 520;
-  const barY = landscape ? playfieldTop() + 4 : padT + 84;
-  HGField.draw(cx, Assets, lvBar || { x: (W - Math.min(W - 28, 360)) / 2 + 20, y: barY, w: Math.min(W - 28, 360) - 40, h: landscape ? 28 : 40 });
+  const barY = landscape ? playfieldTop() + 2 : padT + 84;
+  HGField.draw(cx, Assets, lvBar || { x: (W - Math.min(W - 28, 360)) / 2 + 20, y: barY, w: Math.min(W - 28, 360) - 40, h: landscape ? 24 : 40 });
   drawButterflyHud();
   if (bugWinOpen) drawBugWinOverlay();
   if (gameCard) drawGameCard();
@@ -11342,37 +11367,8 @@ function drawGreenhouse() {
     drawGhStageDecor();
   }
 
-  // Sell = cart icon only (Ted redline — no "Sell flowers" text button)
+  // Ted 180: no always-on bottom-right Market cart — Home floats there; Market via menu or Run prompt
   hit.ghToMarket = null;
-  if (nurseryView === 'inside' && !carrying && !outside && !hit.seedTray && bouquet.length > 0 && !growAnim && !plantAnim) {
-    const cart = Assets.get('sbMarketCart');
-    const cw = 56, ch = 56;
-    const mx = W - cw - 12;
-    const my = contentBottom() - ch - 18;
-    cx.save();
-    cx.globalAlpha = 0.35 + 0.35 * (0.55 + 0.45 * Math.sin(loopGuidePulse * 3));
-    cx.fillStyle = '#FFD400';
-    cx.beginPath();
-    cx.arc(mx + cw / 2, my + ch / 2, 30, 0, 7);
-    cx.fill();
-    cx.globalAlpha = 1;
-    if (cart && cart.width) {
-      const ih = 44;
-      const iw = ih * cart.width / cart.height;
-      cx.drawImage(cart, mx + (cw - iw) / 2, my + (ch - ih) / 2, iw, ih);
-    } else {
-      drawUiChrome(mx, my, cw, ch, 12, { fill: '#fffaf0', alpha: 0.9 });
-      cx.fillStyle = '#c45a3a';
-      cx.fillRect(mx + 14, my + 18, 28, 18);
-      cx.fillStyle = '#e8e0d0';
-      cx.beginPath();
-      cx.arc(mx + 20, my + 40, 5, 0, 7);
-      cx.arc(mx + 36, my + 40, 5, 0, 7);
-      cx.fill();
-    }
-    cx.restore();
-    hit.ghToMarket = { x: mx, y: my, w: cw, h: ch, kind: 'cart' };
-  }
   if (nurseryView === 'inside' && !carrying && !growAnim && (outside || !hit.seedTray)) drawGardenDoor(); // the seeds get the bottom of the page to themselves
 
   const canLeave = !growAnim && !plantAnim && (nurseryMode === 'ready' || nurseryMode === 'look' ||
@@ -12750,94 +12746,241 @@ function bannerG(name) {
 }
 let homeMenuSpot = null; // where the menu button sits inside the Home banner
 
+/**
+ * Ted 180 (3:31): Home is NOT in the top bar — it floats bottom-right.
+ * Banner sits clear across the top: wordmark + counters + menu only.
+ * Landscape (short): one slim ~40px row — wordmark · counters · Menu. Nothing hangs over the game.
+ */
 function drawHomeStoryBanner(opts) {
   opts = opts || {};
   const wide = !!opts.wide;
   const landscape = !!opts.landscape;
   const pad = opts.pad != null ? opts.pad : 10;
-  const showHome = !!opts.showHome;
   const bugsHave = Math.min(WORLD1_BUG_GOAL, world1BugsFound());
   if (bugsHave >= WORLD1_BUG_GOAL) openWorld1BugGate();
-  // Batch G banner A, whole width of the page: the name gets a row of its own, counters and menu never touch it
-  // Ted 3:01: landscape phones get one slim row so the play area keeps height
+
   const slim = landscape && H < 700;
-  const big = wide || landscape || W >= 700;
+  const by = padT + 2;
+  const put = (name, r) => { const im = bannerG(name); if (im) cx.drawImage(im, r.x, r.y, r.w, r.h); return im; };
+  const drawMenuBtn = (mx, my, ms) => {
+    homeMenuSpot = { x: mx, y: my, w: ms, h: ms };
+    const im = bannerG('button-menu');
+    if (im) cx.drawImage(im, mx, my, ms, ms);
+    else drawUiChrome(mx, my, ms, ms, 8, { fill: '#FFE8C8', alpha: 1, line: 2.2 });
+    const tap = Math.max(44, ms);
+    hit.navPlaces = { x: mx + (ms - tap) / 2, y: my + (ms - tap) / 2, w: tap, h: tap };
+  };
+  const drawCount = (name, r, text) => {
+    put(name, r);
+    drawUiText(text, r.x + r.w * 0.6, r.y + r.h * 0.66, {
+      font: '800 ' + Math.max(11, Math.round(r.h * 0.48)) + 'px Fredoka, system-ui, sans-serif',
+      color: '#2A2218', halo: 0, fit: r.w * 0.55
+    });
+  };
+
+  // ——— Landscape slim one-row bar (no Home — Home floats bottom-right) ———
+  if (slim) {
+    const rowH = Math.min(44, Math.max(38, Math.round(H * 0.11)));
+    const hs = Math.min(36, rowH - 4);
+    const gap = 6;
+    let x = pad;
+    const menuS = hs;
+    const countW = Math.min(72, Math.max(56, W * 0.09));
+    const rightNeed = countW * 2 + gap * 2 + menuS + pad;
+    const wordMaxW = Math.max(140, W - x - rightNeed - gap);
+    const wordH = Math.min(40, rowH - 2);
+    const wordIm = bannerG('wordmark');
+    let wordW = wordMaxW;
+    if (wordIm) {
+      wordW = Math.min(wordMaxW, wordH * (wordIm.naturalWidth / wordIm.naturalHeight));
+      cx.drawImage(wordIm, x, by + (rowH - wordH) / 2, wordW, wordH);
+    } else {
+      drawUiText("Haven's Garden", x + wordMaxW / 2, by + rowH * 0.68, {
+        font: '800 ' + Math.round(wordH * 0.72) + 'px Fredoka, system-ui, sans-serif',
+        color: '#d92b86', halo: 4, fit: wordMaxW, align: 'center'
+      });
+      wordW = wordMaxW;
+    }
+    x += wordW + gap;
+    const cy = by + (rowH - countW * (40 / 128)) / 2;
+    const bug = { x: x, y: cy, w: countW, h: countW * (40 / 128) };
+    drawCount('pocket-bug', bug, bugsHave + '/' + WORLD1_BUG_GOAL);
+    hit.bugsChip = bug;
+    x += countW + gap;
+    const coin = { x: x, y: cy, w: countW, h: countW * (40 / 116) };
+    drawCount('pocket-coin', coin, String(flowerPoints()));
+    const mx = W - pad - menuS;
+    drawMenuBtn(mx, by + (rowH - menuS) / 2, menuS);
+
+    chromeBannerBottom = by + rowH + 4;
+    return chromeBannerBottom;
+  }
+
+  // ——— Portrait / tablet: full-width banner art + menu on the right (H never covered) ———
+  const big = wide || W >= 700;
   const G = big
     ? { art: 'banner-a-1024', w: 1000, h: 132, word: [160, 2, 600], bug: [770, 11, 110], coin: [770, 54, 110], menu: [890, 28, 54] }
     : { art: 'banner-a-390', w: 370, h: 112, word: [9, 2, 352], bug: [74, 68, 88], coin: [168, 68, 80], menu: [254, 63, 38] };
-  const bx = pad, by = padT + 2, bw = W - pad * 2;
+  const bx = pad;
+  const bw = W - pad * 2;
   const kx = bw / G.w;
-  let ky = kx;
-  let bh = G.h * kx;
-  if (slim) {
-    // One slim row — keep under ~11% of short landscape height so the play area wins
-    const maxBh = Math.min(42, Math.max(36, H * 0.11));
-    if (bh > maxBh) {
-      ky = maxBh / G.h;
-      bh = maxBh;
-    }
+  const bh = G.h * kx;
+  const at = (r, ratio) => ({ x: bx + r[0] * kx, y: by + r[1] * kx, w: r[2] * kx, h: r[2] * kx * ratio });
+
+  if (!put(G.art, { x: bx, y: by, w: bw, h: bh })) {
+    drawUiChrome(bx, by, bw, bh, 8, { fill: '#FFE8C8', alpha: 1, line: 2.6 });
   }
-  const at = (r, ratio) => ({ x: bx + r[0] * kx, y: by + r[1] * ky, w: r[2] * kx, h: r[2] * kx * ratio });
-  const put = (name, r) => { const im = bannerG(name); if (im) cx.drawImage(im, r.x, r.y, r.w, r.h); return im; };
-  if (!put(G.art, { x: bx, y: by, w: bw, h: bh })) drawUiChrome(bx, by, bw, bh, 8, { fill: '#FFE8C8', alpha: 1, line: 2.6 });
   const word = at(G.word, 172 / 956);
-  if (!slim || word.h >= 14) {
-    if (!put('wordmark', word)) {
-      drawUiText("Haven's Garden", word.x + word.w / 2, word.y + word.h * 0.72, {
-        font: '800 ' + Math.round(Math.max(12, word.h * 0.72)) + 'px Fredoka, system-ui, sans-serif', color: '#d92b86', halo: 5, fit: word.w
-      });
-    }
-  }
-  const count = (name, r, ratio, text) => {
-    put(name, r);
-    drawUiText(text, r.x + r.w * 0.6, r.y + r.h * 0.66, {
-      font: '800 ' + Math.max(slim ? 11 : 12, Math.round(r.h * 0.52)) + 'px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0, fit: r.w * 0.6
+  if (!put('wordmark', word)) {
+    drawUiText("Haven's Garden", word.x + word.w / 2, word.y + word.h * 0.72, {
+      font: '800 ' + Math.round(Math.max(14, word.h * 0.72)) + 'px Fredoka, system-ui, sans-serif',
+      color: '#d92b86', halo: 5, fit: word.w
     });
-  };
+  }
   const bug = at(G.bug, 40 / 128), coin = at(G.coin, 40 / 116);
-  count('pocket-bug', bug, 0, bugsHave + '/' + WORLD1_BUG_GOAL);
-  count('pocket-coin', coin, 0, String(flowerPoints()));
+  drawCount('pocket-bug', bug, bugsHave + '/' + WORLD1_BUG_GOAL);
+  drawCount('pocket-coin', coin, String(flowerPoints()));
   hit.bugsChip = bug;
   homeMenuSpot = at(G.menu, 1);
-
-  // Menu hit (painted button in banner)
   {
-    const m = homeMenuSpot, tap = Math.max(slim ? 40 : 48, m.w);
+    const m = homeMenuSpot, tap = Math.max(48, m.w);
     const im = bannerG('button-menu');
     if (im) cx.drawImage(im, m.x, m.y, m.w, m.h);
     hit.navPlaces = { x: m.x + (m.w - tap) / 2, y: m.y + (m.h - tap) / 2, w: tap, h: tap };
   }
 
-  // Home (painted house) on the left — every activity screen (Ted 2:55). Never a play/back triangle.
-  if (showHome) {
-    const hs = Math.max(slim ? 34 : 40, Math.min(slim ? 42 : 52, bh * (slim ? 0.78 : 0.42)));
-    const hx = bx + 6;
-    const hy = by + Math.max(2, (bh - hs) * 0.18);
-    const homeArt = Assets.get && Assets.get('bhShopHome');
-    if (homeArt && homeArt.width) {
-      cx.drawImage(homeArt, hx, hy, hs, hs);
-    } else {
-      drawUiChrome(hx, hy, hs, hs, 8, { fill: '#5ecf7a', alpha: 0.55, line: 2 });
-      const cx0 = hx + hs / 2, cy0 = hy + hs / 2;
-      cx.fillStyle = '#1e1814';
-      cx.beginPath();
-      cx.moveTo(cx0, cy0 - hs * 0.28);
-      cx.lineTo(cx0 + hs * 0.28, cy0 - hs * 0.02);
-      cx.lineTo(cx0 + hs * 0.28, cy0 + hs * 0.28);
-      cx.lineTo(cx0 - hs * 0.28, cy0 + hs * 0.28);
-      cx.lineTo(cx0 - hs * 0.28, cy0 - hs * 0.02);
-      cx.closePath();
-      cx.fill();
-      cx.fillStyle = '#ffe8a0';
-      cx.fillRect(cx0 - hs * 0.07, cy0 + hs * 0.02, hs * 0.14, hs * 0.26);
-    }
-    hit.navHome = { x: hx - 4, y: hy - 4, w: hs + 8, h: hs + 8 };
-  } else {
+  chromeBannerBottom = by + bh + 8;
+  return chromeBannerBottom;
+}
+
+/** Ted 180: round painted Home — same bottom-right spot every screen (safe-area aware). */
+function floatingHomeRect() {
+  const s = Math.max(52, Math.min(64, Math.round(Math.min(W, H) * 0.09)));
+  const x = W - s - 12;
+  // Leave room above bottom CTAs (Sell band, seed tray, door) so Home never covers targets
+  let lift = 14;
+  const levelsUp = !!(window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds());
+  if (state === ST.MARKET || state === ST.SHOP) lift = 118;
+  else if (state === ST.GREENHOUSE && !levelsUp) lift = 88;
+  else if (state === ST.HIVE) lift = 72;
+  const y = contentBottom() - s - lift;
+  return { x, y, w: s, h: s };
+}
+
+function drawFloatingHome() {
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) {
     hit.navHome = null;
+    return;
+  }
+  const r = floatingHomeRect();
+  const homeArt = Assets.get && Assets.get('bhShopHome');
+  cx.save();
+  // Soft round plate behind the painted house
+  cx.fillStyle = 'rgba(255, 248, 231, 0.92)';
+  cx.strokeStyle = '#5a4030';
+  cx.lineWidth = 2.4;
+  cx.beginPath();
+  cx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, 0, 7);
+  cx.fill();
+  cx.stroke();
+  if (homeArt && homeArt.width) {
+    const inset = r.w * 0.12;
+    cx.drawImage(homeArt, r.x + inset, r.y + inset, r.w - inset * 2, r.h - inset * 2);
+  } else {
+    const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2, hs = r.w * 0.55;
+    cx.fillStyle = '#1e1814';
+    cx.beginPath();
+    cx.moveTo(cx0, cy0 - hs * 0.35);
+    cx.lineTo(cx0 + hs * 0.32, cy0);
+    cx.lineTo(cx0 + hs * 0.32, cy0 + hs * 0.32);
+    cx.lineTo(cx0 - hs * 0.32, cy0 + hs * 0.32);
+    cx.lineTo(cx0 - hs * 0.32, cy0);
+    cx.closePath();
+    cx.fill();
+    cx.fillStyle = '#ffe8a0';
+    cx.fillRect(cx0 - hs * 0.08, cy0 + hs * 0.02, hs * 0.16, hs * 0.3);
+  }
+  cx.restore();
+  hit.navHome = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 };
+}
+
+/** Ted 180: painted Go to Market after a won Flower Run — basket + arrow, Go / Later (no fingers). */
+function drawRunGoMarketPrompt() {
+  hit.runGoMarket = null;
+  hit.runGoMarketLater = null;
+  if (!runGoMarketPrompt) return;
+  runGoMarketPrompt.t = (runGoMarketPrompt.t || 0);
+  const short = H < 520;
+  const w = Math.min(W - 28, short ? 420 : 340);
+  const h = Math.min(short ? H - padT - 24 : 360, short ? 260 : 380);
+  const x = (W - w) / 2;
+  const y = Math.max(padT + 8, (H - h) / 2 - 10);
+  cx.fillStyle = 'rgba(20,18,28,0.45)';
+  cx.fillRect(0, 0, W, H);
+  drawUiChrome(x, y, w, h, 16, { fill: '#FFF8E7', alpha: 1, line: 3.2 });
+
+  // Picture: basket of flowers + arrow toward market cart (no text-only, no fingers)
+  const picH = Math.min(h * 0.48, short ? 120 : 160);
+  const picY = y + (short ? 28 : 36);
+  const basket = (Assets.get && (Assets.get('bouquetFull') || Assets.get('basket') || Assets.get('multiPickBasket')));
+  const cart = Assets.get && Assets.get('sbMarketCart');
+  const leftX = x + w * 0.22;
+  const rightX = x + w * 0.72;
+  const midY = picY + picH / 2;
+  if (basket && basket.width) {
+    const bh = picH * 0.9, bw = bh * basket.width / basket.height;
+    cx.drawImage(basket, leftX - bw / 2, midY - bh / 2, bw, bh);
+  } else {
+    drawUiChrome(leftX - 40, midY - 40, 80, 80, 12, { fill: '#ffe08a', alpha: 1, line: 2 });
+  }
+  // Painted chevron arrow (not a finger)
+  cx.strokeStyle = '#e07020';
+  cx.fillStyle = '#e07020';
+  cx.lineWidth = 6;
+  cx.lineCap = 'round';
+  cx.lineJoin = 'round';
+  const ax0 = x + w * 0.40, ax1 = x + w * 0.56;
+  cx.beginPath();
+  cx.moveTo(ax0, midY);
+  cx.lineTo(ax1, midY);
+  cx.stroke();
+  cx.beginPath();
+  cx.moveTo(ax1 - 2, midY);
+  cx.lineTo(ax1 - 18, midY - 14);
+  cx.lineTo(ax1 - 18, midY + 14);
+  cx.closePath();
+  cx.fill();
+  if (cart && cart.width) {
+    const ch = picH * 0.85, cw = ch * cart.width / cart.height;
+    cx.drawImage(cart, rightX - cw / 2, midY - ch / 2, cw, ch);
+  } else {
+    drawUiChrome(rightX - 44, midY - 36, 88, 72, 10, { fill: '#c45a3a', alpha: 0.9, line: 2 });
   }
 
-  chromeBannerBottom = by + bh + (slim ? 4 : (landscape ? 6 : 8));
-  return chromeBannerBottom;
+  const btnH = short ? 44 : 52;
+  const btnW = (w - 48) / 2 - 6;
+  const by = y + h - btnH - (short ? 16 : 22);
+  // Go (green)
+  drawUiChrome(x + 18, by, btnW, btnH, 10, { fill: '#5ecf7a', alpha: 1, line: 2.4 });
+  // Mini cart icon on Go
+  if (cart && cart.width) {
+    const ih = btnH * 0.62, iw = ih * cart.width / cart.height;
+    cx.drawImage(cart, x + 18 + 10, by + (btnH - ih) / 2, iw, ih);
+    drawUiText('Go!', x + 18 + btnW * 0.62, by + btnH * 0.62, {
+      font: '800 ' + Math.round(btnH * 0.42) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    });
+  } else {
+    drawUiText('Go!', x + 18 + btnW / 2, by + btnH * 0.62, {
+      font: '800 ' + Math.round(btnH * 0.42) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    });
+  }
+  hit.runGoMarket = { x: x + 18, y: by, w: btnW, h: btnH };
+  // Later (cream)
+  drawUiChrome(x + 18 + btnW + 12, by, btnW, btnH, 10, { fill: '#ffe08a', alpha: 1, line: 2.4 });
+  drawUiText('Later', x + 18 + btnW + 12 + btnW / 2, by + btnH * 0.62, {
+    font: '800 ' + Math.round(btnH * 0.38) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  });
+  hit.runGoMarketLater = { x: x + 18 + btnW + 12, y: by, w: btnW, h: btnH };
 }
 
 function drawMenu() {
@@ -13747,6 +13890,8 @@ function update(dt) {
         claimBadges({ bestRunFlowers: done.total | 0, fullBasket: done.won ? 1 : 0 });
         bankFinishedRun(done);
         if (!done.won || !HGLevelsE.finish('run')) HGLevelsE.failed('run');
+        // Ted 180: won Flower Run → painted Go to Market prompt (not night)
+        if (done.won && done.worldId !== 'night') runGoMarketPrompt = { t: 0 };
         snapshotRuntime('runner-dusk');
         return;
       }
@@ -13760,6 +13905,7 @@ function update(dt) {
         if (duskRes) {
           if (duskRes.winCoins) addFlowerPoints(duskRes.winCoins);
           claimBadges({ bestRunFlowers: duskRes.total | 0, fullBasket: duskRes.won ? 1 : 0 });
+          if (duskRes.won && duskRes.worldId !== 'night') runGoMarketPrompt = { t: 0 };
         }
         snapshotRuntime('runner-dusk');
       }
@@ -13949,6 +14095,23 @@ function toggleMute() {
 }
 
 function handleNavTap(p) {
+  // Ted 180: Go to Market prompt after a won Flower Run
+  if (runGoMarketPrompt) {
+    if (inRect(p, hit.runGoMarket)) {
+      runGoMarketPrompt = null;
+      AudioFX.ui();
+      enterMarket();
+      return true;
+    }
+    if (inRect(p, hit.runGoMarketLater)) {
+      runGoMarketPrompt = null;
+      AudioFX.ui();
+      return true;
+    }
+    // Eat taps while the prompt is up (except floating Home still works below via navHome)
+    if (inRect(p, hit.navHome)) { runGoMarketPrompt = null; goTitleHome(); return true; }
+    return true;
+  }
   if (placesOpen) {
     for (const item of (hit.places || [])) {
       if (inRect(p, item)) {
@@ -15988,6 +16151,10 @@ window.HavensGarden = {
   setBouquet: (arr) => { bouquet = Array.isArray(arr) ? arr.slice() : []; SAVE.bouquet = bouquet.slice(); },
   getExtras: () => EX(),
   startMeadow, startRunner, finishRunnerToNursery, applyRunnerResultsToBasket,
+  /** Test helper: show the painted Go to Market prompt after a Flower Run goal. */
+  forceRunGoMarketPrompt: () => { runGoMarketPrompt = { t: 0 }; },
+  clearRunGoMarketPrompt: () => { runGoMarketPrompt = null; },
+  peekRunGoMarketPrompt: () => (runGoMarketPrompt ? Object.assign({}, runGoMarketPrompt) : null),
   enterGreenhouse, forceGreenhouseInside: () => {
     state = ST.GREENHOUSE;
     doorOpen = 1;
