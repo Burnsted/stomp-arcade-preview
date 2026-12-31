@@ -1118,6 +1118,7 @@ const HGRunner = (() => {
     costumesWorn++;
     costumeNextBeat = patternStep + 8;
     callout(COSTUMES[worldId].say);
+    celeButterflies = []; // keep wing center clean — no tiny butterflies on top
     entities = entities.filter((e) => e.z < 1.2 || e.kind === 'ob' || e.kind === 'chick');
     const len = Math.min(22, COSTUME_SEC * (SCROLL_MAX + levelSpeed()) * FLIGHT_BOOST * 0.01 * 0.8);
     for (let z = 1.5, i = 0; z < len; z += 0.75, i++) {
@@ -2993,11 +2994,10 @@ const HGRunner = (() => {
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      // ONE painted butterfly, then face-forward bust on top nested into the V
-      // (shoulders sit in the notch; wings underneath cover the rest of her body).
+      // ONE painted butterfly + rear head (pigtails) nested in the top V.
       const wx = clampWingCenterX(hxDraw, wingHalfWidth(drawH * 0.55));
       drawMonarchRunnerWings(cx, wx, gy, drawH, leanTilt);
-      drawJetpackHead(cx, wx, gy, drawH, himg);
+      drawJetpackHead(cx, wx, gy, drawH);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
       cx.translate(hxDraw, gy);
@@ -3029,19 +3029,7 @@ const HGRunner = (() => {
     if (!tickled && goalCelebrateT <= 0 && flightT <= 0) {
       drawHavenAccent(cx, hxDraw, gy, drawH, theme().accent);
     }
-    if (flightT > 0) {
-      // Sparkles stream off her while she flies
-      const now = performance.now();
-      for (let i = 0; i < 9; i++) {
-        const p = (now / 700 + i / 9) % 1;
-        cx.globalAlpha = 0.85 * (1 - p);
-        cx.fillStyle = i % 2 ? '#fff3a0' : COSTUMES[worldId].dot;
-        cx.beginPath();
-        cx.arc(gx + Math.sin(i * 2.4 + now / 400) * drawH * 0.24, gy - drawH * 0.1 + p * drawH * 0.45, drawH * 0.024 * (1.2 - p), 0, 7);
-        cx.fill();
-      }
-      cx.globalAlpha = 1;
-    }
+    // No sparkles/flowers over the wing plate while flying (Ted: keep the wing clean).
 
     // Rescued chicks hop happily right behind Haven
     if (chickFollowers.length) {
@@ -3084,26 +3072,29 @@ const HGRunner = (() => {
       cx.fill();
     });
     cx.globalAlpha = 1;
-    celeButterflies.forEach((b, i) => {
-      cx.globalAlpha = Math.max(0, b.life);
-      const flap = ((b.t * 10) | 0) % 2;
-      const img = Assets && Assets.get && (
-        Assets.get(flap ? 'butterfly02' : 'butterfly01')
-        || Assets.get('bugButterfly')
-      );
-      if (img && img.width) {
-        const bob = Math.sin(b.t * 8) * 3;
-        const h = 22;
-        const w = h * (img.width / img.height);
-        cx.drawImage(img, b.x - w / 2, b.y - h / 2 + bob, w, h);
-      } else {
-        cx.fillStyle = b.color;
-        cx.beginPath();
-        cx.ellipse(b.x, b.y, 8, 5, Math.sin(b.t * 8) * 0.4, 0, 7);
-        cx.fill();
-      }
-    });
-    cx.globalAlpha = 1;
+    // Skip celebration butterflies while flying — they clutter the wing center.
+    if (flightT <= 0) {
+      celeButterflies.forEach((b, i) => {
+        cx.globalAlpha = Math.max(0, b.life);
+        const flap = ((b.t * 10) | 0) % 2;
+        const img = Assets && Assets.get && (
+          Assets.get(flap ? 'butterfly02' : 'butterfly01')
+          || Assets.get('bugButterfly')
+        );
+        if (img && img.width) {
+          const bob = Math.sin(b.t * 8) * 3;
+          const h = 22;
+          const w = h * (img.width / img.height);
+          cx.drawImage(img, b.x - w / 2, b.y - h / 2 + bob, w, h);
+        } else {
+          cx.fillStyle = b.color;
+          cx.beginPath();
+          cx.ellipse(b.x, b.y, 8, 5, Math.sin(b.t * 8) * 0.4, 0, 7);
+          cx.fill();
+        }
+      });
+      cx.globalAlpha = 1;
+    }
 
     drawSpeedLines(cx);
     drawFlyPicks(cx, Assets);
@@ -3415,32 +3406,84 @@ const HGRunner = (() => {
     cx.restore();
     drawMonarchRunnerWings._last = {
       wx, neckY, hingeY, scY, halfW,
-      gapW: Math.max(18, 62 * scY),
-      notchY: neckY + 36 * scY
+      // Upper-wing V gap on the 512 kit (~110px) scaled — head should match this
+      gapW: Math.max(28, 110 * scY),
+      notchY: neckY + 28 * scY
     };
     return wx;
   }
 
   /**
-   * Ted: BACK of her head only (blonde pigtails + red ties) in the top V —
-   * like a butterfly's head. No face, shoulders, or dress.
+   * Ted: painted rear head from approved run art — golden blonde strands, part,
+   * short side pigtails + RED ties. Sits in the top V like a butterfly's head.
+   * No face, shoulders, or dress. No ellipse clip (that killed the pigtails).
    */
-  function drawJetpackHead(cx, gx, gy, drawH, himg) {
-    if (!(himg && himg.width)) return;
+  function drawJetpackHead(cx, gx, gy, drawH) {
     const meta = drawMonarchRunnerWings._last || {};
     const notchY = meta.notchY != null ? meta.notchY : (gy - drawH * 0.82);
-    const gapW = meta.gapW != null ? meta.gapW : (drawH * 0.18);
-    const headW = Math.max(22, Math.min(drawH * 0.24, gapW * 1.05));
-    const headH = headW * 1.15;
-    const top = notchY - headH * 0.7;
+    const gapW = meta.gapW != null ? meta.gapW : (drawH * 0.22);
+    let paint = Assets && Assets.get && (
+      Assets.get('runner_haven_boost_head') || Assets.get('havenBoostHead')
+    );
+    if (!(paint && paint.width)) {
+      try {
+        if (Assets && Assets.loadKeys) Assets.loadKeys(['runner_haven_boost_head']);
+      } catch (e) {}
+      paint = Assets && Assets.get && Assets.get('runner_haven_boost_head');
+    }
+    // Match run-sprite head scale: about the width of the upper-wing gap
+    const headW = Math.max(40, Math.min(drawH * 0.40, gapW * 1.12));
+    if (paint && paint.width) {
+      const headH = headW * (paint.height / paint.width);
+      // Nest scalp into the V; pigtails stick out the sides like her run pose
+      const top = notchY - headH * 0.80;
+      cx.drawImage(paint, gx - headW / 2, top, headW, headH);
+      return;
+    }
+    // Fallback: soft painted blonde rear head (never a flat beige ball)
+    const headH = headW * 0.95;
+    const cx0 = gx;
+    const cy0 = notchY - headH * 0.22;
     cx.save();
+    const grad = cx.createRadialGradient(cx0 - headW * 0.1, cy0 - headH * 0.15, headW * 0.1, cx0, cy0, headW * 0.55);
+    grad.addColorStop(0, '#F3DE9A');
+    grad.addColorStop(0.45, '#E8C878');
+    grad.addColorStop(0.8, '#D4A85A');
+    grad.addColorStop(1, '#C09048');
+    cx.fillStyle = grad;
     cx.beginPath();
-    cx.ellipse(gx, top + headH * 0.5, headW * 0.55, headH * 0.5, 0, 0, 7);
-    cx.clip();
-    if (!drawHavenFrame(cx, himg, gx, gy + drawH * 0.02, drawH)) {
+    cx.ellipse(cx0, cy0, headW * 0.42, headH * 0.48, 0, 0, 7);
+    cx.fill();
+    // Part line
+    cx.strokeStyle = 'rgba(150, 110, 55, 0.55)';
+    cx.lineWidth = Math.max(1, headW * 0.03);
+    cx.beginPath();
+    cx.moveTo(cx0, cy0 - headH * 0.42);
+    cx.lineTo(cx0, cy0 + headH * 0.2);
+    cx.stroke();
+    // Soft strand arcs
+    cx.strokeStyle = 'rgba(180, 140, 70, 0.45)';
+    cx.lineWidth = Math.max(1, headW * 0.025);
+    for (const s of [-1, 1]) {
+      cx.beginPath();
+      cx.moveTo(cx0 + s * headW * 0.04, cy0 - headH * 0.35);
+      cx.quadraticCurveTo(cx0 + s * headW * 0.28, cy0 - headH * 0.05, cx0 + s * headW * 0.34, cy0 + headH * 0.18);
+      cx.stroke();
+    }
+    // Short pigtails + red ties
+    for (const s of [-1, 1]) {
+      const px = cx0 + s * headW * 0.38;
+      const py = cy0 - headH * 0.18;
       cx.fillStyle = '#E8C878';
       cx.beginPath();
-      cx.ellipse(gx, top + headH * 0.5, headW * 0.4, headH * 0.4, 0, 0, 7);
+      cx.moveTo(px - s * headW * 0.02, py);
+      cx.quadraticCurveTo(px + s * headW * 0.16, py - headH * 0.12, px + s * headW * 0.14, py + headH * 0.1);
+      cx.quadraticCurveTo(px + s * headW * 0.06, py + headH * 0.16, px - s * headW * 0.02, py + headH * 0.06);
+      cx.closePath();
+      cx.fill();
+      cx.fillStyle = '#E03A3A';
+      cx.beginPath();
+      cx.ellipse(px + s * headW * 0.02, py + headH * 0.02, headW * 0.07, headH * 0.055, 0, 0, 7);
       cx.fill();
     }
     cx.restore();
@@ -3788,6 +3831,8 @@ const HGRunner = (() => {
       const u = Math.min(1, f.t / f.life);
       let x, y, h;
       if (f.into) {
+        // During sky wings, skip flower arcs over the wing plate
+        if (flightT > 0) return;
         const bx = laneX - H * 0.035;
         const by = havenFootY() - H * 0.075;
         x = f.x + (bx - f.x) * u;

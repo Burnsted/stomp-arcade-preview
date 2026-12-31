@@ -59,6 +59,7 @@ const RUNNER_FILES = [
   // Haven — shared 256×320 anchors
   'haven-run-01.png', 'haven-run-02.png', 'haven-run-03.png',
   'haven-run-04.png', 'haven-run-05.png', 'haven-run-06.png',
+  'haven-boost-head.png',
   'haven-jump.png', 'haven-duck.png',
   'haven-lean-left.png', 'haven-lean-right.png',
   'haven-stumble.png', 'haven-pick.png',
@@ -472,7 +473,7 @@ SCENE_KEYS.butterflies.push(
   'butterfly01', 'butterfly02', 'butterfly03', 'butterfly04', 'bugButterfly', 'bugNet',
   ...KIT_BFLY_KEYS,
   // The field is drawn with the run's sky, hills and grass, and Haven's run from behind
-  ...['sky-day', 'horizon-day', 'tex-grass', 'haven-run-01', 'haven-run-02', 'haven-run-03', 'haven-run-04', 'haven-run-05', 'haven-run-06'].map((n) => runnerAssetKey(n + '.png')),
+  ...['sky-day', 'horizon-day', 'tex-grass', 'haven-run-01', 'haven-run-02', 'haven-run-03', 'haven-run-04', 'haven-run-05', 'haven-run-06', 'haven-boost-head'].map((n) => runnerAssetKey(n + '.png')),
   'havenRun', 'havenThreeQuarter', 'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
 );
 SCENE_KEYS.meadow.push(...KIT_BFLY_KEYS.slice(0, 4));
