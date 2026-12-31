@@ -15,7 +15,7 @@ const HGFireflies = (() => {
   const FRIENDS = [['animal-bunny', 'bunny', 0.63, 0.875, 1.12, 1], ['mommy-hen-nest', 'hen', 0.55, 0.7, 0.92, 1], ['animal-sheep', 'sheep', 0.5, 0.575, 0.84, 1],
     ['cottage-garden', 'cottage', 0.88, 0.5, 1.3, 0], ['animal-cow', 'cow', 0.9, 0.655, 1.02, 1], ['barn-red', 'barn', 0.13, 0.485, 1.15, 0]];
   const PARTY = 9, BANNER = 3.4;
-  let W = 390, H = 844, k = 1, ox = 0, oy = 0, top = 170, bottom = 800;
+  let W = 390, H = 844, k = 1, ox = 0, oy = 0, top = 170, bottom = 800, safeBot = 0;
   let flies = [], lit = 0, inJar = 0, perLamp = 3, pace = 1, shy = 0, clock = 0, rested = 9, doneT = 0, done = 0, hop = 0;
   let jar = { x: 0, y: 0, tx: 0, ty: 0 }, holding = 0, guided = null, glow = [], nights = 0, awake = [], hello = 0, dancers = [], pools = [], poolKey = '';
 
@@ -48,13 +48,14 @@ const HGFireflies = (() => {
   const flame = (i) => { const p = post(i); return { x: p.x, y: p.y - 41 * p.s }; };
 
   /** headTop: the first line below the signs. footTop: the lantern strip, which flies and jar stay above. */
-  function setView(w, h, headTop, footTop) {
+  function setView(w, h, headTop, footTop, botPad) {
     if (w !== W || h !== H) {
       const fx = w / W, fy = h / H;             // the screen was turned: everything keeps its place
       flies.forEach((f) => { f.x *= fx; f.y *= fy; f.gx *= fx; f.gy *= fy; });
       jar.x *= fx; jar.y *= fy; jar.tx *= fx; jar.ty *= fy;
     }
     W = w; H = h; top = headTop; bottom = footTop;
+    if (botPad != null) safeBot = Math.max(0, botPad | 0);
     k = Math.max(W / PW, H / PH);
     ox = (W - PW * k) / 2;
     oy = clamp(H * 0.16 - HORIZON * k, H - PH * k, 0);
@@ -317,20 +318,49 @@ const HGFireflies = (() => {
       cx.globalAlpha = was;
     }
   }
+  let lastHaven = null;
+  /** Lantern-count strip: bottom-center between Haven and "?", or above "?" when too wide. */
+  function countBox() {
+    const h = Math.min(W, H) >= 700 ? 54 : 42;
+    const w = h * 0.82 * LANTERNS + h * 0.5;
+    const helpS = 44, helpPad = 12, helpGap = 10;
+    const helpLeft = W - helpS - helpPad;
+    const helpY = H - helpS - 14 - safeBot;
+    const leftKeep = Math.min(Math.max(W * 0.30, 100), 150);
+    const rightKeep = helpLeft - helpGap;
+    let x = leftKeep + Math.max(0, (rightKeep - leftKeep) / 2);
+    let y = helpY + helpS - h - 4;
+    if (w > rightKeep - leftKeep || y + h > helpY + 2) {
+      x = Math.max(leftKeep + w / 2, Math.min(W / 2, helpLeft - helpGap - w / 2));
+      y = helpY - h - 8;
+    }
+    return { x, y, w, h, left: x - w / 2, top: y };
+  }
   function drawHaven(cx, A) {
     const im = A.get('havenNight') || A.get('havenFront');
+    lastHaven = null;
     if (!im) return;
-    // Ted: standing Haven ~ lantern scale; feet above the lantern-count strip (right)
-    const countH = Math.min(W, H) >= 700 ? 54 : 42;
-    const foot = Math.min(H - 24, H - countH - 18);
-    const h = Math.min(H * (H < 520 ? 0.36 : 0.32), foot - (top || 90) - 8);
-    const w = h * im.width / im.height;
-    // Keep clear of the right-side lantern strip (~W*0.72)
-    const x = Math.min(Math.max(W * 0.12, w * 0.5), W * 0.34);
+    // Ted: standing Haven ~ lantern scale; fully on-screen; clear of count / "?"
+    const margin = 16;
+    const box = countBox();
+    const foot = Math.min(H - 24, box.y - 4);
+    let h = Math.min(H * (H < 520 ? 0.36 : 0.32), foot - (top || 90) - 8);
+    let w = h * im.width / im.height;
+    const clearRight = box.left - 8;
+    let x = Math.max(margin + w / 2, Math.min(W * 0.20, clearRight - w / 2));
+    while (h > 96 && (x - w / 2 < margin || x + w / 2 > clearRight)) {
+      h *= 0.92;
+      w = h * im.width / im.height;
+      x = Math.max(margin + w / 2, Math.min(W * 0.20, clearRight - w / 2));
+    }
+    x = Math.max(margin + w / 2, Math.min(x, W - margin - w / 2));
     const up = Math.sin(Math.min(1, hop / 0.6) * Math.PI) * h * 0.09, breathe = 1 + Math.sin(clock * 2) * 0.006;
+    const drawH = h * breathe;
+    const dy = foot - up - drawH;
     cx.fillStyle = 'rgba(0,0,0,0.28)';
     cx.beginPath(); cx.ellipse(x, foot - 4, w * 0.42, h * 0.035, 0, 0, 7); cx.fill();
-    cx.drawImage(im, x - w / 2, foot - up - h * breathe, w, h * breathe);
+    cx.drawImage(im, x - w / 2, dy, w, drawH);
+    lastHaven = { x: x - w / 2, y: dy, w, h: drawH, feetX: x, feetY: foot };
   }
   /** The glass jar around (x, y), w wide. inside() draws what is in it, behind the glass edge. */
   function drawJar(cx, x, y, w, inside, light) {
@@ -367,11 +397,13 @@ const HGFireflies = (() => {
   }
 
   return {
-    LANTERNS, setView, start, press, drag, release, update, draw, drawJar, drawCount, drawLantern,
+    LANTERNS, setView, start, press, drag, release, update, draw, drawJar, drawCount, drawLantern, countBox,
     get lit() { return lit; }, get perLamp() { return perLamp; }, get done() { return !!done; },
     peek: () => ({ lit, inJar, perLamp, pace, done: !!done, top, bottom, jar: { x: jar.x, y: jar.y, w: jarW(), h: jarH() }, arrow: !!guide(),
       nights, tonight: tonight() < 0 ? '' : FRIENDS[tonight()][1], party: (doneT > 0 || !!done) && partyNight(), awake: awake.map((a) => +a.toFixed(2)),
-      flies: flies.map((f) => ({ x: f.x, y: f.y, mode: f.mode })), lanterns: POSTS.map((p, i) => flame(i)) })
+      flies: flies.map((f) => ({ x: f.x, y: f.y, mode: f.mode })), lanterns: POSTS.map((p, i) => flame(i)),
+      haven: lastHaven ? Object.assign({}, lastHaven) : null,
+      count: (() => { const b = countBox(); return { x: b.left, y: b.y, w: b.w, h: b.h }; })() })
   };
 })();
 if (typeof window !== 'undefined') window.HGFireflies = HGFireflies;

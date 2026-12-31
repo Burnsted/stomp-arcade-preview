@@ -12,11 +12,12 @@ const HGHive = (() => {
   const BLOSSOMS = [{ x: 105, y: 318 }, { x: 362, y: 400 }, { x: 70, y: 540 }, { x: 60, y: 800 }, { x: 520, y: 470 }, { x: 215, y: 560 }, { x: 420, y: 620 }];
   const GLASS = [[464, 700, 528, 752], [535, 706, 602, 758], [464, 800, 529, 855], [536, 807, 603, 865]];
   const SHELF = { x: 410, y: 640, w: 270, h: 260 };
-  let W = 390, H = 844, k = 1, ox = 0, oy = 0;
+  let W = 390, H = 844, k = 1, ox = 0, oy = 0, safeBot = 0;
   let bees = [], jars = 0, drops = 0, level = 0, held = null, done = 0, doneT = 0, clock = 0, drip = 0, stars = [], medalT = 0, medalsWere = -1, puffs = [], rested = 0, guided = null;
 
-  function setView(w, h, topPad) {
+  function setView(w, h, topPad, botPad) {
     W = w; H = h;
+    safeBot = Math.max(0, botPad | 0);
     k = Math.max(W / PW, H / PH);
     ox = (W - PW * k) / 2;
     // On a wide tablet the picture is taller than the screen: keep the table, hive and jars in it
@@ -150,13 +151,32 @@ const HGHive = (() => {
     while (have < n && b.earned.hive[HGBadges.TIERS[have]]) have++;
     return { have, filled: b.counters.jarsFilled | 0, need: have < n ? mode[HGBadges.TIERS[have]].goal : 0 };
   }
-  /** Jars counter strip — hard-right under the shelf so standing Haven never covers the stars. */
+  /**
+   * Jars counter strip — bottom-center between standing Haven (left) and the "?" chip (right).
+   * Keeps full star+count width; if that won't clear "?", sits just above the chip (same safeBot).
+   */
   function medalsBox() {
     const u = Math.max(0.8, Math.min(1.25, Math.min(W, H) / 640));
-    // Phone portrait: slightly narrower so it fits the right gutter beside Haven
-    const w = Math.min(250 * u, Math.max(180, W * 0.52)), h = 66 * u;
-    const x = Math.max(8, W - w - 10);
-    const y = Math.min(Math.max(py(SHELF.y + SHELF.h) + 6, H - h - 14), H - h - 10);
+    // Layout needs ~250u (stars at 34/76/118, count text centered at 192)
+    const w = Math.min(250 * u, Math.max(200, W * 0.62));
+    const h = 66 * u;
+    const helpS = 44, helpPad = 12, helpGap = 10;
+    // Match howto-coach drawHelpButton: H - s - 14 - safeBot
+    const helpLeft = W - helpS - helpPad;
+    const helpY = H - helpS - 14 - safeBot;
+    const leftKeep = Math.min(Math.max(W * 0.30, 100), 150);
+    const rightKeep = helpLeft - helpGap;
+    let x = leftKeep + Math.max(0, (rightKeep - leftKeep - w) / 2);
+    x = Math.max(8, Math.min(x, rightKeep - w));
+    let y = Math.min(Math.max(py(SHELF.y + SHELF.h) + 6, helpY + helpS - h - 4), helpY + helpS - h - 2);
+    // Never share the "?" box — park just above the chip, right-aligned so Haven keeps room
+    if (x + w > helpLeft - 4 || y + h > helpY + 2) {
+      // Compact strip above "?": stars+count still fit; frees left gutter for Haven
+      const aw = Math.min(w, 184);
+      x = helpLeft - aw - helpGap;
+      y = helpY - h - 8;
+      return { x, y, w: aw, h, u };
+    }
     return { x, y, w, h, u };
   }
   function drawMedals(cx) {

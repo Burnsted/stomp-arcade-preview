@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.145-howto';
+const VER = 'v0.1.146-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5333,7 +5333,7 @@ function enterHive(opts) {
   state = ST.HIVE;
   pushNav('hive');
   stockHiveShelf();
-  HGHive.setView(W, H);
+  HGHive.setView(W, H, null, padB);
   const level = 1 + (EX().hiveWins | 0);
   HGHive.start(hiveShelf.length, level);
   hiveWinOpen = HGHive.done ? 1 : 0;
@@ -5485,6 +5485,22 @@ function enterBugBook() {
   snapshotRuntime();
 }
 
+/** Half-width of visible Haven content for a pose at height h (excludes transparent padding). */
+function havenPoseHalfW(poseKey, h) {
+  const img = (Assets.get && (Assets.get(poseKey) || Assets.get('havenFront') || Assets.get('havenThreeQuarter'))) || null;
+  if (!(img && img.width) || !(h > 0)) return h * 0.42;
+  const b = (Assets.contentBounds && Assets.contentBounds(img)) || null;
+  const vh = b ? b.vh : img.height;
+  const scale = h / Math.max(1, vh);
+  const dw = img.width * scale;
+  if (b) {
+    const left = dw / 2 - b.x0 * scale;
+    const right = b.x1 * scale - dw / 2;
+    return Math.max(left, right, h * 0.28);
+  }
+  return dw / 2;
+}
+
 /** Ted Q — draw an approved Haven pose (feet at y). Prefers pose-sheet crop, else standing fullbody. */
 function drawHavenPose(poseKey, feetX, feetY, h) {
   const img = (Assets.get && (Assets.get(poseKey) || Assets.get('havenFront') || Assets.get('havenThreeQuarter'))) || null;
@@ -5500,6 +5516,10 @@ function drawHavenPose(poseKey, feetX, feetY, h) {
   cx.drawImage(img, dx, dy, dw, dh);
   // Theme dress patterns unlocked by completing Color Book themes
   try { drawHavenDressPatterns(feetX, feetY, h); } catch (e) {}
+  // Visible content AABB for HUD / ? overlap audits (excludes transparent padding)
+  hit.sceneHaven = b
+    ? { x: dx + b.x0 * scale, y: dy + b.y0 * scale, w: b.vw * scale, h: b.vh * scale, feetX, feetY, poseH: h }
+    : { x: dx, y: dy, w: dw, h: dh, feetX, feetY, poseH: h };
   return true;
 }
 
@@ -5748,7 +5768,9 @@ function drawMarketScene() {
   if (usedStorybook) {
     // Ted: Haven at table height first; cart shifts right so she stays clear of Sell
     const hh = sceneHavenH({ feetY: cartFloor, topClear: top + 16 });
-    const havenX = Math.max(48, Math.min(hh * 0.4, W * 0.22));
+    const margin = 16;
+    const half = havenPoseHalfW('havenPoseSell', hh);
+    const havenX = Math.max(margin + half, Math.min(hh * 0.4, W * 0.22));
     const cartH = Math.min(standH * 0.88, cartFloor - top - 24);
     const cartW = cartH * (sbCart.width / sbCart.height);
     const cartX = Math.max(
@@ -6345,7 +6367,7 @@ function buyUpgrade(id) {
 
 /** One frame of the Hive: honey, jars, coins and sounds follow what the bees did. */
 function updateHive(dt) {
-  HGHive.setView(W, H);
+  HGHive.setView(W, H, null, padB);
   if (gameCard) { gameCard.t += dt; return; }
   if (hiveWinOpen) return;
   HGHive.update(dt).forEach((ev) => {
@@ -6385,27 +6407,32 @@ function drawGoalSigns(goal, tip) {
 }
 
 function drawHiveScene() {
-  HGHive.setView(W, H);
+  HGHive.setView(W, H, null, padB);
   HGHive.draw(cx, Assets, !gameCard && !hiveWinOpen);
-  // Ted: standing Haven ~ hive height, left — never cover jars / goal / medals stars
+  // Ted: standing Haven left of jars counter; fully on-screen with margin; never cover medals / ?
   if (!gameCard && !hiveWinOpen) {
     const peek = HGHive.peek && HGHive.peek();
     const medals = peek && peek.medals;
     const jarLeft = peek && peek.jarBoxes && peek.jarBoxes.length
       ? Math.min.apply(null, peek.jarBoxes.map((j) => j.x))
       : W * 0.55;
-    const feetY = medals
-      ? Math.min(contentBottom() - 8, medals.y - 2)
-      : contentBottom() - 8;
-    // Right edge of sprite must stay left of the medals strip (half-width ≈ 0.42h)
+    const helpTop = H - 44 - 14 - padB;
+    const medalsElevated = !!(medals && medals.y + medals.h <= helpTop + 2);
+    // When the strip sits above "?", Haven stands on the floor (full size) left of it
+    const feetY = medalsElevated
+      ? contentBottom() - 8
+      : (medals ? Math.min(contentBottom() - 8, medals.y - 2) : contentBottom() - 8);
+    const margin = 20;
     const clearRight = medals ? medals.x - 10 : jarLeft - 8;
     let hh = sceneHavenH({ feetY, topClear: padT + 100, frac: H < 520 ? 0.40 : 0.34 });
-    let feetX = Math.max(40, Math.min(hh * 0.34, clearRight - hh * 0.42));
-    // If still too wide for the left gutter, shrink until she clears the strip
-    while (hh > 120 && feetX + hh * 0.42 > clearRight) {
-      hh *= 0.94;
-      feetX = Math.max(40, Math.min(hh * 0.34, clearRight - hh * 0.42));
+    let half = havenPoseHalfW('havenPoseBees', hh);
+    let feetX = Math.max(margin + half, Math.min(Math.max(hh * 0.42, W * 0.18), clearRight - half));
+    while (hh > 96 && (feetX + half > clearRight || feetX - half < margin)) {
+      hh *= 0.92;
+      half = havenPoseHalfW('havenPoseBees', hh);
+      feetX = Math.max(margin + half, Math.min(Math.max(hh * 0.42, W * 0.18), clearRight - half));
     }
+    feetX = Math.max(margin + half, Math.min(feetX, W - margin - half));
     drawHavenPose('havenPoseBees', feetX, feetY, hh);
   }
   hit.hiveSell = hit.hiveHomeBtn = hit.hiveAgain = null;
@@ -6434,7 +6461,7 @@ let fireflyWinOpen = 0;
 
 function setFireflyView() {
   const big = Math.min(W, H) >= 700;
-  HGFireflies.setView(W, H, padT + (big ? 160 : 140), H - (big ? 78 : 62));
+  HGFireflies.setView(W, H, padT + (big ? 160 : 140), H - (big ? 78 : 62), padB);
 }
 
 function enterFireflies(opts) {
@@ -6520,13 +6547,15 @@ function drawFirefliesScene() {
   if (gameCard) { drawGameCard(); return; }
   if (!fireflyWinOpen) {
     drawGoalSigns('Goal: Light up the garden', KID_HINT.FIREFLY);
-    // Lantern count on the right — standing Haven stays left and clear (Batch G)
-    const h = Math.min(W, H) >= 700 ? 54 : 42;
-    const countW = h * 0.82 * 6 + h * 0.5;
-    const countX = Math.min(W - countW / 2 - 12, W * (W < 600 ? 0.72 : 0.62));
-    HGFireflies.drawCount(cx, countX, H - h - 14, h);
+    // Lantern count — same box Haven cleared (bottom-center or above "?")
+    const box = HGFireflies.countBox ? HGFireflies.countBox() : null;
+    if (box) {
+      HGFireflies.drawCount(cx, box.x, box.y, box.h);
+      hit.fireflyCount = { x: box.left, y: box.y, w: box.w, h: box.h };
+    }
     // In-play finger demo (same idea as Bee Garden helpSpot) — slide the jar
     const peek = HGFireflies.peek && HGFireflies.peek();
+    if (peek && peek.haven) hit.sceneHaven = Object.assign({}, peek.haven);
     if (peek && peek.jar) {
       const j = peek.jar;
       hit.fireflyJar = { x: j.x - j.w * 0.5, y: j.y - j.h * 0.5, w: j.w, h: j.h };
@@ -6534,6 +6563,7 @@ function drawFirefliesScene() {
         drawFinger(j.x + 10, j.y - j.h * 0.15 + Math.sin(performance.now() / 260) * 7, 1);
       }
     }
+    drawModeCoach();
     return;
   }
   const peek = HGFireflies.peek && HGFireflies.peek();
@@ -7627,7 +7657,9 @@ function drawCbnPage() {
     const trayTop = (L.tray && L.tray.y) || contentBottom() - 80;
     const colorFeet = Math.min(contentBottom() - 6, trayTop - 4);
     const colorH = sceneHavenH({ feetY: colorFeet, topClear: padT + 100, frac: H < 520 ? 0.34 : 0.28 });
-    const colorX = Math.max(40, Math.min(W * 0.16, colorH * 0.36, (L.paper && L.paper.x) ? L.paper.x - colorH * 0.2 : W * 0.16));
+    const margin = 10;
+    const half = colorH * 0.42;
+    const colorX = Math.max(margin + half, Math.min(W * 0.16, colorH * 0.36, (L.paper && L.paper.x) ? L.paper.x - colorH * 0.2 : W * 0.16));
     drawHavenPose('havenColor', colorX, colorFeet, colorH);
     // Clap: quick alternate hand sparkles near shoulders
     const clap = Math.sin(performance.now() / 120);
@@ -14211,6 +14243,8 @@ window.HavensGarden = {
   getCbn: () => (window.HGCbn ? HGCbn.getState() : null),
   /** Test helper: where a button was last drawn. */
   getHit: (name) => (hit[name] ? JSON.parse(JSON.stringify(hit[name])) : null),
+  /** Test helper: full hit map after last paint (HUD / Haven / ? audits). */
+  getHits: () => JSON.parse(JSON.stringify(hit)),
   /** Middle of each raised bed on the screen. */
   getBouquetBeds: () => { const sz = HGNursery.outdoorDef(); return sz.planters.map((b) => nativeToScreen(b.x + b.w / 2, b.y + b.h * 0.3, sz)); },
   getCbnHits: () => (window.HGCbn ? HGCbn.getHits() : null),
