@@ -3365,7 +3365,7 @@ const HGRunner = (() => {
   const opaqueWingCache = Object.create(null);
   function opaqueWingPaint(img, key) {
     if (!img || !img.width) return null;
-    const k = key + ':v10:' + img.width + 'x' + img.height;
+    const k = key + ':v11:' + img.width + 'x' + img.height;
     if (opaqueWingCache[k]) return opaqueWingCache[k];
     try {
       const c = document.createElement('canvas');
@@ -3380,13 +3380,13 @@ const HGRunner = (() => {
       // Mid seam + below hinge (Ted: navy sliver between AND under the wings)
       const x0 = (w * 0.26) | 0;
       const x1 = (w * 0.74) | 0;
-      const spine0 = (w * 0.40) | 0;
-      const spine1 = (w * 0.60) | 0;
-      const y0 = (h * 0.04) | 0;
-      const y1 = (h * 0.98) | 0;
+      const spine0 = (w * 0.38) | 0;
+      const spine1 = (w * 0.62) | 0;
+      const y0 = (h * 0.02) | 0;
+      const y1 = (h * 0.99) | 0;
       // Extra: lower notch between wing lobes (where navy most often leaks)
-      const notchY0 = (h * 0.48) | 0;
-      const notchY1 = (h * 0.92) | 0;
+      const notchY0 = (h * 0.42) | 0;
+      const notchY1 = (h * 0.95) | 0;
       for (let i = 0; i < d.length; i += 4) {
         const px = ((i / 4) % w) | 0;
         const py = ((i / 4) / w) | 0;
@@ -3395,22 +3395,24 @@ const HGRunner = (() => {
         const r = d[i], g = d[i + 1], b = d[i + 2];
         const lum = (r + g + b) / 3;
         const spread = Math.max(r, g, b) - Math.min(r, g, b);
-        const navyBias = b > r + 8 && b > g + 5;
-        // Narrow spine: wipe dark body / T-fill / lower notch completely
-        if (px >= spine0 && px < spine1 && py >= y0 && py < y1 && (lum < 150 || navyBias)) {
-          d[i + 3] = 0;
-          continue;
+        const navyBias = b >= r && b >= g && b > 40;
+        // Spine column: wipe ALL dark / navy body + T-fill (Ted: no navy between wings)
+        if (px >= spine0 && px < spine1 && py >= y0 && py < y1) {
+          if (lum < 175 || (navyBias && lum < 210) || (spread < 40 && lum < 140)) {
+            d[i + 3] = 0;
+            continue;
+          }
         }
         // Lower cleft between upper/lower lobes — wipe any navy/dark wedge
-        if (px >= spine0 - 8 && px < spine1 + 8 && py >= notchY0 && py < notchY1
-          && (navyBias && lum < 160 || lum < 90)) {
+        if (px >= spine0 - 12 && px < spine1 + 12 && py >= notchY0 && py < notchY1
+          && (navyBias && lum < 190 || lum < 100)) {
           d[i + 3] = 0;
           continue;
         }
         if (px >= x0 && px < x1 && py >= y0 && py < y1) {
           // Dark navy / near-black fill (including muted blue-navy slivers)
-          const navy = navyBias && lum < 130 && spread < 90;
-          const dark = lum < 85 && spread < 60;
+          const navy = navyBias && lum < 145 && spread < 100;
+          const dark = lum < 90 && spread < 65;
           if (navy || dark) {
             d[i + 3] = 0;
             continue;
