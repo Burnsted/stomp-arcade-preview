@@ -988,10 +988,11 @@ const HGRunner = (() => {
     return null;
   }
 
-  function setViewport(w, h, top, bot) {
+  function setViewport(w, h, top, bot, clearY) {
     _havenRefScale = 0; _havenRefH = 0;
     W = w; H = h;
     playTop = top; playBot = bot;
+    hudClearY = (clearY != null && clearY > 0) ? clearY : 0;
     if (!laneX) laneX = laneXs()[lane];
   }
 
@@ -1117,8 +1118,9 @@ const HGRunner = (() => {
 
   function pickType(i) {
     if (isNight()) return 'firefly';
-    // Bias toward the level's target so 20/30/40 stays reachable; other kinds still appear
-    if (targetFlower && rng() < 0.65) return targetFlower;
+    // Bias toward the level's target so 20/30/40 stays reachable; other kinds still appear.
+    // Ted 185: deterministic bias — never consume obstacle RNG (kept fence/log spawn = 177).
+    if (targetFlower && ((i * 7 + 3) % 10) < 7) return targetFlower;
     return SPECIES[i % SPECIES.length];
   }
 
@@ -2353,38 +2355,10 @@ const HGRunner = (() => {
       cx.fill();
     }
 
-    if (!tw || !srcH) return;
-
-    // Franz hedgerow in leafy clumps anchored to the ground, so the hedge rolls by too
-    const STEP = 0.24;
-    const marks = depthMarks(STEP);
-    for (let k = marks.length - 1; k >= 0; k--) {
-      const y0 = Math.max(horizon + 1, zToY(marks[k].z + STEP * 1.5));
-      const y1 = Math.min(foot, zToY(marks[k].z));
-      if (y1 - y0 < 1) continue;
-      const u0 = (y0 - horizon) / (foot - horizon);
-      const u1 = (y1 - horizon) / (foot - horizon);
-      const h0 = layoutAt(y0).hedges[side];
-      const h1 = layoutAt(y1).hedges[side];
-      const l0 = 7 + u0 * 28;
-      cx.save();
-      cx.beginPath();
-      cx.moveTo(h0[0], y0 - l0);
-      cx.lineTo(h0[1], y0 - l0);
-      cx.lineTo(h1[1], y1);
-      cx.lineTo(h1[0], y1);
-      cx.closePath();
-      cx.clip();
-      const top = y0 - l0;
-      const left = Math.min(h0[0], h1[0]);
-      const bandW = Math.max(12, Math.max(h0[1], h1[1]) - left);
-      const tileW = Math.max(bandW * 1.1, 64 + 40 * u1);
-      cx.globalAlpha = 0.92; // matte — never full-bright gloss
-      for (let x = left - (Math.abs(marks[k].id * 23 + side * 11) % 40); x < left + bandW + 8; x += tileW * 0.88) {
-        cx.drawImage(hedge, 0, srcY, tw, srcH, x, top, tileW, Math.max(6, y1 - top));
-      }
-      cx.restore();
-    }
+    // Ted 185: keep matte Franz ridge only (flat dark green like v0.1.177 SBS).
+    // Leafy tex-hedgerow stamps read as bright "striped grass" in the middle lanes —
+    // not Ted-approved vs 177. Matte body/top/sidewall above is the approved look.
+    void tw; void srcH; void srcY; void hedge;
   }
 
   function drawWorld(cx, Assets) {
@@ -4342,12 +4316,14 @@ const HGRunner = (() => {
   /**
    * Large square-edged flower goal HUD (NO pills).
    * Kid-clear: "Goal: 8 / 20 Flowers" + chunky fill bar + start prompt.
+   * Ted 185: sit fully below the painted banner (hudClearY); never under the wordmark.
    */
   let inLevel = 0;   // Level 1/2/3 is on: the goal is a picture, and the level's own card ends the run
+  let hudClearY = 0; // set by setViewport — chrome banner bottom; 0 → playTop
   function drawFlowerGoalHud(cx) {
     const panelW = Math.min(W - 28, 340);
     const px = (W - panelW) / 2;
-    const py = playTop + 4;
+    const py = Math.max(playTop, hudClearY || 0) + 4;
     // Journey map v1: Goal + next Flower Runner badge on the same HUD
     let nextLine = '';
     try {
@@ -5158,12 +5134,16 @@ const HGRunner = (() => {
     return { ok: true, flightT: flightT, knees: kneesLeft };
   }
 
-  /** Ted 184: stable layout probe for visreg (Haven height + fence X at her feet). */
+  /** Ted 184/185: stable layout probe for visreg (Haven + fence + goal HUD clearance). */
   function layoutProbe() {
     const havenH = H * HAVEN_H_RATIO;
     const fy = havenFootY();
+    const goalTop = Math.max(playTop, hudClearY || 0) + 4;
     return {
       W: W, H: H, playTop: playTop, playBot: playBot,
+      hudClearY: hudClearY || 0,
+      goalHudTop: goalTop,
+      goalHudBottom: goalHudBottom || (goalTop + 50),
       havenH: havenH, havenFootY: fy, horizonY: horizonY(), footY: footY(),
       fenceL: fenceOuterXAtY(fy, -1), fenceR: fenceOuterXAtY(fy, 1),
       laneXs: laneCentersAt(fy).slice()
