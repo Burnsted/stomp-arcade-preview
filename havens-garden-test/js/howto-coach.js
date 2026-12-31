@@ -2,7 +2,7 @@
 /**
  * Haven's Garden — kid how-to coach (show, don't tell).
  * Research rules (Subway Surfers / AC / Happy Color / Khan Kids / NN/g):
- *  - ~1–2s animated finger showing the exact move
+ *  - ~1–2s Bees-style painted arrow showing the exact move
  *  - one short big line of 5-year-old words
  *  - first visit auto-plays; later visits skip unless "?" is tapped
  *  - soft pulsing glow on the next tappable thing after ~4s idle
@@ -73,7 +73,7 @@ const HGCoach = (function () {
     return true;
   }
 
-  /** Force the finger how-to (from "?"). */
+  /** Force the arrow how-to (from "?"). */
   function replayHowto(id) {
     mode = id || mode;
     forceHowto = 1;
@@ -174,92 +174,69 @@ const HGCoach = (function () {
   }
 
   /**
-   * Proper pointing-hand icon (Ted V) — never a beige circle-and-stick glitch.
-   * Palm + 4 curled fingers + extended index; animates swipe / tap / drag.
+   * Bees-style painted arrow (Ted: no pointing hands anywhere).
+   * Same API as the old finger so every how-to / demo call site keeps working.
+   * Animates for swipe / tap / drag / hold.
    */
   function drawFinger(cx, x, y, gesture, age, opts) {
     const sc = (opts && opts.scale) || 1;
     const u = Math.min(1, age / 0.25);
-    let fx = x;
-    let fy = y;
+    let fx = x, fy = y, ang = -Math.PI / 2; // tip points at the action
     if (gesture === 'swipe') {
-      // Shorter travel so the hand stays inside the how-to row (was clipping "Swipe")
       fx = x + Math.sin(age * 3.6) * 28 * sc;
       fy = y + Math.sin(age * 7.2) * 2 * sc;
+      ang = 0; // point right along the swipe
     } else if (gesture === 'drag') {
       fx = x + Math.sin(age * 2.8) * 36 * sc;
       fy = y + Math.cos(age * 2.2) * 8 * sc;
+      ang = Math.atan2(Math.cos(age * 2.2) * 0.35, Math.cos(age * 2.8));
     } else if (gesture === 'hold') {
       const press = 0.5 + 0.5 * Math.sin(age * 2.2);
-      fy = y + 6 * sc + press * 10 * sc;
-      fx = x + Math.sin(age * 1.6) * 18 * sc * press;
+      fy = y + 4 * sc + press * 8 * sc;
+      fx = x;
+      ang = -Math.PI / 2;
     } else {
       const tap = Math.abs(Math.sin(age * 6.5));
-      fy = y + tap * 14 * sc;
+      fy = y + tap * 12 * sc;
       fx = x;
+      ang = -Math.PI / 2;
     }
+    const shaft = 42 * sc;
+    const tipX = fx + Math.cos(ang) * 6 * sc;
+    const tipY = fy + Math.sin(ang) * 6 * sc;
+    const sx = tipX - Math.cos(ang) * shaft;
+    const sy = tipY - Math.sin(ang) * shaft;
     cx.save();
     cx.globalAlpha = u;
-    // Soft contact ring (subtle — not a solid beige disc)
-    if (gesture === 'tap' || gesture === 'hold') {
-      const ring = (16 + Math.abs(Math.sin(age * 8)) * 6) * sc;
-      cx.fillStyle = 'rgba(255, 220, 120, 0.28)';
-      cx.beginPath();
-      cx.arc(fx, fy - 18 * sc, ring, 0, 7);
-      cx.fill();
-    }
-    // Motion chevrons for swipe/drag
-    if (gesture === 'swipe' || gesture === 'drag') {
-      cx.fillStyle = 'rgba(60, 110, 170, 0.45)';
-      for (let i = -2; i <= 2; i++) {
-        if (i === 0) continue;
-        const tx = x + i * 18 * sc;
-        cx.beginPath();
-        cx.moveTo(tx, fy - 6 * sc);
-        cx.lineTo(tx + (i > 0 ? 7 : -7) * sc, fy);
-        cx.lineTo(tx, fy + 6 * sc);
-        cx.closePath();
-        cx.fill();
-      }
-    }
-    // Hand body — rounded palm
-    cx.fillStyle = '#f2c49a';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.4 * Math.max(1, sc * 0.85);
-    cx.lineJoin = 'round';
+    // Soft glow at tip
+    cx.fillStyle = 'rgba(255, 220, 120, 0.32)';
+    cx.beginPath();
+    cx.arc(tipX, tipY, (14 + Math.abs(Math.sin(age * 8)) * 4) * sc, 0, 7);
+    cx.fill();
+    // Cream outline + painted shaft (Bees guide)
     cx.lineCap = 'round';
-    // Palm
+    cx.lineJoin = 'round';
+    cx.setLineDash([10 * sc, 6 * sc]);
+    cx.lineDashOffset = -age * 22;
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 11 * sc;
+    cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(tipX, tipY); cx.stroke();
+    cx.strokeStyle = '#2a9fd8';
+    cx.lineWidth = 6.5 * sc;
+    cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(tipX, tipY); cx.stroke();
+    cx.setLineDash([]);
+    // Arrow head
+    cx.translate(tipX, tipY);
+    cx.rotate(ang);
     cx.beginPath();
-    cx.ellipse(fx + 2 * sc, fy + 6 * sc, 13 * sc, 15 * sc, 0.15, 0, 7);
-    cx.fill();
-    cx.stroke();
-    // Three curled fingers (right of palm)
-    for (let i = 0; i < 3; i++) {
-      const ox = fx + (8 + i * 5.5) * sc;
-      const oy = fy - (2 + i * 1.5) * sc;
-      cx.beginPath();
-      cx.ellipse(ox, oy, 4.2 * sc, 7.5 * sc, -0.25 + i * 0.08, 0, 7);
-      cx.fill();
-      cx.stroke();
-    }
-    // Thumb
-    cx.beginPath();
-    cx.ellipse(fx - 10 * sc, fy + 2 * sc, 5 * sc, 8 * sc, -0.7, 0, 7);
-    cx.fill();
-    cx.stroke();
-    // Extended pointing index (the "point")
-    cx.beginPath();
-    cx.moveTo(fx - 2 * sc, fy - 6 * sc);
-    cx.quadraticCurveTo(fx - 4 * sc, fy - 28 * sc, fx - 1 * sc, fy - 36 * sc);
-    cx.quadraticCurveTo(fx + 5 * sc, fy - 38 * sc, fx + 6 * sc, fy - 10 * sc);
-    cx.quadraticCurveTo(fx + 4 * sc, fy - 4 * sc, fx - 2 * sc, fy - 6 * sc);
+    cx.moveTo(5 * sc, 0);
+    cx.lineTo(-18 * sc, -12 * sc);
+    cx.lineTo(-18 * sc, 12 * sc);
     cx.closePath();
-    cx.fill();
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 4 * sc;
     cx.stroke();
-    // Nail tip
-    cx.fillStyle = '#f8dcc0';
-    cx.beginPath();
-    cx.ellipse(fx + 1 * sc, fy - 34 * sc, 3.2 * sc, 4 * sc, 0.1, 0, 7);
+    cx.fillStyle = '#2a9fd8';
     cx.fill();
     cx.restore();
   }
@@ -309,7 +286,7 @@ const HGCoach = (function () {
     if (host.drawGoal) {
       const spots = host.drawGoal(cx, view, t, Object.assign({ gesture: tip.gesture, tipLine: tip.line }, goalOpts)) || {};
       goalGoHit = spots.go || spots.main || null;
-      // Runner/start card already paints the finger when gesture is set — only add one if asked
+      // Runner/start card already paints the arrow when gesture is set — only add one if asked
       if (spots.needFinger) {
         const fx = spots.demoX != null ? spots.demoX : view.W * 0.5;
         const fy = spots.demoY != null ? spots.demoY : (view.top || 40) + Math.min(view.H * 0.52, 360);

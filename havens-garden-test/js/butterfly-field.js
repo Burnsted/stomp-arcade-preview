@@ -39,8 +39,16 @@ const HGField = (() => {
   const width = () => Math.max(1500, W * 2.4);
   const depth = (y) => clamp((y - far()) / Math.max(1, near() - far()), 0, 1);
   const size = (y) => lerp(0.62, 1, depth(y));
-  // Ted: Haven ~25–35% phone portrait beside field props (standing)
-  const herHeight = () => clamp(H * (H < 520 ? 0.36 : 0.32), 150, Math.min(340, H * 0.38));
+  // Ted 3:01: Haven ≥ hive height ~30–35% of the play area (below chrome), also sideways.
+  // herHeight is the near-camera size; draw multiplies by size(y) (~0.85 at her default depth),
+  // so the base frac is higher so the on-screen figure lands in that band.
+  const herHeight = () => {
+    const playH = Math.max(160, bot - top);
+    const sideways = W > H * 1.05 || H < 520;
+    // Sideways short viewports: larger frac so after size(y) she still reads ~hive height
+    const frac = sideways ? (playH < 300 ? 0.56 : 0.48) : 0.36;
+    return clamp(playH * frac, playH * (sideways ? 0.48 : 0.32), playH * (sideways ? 0.62 : 0.40));
+  };
   const flySpan = () => Math.max(44, herHeight() * 0.3);   // small beside her, still easy to see, also on a phone held sideways
   const reach = (y) => herHeight() * 0.36 * size(y);
   const pace = () => Math.max(1, W * 0.36 / HER_SPEED);  // a wide tablet field needs longer strides

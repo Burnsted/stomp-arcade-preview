@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.177-howto';
+const VER = 'v0.1.179-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -108,12 +108,13 @@ function girlFrameFrac() {
 function sceneHavenH(opts) {
   opts = opts || {};
   const short = H < 520;
-  // Ted app-check: Haven 30–35% of screen height every scene — never shrink to fit UI
+  // Ted 3:01: Haven ≥ hive height ~30–35% of the play area (below the top banner)
+  const playH = Math.max(160, (opts.playH != null ? opts.playH : (H - Math.max(0, (chromeBannerBottom || 0) - padT))));
   const frac = opts.frac != null ? opts.frac : (short ? 0.34 : (Math.min(W, H) >= 700 ? 0.32 : 0.34));
-  let h = H * frac;
+  let h = playH * frac;
   if (opts.max != null) h = Math.min(h, opts.max);
   if (opts.min != null) h = Math.max(h, opts.min);
-  h = Math.max(H * 0.30, Math.min(H * 0.35, h));
+  h = Math.max(playH * 0.30, Math.min(playH * 0.35, h));
   return h;
 }
 
@@ -572,6 +573,10 @@ const bootBar = document.getElementById('bootBar');
 
 let W = 390, H = 844, dpr = 1, padB = SAFE_UI, padT = 12, SX = 0.5, SY = 0.5;
 let hit = {};
+/** Bottom Y of the painted top banner — layout + playfields sit below this. */
+let chromeBannerBottom = 56;
+/** Fullscreen requested after first Start/Play tap (Android Chrome). */
+let fsWanted = 0;
 
 function safeInsetBottom() {
   try { return safeProbe.getBoundingClientRect().height || 0; } catch (e) { return 0; }
@@ -580,7 +585,15 @@ function viewSize() {
   const vv = window.visualViewport;
   let w = vv && vv.width ? vv.width : innerWidth;
   let h = vv && vv.height ? vv.height : innerHeight;
-  return { w: Math.max(280, Math.round(w)), h: Math.max(420, Math.round(h)), ox: vv ? vv.offsetLeft || 0 : 0, oy: vv ? vv.offsetTop || 0 : 0 };
+  // Ted 3:01: size from visualViewport — do not force portrait min-height in landscape
+  const landscape = w > h * 1.05;
+  const minH = landscape ? 260 : 420;
+  return {
+    w: Math.max(280, Math.round(w)),
+    h: Math.max(minH, Math.round(h)),
+    ox: vv ? vv.offsetLeft || 0 : 0,
+    oy: vv ? vv.offsetTop || 0 : 0
+  };
 }
 function resize() {
   dpr = Math.min(devicePixelRatio || 1, DPR_CAP);
@@ -600,7 +613,39 @@ function resize() {
 function contentBottom() { return H - padB; }
 function X(n) { return n * SX; }
 function Y(n) { return n * SY; }
+
+/** Request fullscreen (hide browser chrome) — must run from a user gesture. */
+function requestGameFullscreen() {
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return true;
+    const el = document.documentElement;
+    const req = el.requestFullscreen || el.webkitRequestFullscreen || el.webkitRequestFullScreen;
+    if (!req) return false;
+    const go = () => {
+      try {
+        const p = req.call(el, { navigationUI: 'hide' });
+        if (p && typeof p.catch === 'function') p.catch(() => { try { req.call(el); } catch (e2) {} });
+      } catch (e) {
+        try { req.call(el); } catch (e2) {}
+      }
+    };
+    go();
+    return true;
+  } catch (e) { return false; }
+}
+function notePlayGestureFullscreen() {
+  fsWanted = 1;
+  requestGameFullscreen();
+}
+
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => {
+  // Re-layout after rotate; re-request fullscreen when the first tap already asked for it
+  setTimeout(() => {
+    resize();
+    if (fsWanted) requestGameFullscreen();
+  }, 120);
+});
 if (window.visualViewport) {
   visualViewport.addEventListener('resize', resize);
   visualViewport.addEventListener('scroll', resize);
@@ -784,10 +829,10 @@ function journeyStopDone(id) {
   const ex = EX();
   if (ex.journeyDone && ex.journeyDone[id]) return true;
   if (id === 'run') {
+    // Ted: Greenhouse stays locked until the first Flower Run is finished (a win),
+    // not merely started. journeyMarkDone('run') on win is the primary gate.
     const wins = (ex.worlds && ex.worlds.wins) || {};
-    const runs = (ex.worlds && ex.worlds.runs) || {};
-    return Object.keys(wins).some((k) => (wins[k] | 0) > 0)
-      || Object.keys(runs).some((k) => (runs[k] | 0) > 0);
+    return Object.keys(wins).some((k) => (wins[k] | 0) > 0);
   }
   if (id === 'greenhouse') {
     if ((ex.ghBlooms | 0) > 0) return true;
@@ -1551,7 +1596,7 @@ function pickSp() {
   spawnTypeIdx++;
   return sp;
 }
-function playfieldTop() { return padT + 56; }
+function playfieldTop() { return Math.max(padT + 56, chromeBannerBottom || (padT + 56)); }
 function isRunnerChrome() {
   return state === ST.RUNNER || state === ST.RUN_RESULTS
     || (state === ST.PAUSED && prevState === ST.RUNNER);
@@ -1688,34 +1733,13 @@ function takePlantSource(id) {
   return false;
 }
 
-/** M10 living greenhouse — never open empty on first visit. */
+/** First Greenhouse visit: starter seed packs only — never pre-plant beds (Ted: plant after Flower Run). */
 function ensureLivingGreenhouse() {
   ensureBedCapacity();
   if (EX().ghStarterSeeded) return;
   EX().ghStarterSeeded = 1;
-  const hasAny = (SAVE.beds || []).some((b) => b && bedMix(b).length);
-  if (hasAny) return;
-  const n = bedCount();
-  while (SAVE.beds.length < n) SAVE.beds.push(null);
   syncGhExpandStage();
-  // Ted: one stage per row on greenhouse-tiers (front row first, 4 pots/row).
-  // Starter seeds the currently unlocked rows so stages read clearly.
-  const lim = Math.min(n, activeGhBedLimit());
-  const rows = Math.max(1, Math.ceil(lim / GH_ROW));
-  const kinds = ['daisy', 'tulip', 'sunflower', 'bluebell'];
-  // Front → back: seeds (Water), buds (Water again), Pick!, Pick!
-  // grown 0 = seed-in-soil (Ted still); 2 = bud; 3 = bloom
-  const grownByRow = [0, 2, 3, 3];
-  for (let i = 0; i < n; i++) SAVE.beds[i] = null;
-  for (let q = 0; q < rows; q++) {
-    const g = grownByRow[q] != null ? grownByRow[q] : 1;
-    const kind = kinds[q % kinds.length];
-    for (let k = 0; k < GH_ROW; k++) {
-      const i = q * GH_ROW + k;
-      if (i >= lim) break;
-      SAVE.beds[i] = { mix: [kind], watered: 0, grown: g, squash: 1, pendingGrow: 0 };
-    }
-  }
+  seedPacks(); // ensure starter packets exist
   EX().seeds = Math.max(EX().seeds | 0, 8);
 }
 
@@ -3669,6 +3693,7 @@ function noteRunnerAchieve(res) {
 /** 3-lane endless runner — Places “Flower field”. Franz HAVENS-GARDEN-RUNNER-V1 art. */
 function startRunner(resetBouquet, opts) {
   opts = opts || {};
+  notePlayGestureFullscreen();
   if (opts.worldId === 'night') { enterFireflies({ card: 1 }); return; }
   ensureWorldProgress();
   if (opts.worldId) selectRunWorld(opts.worldId);
@@ -3744,7 +3769,8 @@ function startRunner(resetBouquet, opts) {
   announce(wName);
   AudioFX.ui();
   snapshotRuntime();
-  if (worldId === 'meadow' && opts.seed == null && openLevels('run', { card: !opts.skipIntro })) { coachModeId = 'run'; return; }
+  // Always show Flower Run level cards (Ted 3:01) on day runs unless a test opts out with skipLevels
+  if (worldId !== 'night' && opts.seed == null && !opts.skipLevels && openLevels('run', { card: 1 })) { coachModeId = 'run'; return; }
   // Milestone 1: no 3-step dim intro blocking the start — brief tip toast only
   runIntroOpen = 0;
   runIntroPage = 0;
@@ -3839,6 +3865,7 @@ function openLevels(id, opts) {
 function netLevel() { return 1 + (EX().netWins | 0); }
 function netBonus(level) { return 5 + Math.min(10, level); }
 function startButterflyChase(opts) {
+  notePlayGestureFullscreen();
   flowers = []; particles = []; arcs = []; butterflies = []; confetti = butterflies; pollinators = []; flowerPops = [];
   meadowCritters = [];
   bugWinOpen = 0;
@@ -3851,7 +3878,7 @@ function startButterflyChase(opts) {
   setCue('');
   try { Assets.ensureScene('butterflies'); } catch (e) {}
   state = ST.BUTTERFLY;
-  HGField.setView(W, H, 0, playfieldBot());
+  HGField.setView(W, H, butterflyPlayTop(), playfieldBot());
   const level = netLevel();
   HGField.start({ level });
   netPaid = 0; netSwings = 0; netOverT = 0; coinsBefore = flowerPoints();
@@ -3873,7 +3900,8 @@ function startButterflyChase(opts) {
   AudioFX.ui();
   snapshotRuntime();
   coachModeId = 'butterflies';
-  if (openLevels('butterflies', opts)) return;
+  // Level cards by default; skipLevels for play-only (landscape Catch shots / tests)
+  if (!opts.skipLevels && openLevels('butterflies', { card: 1 })) return;
   if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('butterflies'); }
 }
 
@@ -3930,13 +3958,30 @@ function applyReturnTimeLapse() {
   }
 }
 
+function greenhousePathLocked() {
+  const i = JOURNEY_STOPS.findIndex((s) => s.id === 'greenhouse');
+  return i >= 0 && journeyStopLocked(i);
+}
+
+/** Bounce “Pick flowers first” from locked Greenhouse → Flower Run on Home. */
+function hintPickFlowersFirst() {
+  homeLockHint = { fromId: 'greenhouse', t: 0, life: 2.8 };
+}
+
 function enterGreenhouse(mode) {
+  if (greenhousePathLocked()) {
+    hintPickFlowersFirst();
+    goTitleHome();
+    AudioFX.rustle();
+    return;
+  }
   letGo = []; homeCardT = 0; homeCard = 0;
   placesOpen = 0; runIntroOpen = 0;
   syncGhExpandStage();
   ensureBadges();
   wateringHeld = 0; waterPtr = null;
   meadowCritters = [];
+  butterflies = []; confetti = butterflies; // no idle celebration flaps on open
   try { Assets.ensureScene('greenhouse'); } catch (e) {}
   try {
     if (window.HGNursery && HGNursery.ready()) {
@@ -4061,6 +4106,12 @@ function enterGreenhouse(mode) {
 /** Nursery from Places/Home — plant when basket has flowers + bed room. */
 function goPlantHome() {
   bankRunIfLeaving();
+  if (greenhousePathLocked()) {
+    hintPickFlowersFirst();
+    goTitleHome();
+    AudioFX.rustle();
+    return;
+  }
   if (SAVE.step === 'water' || SAVE.step === 'growing') {
     enterGreenhouse(SAVE.step);
     return;
@@ -4714,6 +4765,8 @@ function drawHomeCard() {
 }
 
 function drawHomeButterflies() {
+  // Ted: no idle/decorative butterflies — only ones she actually released from Catch
+  if (!(EX().homeFlies && EX().homeFlies.length)) return;
   if (gardenCam.outdoor && !carriedButterflies().length) return;
   const g = greenhouseGirlScreen();
   HGHomeButterflies.draw(cx, Assets, Math.max(30, Math.min(46, g.h * 0.24)));
@@ -4802,6 +4855,8 @@ function goTitleHome() {
   }
   // Ted: "House ready!" lives as a brief Home toast — never a Greenhouse banner
   maybeToastHouseReady();
+  // Fresh path: keep pointing at Flower Run while Greenhouse is locked
+  if (!journeyStopDone('run')) hintPickFlowersFirst();
 }
 
 function goBackNav() {
@@ -4905,6 +4960,11 @@ function placeLocked(id) {
 function choosePlace(id) {
   if (id === 'grownups') { placesGrownupsOpen = placesGrownupsOpen ? 0 : 1; AudioFX.ui(); return; }
   if (id === 'sound') { toggleMute(); return; }
+  if (id === 'pause') {
+    placesOpen = 0;
+    togglePauseGame();
+    return;
+  }
   // Places sheet follows the same Home path locks (not coin-open alone)
   const journeyId = id === 'play' || id === 'meadow' ? 'run' : id === 'shop' ? 'market' : id;
   const jIdx = JOURNEY_STOPS.findIndex((s) => s.id === journeyId);
@@ -5516,7 +5576,7 @@ function tapGameCard() {
 
 /** One frame of Butterfly Catch: sounds, coins and the Bug Book follow what the field reports. */
 function updateButterflyField(dt) {
-  HGField.setView(W, H, 0, playfieldBot());
+  HGField.setView(W, H, butterflyPlayTop(), playfieldBot());
   if (newButterfly) {
     newButterfly.t -= dt;
     if (newButterfly.t <= 0) newButterfly = null;
@@ -5629,6 +5689,12 @@ function drawCatchButterfly(b, sx, sy) {
   cx.restore();
 }
 
+/** Top of the Catch playfield: below banner A, and below a slim goal strip in landscape. */
+function butterflyPlayTop() {
+  const landscape = W > H * 1.05 || H < 520;
+  return playfieldTop() + (landscape ? 40 : 78);
+}
+
 /** The counter over the field, and a small banner the first time she meets a kind. */
 function drawButterflyHud() {
   if (gameCard) return;
@@ -5640,19 +5706,29 @@ function drawButterflyHud() {
     }
     return;
   }
-  // Clear of top chrome (padT+48) — was touching the header
-  const w = Math.min(W - 28, 360), x = (W - w) / 2, y = padT + 62;
-  drawUiChrome(x, y, w, 74, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2.4 });
-  drawUiText('Catch ' + HGField.goal + ' butterflies!', W / 2, y + 24, {
-    font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  HGField.drawSlots(cx, Assets, { x: x + 20, y: y + 30, w: w - 40, h: 40 });
-  if (newButterfly) {
-    drawUiChrome(x, y + 82, w, 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
-    drawUiText('New: ' + newButterfly.name + '!', W / 2, y + 109, {
-      font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0
+  // Ted 3:01: sit under banner A; landscape uses one slim row so Haven keeps height
+  const landscape = W > H * 1.05 || H < 520;
+  const w = Math.min(W - 28, landscape ? 420 : 360), x = (W - w) / 2;
+  const y = playfieldTop() + 2;
+  const ph = landscape ? 36 : 74;
+  drawUiChrome(x, y, w, ph, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2.4 });
+  if (landscape) {
+    drawUiText('Catch ' + HGField.goal + '  ·  ' + Math.min(HGField.goal, HGField.caught.length) + '/' + HGField.goal, W / 2, y + ph * 0.68, {
+      font: '800 16px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0, fit: w - 16
     });
-  } else if (!HGField.caught.length && HGField.idleFor < 6 && !HGField.over) {
+  } else {
+    drawUiText('Catch ' + HGField.goal + ' butterflies!', W / 2, y + 24, {
+      font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+    });
+    HGField.drawSlots(cx, Assets, { x: x + 20, y: y + 30, w: w - 40, h: 40 });
+  }
+  if (newButterfly) {
+    const ny = y + ph + 4;
+    drawUiChrome(x, ny, w, landscape ? 32 : 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
+    drawUiText('New: ' + newButterfly.name + '!', W / 2, ny + (landscape ? 22 : 27), {
+      font: '800 ' + (landscape ? 15 : 19) + 'px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0
+    });
+  } else if (!landscape && !HGField.caught.length && HGField.idleFor < 6 && !HGField.over) {
     drawUiChrome(x, y + 82, w, 40, 4, { fill: '#e2f3ff', alpha: 0.96, line: 2.2 });
     drawUiText('Hold your finger to run!', W / 2, y + 109, {
       font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3448', halo: 0
@@ -7409,7 +7485,7 @@ function drawFirefliesScene() {
       HGFireflies.drawCount(cx, box.x, box.y, box.h);
       hit.fireflyCount = { x: box.left, y: box.y, w: box.w, h: box.h };
     }
-    // In-play finger demo (same idea as Bee Garden helpSpot) — slide the jar
+    // In-play Bees-style arrow (same idea as Bee Garden helpSpot) — slide the jar
     const peek = HGFireflies.peek && HGFireflies.peek();
     if (peek && peek.haven) hit.sceneHaven = Object.assign({}, peek.haven);
     if (peek && peek.jar) {
@@ -8287,11 +8363,9 @@ function drawCbnThumbArt(page, stem, ax, ay, aw, ah) {
   cx.restore();
 }
 
-/** The same Back and Home pictures as every other place. */
+/** Color Book uses the shared banner chrome (Home + menu) — no back triangle. */
 function drawCbnExitNav() {
-  drawTopNavIcon('navBack', 14, '#7ec8ff', 'back');
-  drawTopNavIcon('navHome', 14 + TOP_NAV + 8, '#5ecf7a', 'home');
-  hit.cbnNavBack = hit.navBack;
+  hit.cbnNavBack = null;
   hit.cbnNavHome = hit.navHome;
 }
 
@@ -9209,16 +9283,30 @@ function drawCue(text) {
   drawUiText(msg, W / 2, y + 6, { font: '800 18px Fredoka, system-ui, sans-serif', halo: 0 });
 }
 
+/** Bees-style painted arrow tip at (x,y) — Ted: no pointing hands. */
 function drawFinger(x, y, a) {
-  cx.globalAlpha = a;
-  cx.fillStyle = 'rgba(42,36,24,.22)';
-  cx.beginPath(); cx.ellipse(x, y + 10, 12, 16, 0.25, 0, 7); cx.fill();
-  cx.fillStyle = uiRgba('#f4ebe0', 0.38);
-  cx.beginPath(); cx.arc(x, y, 10, 0, 7); cx.fill();
-  cx.strokeStyle = outlineFromFill('#f4ebe0');
-  cx.lineWidth = 2;
-  cx.beginPath(); cx.arc(x, y, 10, 0, 7); cx.stroke();
-  cx.globalAlpha = 1;
+  const t = performance.now() / 1000;
+  const bob = Math.sin(t * 5) * 4;
+  const tipX = x, tipY = y + bob;
+  const sx = tipX, sy = tipY - 36;
+  cx.save();
+  cx.globalAlpha = a == null ? 1 : a;
+  cx.fillStyle = 'rgba(255, 220, 120, 0.3)';
+  cx.beginPath(); cx.arc(tipX, tipY, 14, 0, 7); cx.fill();
+  cx.lineCap = 'round';
+  cx.setLineDash([9, 6]);
+  cx.lineDashOffset = -t * 22;
+  cx.strokeStyle = '#fff8e7'; cx.lineWidth = 10;
+  cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(tipX, tipY); cx.stroke();
+  cx.strokeStyle = '#2a9fd8'; cx.lineWidth = 6;
+  cx.beginPath(); cx.moveTo(sx, sy); cx.lineTo(tipX, tipY); cx.stroke();
+  cx.setLineDash([]);
+  cx.translate(tipX, tipY);
+  cx.rotate(Math.PI / 2);
+  cx.beginPath(); cx.moveTo(4, 0); cx.lineTo(-16, -11); cx.lineTo(-16, 11); cx.closePath();
+  cx.strokeStyle = '#fff8e7'; cx.lineWidth = 4; cx.stroke();
+  cx.fillStyle = '#2a9fd8'; cx.fill();
+  cx.restore();
 }
 
 /** Compact bordered flower counter — top-right only (06b). No duplicate mid-screen meter. */
@@ -9261,171 +9349,65 @@ function drawGoPlantBtn() {
   hit.goPlant = { x: x - 34, y: y - 34, w: 68, h: 68 };
 }
 
+function canPauseHere() {
+  return state === ST.MEADOW || state === ST.PAUSED || state === ST.BUTTERFLY
+    || state === ST.RUNNER || state === ST.FIREFLY || state === ST.HIVE;
+}
+
+function togglePauseGame() {
+  if (state === ST.PAUSED) {
+    state = prevState || ST.MENU;
+    AudioFX.ui();
+    return;
+  }
+  if (!canPauseHere()) return;
+  prevState = state;
+  state = ST.PAUSED;
+  snapshotRuntime();
+  AudioFX.ui();
+}
+
+/**
+ * Ted 2:55: every screen uses painted banner A (full width), Home left + menu right.
+ * No back triangle, no text title, no pause next to a play-looking icon —
+ * Pause lives in the Places menu (and games can still open that menu).
+ */
 function drawChrome() {
-  // Header: [pause?][back][home] …… points ✿ [hamburger]
-  // Sound lives in the hamburger menu (Ted) — not a separate top-bar button.
-  const hasPause = state === ST.MEADOW || state === ST.PAUSED || state === ST.BUTTERFLY
-    || state === ST.RUNNER;
-  const showTopNav = state !== ST.BOOT && state !== ST.MENU && state !== ST.TITLE;
-  // Home owns its storybook banner (title + coins + bugs) — skip the thin chrome strip
-  if (state !== ST.MENU) {
-    drawUiChrome(10, padT, W - 20, 48, 4, { fill: '#f4ebe0', alpha: 0.32 });
+  hit.mute = null;
+  hit.pause = null;
+  hit.navBack = null;
+
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) {
+    hit.navHome = null;
+    hit.navPlaces = null;
+    return;
   }
 
-  const sz = TOP_NAV;
-  // Tuck ☰ to the far right so Home wordmark has clear margin
-  const menuX = W - 52;
-  hit.mute = null;
-  let x = 14;
-
-  if (hasPause) {
-    hit.pause = { x, y: padT + 4, w: sz, h: sz };
-    drawUiChrome(x, padT + 4, sz, sz, 4, { fill: '#ffe566', alpha: 0.38 });
-    cx.fillStyle = '#1e1814';
-    if (state === ST.PAUSED) {
-      cx.beginPath();
-      cx.moveTo(x + 14, padT + 14);
-      cx.lineTo(x + 30, padT + 24);
-      cx.lineTo(x + 14, padT + 34);
-      cx.fill();
-    } else {
-      rr(x + 12, padT + 14, 5, 20, 1); cx.fill();
-      rr(x + 22, padT + 14, 5, 20, 1); cx.fill();
-    }
-    x += sz + 8;
-  } else hit.pause = null;
-
-  // Hamburger Places — every activity (Ted P: keep hamburger for Bug Book / Badges / etc.)
-  if (state !== ST.BOOT && state !== ST.TITLE) {
-    if (state === ST.MENU && homeMenuSpot) {
-      const m = homeMenuSpot, tap = Math.max(48, m.w), im = bannerG('button-menu');
+  // MENU draws the banner inside drawMenu — only wire menu hit from homeMenuSpot
+  if (state === ST.MENU) {
+    hit.navHome = null;
+    if (homeMenuSpot) {
+      const m = homeMenuSpot, tap = Math.max(48, m.w);
+      const im = bannerG('button-menu');
       if (im) cx.drawImage(im, m.x, m.y, m.w, m.h);
       hit.navPlaces = { x: m.x + (m.w - tap) / 2, y: m.y + (m.h - tap) / 2, w: tap, h: tap };
-    } else drawTopNavIcon('navPlaces', menuX, '#c8a0ff', 'menu');
-  } else {
-    hit.navPlaces = null;
-  }
-
-  // Points chip first — measure so title gets every leftover pixel at 390
-  const pts = String(flowerPoints());
-  let ptsLabel = pts + ' ✿';
-  cx.save();
-  cx.font = '700 12px Fredoka, system-ui, sans-serif';
-  let ptsW = cx.measureText(ptsLabel).width + 4;
-  cx.restore();
-
-  // Color Book (CBN) keeps labeled Back/Home; Color hub / Free Draw / Trace use standard icon chrome
-  const cbnLabeledNav = state === ST.CBN || state === ST.CBNMAP;
-  // Preview whether back+home leave room for full title; drop home first if not
-  let showBack = showTopNav && !isRunnerChrome() && !cbnLabeledNav;
-  let showHome = showBack;
-  const fullTitle = "Haven's Garden";
-  cx.save();
-  cx.font = '800 12px Fredoka, system-ui, sans-serif';
-  const needTitle = cx.measureText(fullTitle).width + 8;
-  cx.restore();
-  const afterPauseX = x;
-  if (showBack && showHome) {
-    const withBoth = afterPauseX + (sz + 8) * 2 + 4;
-    if (menuX - 8 - ptsW - withBoth < needTitle) showHome = false;
-  }
-  if (showBack && !showHome) {
-    const withBack = afterPauseX + (sz + 8) + 4;
-    if (menuX - 8 - ptsW - withBack < needTitle * 0.85) {
-      // Still cramped — compact points label
-      ptsLabel = pts;
-      cx.save();
-      cx.font = '700 12px Fredoka, system-ui, sans-serif';
-      ptsW = cx.measureText(ptsLabel).width + 4;
-      cx.restore();
+    } else {
+      hit.navPlaces = null;
     }
+    hit.verChip = { x: W - 170, y: padT + 58, w: 160, h: 18 };
+    if (runIntroOpen) drawRunIntro();
+    if (placesOpen) drawPlacesMenu();
+    return;
   }
 
-  if (showBack) {
-    drawTopNavIcon('navBack', x, '#7ec8ff', 'back');
-    x += sz + 8;
-  } else {
-    hit.navBack = null;
-  }
-  if (showHome) {
-    drawTopNavIcon('navHome', x, '#5ecf7a', 'home');
-    x += sz + 8;
-  } else {
-    hit.navHome = null;
-  }
+  // Every other screen: same painted banner A as Home
+  const wide = W >= 900;
+  const landscape = W > H * 1.05;
+  const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
+  const bannerBot = drawHomeStoryBanner({ wide, landscape, pad, showHome: true });
+  hit.verChip = { x: W - 170, y: Math.max(padT + 58, bannerBot - 8), w: 160, h: 18 };
 
-  // Points chip first so title never overlaps the coin badge (incl. final "n")
-  const bigBar = Math.min(W, H) >= 700;
-  const chipH = bigBar ? 38 : 28;
-  const chipPad = bigBar ? 14 : 10;
-  const chipFont = bigBar ? '800 22px Fredoka, system-ui, sans-serif' : '700 12px Fredoka, system-ui, sans-serif';
-  cx.save();
-  cx.font = chipFont;
-  let chipTw = cx.measureText(ptsLabel).width;
-  cx.restore();
-  let chipW = Math.ceil(chipTw + chipPad * 2);
-  let chipX = menuX - 8 - chipW;
-  const chipY = padT + (bigBar ? 5 : 8);
-
-  const titleX = x + 4;
-  // Hard gap between title end and chip start — never let coin badge cover the "n"
-  const titleGap = 10;
-  const titleRoom = Math.max(24, chipX - titleGap - titleX);
-  let title = fullTitle;
-  let titleSize = bigBar ? 22 : 15;
-  cx.save();
-  for (; titleSize >= 10; titleSize--) {
-    cx.font = '800 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
-    if (cx.measureText(title).width <= titleRoom - 2) break;
-  }
-  if (cx.measureText(title).width > titleRoom - 2) {
-    title = "Haven's";
-    for (titleSize = 14; titleSize >= 10; titleSize--) {
-      cx.font = '800 ' + titleSize + 'px Fredoka, system-ui, sans-serif';
-      if (cx.measureText(title).width <= titleRoom - 2) break;
-    }
-  }
-  if (cx.measureText(title).width > titleRoom - 2) title = 'Haven';
-  // If still cramped, compact the points label and reclaim room
-  if (cx.measureText(title).width > titleRoom - 2 || titleRoom < needTitle * 0.7) {
-    ptsLabel = pts + '★';
-    cx.font = '700 11px Fredoka, system-ui, sans-serif';
-    chipTw = cx.measureText(ptsLabel).width;
-    chipW = Math.ceil(chipTw + chipPad * 2);
-    chipX = menuX - 8 - chipW;
-  }
-  cx.restore();
-
-  // Home / Share sheets already show the brand — skip chrome title to avoid a double name
-  const skipChromeTitle = state === ST.MENU || state === ST.TITLE || state === ST.SHARE || state === ST.HOMEGUIDE
-    || state === ST.CBN || state === ST.CBNMAP || state === ST.COLOR_HUB || state === ST.COLOR_STUDIO
-    || state === ST.CREDITS;
-  if (!skipChromeTitle) {
-    const titleRoom2 = Math.max(24, chipX - titleGap - titleX);
-    cx.save();
-    cx.beginPath();
-    cx.rect(titleX, padT + 2, titleRoom2, bigBar ? 44 : 28);
-    cx.clip();
-    drawUiText(title, titleX, padT + (bigBar ? 32 : 24), {
-      font: '800 ' + titleSize + 'px Fredoka, system-ui, sans-serif', align: 'left'
-    });
-    cx.restore();
-  }
-
-  // Points chip — square edges (NO-PILLS). Home draws coins inside its storybook banner.
-  if (state !== ST.MENU) {
-    drawUiChrome(chipX, chipY, chipW, chipH, 4, { fill: '#FFE27A', alpha: 0.92, line: 2 });
-    drawUiText(ptsLabel, chipX + chipW / 2, chipY + (bigBar ? 27 : 19), {
-      font: chipFont, align: 'center', color: '#2A2218', halo: 0
-    });
-  }
-  // Parent-only version chip (long-press still works); keep HUD clear for toddlers
-  hit.verChip = { x: W - 170, y: padT + 58, w: 160, h: 18 };
-
-  // Big 5-year-old tip under the header (screens with custom banners draw their own;
-  // runner draws its tip below the world title; greenhouse uses the bottom cue bar;
-  // Badge Board + Butterfly Catch own their title/HUD — never stack a second banner)
-  if (state !== ST.MENU && state !== ST.HOWTO
+  if (state !== ST.HOWTO
       && state !== ST.SHOP && state !== ST.BUGBOOK && state !== ST.ACHIEVE
       && state !== ST.GREENHOUSE
       && state !== ST.BADGES
@@ -9433,6 +9415,8 @@ function drawChrome() {
       && state !== ST.SHARE && state !== ST.HOMEGUIDE && state !== ST.PROBLEMS
       && state !== ST.CREDITS
       && state !== ST.RUNNER
+      && state !== ST.CBN && state !== ST.CBNMAP
+      && state !== ST.COLOR_HUB && state !== ST.COLOR_STUDIO
       && !(state === ST.PAUSED && prevState === ST.RUNNER)) {
     drawKidHint();
   }
@@ -9574,7 +9558,11 @@ function drawPlacesMenu() {
     { id: 'credits', label: 'Artist credits', fill: '#f0e6d8', icon: 'color' },
     { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#d8f0c0', icon: 'homescreen' }
   ];
-  const items = placesGrownupsOpen ? kidItems.concat(grownItems) : kidItems;
+  // Pause lives in the menu (Ted: never a play-looking triangle next to pause on the top bar)
+  const pauseItem = canPauseHere()
+    ? [{ id: 'pause', journeyId: null, label: state === ST.PAUSED ? 'Keep playing' : 'Pause', fill: '#ffe566', icon: 'run' }]
+    : [];
+  const items = placesGrownupsOpen ? pauseItem.concat(kidItems, grownItems) : pauseItem.concat(kidItems);
   const big = Math.min(W, H) >= 700;
   const panelW = Math.min(W - 24, big ? 680 : W > H ? 620 : 366);
   const gap = 8;
@@ -10569,7 +10557,11 @@ function drawSeedlingTray() {
   if (!hasPlantableSource()) return;
   // Goal card covers mid-screen — hide tray so the header isn't cut in half behind it
   if (ghCoachCard || (window.HGCoach && HGCoach.showingGoal && HGCoach.showingGoal())) return;
-  // Only after she taps an empty pot (or already planting / dragging a seed)
+  // Auto-show when planting is the next real job (seed packet → bed arrows)
+  const plantNext = freeIndoorSpot() >= 0 && hasPlantableSource()
+    && !bedsNeedWaterJob()
+    && (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready');
+  if (plantNext) seedTrayArmed = 1;
   if (!seedTrayArmed && !seedlingSel && !seedlingDrag && nurseryMode !== 'plant') return;
   if (!seedTrayArmed && !seedlingSel && !seedlingDrag) return;
   const wide = W > H * 1.08;
@@ -11244,7 +11236,9 @@ function drawRunnerScene() {
 /** Bug catch — M12 big butterflies, net swoop, Discovery Card. */
 function drawButterflyScene() {
   const lvBar = window.HGLevelsE && HGLevelsE.playing('butterflies') && HGLevelsE.bar();
-  HGField.draw(cx, Assets, lvBar || { x: (W - Math.min(W - 28, 360)) / 2 + 20, y: padT + 84, w: Math.min(W - 28, 360) - 40, h: 40 });
+  const landscape = W > H * 1.05 || H < 520;
+  const barY = landscape ? playfieldTop() + 4 : padT + 84;
+  HGField.draw(cx, Assets, lvBar || { x: (W - Math.min(W - 28, 360)) / 2 + 20, y: barY, w: Math.min(W - 28, 360) - 40, h: landscape ? 28 : 40 });
   drawButterflyHud();
   if (bugWinOpen) drawBugWinOverlay();
   if (gameCard) drawGameCard();
@@ -12021,30 +12015,29 @@ function drawBadgeBoard() {
 
 function ghGuideSpot() {
   if (state !== ST.GREENHOUSE || nurseryView !== 'inside' || growAnim || plantAnim || upgradeAnim) return null;
+  // Never point at an empty bed unless she actually has something to plant
   const plantReady = hasPlantableSource() && (
     nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready'
   );
   if (plantReady) {
     const i = freeIndoorSpot();
-    if (i >= 0) return { i, outdoor: 0 };
-    const o = freeOutdoorSpot();
-    if (o >= 0) return { i: o, outdoor: 1 };
+    if (i >= 0) return { i, outdoor: 0, kind: 'plant' };
   }
   for (let idx = 0; idx < bedCount(); idx++) {
-    if (ghPlantThirsty(bedAt(idx))) return { i: idx, outdoor: 0 };
+    if (ghPlantThirsty(bedAt(idx))) return { i: idx, outdoor: 0, kind: 'water' };
   }
   const olim = ghOutdoorSlotLimit();
   for (let idx = 0; idx < olim; idx++) {
-    if (ghPlantThirsty(outdoorAt(idx))) return { i: idx, outdoor: 1 };
+    if (ghPlantThirsty(outdoorAt(idx))) return { i: idx, outdoor: 1, kind: 'water' };
   }
   if (nurseryMode === 'ready' || nurseryMode === 'look') {
     for (let idx = 0; idx < bedCount(); idx++) {
       const b = bedAt(idx);
-      if (b && (b.grown | 0) >= 3) return { i: idx, outdoor: 0 };
+      if (b && (b.grown | 0) >= 3) return { i: idx, outdoor: 0, kind: 'pick' };
     }
     for (let idx = 0; idx < olim; idx++) {
       const b = outdoorAt(idx);
-      if (b && (b.grown | 0) >= 3) return { i: idx, outdoor: 1 };
+      if (b && (b.grown | 0) >= 3) return { i: idx, outdoor: 1, kind: 'pick' };
     }
   }
   return null;
@@ -12220,6 +12213,35 @@ function drawGhWaterGuide() {
   function pointArrow(x0, y0, x1, y1, color, meta) {
     drawGhArcWay(cx, x0, y0, x1, y1, t, color || '#2a9fd8');
     hit.ghGuideArrow = { x0, y0, x1, y1, target: meta || { x: x1 - 20, y: y1 - 20, w: 40, h: 40 } };
+  }
+
+  // 0) Plant job first: seed packet → empty bed (never point at empty soil with nothing to plant)
+  if (hasPlantableSource() && freeIndoorSpot() >= 0 && !bedsNeedWaterJob()) {
+    const g0 = gardenGirl();
+    const seed = (hit.seedlings || []).find((q) => q.id && !q.next && !q.cut);
+    const potI = freeIndoorSpot();
+    const pot = spots.find((q) => q.i === potI) || spots[potI];
+    if (!seedlingSel && !seedlingDrag && seed) {
+      pointArrow(g0.x, g0.y - g0.h * 0.15, seed.x + seed.w / 2, seed.y + 8, '#5ecf7a', {
+        x: seed.x, y: seed.y, w: seed.w, h: seed.h, kind: 'seed'
+      });
+      return;
+    }
+    if (pot && (seedlingSel || seedlingDrag || seed)) {
+      const from = seedlingDrag
+        ? { x: seedlingDrag.x, y: seedlingDrag.y }
+        : seed
+          ? { x: seed.x + seed.w / 2, y: seed.y + 8 }
+          : { x: g0.x, y: g0.y - g0.h * 0.15 };
+      const hw = pot.hitW || 44, hh = pot.hitH || 44;
+      glowAt(pot, hw, hh, true);
+      pointArrow(from.x, from.y, pot.x, pot.y - Math.max(10, hh * 0.2), '#5ecf7a', {
+        x: pot.hitX != null ? pot.hitX : pot.x - hw / 2,
+        y: pot.hitY != null ? pot.hitY : pot.y - hh * 0.7,
+        w: hw, h: hh, i: pot.i, kind: 'plant'
+      });
+      return;
+    }
   }
 
   // 1) Thirsty plant (prefer next bed after sparkle)
@@ -12733,27 +12755,43 @@ function drawHomeStoryBanner(opts) {
   const wide = !!opts.wide;
   const landscape = !!opts.landscape;
   const pad = opts.pad != null ? opts.pad : 10;
+  const showHome = !!opts.showHome;
   const bugsHave = Math.min(WORLD1_BUG_GOAL, world1BugsFound());
   if (bugsHave >= WORLD1_BUG_GOAL) openWorld1BugGate();
   // Batch G banner A, whole width of the page: the name gets a row of its own, counters and menu never touch it
+  // Ted 3:01: landscape phones get one slim row so the play area keeps height
+  const slim = landscape && H < 700;
   const big = wide || landscape || W >= 700;
   const G = big
     ? { art: 'banner-a-1024', w: 1000, h: 132, word: [160, 2, 600], bug: [770, 11, 110], coin: [770, 54, 110], menu: [890, 28, 54] }
     : { art: 'banner-a-390', w: 370, h: 112, word: [9, 2, 352], bug: [74, 68, 88], coin: [168, 68, 80], menu: [254, 63, 38] };
-  const bx = pad, by = padT + 2, bw = W - pad * 2, k = bw / G.w, bh = G.h * k;
-  const at = (r, ratio) => ({ x: bx + r[0] * k, y: by + r[1] * k, w: r[2] * k, h: r[2] * k * ratio });
+  const bx = pad, by = padT + 2, bw = W - pad * 2;
+  const kx = bw / G.w;
+  let ky = kx;
+  let bh = G.h * kx;
+  if (slim) {
+    // One slim row — keep under ~11% of short landscape height so the play area wins
+    const maxBh = Math.min(42, Math.max(36, H * 0.11));
+    if (bh > maxBh) {
+      ky = maxBh / G.h;
+      bh = maxBh;
+    }
+  }
+  const at = (r, ratio) => ({ x: bx + r[0] * kx, y: by + r[1] * ky, w: r[2] * kx, h: r[2] * kx * ratio });
   const put = (name, r) => { const im = bannerG(name); if (im) cx.drawImage(im, r.x, r.y, r.w, r.h); return im; };
   if (!put(G.art, { x: bx, y: by, w: bw, h: bh })) drawUiChrome(bx, by, bw, bh, 8, { fill: '#FFE8C8', alpha: 1, line: 2.6 });
   const word = at(G.word, 172 / 956);
-  if (!put('wordmark', word)) {
-    drawUiText("Haven's Garden", word.x + word.w / 2, word.y + word.h * 0.72, {
-      font: '800 ' + Math.round(word.h * 0.72) + 'px Fredoka, system-ui, sans-serif', color: '#d92b86', halo: 5, fit: word.w
-    });
+  if (!slim || word.h >= 14) {
+    if (!put('wordmark', word)) {
+      drawUiText("Haven's Garden", word.x + word.w / 2, word.y + word.h * 0.72, {
+        font: '800 ' + Math.round(Math.max(12, word.h * 0.72)) + 'px Fredoka, system-ui, sans-serif', color: '#d92b86', halo: 5, fit: word.w
+      });
+    }
   }
   const count = (name, r, ratio, text) => {
     put(name, r);
     drawUiText(text, r.x + r.w * 0.6, r.y + r.h * 0.66, {
-      font: '800 ' + Math.max(12, Math.round(r.h * 0.52)) + 'px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0, fit: r.w * 0.6
+      font: '800 ' + Math.max(slim ? 11 : 12, Math.round(r.h * 0.52)) + 'px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0, fit: r.w * 0.6
     });
   };
   const bug = at(G.bug, 40 / 128), coin = at(G.coin, 40 / 116);
@@ -12762,7 +12800,44 @@ function drawHomeStoryBanner(opts) {
   hit.bugsChip = bug;
   homeMenuSpot = at(G.menu, 1);
 
-  return by + bh + (landscape ? 6 : 8);
+  // Menu hit (painted button in banner)
+  {
+    const m = homeMenuSpot, tap = Math.max(slim ? 40 : 48, m.w);
+    const im = bannerG('button-menu');
+    if (im) cx.drawImage(im, m.x, m.y, m.w, m.h);
+    hit.navPlaces = { x: m.x + (m.w - tap) / 2, y: m.y + (m.h - tap) / 2, w: tap, h: tap };
+  }
+
+  // Home (painted house) on the left — every activity screen (Ted 2:55). Never a play/back triangle.
+  if (showHome) {
+    const hs = Math.max(slim ? 34 : 40, Math.min(slim ? 42 : 52, bh * (slim ? 0.78 : 0.42)));
+    const hx = bx + 6;
+    const hy = by + Math.max(2, (bh - hs) * 0.18);
+    const homeArt = Assets.get && Assets.get('bhShopHome');
+    if (homeArt && homeArt.width) {
+      cx.drawImage(homeArt, hx, hy, hs, hs);
+    } else {
+      drawUiChrome(hx, hy, hs, hs, 8, { fill: '#5ecf7a', alpha: 0.55, line: 2 });
+      const cx0 = hx + hs / 2, cy0 = hy + hs / 2;
+      cx.fillStyle = '#1e1814';
+      cx.beginPath();
+      cx.moveTo(cx0, cy0 - hs * 0.28);
+      cx.lineTo(cx0 + hs * 0.28, cy0 - hs * 0.02);
+      cx.lineTo(cx0 + hs * 0.28, cy0 + hs * 0.28);
+      cx.lineTo(cx0 - hs * 0.28, cy0 + hs * 0.28);
+      cx.lineTo(cx0 - hs * 0.28, cy0 - hs * 0.02);
+      cx.closePath();
+      cx.fill();
+      cx.fillStyle = '#ffe8a0';
+      cx.fillRect(cx0 - hs * 0.07, cy0 + hs * 0.02, hs * 0.14, hs * 0.26);
+    }
+    hit.navHome = { x: hx - 4, y: hy - 4, w: hs + 8, h: hs + 8 };
+  } else {
+    hit.navHome = null;
+  }
+
+  chromeBannerBottom = by + bh + (slim ? 4 : (landscape ? 6 : 8));
+  return chromeBannerBottom;
 }
 
 function drawMenu() {
@@ -13513,8 +13588,15 @@ function drawTitlePresentation() {
 
 function leaveTitleToHome() {
   AudioFX.ui();
+  notePlayGestureFullscreen();
   goTitleHome();
   if (askNameOnStart()) askKidName(false);
+  // Ted: fresh save starts with Flower Run; Greenhouse stays locked until that run is finished
+  if (!journeyStopDone('run')) {
+    hintPickFlowersFirst();
+    try { selectRunWorld('meadow'); } catch (e) {}
+    startRunner(false, { skipIntro: 1, worldId: 'meadow' });
+  }
 }
 
 function drawBoot() {
@@ -15071,6 +15153,17 @@ function tryResumeFromSave() {
   dayNightT = 0;
   nurseryMode = SAVE.nurseryMode || resolveNurseryMode();
 
+  // Ted: never open Greenhouse until the first Flower Run is finished
+  if (greenhousePathLocked()) {
+    if (SAVE.scene === 'greenhouse' || SAVE.step === 'water' || SAVE.step === 'growing'
+      || SAVE.step === 'plant') {
+      SAVE.scene = 'menu';
+      SAVE.step = 'ready';
+      persist('gh-locked-fresh');
+    }
+    return false;
+  }
+
   // Only resume greenhouse mid critical plant/water/grow — never boot into empty floating sky
   const midCritical = SAVE.step === 'water' || SAVE.step === 'growing' ||
     (SAVE.step === 'plant' && bouquet.length > 0);
@@ -15837,7 +15930,7 @@ function sellOne(kind, r) {
 }
 if (window.HGLevelsE) {
   HGLevelsE.bind({
-    cx, view: () => ({ W, H, padT, padB }), ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
+    cx, view: () => ({ W, H, padT: Math.max(padT, chromeBannerBottom || padT), padB }), ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
     scene: () => ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : prevState === ST.RUNNER ? 'run' : '', [ST.RUNNER]: 'run', [ST.FIREFLY]: 'night', [ST.MENU]: 'menu' })[state] || '',
     busy: () => !!(trophyCeleb || plantAnim || growAnim || placesOpen || cascadeFx),
     go: (id) => { if (id === 'hive') enterHive({ card: 1 }); else if (id === 'greenhouse') { if (carriedButterflies().length) finishBugNetRelease(); else goPlantHome(); } else if (id === 'market') enterMarket(); else if (id === 'shop') { marketSpendPrompt = null; enterShop(); } else if (id === 'plant') finishRunnerToNursery(); else goTitleHome(); },
@@ -15850,7 +15943,11 @@ if (window.HGLevelsE) {
         clearToasts(); setCue('');
         // Kid goals from F1 levels (not GOAL_STEPS) — speed stays locked
         const tok = HGLevelsE.GAMES.run && HGLevelsE.GAMES.run.levels[n - 1] && HGLevelsE.GAMES.run.levels[n - 1][0];
-        HGRunner.reset({ wins: n - 1, worldId: 'meadow', card: null, goal: (tok && tok.n) || 20 });
+        HGRunner.reset({
+          wins: n - 1, worldId: 'meadow', card: null,
+          goal: (tok && tok.n) || 20,
+          targetFlower: (tok && tok.key) || 'daisy'
+        });
       }
       if (id === 'night') { // n: the night. Friends she woke stay awake; a night she is still lighting goes on where it was
         const w = ((EX().worlds.wins || {}).night) | 0;

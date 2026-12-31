@@ -21,17 +21,29 @@
   const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
 
   /* ================= Flower Run ================= */
-  // Ted: keep runner speed locked; lower flower goals so L2/L3 are winnable within 5 knees on tablet.
-  const FLOWERS = [20, 28, 36];
+  // Ted 3:01: L1/L2/L3 = 20/30/40 of daisy / tulip / sunflower (card icon + spawn/count agree).
+  const FLOWERS = [20, 30, 40];
+  const FLOWER_KIND = ['daisy', 'tulip', 'sunflower'];
   const SAY = ['Swipe to move!', 'Swipe up to jump!', 'Pick the flowers!', 'Run from the spider!', 'Grab wings and fly!'], EACH = 2.3;
   const best = (ex) => { const w = (ex.worlds && ex.worlds.wins) || {}; return Math.max(w.market | 0, w.meadow | 0, w.bee | 0, w.greenhouse | 0); };
   L.GAMES.run = {
     title: 'Flower Run', line: (t) => SAY[Math.floor(t / EACH) % SAY.length],
     warm: ['cheer', 'greenhouse'], own: 1, again: 'Start over', alone: 1,
-    levels: FLOWERS.map((n) => [{ key: 'flowers', n, draw: (cx, x, y, w, h) => put(cx, 'sunflower', x, y, w, h) }]),
+    levels: FLOWERS.map((n, i) => [{
+      key: FLOWER_KIND[i], n,
+      draw: (cx, x, y, w, h) => put(cx, FLOWER_KIND[i], x, y, w, h)
+    }]),
     fromSave: (ex) => Math.min(3, best(ex)),
-    have: (run) => (L.run === run ? HGRunner.getState().total | 0 : 0),
-    begin(h, n) { ['basket', 'run'].forEach(pic); h.begun('run', n); },
+    have: (run, tok) => {
+      if (L.run === run) {
+        const st = HGRunner.getState();
+        if (!st) return 0;
+        if (tok && tok.key) return ((st.byColor || st.collected || {})[tok.key]) | 0;
+        return st.total | 0;
+      }
+      return (tok && run && run[tok.key]) | 0;
+    },
+    begin(h, n) { ['basket', 'run'].forEach(pic); FLOWER_KIND.forEach(pic); h.begun('run', n); },
     tick() {},
     place: { id: 'plant', show: () => true, draw: (cx, x, y, w, h, d) => {
       put(cx, 'basket', x, y, w * 0.34, h); d.arrow(x + w * 0.42, y + h / 2, h * 0.2); d.pic('greenhouse', x + w * 0.52, y, w * 0.46, h);

@@ -294,6 +294,8 @@ const AssetPaths = Object.assign({
   bhShopTagPrice: 'assets/batch-h/shop/tag-price.svg',
   bhShopTagNeed: 'assets/batch-h/shop/tag-need.svg',
   bhShopTagYours: 'assets/batch-h/shop/tag-yours.svg',
+  bhShopHome: 'assets/batch-h/shop/shop-button-home.webp',
+  bhShopMenu: 'assets/batch-h/shop/shop-button-menu.webp',
 
   // Batch H3 greenhouse — painted seed tray + packets + bed flourishes
   bhGhSeedTray: 'assets/batch-h/greenhouse/seed-tray.svg',
@@ -467,7 +469,8 @@ const SCENE_KEYS = {
     'bhShopItemFlowerCrown', 'bhShopItemSparkleShoes',
     'bhShopItemLadybugNeed', 'bhShopItemCaterpillarNeed', 'bhShopItemBigNetNeed', 'bhShopItemCrayonNeed',
     'bhShopCard', 'bhShopCardPicked', 'bhShopCardNeed',
-    'bhShopTagPrice', 'bhShopTagNeed', 'bhShopTagYours'
+    'bhShopTagPrice', 'bhShopTagNeed', 'bhShopTagYours',
+    'bhShopHome', 'bhShopMenu'
   ],
   cbn: ['havenColor'], // soft sky wash — pages load via ensureCbnPage on enter
   runner: RUNNER_FILES.map(runnerAssetKey).concat([
