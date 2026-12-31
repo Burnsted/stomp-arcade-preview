@@ -3397,11 +3397,11 @@ const HGRunner = (() => {
     const upperPx = 182;
     const lowerPx = 160;
     const spanPx = upperPx + lowerPx;
-    // Outer upper-wing tips (V-notch at center sits lower — head nests into it)
-    const neckY = gy - drawH * 0.88;
-    const needH = (gy + drawH * 0.06) - neckY;
-    // ~55–65% of v0.1.138; shrink until both tips fit with margin
-    let sc = Math.max(needH / spanPx, (drawH * 1.0) / 300) * 0.55;
+    // Outer upper-wing tips — head emerges above; wings cover neck→feet
+    const neckY = gy - drawH * 0.92;
+    const needH = (gy + drawH * 0.08) - neckY;
+    // Large enough to blanket her body; tip-fit clamp below
+    let sc = Math.max(needH / spanPx, (drawH * 1.15) / 300) * 0.72;
     let scX = sc * (jet ? 1.02 : 1.0);
     let scY = sc;
     const flap = jet
@@ -3461,20 +3461,21 @@ const HGRunner = (() => {
   }
 
   /**
-   * Head + pigtails tucked snugly at the TOP CENTER of the upper wings.
+   * Head + pigtails emerge from the TOP of the upper wings (never mid-wing).
+   * Body stays hidden under the wing shield.
    */
   function drawJetpackHead(cx, gx, gy, drawH, himg) {
     if (!(himg && himg.width)) return;
-    // Chin sits deep in the upper-wing V-notch (below outer tip height at neckY)
-    const chinY = gy - drawH * 0.62;
+    // Chin seats just under the outer upper-wing tip (neckY ≈ gy - 0.88*h)
+    const chinY = gy - drawH * 0.94;
     cx.save();
     cx.beginPath();
-    const top = gy - drawH * 1.14;
-    // Clip so only head/pigtails show; chin line is the V-notch seat
-    cx.rect(gx - drawH * 0.48, top, drawH * 0.96, chinY - top + 5);
+    const top = gy - drawH * 1.28;
+    // Clip so only head/pigtails show above the wing V
+    cx.rect(gx - drawH * 0.48, top, drawH * 0.96, chinY - top + 6);
     cx.clip();
-    // Drop the pose so the chin nests into the V (covers composite face)
-    const headGy = gy + drawH * 0.20;
+    // Raise pose so the face clears the wing top (was mid-butterfly)
+    const headGy = gy - drawH * 0.08;
     if (!drawHavenFrame(cx, himg, gx, headGy, drawH)) {
       cx.fillStyle = 'rgba(45,36,28,0.9)';
       cx.beginPath();
@@ -3614,44 +3615,47 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Draw one bandage icon centered at (cx0, cy0). size = outer box px. */
+  /** Cartoon bandage (peach pad + soft dots) — never a medical red cross. */
   function drawBandageIcon(cx, cx0, cy0, size, on, pop) {
     const s = size * (pop || 1);
-    const hw = s * 0.48;
-    const hh = s * 0.34;
+    const hw = s * 0.50;
+    const hh = s * 0.30;
     cx.save();
     cx.translate(cx0, cy0);
+    cx.rotate(-0.18);
     if (on) {
-      // High-contrast cream patch + coral cross
-      cx.fillStyle = '#FFFDF6';
-      cx.strokeStyle = '#8B4518';
-      cx.lineWidth = Math.max(2.2, s * 0.08);
-      cx.beginPath();
-      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(3, s * 0.12));
-      else cx.rect(-hw, -hh, hw * 2, hh * 2);
-      cx.fill();
-      cx.stroke();
-      // Soft pink fill so it reads as a bandage, not a blank box
-      cx.fillStyle = '#FFE0E6';
-      cx.beginPath();
-      if (cx.roundRect) cx.roundRect(-hw * 0.72, -hh * 0.55, hw * 1.44, hh * 1.1, 2);
-      else cx.rect(-hw * 0.72, -hh * 0.55, hw * 1.44, hh * 1.1);
-      cx.fill();
-      cx.strokeStyle = '#E23A5A';
-      cx.lineWidth = Math.max(2.4, s * 0.1);
-      cx.lineCap = 'round';
-      cx.beginPath();
-      cx.moveTo(-hw * 0.42, 0);
-      cx.lineTo(hw * 0.42, 0);
-      cx.moveTo(0, -hh * 0.42);
-      cx.lineTo(0, hh * 0.42);
-      cx.stroke();
-    } else {
-      cx.strokeStyle = 'rgba(90,64,48,0.45)';
+      // Peach adhesive pad
+      cx.fillStyle = '#F6C9A8';
+      cx.strokeStyle = '#8B5A3C';
       cx.lineWidth = Math.max(2, s * 0.07);
       cx.beginPath();
-      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(3, s * 0.12));
+      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(4, s * 0.18));
       else cx.rect(-hw, -hh, hw * 2, hh * 2);
+      cx.fill();
+      cx.stroke();
+      // Soft gauze middle
+      cx.fillStyle = '#FFF6EE';
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw * 0.42, -hh * 0.62, hw * 0.84, hh * 1.24, 2);
+      else cx.rect(-hw * 0.42, -hh * 0.62, hw * 0.84, hh * 1.24);
+      cx.fill();
+      // Tiny cute dots (not a cross)
+      cx.fillStyle = '#E89A7A';
+      [[-0.12, -0.12], [0.12, -0.12], [0, 0.14]].forEach(([dx, dy]) => {
+        cx.beginPath();
+        cx.arc(hw * dx * 2, hh * dy * 2, Math.max(1.4, s * 0.05), 0, 7);
+        cx.fill();
+      });
+    } else {
+      // Used / lost — clearly faded ghost bandage
+      cx.globalAlpha = 0.28;
+      cx.fillStyle = '#c8b8a8';
+      cx.strokeStyle = 'rgba(90,64,48,0.35)';
+      cx.lineWidth = Math.max(1.6, s * 0.06);
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(4, s * 0.18));
+      else cx.rect(-hw, -hh, hw * 2, hh * 2);
+      cx.fill();
       cx.stroke();
     }
     cx.restore();
@@ -3830,19 +3834,20 @@ const HGRunner = (() => {
         h = 74 - 46 * u;
         cx.globalAlpha = 1;
       } else if (f.coin) {
-        // Coins she just won float up from her
+        // Coins float UP and OUT — never sit on the boost butterfly
         cx.globalAlpha = Math.min(1, (1 - u) * 3);
-        const cy = f.y - u * H * 0.09;
+        const cy = f.y - u * H * 0.18 - (flightT > 0 ? H * 0.08 : 0);
+        const cxn = f.x + (f.x < W * 0.5 ? -1 : 1) * u * W * 0.08;
         const r = 15 * tallScale();
-        drawCoin(cx, f.x - r, cy, r);
+        drawCoin(cx, cxn - r, cy, r);
         cx.font = '800 ' + Math.round(24 * tallScale()) + 'px Fredoka, system-ui, sans-serif';
         cx.textAlign = 'left';
         cx.lineJoin = 'round';
         cx.lineWidth = 6;
         cx.strokeStyle = '#5a3820';
         cx.fillStyle = '#fff3b0';
-        cx.strokeText('+' + f.n, f.x + r * 0.3, cy + r * 0.55);
-        cx.fillText('+' + f.n, f.x + r * 0.3, cy + r * 0.55);
+        cx.strokeText('+' + f.n, cxn + r * 0.3, cy + r * 0.55);
+        cx.fillText('+' + f.n, cxn + r * 0.3, cy + r * 0.55);
         return;
       } else {
         x = f.x + f.vx * f.t;
@@ -4155,8 +4160,8 @@ const HGRunner = (() => {
       if (window.HGBadges && window.HavensGarden && HavensGarden.SAVE) {
         const ex = HavensGarden.SAVE.extras || {};
         const nb = HGBadges.nextBadge('runner', ex);
-        if (nb && nb.complete) nextLine = 'Flower Runner complete!';
-        else if (nb && nb.tierLabel) nextLine = 'Next: ' + nb.tierLabel + ' Flower Runner';
+        if (nb && nb.complete) nextLine = 'Flower Run complete!';
+        else if (nb && nb.tierLabel) nextLine = 'Next: ' + nb.tierLabel + ' Flower Run';
       }
     } catch (e) {}
     const ph = nextLine ? 64 : 50;
@@ -4292,15 +4297,41 @@ const HGRunner = (() => {
     txt(cx, Math.min(prize.have, prize.need) + '/' + prize.need, tx + bw + h * 0.32, by + bh * 0.85, h * 0.2, '#3a2a18', 'left');
   }
 
-  /** Before a run: one tip + swipe/slide finger demo + Go (Ted: keep it simple). */
+  /** Before a run: 3-picture steps (like Butterfly Catch) + Go. */
   function drawGoalCard(cx, Assets) {
+    const night = isNight();
+    const steps = night ? null : [
+      { art: (x, y, s) => {
+        const h = Assets && Assets.get && (Assets.get('haven-run-01') || Assets.get('havenRun'));
+        if (h && h.width) {
+          const k = Math.min(s * 0.95 / h.height, s * 0.9 / h.width);
+          cx.drawImage(h, x - h.width * k / 2, y - h.height * k, h.width * k, h.height * k);
+        }
+      } },
+      { art: (x, y, s) => {
+        const f = Assets && Assets.get && (Assets.get('flowerDaisy') || Assets.get('flowerSunflower'));
+        if (f && f.width) {
+          const ih = s * 0.85, iw = ih * f.width / f.height;
+          cx.drawImage(f, x - iw / 2, y - ih, iw, ih);
+        }
+      } },
+      { art: (x, y, s) => {
+        const b = Assets && Assets.get && (Assets.get('basket') || Assets.get('multiPickBasket'));
+        if (b && b.width) {
+          const ih = s * 0.8, iw = ih * b.width / b.height;
+          cx.drawImage(b, x - iw / 2, y - ih * 0.85, iw, ih);
+        }
+      } }
+    ];
     drawStartCard(cx, { W, H, top: playTop }, goalCardT, {
-      title: theme().name, level, verb: isNight() ? 'Catch' : 'Pick', count: winFlowers,
+      title: night ? theme().name : 'Flower Run',
+      level, verb: night ? 'Catch' : 'Pick', count: winFlowers,
       pick: null, who: null, prize: null, coins: 0,
-      tip: isNight() ? 'Catch fireflies before night falls!' : 'Pick flowers — don’t get tickled!',
-      tipLine: isNight() ? 'Slide the jar!' : 'Swipe to run!',
-      gesture: isNight() ? 'drag' : 'swipe',
-      steps: null
+      tip: night ? 'Catch fireflies before night falls!' : 'Swipe, pick, fill your basket!',
+      tipLine: night ? 'Slide the jar!' : '',
+      gesture: night ? 'drag' : null,
+      steps,
+      stepsLabel: night ? '' : 'Swipe · Pick · Basket!'
     });
   }
 

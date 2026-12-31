@@ -6,13 +6,13 @@
  */
 const HGUnlocks = (() => {
   const LADDER = [
-    { id: 'butterflies', at: 15, label: 'Butterfly Catch' },
+    { id: 'butterflies', at: 8, label: 'Butterfly Catch' },
     // Distinct from Butterfly Catch + from Bees (hive). World runs stay world:1.
-    { id: 'meadow', at: 50, label: 'Sunny Meadow Run', world: 1 },
-    { id: 'color', at: 90, label: 'Color Book' },
-    { id: 'night', at: 140, label: 'Firefly Night', world: 1 },
-    { id: 'bee', at: 200, label: 'Bee Flower Run', world: 1 },
-    { id: 'greenhouse', at: 270, label: 'Greenhouse Run', world: 1 }
+    { id: 'meadow', at: 30, label: 'Sunny Meadow Run', world: 1 },
+    { id: 'color', at: 45, label: 'Color Book' },
+    { id: 'night', at: 70, label: 'Firefly Night', world: 1 },
+    { id: 'bee', at: 100, label: 'Bee Flower Run', world: 1 },
+    { id: 'greenhouse', at: 140, label: 'Greenhouse Run', world: 1 }
   ];
 
   /** Anyone who played before the ladder existed keeps everything that used to be open. */

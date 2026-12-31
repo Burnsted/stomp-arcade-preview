@@ -13,10 +13,10 @@
   const MODES = [
     {
       id: 'runner',
-      title: 'Flower Runner',
+      title: 'Flower Run',
       icon: 'flower',
       modeKey: 'run',
-      // Journey map v1: Bronze 20 flowers in one run, Silver 3 baskets, Gold 10 baskets (or chick)
+      // Journey map v1: Bronze 20 flowers in one run, Silver 3 baskets, Gold 10 baskets
       bronze: { goal: 20, label: 'Pick 20 flowers in one run', unit: 'runFlowers' },
       silver: { goal: 3, label: 'Fill 3 baskets', unit: 'baskets' },
       gold: { goal: 10, label: 'Fill 10 baskets', unit: 'baskets' }
@@ -266,19 +266,12 @@
         const p = progressFor(m.id, tier, b.counters);
         if (p.have >= p.need) {
           b.earned[m.id][tier] = 1;
-          let label = m[tier].label;
-          // Chick path to Flower Runner Gold — don't say "Fill 10 baskets"
-          if (m.id === 'runner' && tier === 'gold'
-              && (b.counters.chicksHome | 0) > 0
-              && (b.counters.fullBaskets | 0) < (m.gold.goal | 0)) {
-            label = 'Bring chicks home!';
-          }
           newly.push({
             mode: m.id,
             tier,
             title: m.title,
             tierLabel: TIER_LABEL[tier],
-            label
+            label: m[tier].label
           });
         }
       });
