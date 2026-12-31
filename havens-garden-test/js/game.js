@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.182-howto';
+const VER = 'v0.1.183-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -12598,15 +12598,32 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
       cx.restore();
     });
   } else if (kind === 'botanical' || kind === 'gate') {
-    // Ted 182: painted greenhouse plate (storybook, never flat wireframe)
-    try { Assets.loadKeys && Assets.loadKeys(['homeTileGh', 'plateGreenhouse']); } catch (e0) {}
-    const gh = Assets.get('homeTileGh') || Assets.get('plateGreenhouse');
-    if (!plateCover(gh, 0.02, 0.98)) {
-      plateCover(Assets.get('plateMeadow'), 0.15, 0.9);
-      blit(Assets.get('kitPotBloom') || Assets.get('flowerSunflower'), x + w * 0.35, y + h * 0.62, h * 0.42);
-      blit(Assets.get('flowerTulip'), x + w * 0.68, y + h * 0.66, h * 0.36);
+    // Ted 183: greenhouse / garden-house on a hill — meadow plate + painted cottage
+    // (never flat wireframe, never a duplicate of the Greenhouse interior tile)
+    try { Assets.loadKeys && Assets.loadKeys(['plateMeadow', 'sbCottage', 'lfCottage']); } catch (e0) {}
+    plateCover(Assets.get('plateMeadow'), 0.12, 0.92);
+    blit(Assets.get('flowerSunflower'), x + w * 0.16, y + h * 0.78, h * 0.28);
+    blit(Assets.get('flowerDaisy'), x + w * 0.84, y + h * 0.8, h * 0.24);
+    const house = Assets.get('sbCottage') || Assets.get('lfCottage');
+    if (!blit(house, x + w * 0.5, y + h * 0.58, h * 0.78)) {
+      // Soft painted gable house fallback
+      cx.fillStyle = '#E8D8B8';
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = Math.max(1.5, h * 0.015);
+      cx.beginPath();
+      cx.rect(x + w * 0.28, y + h * 0.42, w * 0.44, h * 0.38);
+      cx.fill();
+      cx.stroke();
+      cx.fillStyle = '#C88840';
+      cx.beginPath();
+      cx.moveTo(x + w * 0.24, y + h * 0.44);
+      cx.lineTo(x + w * 0.5, y + h * 0.22);
+      cx.lineTo(x + w * 0.76, y + h * 0.44);
+      cx.closePath();
+      cx.fill();
+      cx.stroke();
     }
-    blit(Assets.get('kitBflyOrangeComposite') || Assets.get('butterfly02'), x + w * 0.18, y + h * 0.22, h * 0.18);
+    blit(Assets.get('kitBflyOrangeComposite') || Assets.get('butterfly02'), x + w * 0.78, y + h * 0.22, h * 0.18);
   } else if (kind === 'settings') {
     // Ted 182: painted watering can + sun hat on meadow (no flat gear / sun line-art)
     try { Assets.loadKeys && Assets.loadKeys(['wateringCan', 'havenWater', 'plateMeadow']); } catch (e0) {}
