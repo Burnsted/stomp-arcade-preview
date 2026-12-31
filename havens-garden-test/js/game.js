@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.176-howto';
+const VER = 'v0.1.177-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -8760,6 +8760,7 @@ function cbnTap(p) {
       cbnOnFirstFinish(page);
     }
     journeyMarkDone('color');
+    if (window.HGFeedback) HGFeedback.play('level');
     cue = 'Done!';
     startParty('bigger');
     claimBadges({});
@@ -15189,6 +15190,7 @@ function tryResumeFromSave() {
   return true;
 }
 
+if (window.HGFeedback) HGFeedback.bind({ hits: () => hit, state: () => state });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     AudioFX.suspend();
@@ -15279,6 +15281,7 @@ function frame(now) {
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
     drawCoinHint(dt);
+    if (window.HGFeedback) HGFeedback.draw(cx);
     // World 1 Bug Book: read finds from her save twice a second; "New bug!" waits for a quiet moment
     if (window.HGBugs1 && state !== ST.BOOT && state !== ST.TITLE) {
       bugSyncT -= dt;
