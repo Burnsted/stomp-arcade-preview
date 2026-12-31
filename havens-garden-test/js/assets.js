@@ -358,6 +358,8 @@ const AssetPaths = Object.assign({
   sbBarnRed: 'assets/storybook/barn-red.png',
   sbBarnHoney: 'assets/storybook/barn-honey.png',
   sbCottage: 'assets/storybook/cottage-garden.png',
+  // levels-f painted cottage — Botanical House hill vignette fallback (Ted 183)
+  lfCottage: 'assets/levels-f/cottage.webp',
   sbBeehive: 'assets/storybook/beehive-storybook.png',
   sbCow: 'assets/storybook/animal-cow.png',
   sbHorse: 'assets/storybook/animal-horse.png',
@@ -419,6 +421,7 @@ const CORE_KEYS = [
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
   'wateringCan', // Settings Home tile (Ted 182)
+  'sbCottage', 'lfCottage', // Botanical House on a hill (Ted 183)
   'basket',
   // Home tile icons — Butterfly / Bug Book / Hive (never pink oval / red circle / outline bee)
   'bugButterfly', 'bugLadybug', 'bugBee', 'bee01', 'jarFull',
