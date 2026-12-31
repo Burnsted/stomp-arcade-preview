@@ -474,11 +474,15 @@ const HGLevelsE = (() => {
   }
   GAMES.market = {
     title: 'Market', line: 'Tap to sell!', bar: 58, barBig: 80,
-    warm: ['flowers', 'bouquet', 'jar', 'ladybug', 'greenhouse', 'hive', 'cheer'],
+    warm: ['flowers', 'bouquet', 'jar', 'ladybug', 'greenhouse', 'hive', 'cheer', 'cart'],
+    // Ted: after she sells, invite her to buy something
+    place: { id: 'shop', show: () => true, draw: (cx, x, y, w, h, d) => {
+      HGRunner.drawCoin(cx, x + w * 0.16, y + h / 2, h * 0.36); d.arrow(x + w * 0.42, y + h / 2, h * 0.2); d.pic('cart', x + w * 0.52, y, w * 0.46, h);
+    } },
     levels: [
       [{ key: 'flower', art: 'flowers', n: 3, wide: 1.3 }],
       [{ key: 'flower', art: 'flowers', n: 2, wide: 1.3 }, { key: 'jar', art: 'jar', n: 1 }],
-      [{ key: 'bouquet', art: 'bouquet', n: 1 }, { key: 'jar', art: 'jar', n: 1 }]
+      [{ key: 'flower', art: 'flowers', n: 4, wide: 1.3 }, { key: 'jar', art: 'jar', n: 2 }] // bouquets can't be made since picked flowers go straight to her basket
     ],
     fromSave: (ex) => Math.min(3, ((ex.stats || {}).sales) | 0),
     glow() {

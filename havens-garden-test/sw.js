@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.171-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.173-howto';
 /**
  * Shell + Home-tile CORE art — always precached so first paint / Home work offline.
  * Full play art (greenhouse-tiers, haven-kit, runner, CBN, …) comes from
@@ -12,6 +12,7 @@ const PRECACHE = [
   './robots.txt',
   './sw.js',
   './js/assets.js',
+  './js/dresses-h.js',
   './js/audio.js',
   './js/systems.js',
   './js/nursery.js',

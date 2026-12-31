@@ -389,7 +389,8 @@ const HGCoach = (function () {
     const modeId = mode || view.mode || '';
     // Greenhouse/market: top-right under chrome. Outdoor: bottom-right so door stays free.
     let y;
-    if (modeId === 'greenhouse' || modeId === 'market') y = (view.top || 40) + 8;
+    if (modeId === 'market') y = (view.top || 40) + 182; // under the round Shop button
+    else if (modeId === 'greenhouse') y = (view.top || 40) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? 64 : 8); // under a wide goal sign
     else if (modeId === 'outdoor') y = H - s - 14 - (view.safeBot || 0);
     else y = H - s - 14 - (view.safeBot || 0);
     cx.save();

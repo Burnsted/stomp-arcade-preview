@@ -89,7 +89,7 @@ const HAVEN_V2 = {
   'night-lantern': [0, 820], 'cheer': [0, 820], 'walk-1': [0, 820], 'walk-2': [9, 829],
   'walk-3': [8, 828], 'walk-4': [9, 829], 'run': [0, 820]
 };
-const HAVEN_V2_RUNNER = /^haven-(run-0[1-6]|jump|lean-left|lean-right|pick)\.png$/;
+const HAVEN_V2_RUNNER = /^haven-(run-0[1-6]|jump|lean-left|lean-right|pick|duck|stumble)\.png$/;
 function havenV2Bounds(img, src) {
   const m = /assets\/haven-v2\/([\w-]+)\.webp/.exec(src);
   const b = m && HAVEN_V2[m[1]];
@@ -295,6 +295,19 @@ const AssetPaths = Object.assign({
   bhShopTagNeed: 'assets/batch-h/shop/tag-need.svg',
   bhShopTagYours: 'assets/batch-h/shop/tag-yours.svg',
 
+  // Batch H3 greenhouse — painted seed tray + packets + bed flourishes
+  bhGhSeedTray: 'assets/batch-h/greenhouse/seed-tray.svg',
+  bhGhSeedPicked: 'assets/batch-h/greenhouse/seed-picked.svg',
+  bhGhSeedDaisy: 'assets/batch-h/greenhouse/seed-daisy.webp',
+  bhGhSeedTulip: 'assets/batch-h/greenhouse/seed-tulip.webp',
+  bhGhSeedSunflower: 'assets/batch-h/greenhouse/seed-sunflower.webp',
+  bhGhSeedBluebell: 'assets/batch-h/greenhouse/seed-bluebell.webp',
+  bhGhBedEmpty: 'assets/batch-h/greenhouse/bed-empty.webp',
+  bhGhBedTrail: 'assets/batch-h/greenhouse/bed-trail.svg',
+  bhGhBedDone1: 'assets/batch-h/greenhouse/bed-done-1.svg',
+  bhGhBedDone2: 'assets/batch-h/greenhouse/bed-done-2.svg',
+  bhGhBedDone3: 'assets/batch-h/greenhouse/bed-done-3.svg',
+
   // bouquet stages (Franz)
   bouquet0: 'assets/bouquet/bouquet-0.png',
   bouquet1: 'assets/bouquet/bouquet-1.png',
@@ -432,7 +445,11 @@ const SCENE_KEYS = {
     'gh_medium_closed_day', 'gh_medium_open_day',
     'gh_large_closed_day', 'gh_large_open_day',
     'int_small_empty', 'int_medium_empty', 'int_large_empty',
-    'int_small_grown', 'int_medium_grown', 'int_large_grown'
+    'int_small_grown', 'int_medium_grown', 'int_large_grown',
+    // Batch H3 seed tray / packets / bed flourishes
+    'bhGhSeedTray', 'bhGhSeedPicked',
+    'bhGhSeedDaisy', 'bhGhSeedTulip', 'bhGhSeedSunflower', 'bhGhSeedBluebell',
+    'bhGhBedEmpty', 'bhGhBedTrail', 'bhGhBedDone1', 'bhGhBedDone2', 'bhGhBedDone3'
   ],
   hive: ['plateHive', 'hivePlay', 'hiveJarsEmpty', 'hive', 'jarFull', 'jarEmpty', 'bugBee', 'bee01', 'bee02', 'havenPoseBees', 'havenFront'],
   shop: [

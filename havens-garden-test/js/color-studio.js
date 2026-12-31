@@ -803,8 +803,9 @@ const HGColorStudio = (() => {
       });
     } else {
       const havenStrip = Math.min(118, W * 0.28);
-      const tw = Math.min(W - 24 - havenStrip, 268);
-      const th = Math.min(142, (botY - topY - gap * 2) / 3);
+      const big = W >= 700;
+      const tw = Math.min(W - 24 - havenStrip - (big ? 60 : 0), big ? 520 : 268);
+      const th = Math.min(tw * (big ? 0.55 : 0.66), (botY - topY - gap * 2) / 3); // the three cards fill the page
       const x = 14;
       let y = topY;
       tiles.forEach((t) => {
@@ -844,7 +845,7 @@ const HGColorStudio = (() => {
   function drawTracePick(cx, W, H, padT, padB) {
     hits = { pics: [], levels: [], scroll: null };
     drawTitle(cx, W);
-    const lw = 52, lh = 30, lg = 8;
+    const lw = 88, lh = 44, lg = 10; // big enough for a small finger
     let lx = (W - (lw * 3 + lg * 2)) / 2;
     const ly = contentTop() + 40;
     for (let L = 1; L <= 3; L++) {
@@ -854,19 +855,18 @@ const HGColorStudio = (() => {
       cx.fill(); cx.stroke();
       cx.fillStyle = '#3a2a18'; cx.font = '800 14px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      cx.fillText('L' + L, lx + lw / 2, ly + lh / 2 + 1);
+      cx.fillText('Level ' + L, lx + lw / 2, ly + lh / 2 + 1);
       hits.levels.push({ L, x: lx, y: ly, w: lw, h: lh });
       lx += lw + lg;
     }
     const list = subjectsAtLevel(outlineLevel);
     const cols = W >= 700 ? 4 : 2;
     const gap = 12;
-    const top = ly + 44;
+    const top = ly + 58;
     const bot = H - padB - 16;
-    const havenStrip = (W >= 700 || W > H * 1.05) ? 0 : Math.min(88, W * 0.2);
-    const usableW = W - 32 - havenStrip;
+    const usableW = W - 32;
     const tw = (usableW - gap * (cols - 1)) / cols;
-    const th = Math.min(118, tw * 0.95);
+    const th = Math.min(W >= 700 && H > 700 ? 190 : 150, tw * 0.95);
     const rows = Math.ceil(list.length / cols);
     const contentH = rows * (th + gap) - gap;
     const viewH = bot - top;
@@ -950,7 +950,7 @@ const HGColorStudio = (() => {
       cx.fillStyle = 'rgba(90,64,48,0.35)';
       const bh = Math.max(24, viewH * (viewH / contentH));
       const by = top + (viewH - bh) * (pickScroll / maxScroll);
-      cx.fillRect(W - havenStrip - 10, by, 4, bh);
+      cx.fillRect(W - 10, by, 4, bh);
     }
   }
 
@@ -1201,7 +1201,8 @@ const HGColorStudio = (() => {
       const pic = (hits.pics || []).find((r) => inHit(p, r));
       if (pic && !(pickDrag && pickDrag.moved)) {
         // defer start until release if scrolling
-        pickDrag = pickDrag || { y0: y, s0: pickScroll, moved: 0, pic };
+        pickDrag = pickDrag || { y0: y, s0: pickScroll, moved: 0 };
+        pickDrag.pic = pic; // the scroll area is under every picture: without this a tap opened nothing
         return { type: 'ui' };
       }
       return null;
@@ -1259,6 +1260,7 @@ const HGColorStudio = (() => {
     if (activePtr != null && ptrId != null && ptrId !== activePtr) return null;
     if (mode === 'trace') {
       const r = advanceTrace(x, y);
+      if (r === 'colored') { drawing = 0; activePtr = null; } // the tracing finger must not leave a crayon line
       return r === 'colored' ? { type: 'trace-done' } : { type: 'draw' };
     }
     if ((mode === 'free' || mode === 'color') && !bucket && inPage(x, y)) {

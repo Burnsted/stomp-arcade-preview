@@ -5,8 +5,8 @@
 const HGSystems = (() => {
   /** Kid shop — prices reachable in ~2–4 Market trips (~16 coins per 8 flowers). */
   const SHOP = [
-    { id: 'dressSky', label: 'Sky Dress', cost: 12, desc: 'Blue sky flowers', kind: 'dress', tint: '#6EB5FF' },
-    { id: 'dressSunny', label: 'Sunny Dress', cost: 16, desc: 'Sunshine flowers', kind: 'dress', tint: '#FFD45A' },
+    { id: 'dressSky', label: 'Ladybug Dress', cost: 12, desc: 'Red with black spots', kind: 'dress', tint: '#6EB5FF' },
+    { id: 'dressSunny', label: 'Caterpillar Dress', cost: 16, desc: 'Green stripes', kind: 'dress', tint: '#FFD45A' },
     { id: 'bigNet', label: 'Big Net', cost: 20, desc: 'Catch butterflies easier', kind: 'net' },
     { id: 'crayonSpecial', label: 'Special Crayons', cost: 24, desc: 'Glitter colors', kind: 'crayon' },
     { id: 'shovel', label: 'Shovel', cost: 10, desc: 'Faster planting', kind: 'tool' },

@@ -2751,6 +2751,45 @@ const HGRunner = (() => {
     }
   }
 
+  /**
+   * Ted: "Get ready!" hold — painted meadow path (dimmed/blurred), Haven
+   * standing at the start. No flat green fill. Text is drawn by game.js.
+   */
+  function drawGetReady(cx, Assets) {
+    Assets_ref = Assets;
+    // Soften the path scene so the ready text reads; Haven stays sharp on top.
+    cx.save();
+    try { cx.filter = 'blur(2px)'; } catch (e) {}
+    drawWorld(cx, Assets);
+    drawRailFences(cx);
+    if (isNight()) drawNightShade(cx); else drawDayLight(cx, theme());
+    cx.restore();
+    cx.save();
+    cx.fillStyle = 'rgba(24, 42, 18, 0.34)';
+    cx.fillRect(0, playTop, W, Math.max(0, H - playTop));
+    cx.restore();
+
+    const havenH = H * HAVEN_H_RATIO;
+    const xs = laneXs();
+    const gx = (xs && xs[lane] != null) ? xs[lane] : (laneX || W * 0.5);
+    const gy = havenFootY();
+    // Soft contact shadow
+    cx.save();
+    cx.fillStyle = 'rgba(40, 28, 12, 0.28)';
+    cx.beginPath();
+    cx.ellipse(gx, gy + 2, havenH * 0.18, Math.max(6, havenH * 0.035), 0, 0, 7);
+    cx.fill();
+    cx.restore();
+    // Standing pose — first rear run frame, no bob / lean / flight
+    const himg = imgFor(Assets, ART.run(0));
+    if (!drawHavenFrame(cx, himg, gx, gy, havenH)) {
+      cx.fillStyle = 'rgba(45,36,28,0.9)';
+      cx.beginPath();
+      cx.ellipse(gx, gy - havenH * 0.82, havenH * 0.16, havenH * 0.14, 0, 0, 7);
+      cx.fill();
+    }
+  }
+
   function draw(cx, Assets, opts) {
     opts = opts || {};
     inLevel = opts.level ? 1 : 0;
@@ -3886,16 +3925,19 @@ const HGRunner = (() => {
     cx.textAlign = 'center';
     const tw = Math.min(W - 48, Math.max(150, cx.measureText(msg).width + 24));
     const th = 28;
-    const x = (W - tw) / 2;
-    // Below world-name chip so "Butterfly Meadow · Level N" stays readable
-    const y = Math.max(playTop + 152, (worldLabelBottom || (playTop + 130)) + 10);
+    const landscape = W > H * 1.05;
+    // Item 18: sideways phone — keep the tip off Haven's head (side, not center)
+    const x = landscape ? Math.max(10, W - tw - 14) : (W - tw) / 2;
+    const y = landscape
+      ? Math.max(playTop + 72, (worldLabelBottom || (playTop + 90)) + 6)
+      : Math.max(playTop + 152, (worldLabelBottom || (playTop + 130)) + 10);
     cx.fillStyle = 'rgba(255,248,231,0.96)';
     cx.fillRect(x, y, tw, th);
     cx.strokeStyle = '#2A2218';
     cx.lineWidth = 2.2;
     cx.strokeRect(x, y, tw, th);
     cx.fillStyle = '#1e1814';
-    cx.fillText(msg, W / 2, y + 19);
+    cx.fillText(msg, x + tw / 2, y + 19);
     cx.restore();
   }
 
@@ -5074,7 +5116,7 @@ const HGRunner = (() => {
   }
 
   return {
-    reset, setViewport, update, draw, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
+    reset, setViewport, update, draw, drawGetReady, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
     onPointerDown, onPointerMove, onPointerUp,
     changeLane, tryJump, tryDuck,
     debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetLane, debugSetEntities, debugSetCollected,
