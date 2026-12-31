@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.153-howto';
+const VER = 'v0.1.154-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -4199,6 +4199,8 @@ function doWaterAt(spotIdx, outdoor) {
 
 /** When every plant in a planter/row is bloomed, sparkle and remember for the next-bed arrow. */
 let ghBedCompleteFx = null; // { t, x, y, rowId, outdoor }
+let ghGoalPlus = null; // { t, life, n } — floating "+1" when pick progress bumps
+let ghGoalShownHave = -1;
 function ghMaybeSparkleBed(spotIdx, outdoor) {
   const rowId = ghRowIdForIndex(spotIdx, outdoor);
   const spots = ghSpotsInRow(rowId, outdoor);
@@ -10209,6 +10211,13 @@ function drawGardenHaven() {
   cx.fillStyle = gardenCam.outdoor ? 'rgba(30, 50, 10, 0.28)' : 'rgba(70, 36, 8, 0.32)';
   cx.beginPath(); cx.ellipse(x, y - 1, h * 0.2, h * 0.045, 0, 0, 7); cx.fill();
   drawGirl(x, y, false);
+  // AABB for arrow routing / audits when HavenAnim doesn't set sceneHaven
+  if (!hit.sceneHaven) {
+    hit.sceneHaven = {
+      x: x - h * 0.28, y: y - h * 0.98, w: h * 0.56, h: h * 0.98,
+      feetX: x, feetY: y, poseH: h
+    };
+  }
 }
 /** Soft holes that show how many flowers a bouquet still needs, and a bow when it is done. */
 function drawBouquetGaps() {
@@ -11496,6 +11505,77 @@ function ghTipShows() { return false; }
 function drawGhWaterTip() { /* picture-led arrows replace text tips */ }
 
 /**
+ * Bees-style dashed arrow that arcs AROUND Haven (never across her face/body).
+ * Cubic path: shelf → over/beside her head → plant.
+ */
+function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
+  const d = Math.hypot(x1 - x0, y1 - y0);
+  if (d < 50) return;
+  const g = gardenGirl();
+  const headTop = g.y - g.h * 1.08;
+  const side = (x1 >= g.x) ? 1 : -1;
+  // Drop column clears her silhouette (dress + arms + can)
+  // Prefer sceneHaven AABB when painted this frame (clear of dress/arms)
+  const box = hit.sceneHaven;
+  const hx = box ? (box.x + box.w / 2) : g.x;
+  const bodyHalf = box ? (box.w / 2 + 28) : Math.max(72, g.h * 0.5);
+  // Drop well outside her silhouette, then ease into the plant
+  const dropX = side > 0
+    ? Math.max(x1 + 18, hx + bodyHalf, W * 0.82)
+    : Math.min(x1 - 18, hx - bodyHalf, W * 0.18);
+  // Under chrome, well above her hair
+  const apexY = Math.max(padT + 58, Math.min(headTop - 52, y0 - 8));
+  const pts = [];
+  const pushBez = (ax, ay, bx, by, cx0, cy0, n) => {
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, uu = 1 - u;
+      pts.push({
+        x: uu * uu * ax + 2 * uu * u * cx0 + u * u * bx,
+        y: uu * uu * ay + 2 * uu * u * cy0 + u * u * by
+      });
+    }
+  };
+  // 1) climb  2) cross above Haven  3) drop to plant
+  pushBez(x0, y0, x0, apexY, x0 - side * 8, (y0 + apexY) / 2, 8);
+  pushBez(x0, apexY, dropX, apexY, (x0 + dropX) / 2, apexY - 16, 14);
+  pushBez(dropX, apexY, x1, y1, dropX + (x1 - dropX) * 0.12, (apexY + y1) / 2, 16);
+  const tip = pts[pts.length - 1];
+  const back = pts[Math.max(0, pts.length - 4)];
+  const a = Math.atan2(tip.y - back.y, tip.x - back.x);
+  const path = () => {
+    cx.beginPath();
+    pts.forEach((p, i) => { if (i) cx.lineTo(p.x, p.y); else cx.moveTo(p.x, p.y); });
+  };
+  cx.save();
+  cx.lineCap = 'butt';
+  cx.lineJoin = 'round';
+  cx.setLineDash([17, 8]);
+  cx.lineDashOffset = -t * 26;
+  cx.strokeStyle = '#fff8e7';
+  cx.lineWidth = 15;
+  path();
+  cx.stroke();
+  cx.strokeStyle = color || '#2a9fd8';
+  cx.lineWidth = 9;
+  path();
+  cx.stroke();
+  cx.setLineDash([]);
+  cx.translate(tip.x, tip.y);
+  cx.rotate(a);
+  cx.beginPath();
+  cx.moveTo(6, 0);
+  cx.lineTo(-28, -20);
+  cx.lineTo(-28, 20);
+  cx.closePath();
+  cx.strokeStyle = '#fff8e7';
+  cx.lineWidth = 6;
+  cx.stroke();
+  cx.fillStyle = color || '#2a9fd8';
+  cx.fill();
+  cx.restore();
+}
+
+/**
  * Bees-style dashed animated arrow: watering can → first thirsty plant,
  * then to the next; after a bed blooms, arrow points at the next bed.
  * Soft glow on the target plant. No finger, no text.
@@ -11550,7 +11630,7 @@ function drawGhWaterGuide() {
   cx.ellipse(s.x, s.y - 4, hw * (0.7 + 0.06 * pulse), hh * (0.55 + 0.05 * pulse), 0, 0, 7);
   cx.fill();
   cx.restore();
-  // Arrow from watering can (shelf or Haven's hand) to the plant
+  // Arrow from watering can (shelf or Haven's hand) to the plant — arc around Haven
   let x0, y0;
   if (wateringHeld && waterPtr) {
     x0 = waterPtr.x;
@@ -11559,16 +11639,14 @@ function drawGhWaterGuide() {
     x0 = hit.ghWaterShelf.x + hit.ghWaterShelf.w * 0.55;
     y0 = hit.ghWaterShelf.y + hit.ghWaterShelf.h * 0.45;
   } else {
-    const g = gardenGirl();
-    x0 = g.x + g.h * 0.12;
-    y0 = g.y - g.h * 0.42;
+    const g0 = gardenGirl();
+    x0 = g0.x - g0.h * 0.42;
+    y0 = g0.y - g0.h * 0.55;
   }
   const x1 = s.x;
   const y1 = s.y - Math.max(10, hh * 0.25);
   const t = (typeof loopGuidePulse === 'number' ? loopGuidePulse : performance.now() / 1000);
-  if (window.HGHive && HGHive.drawWay) {
-    HGHive.drawWay(cx, x0, y0, x1, y1, 28, 18, t, '#2a9fd8');
-  }
+  drawGhArcWay(cx, x0, y0, x1, y1, t, '#2a9fd8');
   hit.ghGuideArrow = {
     x0, y0, x1, y1,
     target: { x: hx, y: hy, w: hw, h: hh, i: target.i }
@@ -11581,36 +11659,79 @@ function cbnCleanGalleryPages() {
   return cbnLadderGalleryPages(cbnLadderLevel || cbnPlayableLevel());
 }
 
-/** One small picture-led goal strip: flower icon + "2/6" — never covers beds. */
+/** One small picture-led goal strip: basket + picked flower count — never covers beds. */
 function drawGhProgressHud() {
   hit.ghGoalStrip = null;
   const info = ghLevelInfo();
-  const stripH = 28;
-  const stripW = 86;
+  const have = info.complete ? info.need : info.have;
+  const need = info.need;
+  // Bounce +1 when pick progress advances (kid-readable)
+  if (ghGoalShownHave < 0) ghGoalShownHave = have;
+  if (have > ghGoalShownHave) {
+    ghGoalPlus = { t: 0, life: 0.9, n: have - ghGoalShownHave };
+    ghGoalShownHave = have;
+  } else if (have < ghGoalShownHave) {
+    ghGoalShownHave = have;
+  }
+  const stripH = 30;
+  const stripW = 96;
   const bx = (W - stripW) / 2;
   const by = padT + 48;
   drawUiChrome(bx, by, stripW, stripH, 4, { fill: '#fff8e7', alpha: 0.92, line: 1.8 });
-  // Flower pictogram
-  const fx = bx + 16;
-  const fy = by + stripH / 2;
+  // Basket + picked flower (shows the 6 = flowers to pick into the basket)
+  const fx = bx + 17;
+  const fy = by + stripH / 2 + 3;
   cx.save();
-  cx.fillStyle = '#f0a020';
+  // Wicker basket body
+  cx.fillStyle = '#d4a05a';
+  cx.strokeStyle = '#6a4018';
+  cx.lineWidth = 1.5;
+  cx.beginPath();
+  cx.moveTo(fx - 10, fy - 1);
+  cx.quadraticCurveTo(fx - 11, fy + 9, fx - 6, fy + 10);
+  cx.lineTo(fx + 6, fy + 10);
+  cx.quadraticCurveTo(fx + 11, fy + 9, fx + 10, fy - 1);
+  cx.closePath();
+  cx.fill();
+  cx.stroke();
+  // Rim
+  cx.beginPath();
+  cx.ellipse(fx, fy - 1, 10, 2.4, 0, 0, 7);
+  cx.stroke();
+  // Handle
+  cx.beginPath();
+  cx.arc(fx, fy - 1, 7, Math.PI * 1.05, Math.PI * 1.95);
+  cx.stroke();
+  // Picked flower rising from basket
+  cx.fillStyle = '#ff6b9a';
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
     cx.beginPath();
-    cx.ellipse(fx + Math.cos(a) * 5, fy + Math.sin(a) * 5, 4.2, 3.2, a, 0, 7);
+    cx.ellipse(fx + Math.cos(a) * 3.4, fy - 8 + Math.sin(a) * 3.4, 3.0, 2.3, a, 0, 7);
     cx.fill();
   }
   cx.fillStyle = '#ffe66a';
   cx.beginPath();
-  cx.arc(fx, fy, 3.2, 0, 7);
+  cx.arc(fx, fy - 8, 2.2, 0, 7);
   cx.fill();
   cx.restore();
-  const count = info.complete ? (info.need + '/' + info.need) : (info.have + '/' + info.need);
-  drawUiText(count, bx + 54, by + 19, {
+  const count = have + '/' + need;
+  drawUiText(count, bx + 62, by + 20, {
     font: '800 15px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
   });
-  hit.ghGoalStrip = { x: bx, y: by, w: stripW, h: stripH, kind: 'goal' };
+  // Floating "+1" when the count just changed
+  if (ghGoalPlus) {
+    const u = Math.min(1, ghGoalPlus.t / ghGoalPlus.life);
+    const rise = u * 18;
+    const alpha = u < 0.2 ? u / 0.2 : (1 - (u - 0.2) / 0.8);
+    cx.save();
+    cx.globalAlpha = Math.max(0, alpha);
+    drawUiText('+' + (ghGoalPlus.n || 1), bx + stripW - 10, by - 2 - rise, {
+      font: '800 16px Fredoka, system-ui, sans-serif', color: '#2a8a38', halo: 0
+    });
+    cx.restore();
+  }
+  hit.ghGoalStrip = { x: bx, y: by, w: stripW, h: stripH, kind: 'goal', have, need };
 }
 
 /** Warm hand-painted vignette filling a Home storybook tile (square edges). */
@@ -12718,6 +12839,10 @@ function update(dt) {
   if (ghBedCompleteFx) {
     ghBedCompleteFx.t -= dt;
     if (ghBedCompleteFx.t <= 0) ghBedCompleteFx = null;
+  }
+  if (ghGoalPlus) {
+    ghGoalPlus.t += dt;
+    if (ghGoalPlus.t >= ghGoalPlus.life) ghGoalPlus = null;
   }
   if (window.HGCoach) HGCoach.update(dt);
   if (cbnHintPulse > 0) cbnHintPulse = Math.max(0, cbnHintPulse - dt);
