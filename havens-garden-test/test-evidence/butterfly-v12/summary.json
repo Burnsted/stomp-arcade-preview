@@ -1,0 +1,95 @@
+{
+  "ver": "v0.1.18-cbn-butterfly",
+  "libCount": 14,
+  "coverage": [
+    {
+      "id": "04-butterfly",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "13-hedgehog",
+      "labeled": 26,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "14-puppy",
+      "labeled": 29,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "15-duckling",
+      "labeled": 28,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "17-tulip-pot",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "18-flower-bouquet",
+      "labeled": 32,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "bunny",
+      "labeled": 38,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "caterpillar",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "frog",
+      "labeled": 38,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "greenhouse",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "kitty",
+      "labeled": 31,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "mushroom",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "rainbow-garden",
+      "labeled": 36,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "watering-can",
+      "labeled": 29,
+      "dotted": 0,
+      "missing": 0
+    }
+  ],
+  "mid": {
+    "filled": 11,
+    "total": 40,
+    "picId": "04-butterfly"
+  }
+}

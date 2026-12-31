@@ -1,0 +1,86 @@
+{
+  "ver": "v0.1.61-ted-completion",
+  "ladybug": {
+    "ladyKey8": "#1F1F1F",
+    "ladyPal8": "#1F1F1F",
+    "ladyKey9": "#FFFFFF",
+    "ladyN8": [
+      "#1F1F1F",
+      "#1F1F1F",
+      "#1F1F1F"
+    ],
+    "ladyN9": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "global8": "#795542",
+    "brownUsers": [
+      "page-14-one-honey-jar",
+      "page-15-simple-bee",
+      "page-18-watering-can",
+      "page-19-small-hive",
+      "page-01-bee-close-easy",
+      "page-03-ladybug-daisy-easy",
+      "page-06-hive-close-easy",
+      "page-07-honey-jars-easy",
+      "page-10-greenhouse-rows-easy",
+      "page-12-bug-net-flowers-easy",
+      "page-01-bee-close-hard",
+      "page-02-bees-and-flowers-hard",
+      "page-03-ladybug-daisy-hard",
+      "page-06-hive-close-hard",
+      "page-07-honey-jars-hard",
+      "page-10-greenhouse-rows-hard",
+      "page-22-collection-jars-medium",
+      "page-23-ant-medium",
+      "page-25-treehouse-medium",
+      "page-27-garden-worm-medium",
+      "page-28-turtle-medium",
+      "page-30-flower-cart-medium",
+      "page-31-cow-medium",
+      "page-32-red-barn-medium",
+      "page-33-horse-medium",
+      "page-34-baby-chick-medium"
+    ],
+    "ladyIdx": 4
+  },
+  "otherBrown": [
+    "page-14-one-honey-jar",
+    "page-15-simple-bee",
+    "page-18-watering-can",
+    "page-19-small-hive",
+    "page-01-bee-close-easy",
+    "page-03-ladybug-daisy-easy",
+    "page-06-hive-close-easy",
+    "page-07-honey-jars-easy",
+    "page-10-greenhouse-rows-easy",
+    "page-12-bug-net-flowers-easy",
+    "page-01-bee-close-hard",
+    "page-02-bees-and-flowers-hard",
+    "page-03-ladybug-daisy-hard",
+    "page-06-hive-close-hard",
+    "page-07-honey-jars-hard",
+    "page-10-greenhouse-rows-hard",
+    "page-22-collection-jars-medium",
+    "page-23-ant-medium",
+    "page-25-treehouse-medium",
+    "page-27-garden-worm-medium",
+    "page-28-turtle-medium",
+    "page-30-flower-cart-medium",
+    "page-31-cow-medium",
+    "page-32-red-barn-medium",
+    "page-33-horse-medium",
+    "page-34-baby-chick-medium"
+  ],
+  "shots": [
+    "ladybug-colored",
+    "ladybug-palette"
+  ],
+  "samples": {
+    "nearBlack": 8554,
+    "nearWhite": 13824,
+    "brownish": 94,
+    "key8": "#1F1F1F",
+    "key9": "#FFFFFF"
+  }
+}

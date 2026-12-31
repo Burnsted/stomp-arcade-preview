@@ -1,0 +1,66 @@
+{
+  "ver": "v0.1.72-ted-completion",
+  "steps": {
+    "transplant1": {
+      "ok": true,
+      "beforeIndoor": 16,
+      "indoorLeft": 12,
+      "indoorCleared": 4,
+      "outdoor": 4,
+      "market": 0
+    },
+    "transplant2": {
+      "outdoor": 8,
+      "outdoorKinds": [
+        "daisy",
+        "daisy",
+        "daisy",
+        "daisy",
+        "sunflower",
+        "sunflower",
+        "sunflower",
+        "sunflower"
+      ]
+    },
+    "outdoorNoLadybug": {
+      "outdoor": 8,
+      "signs": [
+        "To cart!"
+      ]
+    },
+    "sendMarket": {
+      "r": {
+        "ok": true,
+        "cascaded": true
+      },
+      "before": 0,
+      "after": 8,
+      "outdoorLeft": 0
+    },
+    "market": {
+      "state": "MARKET",
+      "bouquets": 8,
+      "sold": {
+        "ok": true,
+        "gained": 5
+      }
+    },
+    "interior": {
+      "pose": "stand",
+      "labels": [
+        "Pick!",
+        "Water again",
+        "Pick!",
+        "Pick!"
+      ],
+      "bedCount": 16
+    }
+  },
+  "shots": [
+    "outdoor-boxes-no-ladybug",
+    "market-ladybug-beside-cart",
+    "interior-rows-unchanged"
+  ],
+  "error": null,
+  "fails": []
+}

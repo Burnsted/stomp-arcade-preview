@@ -1,0 +1,15 @@
+{
+  "ver": "v0.1.29-cbn-bee-hive",
+  "libCount": 26,
+  "cov": {
+    "total": 32,
+    "labeled": 29,
+    "dotted": 3,
+    "missing": 0
+  },
+  "mid": {
+    "filled": 8,
+    "total": 32,
+    "picId": "05-bee-hive"
+  }
+}

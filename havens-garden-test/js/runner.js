@@ -3378,22 +3378,29 @@ const HGRunner = (() => {
       const w = c.width | 0;
       const h = c.height | 0;
       // Mid seam + below hinge (Ted: navy sliver between AND under the wings)
-      const x0 = (w * 0.30) | 0;
-      const x1 = (w * 0.70) | 0;
-      const y0 = (h * 0.08) | 0;
-      const y1 = (h * 0.92) | 0;
+      const x0 = (w * 0.28) | 0;
+      const x1 = (w * 0.72) | 0;
+      const spine0 = (w * 0.43) | 0;
+      const spine1 = (w * 0.57) | 0;
+      const y0 = (h * 0.06) | 0;
+      const y1 = (h * 0.96) | 0;
       for (let i = 0; i < d.length; i += 4) {
         const px = ((i / 4) % w) | 0;
         const py = ((i / 4) / w) | 0;
         const a = d[i + 3];
         if (a <= 8) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = (r + g + b) / 3;
+        const spread = Math.max(r, g, b) - Math.min(r, g, b);
+        // Narrow spine: wipe dark body / T-fill / lower notch completely
+        if (px >= spine0 && px < spine1 && py >= y0 && py < y1 && lum < 130) {
+          d[i + 3] = 0;
+          continue;
+        }
         if (px >= x0 && px < x1 && py >= y0 && py < y1) {
-          const r = d[i], g = d[i + 1], b = d[i + 2];
-          const lum = (r + g + b) / 3;
-          const spread = Math.max(r, g, b) - Math.min(r, g, b);
           // Dark navy / near-black fill (including muted blue-navy slivers)
-          const navy = b >= r && b >= g && lum < 95 && spread < 55;
-          const dark = lum < 72 && spread < 48;
+          const navy = b >= r && b >= g && lum < 110 && spread < 70;
+          const dark = lum < 80 && spread < 55;
           if (navy || dark) {
             d[i + 3] = 0;
             continue;

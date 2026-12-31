@@ -1,0 +1,31 @@
+{
+  "ver": "v0.1.67-ted-completion",
+  "plantPose": "stand",
+  "pickPose": "stand",
+  "labels": [
+    "Water",
+    "Water again",
+    "Pick!",
+    "Pick!"
+  ],
+  "shots": [
+    "row-layout-unchanged",
+    "during-plant-standing",
+    "after-plant-standing",
+    "after-pick-standing"
+  ],
+  "error": null,
+  "plantToast": "Planted!",
+  "afterPlant": {
+    "pose": "stand",
+    "bed0": {
+      "mix": [
+        "tulip"
+      ],
+      "watered": 0,
+      "grown": 1,
+      "squash": 1,
+      "pendingGrow": 0
+    }
+  }
+}

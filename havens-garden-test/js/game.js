@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.166-howto';
+const VER = 'v0.1.167-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5924,36 +5924,27 @@ function drawHavenPose(poseKey, feetX, feetY, h) {
 
 /** Soft pattern accents / shop dress tint on her rosy pink dress. */
 function drawHavenDressPatterns(feetX, feetY, h) {
-  // Colors hub/studio always shows the approved stock sprite — no shop tint/dots
+  // Colors hub/studio / CBN: approved stock sprite only — never shop tint or theme marks
   if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO || state === ST.CBN || state === ST.CBNMAP) return;
   const ex = EX();
   const midY = feetY - h * 0.42;
   const dressId = ex.wornDress || '';
-  const shopItem = dressId && HGSystems.SHOP
-    ? HGSystems.SHOP.find((s) => s.id === dressId)
-    : null;
-  if (shopItem && shopItem.tint) {
-    cx.save();
-    cx.globalAlpha = 0.42;
-    cx.fillStyle = shopItem.tint;
-    cx.beginPath();
-    cx.ellipse(feetX, midY + h * 0.02, h * 0.16, h * 0.22, 0, 0, 7);
-    cx.fill();
-    // Tiny flower dots matching the dress theme
-    cx.globalAlpha = 0.9;
-    const dots = shopItem.id === 'dressSunny'
-      ? ['#FFF8E7', '#FF9A3C', '#FFE27A']
-      : ['#FFF8E7', '#9FD6F5', '#6EB5FF'];
-    dots.forEach((c, i) => {
-      const a = -0.8 + i * 0.8;
-      cx.fillStyle = c;
+  // Shop dress tint only in places where wearing is the point (Market/Shop/Home)
+  if (dressId && (state === ST.SHOP || state === ST.MARKET || state === ST.MENU || state === ST.TITLE)) {
+    const shopItem = HGSystems.SHOP && HGSystems.SHOP.find((s) => s.id === dressId);
+    if (shopItem && shopItem.tint) {
+      cx.save();
+      cx.globalAlpha = 0.38;
+      cx.fillStyle = shopItem.tint;
       cx.beginPath();
-      cx.arc(feetX + Math.cos(a) * h * 0.09, midY + Math.sin(a) * h * 0.1, h * 0.025, 0, 7);
+      cx.ellipse(feetX, midY + h * 0.02, h * 0.16, h * 0.22, 0, 0, 7);
       cx.fill();
-    });
-    cx.restore();
+      cx.restore();
+    }
   }
   if (!ex.dressPatterns) return;
+  // Theme marks stay off Greenhouse / runner / Colors — Home / Market only
+  if (!(state === ST.MENU || state === ST.TITLE || state === ST.MARKET || state === ST.SHOP)) return;
   const marks = [];
   if (ex.dressPatterns.flowers) marks.push({ c: '#fff6a8', s: '✿' });
   if (ex.dressPatterns.bugs) marks.push({ c: '#e23a3a', s: '•' });
@@ -7523,11 +7514,21 @@ function drawShopScene() {
       ? (Assets.get('bhShopStallTablet') || Assets.get('bhShopStallPhone'))
       : (Assets.get('bhShopStallPhone') || Assets.get('bhShopStallTablet')));
   if (stall && stall.width) {
-    // Cover the place — painted counter shelves live in the stall art
-    const scale = Math.max(W / stall.width, (botY - topY) / stall.height);
+    // Cover the place — painted shelves; crop empty brown floor so the grid can breathe
+    const srcH = Math.min(stall.height, Math.floor(stall.height * 0.78));
+    const scale = Math.max(W / stall.width, (botY - topY) / srcH);
     const dw = stall.width * scale;
-    const dh = stall.height * scale;
-    cx.drawImage(stall, (W - dw) / 2, topY + ((botY - topY) - dh) / 2, dw, dh);
+    const dh = srcH * scale;
+    cx.drawImage(stall, 0, 0, stall.width, srcH, (W - dw) / 2, topY, dw, dh);
+    // Soft meadow under the cropped edge (no empty brown slab)
+    if (topY + dh < botY) {
+      const gy = topY + dh - 8;
+      const grass = cx.createLinearGradient(0, gy, 0, botY);
+      grass.addColorStop(0, '#c8e8a8');
+      grass.addColorStop(1, '#6db84a');
+      cx.fillStyle = grass;
+      cx.fillRect(0, gy, W, botY - gy + 4);
+    }
   } else {
     const sky = cx.createLinearGradient(0, topY, 0, H);
     sky.addColorStop(0, '#9fd6f5');
@@ -7577,7 +7578,10 @@ function drawShopScene() {
     cx.restore();
     const short = it.kind === 'dress'
       ? (it.id === 'dressSky' ? 'Sky Dress' : 'Sunny')
-      : (it.id === 'bigNet' ? 'Big Net' : it.id === 'crayonSpecial' ? 'Crayons' : it.id === 'shovel' ? 'Shovel' : 'Basket');
+      : (it.id === 'bigNet' ? 'Big Net'
+        : it.id === 'crayonSpecial' ? 'Crayons'
+          : it.id === 'shovel' ? 'Shovel'
+            : it.id === 'sparkle' ? 'Sparkle' : it.label || 'Item');
     const status = owned
       ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear') : 'Yours!')
       : (grey ? 'Need ✿' : (it.cost + ' ✿'));
@@ -12039,15 +12043,18 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
   const g = gardenGirl();
   const box = hit.sceneHaven;
   const hx = box ? (box.x + box.w / 2) : g.x;
-  const headTop = box ? box.y : (g.y - g.h * 1.08);
-  const bodyHalf = box ? (box.w / 2 + 28) : Math.max(72, g.h * 0.5);
+  // Crown of her hair — never trust a low shelf Y to set the arc height
+  const crown = box
+    ? Math.min(box.y, g.y - g.h * 0.98)
+    : (g.y - g.h * 1.05);
+  const bodyHalf = box ? (box.w / 2 + 32) : Math.max(78, g.h * 0.52);
   const side = (x1 >= hx) ? 1 : -1;
   // Drop column clears her silhouette (dress + arms + can)
   const dropX = side > 0
-    ? Math.max(x1 + 18, hx + bodyHalf, W * 0.78)
-    : Math.min(x1 - 18, hx - bodyHalf, W * 0.22);
-  // Under chrome, well above her hair
-  const apexY = Math.max(padT + 58, Math.min(headTop - 52, Math.min(y0, y1) - 24));
+    ? Math.max(x1 + 18, hx + bodyHalf, W * 0.80)
+    : Math.min(x1 - 18, hx - bodyHalf, W * 0.20);
+  // Flat top ALWAYS clear above her hair (Ted 154/157) — ignore shelf Y here
+  const apexY = Math.max(padT + 54, crown - 56);
   const pts = [];
   const pushBez = (ax, ay, bx, by, cpx, cpy, n) => {
     for (let i = 0; i <= n; i++) {

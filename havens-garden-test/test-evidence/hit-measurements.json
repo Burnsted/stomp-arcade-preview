@@ -1,0 +1,454 @@
+{
+  "small": {
+    "key": "small",
+    "active": 8,
+    "overlapPairs": 0,
+    "nativeToScreenScale": 0.4,
+    "uniformZoomOverFit": 1,
+    "candidateCss": 40,
+    "exclusiveCssMin": 40,
+    "exclusiveCssMedian": 40,
+    "exclusiveCssMax": 40,
+    "below44": 8,
+    "cells": [
+      {
+        "i": 0,
+        "rootX": 111.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 1,
+        "rootX": 213.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 2,
+        "rootX": 316.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 3,
+        "rootX": 418.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 4,
+        "rootX": 761.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 5,
+        "rootX": 863.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 6,
+        "rootX": 966.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 7,
+        "rootX": 1068.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      }
+    ]
+  },
+  "medium": {
+    "key": "small",
+    "active": 8,
+    "overlapPairs": 0,
+    "nativeToScreenScale": 0.4,
+    "uniformZoomOverFit": 1,
+    "candidateCss": 40,
+    "exclusiveCssMin": 40,
+    "exclusiveCssMedian": 40,
+    "exclusiveCssMax": 40,
+    "below44": 8,
+    "cells": [
+      {
+        "i": 0,
+        "rootX": 111.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 1,
+        "rootX": 213.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 2,
+        "rootX": 316.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 3,
+        "rootX": 418.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 4,
+        "rootX": 761.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 5,
+        "rootX": 863.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 6,
+        "rootX": 966.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 7,
+        "rootX": 1068.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      }
+    ]
+  },
+  "large": {
+    "key": "small",
+    "active": 8,
+    "overlapPairs": 0,
+    "nativeToScreenScale": 0.4,
+    "uniformZoomOverFit": 1,
+    "candidateCss": 40,
+    "exclusiveCssMin": 40,
+    "exclusiveCssMedian": 40,
+    "exclusiveCssMax": 40,
+    "below44": 8,
+    "cells": [
+      {
+        "i": 0,
+        "rootX": 111.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 1,
+        "rootX": 213.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 2,
+        "rootX": 316.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 3,
+        "rootX": 418.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 4,
+        "rootX": 761.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 5,
+        "rootX": 863.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 6,
+        "rootX": 966.25,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 7,
+        "rootX": 1068.75,
+        "rootY": 742,
+        "candidateNative": 100,
+        "candidateCss": 40,
+        "exclusiveNative": 100,
+        "exclusiveCss": 40,
+        "plantScale": 0.62,
+        "revealPanScreenPx": null
+      }
+    ]
+  },
+  "outdoor": {
+    "key": "outdoor",
+    "active": 12,
+    "overlapPairs": 0,
+    "nativeToScreenScale": 0.4,
+    "uniformZoomOverFit": 1,
+    "candidateCss": 48,
+    "exclusiveCssMin": 48,
+    "exclusiveCssMedian": 48,
+    "exclusiveCssMax": 48,
+    "below44": 0,
+    "cells": [
+      {
+        "i": 0,
+        "rootX": 179.6,
+        "rootY": 636,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 1,
+        "rootX": 307.2,
+        "rootY": 636,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 2,
+        "rootX": 434.8,
+        "rootY": 636,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 3,
+        "rootX": 223.6,
+        "rootY": 682,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 4,
+        "rootX": 351.2,
+        "rootY": 682,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 5,
+        "rootX": 465.59999999999997,
+        "rootY": 682,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 6,
+        "rootX": 727.6,
+        "rootY": 636,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 7,
+        "rootX": 855.2,
+        "rootY": 636,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 8,
+        "rootX": 982.8,
+        "rootY": 636,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 9,
+        "rootX": 771.6,
+        "rootY": 682,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 10,
+        "rootX": 899.2,
+        "rootY": 682,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      },
+      {
+        "i": 11,
+        "rootX": 1013.5999999999999,
+        "rootY": 682,
+        "candidateNative": 120,
+        "candidateCss": 48,
+        "exclusiveNative": 120,
+        "exclusiveCss": 48,
+        "plantScale": 0.92,
+        "revealPanScreenPx": null
+      }
+    ]
+  }
+}

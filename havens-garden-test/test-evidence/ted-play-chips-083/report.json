@@ -1,0 +1,52 @@
+{
+  "ver": "v0.1.83-ted-play-chips",
+  "commit": "ea34406833ee3b65e63cbbfab5057f038d1a808a",
+  "removedChips": [
+    "Butterfly Catch HUD \u2014 drawNextBadgeChip(\"butterfly\") under Catch X/5",
+    "Market \u2014 drawNextBadgeChip(\"market\") near top",
+    "Hive \u2014 drawNextBadgeChip(\"hive\") under honey meter",
+    "Flower Run Goal HUD \u2014 \"Bronze Runner x / y\" text under Goal bar",
+    "Flower Run results \u2014 \"Next: Bronze Flower Runner\" + x/y counter"
+  ],
+  "alsoChecked": [
+    "Color / Color Book map \u2014 no drawNextBadgeChip / nextBadge HUD",
+    "Bug Book \u2014 no drawNextBadgeChip / nextBadge HUD"
+  ],
+  "leftInPlace": [
+    "Badge Board \u2014 Bronze/Silver/Gold flower trophies + counters (intentional)",
+    "Catch X/5 butterflies progress HUD (gameplay, not achievement chip)",
+    "Hive Honey \u00b7 Jars meter + fill bar (gameplay)",
+    "Greenhouse Level / Grow blooms lines (kept from v0.1.82)",
+    "Home tile names only (v0.1.82)",
+    "Butterfly catch radius (v0.1.82)"
+  ],
+  "layoutNotes": "Chip call sites removed; Catch bar / honey meter / Market sell chrome unchanged \u2014 no reserved empty chip chrome left.",
+  "not404": [],
+  "found404": [],
+  "shots": [
+    "phone-home-after",
+    "phone-butterfly-after",
+    "phone-market-after",
+    "phone-hive-after",
+    "phone-flowerrun-after",
+    "phone-color-after",
+    "phone-bugbook-after",
+    "phone-greenhouse-after",
+    "phone-badges-after",
+    "tablet-home-after",
+    "tablet-butterfly-after",
+    "tablet-market-after",
+    "tablet-hive-after",
+    "tablet-flowerrun-after",
+    "tablet-color-after",
+    "tablet-bugbook-after"
+  ],
+  "ok": true,
+  "error": null,
+  "chipCallSites": [],
+  "runnerChipLeft": {
+    "hasBronzeRunnerHud": false,
+    "hasNextBadgeCall": false
+  },
+  "featureCommit": "e4065ccacdb98b668a5a870039301d82eacc5757"
+}

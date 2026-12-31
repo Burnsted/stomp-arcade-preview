@@ -1,0 +1,39 @@
+{
+  "ver": "v0.1.31-cbn-garden-gnome",
+  "libCount": 28,
+  "ids": [
+    "01-ladybug",
+    "04-butterfly",
+    "05-bee-hive",
+    "13-hedgehog",
+    "14-puppy",
+    "15-duckling",
+    "16-sunflower",
+    "17-tulip-pot",
+    "18-flower-bouquet",
+    "19-birdhouse",
+    "20-fairy-cottage",
+    "21-strawberry-patch",
+    "22-dragonfly-pond",
+    "23-sprout-pot",
+    "24-apple-tree",
+    "25-rain-boots",
+    "28-garden-gnome",
+    "29-seed-wheelbarrow",
+    "30-pumpkin-patch",
+    "31-three-pots",
+    "bunny",
+    "caterpillar",
+    "frog",
+    "greenhouse",
+    "kitty",
+    "mushroom",
+    "rainbow-garden",
+    "watering-can"
+  ],
+  "mid": {
+    "filled": 11,
+    "total": 41,
+    "picId": "28-garden-gnome"
+  }
+}

@@ -1,0 +1,103 @@
+{
+  "ver": "v0.1.82-ted-counters-catch",
+  "catchRadiusPhone": 69.28042806954863,
+  "catchRadiusTablet": 117.12439231685426,
+  "catchMarginWhy": "Catch radius = 0.48 × drawn wing span + 28px preschool finger pad (~72px phone / ~114px tablet). Empty ground ~100px away must miss; old radius was 185.",
+  "otherBronzeChipsLeft": [
+    "Butterfly Catch HUD — drawNextBadgeChip(\"butterfly\") under Catch X/5",
+    "Market — drawNextBadgeChip(\"market\") near top",
+    "Hive — drawNextBadgeChip(\"hive\") under honey meter"
+  ],
+  "cases": {
+    "phone-catch": {
+      "radius": 69.28042806954863,
+      "bugScreen": {
+        "x": 45.85533486463282,
+        "y": 629.811464466477,
+        "r": 69.28042806954863,
+        "wx": 1050.8553348646328,
+        "wy": 720.0946419696053
+      },
+      "emptyScreen": {
+        "x": 215.13576293418146,
+        "y": 653.811464466477
+      },
+      "logic": {
+        "r": 69.24896885304378,
+        "emptyMiss": true,
+        "directCatch": true,
+        "c0": 0,
+        "c1": 0,
+        "c2": 1,
+        "screen": {
+          "x": 45,
+          "y": 566.56
+        }
+      },
+      "visualEmptyUnchanged": true,
+      "visualBugsStillFlying": true,
+      "visualCatchRaised": true,
+      "counts": {
+        "cBefore": 0,
+        "afterEmpty": 0,
+        "cMid": 0,
+        "cAfterHit": 1
+      }
+    },
+    "tablet-catch": {
+      "radius": 117.12439231685426,
+      "bugScreen": {
+        "x": 489.2756251369092,
+        "y": 598.9022943962461,
+        "r": 117.12439231685426,
+        "wx": 1049.2756251369092,
+        "wy": 720
+      },
+      "emptyScreen": {
+        "x": 706.4000174537634,
+        "y": 622.9022943962461
+      },
+      "logic": {
+        "r": 117.80991114911937,
+        "emptyMiss": true,
+        "directCatch": true,
+        "c0": 0,
+        "c1": 0,
+        "c2": 1,
+        "screen": {
+          "x": 490,
+          "y": 534.88
+        }
+      },
+      "visualEmptyUnchanged": true,
+      "visualBugsStillFlying": true,
+      "visualCatchRaised": true,
+      "counts": {
+        "cBefore": 0,
+        "afterEmpty": 0,
+        "cMid": 0,
+        "cAfterHit": 1
+      }
+    }
+  },
+  "ok": true,
+  "error": null,
+  "shots": [
+    "phone-home-after",
+    "phone-greenhouse-after",
+    "phone-badges-after",
+    "tablet-home-after",
+    "tablet-greenhouse-after",
+    "tablet-badges-after",
+    "phone-catch-before-empty-tap",
+    "phone-catch-after-empty-tap",
+    "phone-catch-after-on-butterfly",
+    "tablet-catch-before-empty-tap",
+    "tablet-catch-after-empty-tap",
+    "tablet-catch-after-on-butterfly",
+    "phone-home-before",
+    "phone-greenhouse-before",
+    "tablet-home-before",
+    "tablet-greenhouse-before"
+  ]
+}

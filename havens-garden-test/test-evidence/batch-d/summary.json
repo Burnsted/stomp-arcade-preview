@@ -1,0 +1,76 @@
+{
+  "ver": "v0.1.16-cbn-batch-d",
+  "libCount": 11,
+  "coverage": [
+    {
+      "id": "13-hedgehog",
+      "labeled": 26,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "14-puppy",
+      "labeled": 29,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "15-duckling",
+      "labeled": 28,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "bunny",
+      "labeled": 38,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "caterpillar",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "frog",
+      "labeled": 38,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "greenhouse",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "kitty",
+      "labeled": 31,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "mushroom",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "rainbow-garden",
+      "labeled": 36,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "watering-can",
+      "labeled": 29,
+      "dotted": 0,
+      "missing": 0
+    }
+  ],
+  "mid": {
+    "filled": 7,
+    "total": 26
+  }
+}

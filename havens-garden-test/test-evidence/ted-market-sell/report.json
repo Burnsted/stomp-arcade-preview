@@ -1,0 +1,335 @@
+{
+  "ver": "v0.1.56-ted-completion",
+  "market": {
+    "tablet": {
+      "hits": {
+        "hits": {
+          "sellBouquet": {
+            "x": 28,
+            "y": 560,
+            "w": 313.3333333333333,
+            "h": 78,
+            "on": 1
+          },
+          "sellJar": {
+            "x": 355.3333333333333,
+            "y": 560,
+            "w": 313.3333333333333,
+            "h": 78,
+            "on": 1
+          },
+          "sellFlower": {
+            "x": 682.6666666666666,
+            "y": 560,
+            "w": 313.3333333333333,
+            "h": 78,
+            "on": 1
+          },
+          "sellBar": {
+            "x": 392,
+            "y": 656,
+            "w": 240,
+            "h": 52,
+            "on": 1
+          }
+        },
+        "state": "MARKET"
+      },
+      "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-market-sell.png"
+    },
+    "phone": {
+      "hits": {
+        "hits": {
+          "sellBouquet": {
+            "x": 16,
+            "y": 622,
+            "w": 114,
+            "h": 92,
+            "on": 1
+          },
+          "sellJar": {
+            "x": 138,
+            "y": 622,
+            "w": 114,
+            "h": 92,
+            "on": 1
+          },
+          "sellFlower": {
+            "x": 260,
+            "y": 622,
+            "w": 114,
+            "h": 92,
+            "on": 1
+          },
+          "sellBar": {
+            "x": 75,
+            "y": 732,
+            "w": 240,
+            "h": 52,
+            "on": 1
+          }
+        },
+        "state": "MARKET"
+      },
+      "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-market-sell.png"
+    }
+  },
+  "achieve": {
+    "tablet": {
+      "worlds": 4,
+      "scroll": {
+        "y": 0,
+        "max": 0
+      }
+    },
+    "phone": {
+      "worlds": 4,
+      "scroll": {
+        "y": 0,
+        "max": 0
+      }
+    }
+  },
+  "badges": {
+    "tablet": {
+      "count": 7
+    },
+    "phone": {
+      "count": 7
+    }
+  },
+  "claude39": {
+    "phone": {
+      "7": {
+        "name": "Color Book Got it closes and stays closed",
+        "pass": true,
+        "afterGot": {
+          "seen": true,
+          "howtoGot": false,
+          "open": false
+        },
+        "stillClosed": {
+          "seen": true,
+          "howtoGot": false,
+          "open": false
+        },
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-cbn-gallery-line.png"
+      },
+      "8": {
+        "name": "Color Book one Back + one Home, nothing behind",
+        "pass": true,
+        "nav": {
+          "back": {
+            "x": 14,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          },
+          "home": {
+            "x": 100,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          },
+          "chromeBack": {
+            "x": 14,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          },
+          "chromeHome": {
+            "x": 100,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          }
+        },
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-cbn-back-home.png"
+      },
+      "9": {
+        "name": "Line drawings first; finished page shows in color",
+        "pass": true,
+        "beforeFill": {
+          "mode": "color",
+          "picId": "01-ladybug",
+          "filled": 0,
+          "total": 34
+        },
+        "filledN": 34,
+        "afterFill": {
+          "complete": true,
+          "filled": 34,
+          "total": 34,
+          "picId": "01-ladybug"
+        },
+        "lineShot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-cbn-gallery-line.png",
+        "colorShot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-cbn-gallery-colored.png",
+        "pageShot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-cbn-page-colored.png"
+      },
+      "10": {
+        "name": "Home Market tile — no price covered by ladybug",
+        "pass": true,
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-home-market-tile.png",
+        "note": "Ladybug drawn on the right of the Home Market tile; cart/prices stay clear on the left"
+      },
+      "11": {
+        "name": "Market sell flower — kid-sized button",
+        "pass": true,
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/phone-market-sell.png",
+        "beforeN": 4,
+        "afterSell": {
+          "bouquet": 3,
+          "points": 0
+        },
+        "tapSell": {
+          "x": 260,
+          "y": 622,
+          "w": 114,
+          "h": 92,
+          "on": 1
+        },
+        "note": "Large solid Sell bouquet / jar / flower buttons with pic + number"
+      },
+      "12": {
+        "name": "Open from old icon after update shows new version + progress",
+        "pass": false,
+        "note": "Not Live — branch-only tip v0.1.56-ted-completion. Old Home Screen icon still points at the public preview; not tested here.",
+        "ver": "v0.1.56-ted-completion"
+      },
+      "missingFilesWatch": {
+        "name": "Two minutes on Color Book — zero missing-file requests",
+        "pass": true,
+        "missing": []
+      }
+    },
+    "tablet": {
+      "7": {
+        "name": "Color Book Got it closes and stays closed",
+        "pass": true,
+        "afterGot": {
+          "seen": true,
+          "howtoGot": false,
+          "open": false
+        },
+        "stillClosed": {
+          "seen": true,
+          "howtoGot": false,
+          "open": false
+        },
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-cbn-gallery-line.png"
+      },
+      "8": {
+        "name": "Color Book one Back + one Home, nothing behind",
+        "pass": true,
+        "nav": {
+          "back": {
+            "x": 14,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          },
+          "home": {
+            "x": 100,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          },
+          "chromeBack": {
+            "x": 14,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          },
+          "chromeHome": {
+            "x": 100,
+            "y": 16,
+            "w": 76,
+            "h": 48
+          }
+        },
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-cbn-back-home.png"
+      },
+      "9": {
+        "name": "Line drawings first; finished page shows in color",
+        "pass": true,
+        "beforeFill": {
+          "mode": "color",
+          "picId": "01-ladybug",
+          "filled": 0,
+          "total": 34
+        },
+        "filledN": 34,
+        "afterFill": {
+          "complete": true,
+          "filled": 34,
+          "total": 34,
+          "picId": "01-ladybug"
+        },
+        "lineShot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-cbn-gallery-line.png",
+        "colorShot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-cbn-gallery-colored.png",
+        "pageShot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-cbn-page-colored.png"
+      },
+      "10": {
+        "name": "Home Market tile — no price covered by ladybug",
+        "pass": true,
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-home-market-tile.png",
+        "note": "Ladybug drawn on the right of the Home Market tile; cart/prices stay clear on the left"
+      },
+      "11": {
+        "name": "Market sell flower — kid-sized button",
+        "pass": true,
+        "shot": "/agent/repos/stomp-preview/arcade/havens-garden/test-evidence/ted-market-sell/tablet-market-sell.png",
+        "beforeN": 4,
+        "afterSell": {
+          "bouquet": 3,
+          "points": 0
+        },
+        "tapSell": {
+          "x": 682.6666666666666,
+          "y": 560,
+          "w": 313.3333333333333,
+          "h": 78,
+          "on": 1
+        },
+        "note": "Large solid Sell bouquet / jar / flower buttons with pic + number"
+      },
+      "12": {
+        "name": "Open from old icon after update shows new version + progress",
+        "pass": false,
+        "note": "Not Live — branch-only tip v0.1.56-ted-completion. Old Home Screen icon still points at the public preview; not tested here.",
+        "ver": "v0.1.56-ted-completion"
+      },
+      "missingFilesWatch": {
+        "name": "Two minutes on Color Book — zero missing-file requests",
+        "pass": true,
+        "missing": []
+      }
+    }
+  },
+  "missingFiles": {
+    "phone": [],
+    "tablet": []
+  },
+  "shots": [
+    "tablet-achievements",
+    "tablet-badge-board",
+    "tablet-home-market-tile",
+    "tablet-market-sell",
+    "tablet-market-after-sell-flower",
+    "tablet-cbn-howto-open",
+    "tablet-cbn-gallery-line",
+    "tablet-cbn-back-home",
+    "tablet-cbn-page-colored",
+    "tablet-cbn-gallery-colored",
+    "phone-achievements",
+    "phone-badge-board",
+    "phone-home-market-tile",
+    "phone-market-sell",
+    "phone-market-after-sell-flower",
+    "phone-cbn-howto-open",
+    "phone-cbn-gallery-line",
+    "phone-cbn-back-home",
+    "phone-cbn-page-colored",
+    "phone-cbn-gallery-colored"
+  ]
+}

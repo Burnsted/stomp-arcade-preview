@@ -1,0 +1,26 @@
+{
+  "label": "after",
+  "ver": "v0.1.74-ted-completion",
+  "viewports": {
+    "phone": {
+      "runs": 200,
+      "throws": 0,
+      "cases": []
+    },
+    "desktop": {
+      "runs": 200,
+      "throws": 0,
+      "cases": []
+    }
+  },
+  "knownRepro": {
+    "seed": 1004,
+    "worldId": "market",
+    "viewport": "1280x800",
+    "threw": null
+  },
+  "totalRuns": 400,
+  "totalThrows": 0,
+  "throws": [],
+  "error": null
+}

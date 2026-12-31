@@ -1,0 +1,21 @@
+{
+  "ver": "v0.1.74-ted-completion",
+  "cause": "sceneryRng() returns 1.0 when (seed & 0xffff) === 0xffff. Then (1 * pool.length)|0 === pool.length, so pool[index] is undefined and pick.side throws.",
+  "knownFailBefore": {
+    "viewport": "1280x800",
+    "worldId": "market",
+    "seed": 1004,
+    "frame": 330,
+    "message": "Cannot read properties of undefined (reading 'side')",
+    "note": "Matches Ted local repro (seed 1004 / market / desktop); frame index can vary slightly with dt/boot."
+  },
+  "fix": "sceneryPick() clamps index when rng === 1; refill also breaks safely if pick is missing.",
+  "sims": {
+    "before": { "totalRuns": 400, "throws": 8, "phoneThrows": 2, "desktopThrows": 6 },
+    "after": { "totalRuns": 400, "throws": 0, "phoneThrows": 0, "desktopThrows": 0 }
+  },
+  "files": [
+    "before-sim.json",
+    "after-sim.json"
+  ]
+}

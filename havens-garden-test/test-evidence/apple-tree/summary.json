@@ -1,0 +1,136 @@
+{
+  "ver": "v0.1.24-cbn-apple-tree",
+  "libCount": 20,
+  "coverage": [
+    {
+      "id": "01-ladybug",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "04-butterfly",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "13-hedgehog",
+      "labeled": 26,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "14-puppy",
+      "labeled": 29,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "15-duckling",
+      "labeled": 28,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "16-sunflower",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "17-tulip-pot",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "18-flower-bouquet",
+      "labeled": 32,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "19-birdhouse",
+      "labeled": 37,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "20-fairy-cottage",
+      "labeled": 37,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "21-strawberry-patch",
+      "labeled": 35,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "24-apple-tree",
+      "labeled": 27,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "bunny",
+      "labeled": 38,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "caterpillar",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "frog",
+      "labeled": 38,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "greenhouse",
+      "labeled": 34,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "kitty",
+      "labeled": 31,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "mushroom",
+      "labeled": 40,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "rainbow-garden",
+      "labeled": 36,
+      "dotted": 0,
+      "missing": 0
+    },
+    {
+      "id": "watering-can",
+      "labeled": 29,
+      "dotted": 0,
+      "missing": 0
+    }
+  ],
+  "apple": {
+    "filled": 7,
+    "total": 27,
+    "picId": "24-apple-tree"
+  },
+  "birdhouse": {
+    "filled": 10,
+    "total": 37,
+    "picId": "19-birdhouse"
+  }
+}

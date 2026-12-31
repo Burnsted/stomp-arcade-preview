@@ -1,0 +1,10 @@
+{
+  "ver": "v0.1.50-ted-completion",
+  "hosts": [
+    "127.0.0.1:8797"
+  ],
+  "externalHosts": [],
+  "failed404": [],
+  "failedOther": [],
+  "playMs": 32652
+}
