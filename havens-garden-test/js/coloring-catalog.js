@@ -135,165 +135,379 @@ window.HGColoringCatalog = {
   ],
   "credits": [
     {
-      "line": "Butterfly \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Butterfly\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "butterfly-L1.svg",
+      "title": "Butterfly",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Butterfly — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Butterfly\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f98b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Butterfly L2 \u2014 Google Inc \u00b7 Apache 2.0",
-      "full": "butterfly-L2.svg: Google Inc (Apache 2.0). License notice retained with assets.",
-      "license": "Apache 2.0"
+      "file": "butterfly-L2.svg",
+      "title": "Butterfly L2",
+      "author": "Google Inc",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/googlefonts/noto-emoji/blob/main/svg/LICENSE",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1f98b.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Butterfly L2 — Google Inc · Apache 2.0",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Butterfly \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Butterfly\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f98b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "butterfly-L3.svg",
+      "title": "Butterfly",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f98b.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Butterfly — Emoji One · CC BY 4.0",
+      "full": "\"Butterfly\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f98b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Lady Beetle \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Lady Beetle\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41e.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "ladybug-L1.svg",
+      "title": "Lady Beetle",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41e.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Lady Beetle — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Lady Beetle\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f41e.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Ladybug L2 \u2014 Microsoft Corporation \u00b7 MIT",
-      "full": "ladybug-L2.svg: Microsoft Corporation (MIT). License notice retained with assets.",
-      "license": "MIT"
+      "file": "ladybug-L2.svg",
+      "title": "Ladybug L2",
+      "author": "Microsoft Corporation",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE",
+      "source": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Lady%20beetle/Flat/lady_beetle_flat.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Ladybug L2 — Microsoft Corporation · MIT",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Sunflower \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Sunflower\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f33b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "sunflower-L1.svg",
+      "title": "Sunflower",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f33b.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Sunflower — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Sunflower\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f33b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Sunflower L2 \u2014 Google Inc \u00b7 Apache 2.0",
-      "full": "sunflower-L2.svg: Google Inc (Apache 2.0). License notice retained with assets.",
-      "license": "Apache 2.0"
+      "file": "sunflower-L2.svg",
+      "title": "Sunflower L2",
+      "author": "Google Inc",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/googlefonts/noto-emoji/blob/main/svg/LICENSE",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1f33b.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Sunflower L2 — Google Inc · Apache 2.0",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Sunflower L3 \u2014 Microsoft Corporation \u00b7 MIT",
-      "full": "sunflower-L3.svg: Microsoft Corporation (MIT). License notice retained with assets.",
-      "license": "MIT"
+      "file": "sunflower-L3.svg",
+      "title": "Sunflower L3",
+      "author": "Microsoft Corporation",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE",
+      "source": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Sunflower/Flat/sunflower_flat.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Sunflower L3 — Microsoft Corporation · MIT",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Bee L1 \u2014 Microsoft Corporation \u00b7 MIT",
-      "full": "bee-L1.svg: Microsoft Corporation (MIT). License notice retained with assets.",
-      "license": "MIT"
+      "file": "bee-L1.svg",
+      "title": "Bee L1",
+      "author": "Microsoft Corporation",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE",
+      "source": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Honeybee/Flat/honeybee_flat.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Bee L1 — Microsoft Corporation · MIT",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Bee L2 \u2014 Google Inc \u00b7 Apache 2.0",
-      "full": "bee-L2.svg: Google Inc (Apache 2.0). License notice retained with assets.",
-      "license": "Apache 2.0"
+      "file": "bee-L2.svg",
+      "title": "Bee L2",
+      "author": "Google Inc",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/googlefonts/noto-emoji/blob/main/svg/LICENSE",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1f41d.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Bee L2 — Google Inc · Apache 2.0",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Honeybee \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Honeybee\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f41d.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "bee-L3.svg",
+      "title": "Honeybee",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f41d.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Honeybee — Emoji One · CC BY 4.0",
+      "full": "\"Honeybee\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f41d.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Tulip L1 \u2014 Microsoft Corporation \u00b7 MIT",
-      "full": "tulip-L1.svg: Microsoft Corporation (MIT). License notice retained with assets.",
-      "license": "MIT"
+      "file": "tulip-L1.svg",
+      "title": "Tulip L1",
+      "author": "Microsoft Corporation",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE",
+      "source": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Tulip/Flat/tulip_flat.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Tulip L1 — Microsoft Corporation · MIT",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Tulip \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Tulip\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f337.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "tulip-L2.svg",
+      "title": "Tulip",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f337.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Tulip — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Tulip\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f337.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Snail \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Snail\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f40c.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "tulip-L3.svg",
+      "title": "Tulip L3",
+      "author": "@barnheartowl",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://openclipart.org/detail/216378/pink-vase-of-multicolored-tulips",
+      "modified": "Public domain (CC0). Modified into black-and-white coloring line art.",
+      "line": "Tulip L3 — @barnheartowl · CC0 1.0",
+      "full": "None required"
     },
     {
-      "line": "Snail L2 \u2014 Google Inc \u00b7 Apache 2.0",
-      "full": "snail-L2.svg: Google Inc (Apache 2.0). License notice retained with assets.",
-      "license": "Apache 2.0"
+      "file": "snail-L1.svg",
+      "title": "Snail",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f40c.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Snail — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Snail\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f40c.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Snail \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Snail\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f40c.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "snail-L2.svg",
+      "title": "Snail L2",
+      "author": "Google Inc",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/googlefonts/noto-emoji/blob/main/svg/LICENSE",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1f40c.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Snail L2 — Google Inc · Apache 2.0",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Watering Can L2 \u2014 Pictogrammers (Material Design Icons) \u00b7 Apache 2.0",
-      "full": "watering-can-L2.svg: Pictogrammers (Material Design Icons) (Apache 2.0). License notice retained with assets.",
-      "license": "Apache 2.0"
+      "file": "snail-L3.svg",
+      "title": "Snail",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f40c.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Snail — Emoji One · CC BY 4.0",
+      "full": "\"Snail\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f40c.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Red Heart \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Red Heart\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2764.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "watering-can-L1.svg",
+      "title": "Watering can L1",
+      "author": "@dominiquechappard",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "source": "https://openclipart.org/detail/170521/eco-green-watering-icon",
+      "modified": "Public domain (CC0). Modified into black-and-white coloring line art.",
+      "line": "Watering can L1 — @dominiquechappard · CC0 1.0",
+      "full": "None required"
     },
     {
-      "line": "Sparkling Heart \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Sparkling Heart\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f496.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "watering-can-L2.svg",
+      "title": "Watering can L2",
+      "author": "Pictogrammers (Material Design Icons)",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://www.apache.org/licenses/LICENSE-2.0",
+      "source": "https://github.com/Templarian/MaterialDesign/blob/master/svg/watering-can-outline.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Watering can L2 — Pictogrammers (Material Design Icons) · Apache 2.0",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Heart With Ribbon \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Heart With Ribbon\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f49d.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "heart-L1.svg",
+      "title": "Red Heart",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2764.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Red Heart — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Red Heart\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/2764.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Caterpillar L1 \u2014 Microsoft Corporation \u00b7 MIT",
-      "full": "caterpillar-L1.svg: Microsoft Corporation (MIT). License notice retained with assets.",
-      "license": "MIT"
+      "file": "heart-L2.svg",
+      "title": "Sparkling Heart",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f496.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Sparkling Heart — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Sparkling Heart\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f496.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Bug \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Bug\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f41b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "heart-L3.svg",
+      "title": "Heart With Ribbon",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f49d.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Heart With Ribbon — Emoji One · CC BY 4.0",
+      "full": "\"Heart With Ribbon\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f49d.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Dragonfly \u2014 lorc (game-icons.net) \u00b7 CC BY 3.0",
-      "full": "\"Dragonfly\" by lorc (game-icons.net), https://github.com/game-icons/icons/blob/master/lorc/dragonfly.svg, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 3.0"
+      "file": "caterpillar-L1.svg",
+      "title": "Caterpillar L1",
+      "author": "Microsoft Corporation",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE",
+      "source": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Bug/Flat/bug_flat.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Caterpillar L1 — Microsoft Corporation · MIT",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Flower Pot L1 \u2014 Microsoft Corporation \u00b7 MIT",
-      "full": "flower-pot-L1.svg: Microsoft Corporation (MIT). License notice retained with assets.",
-      "license": "MIT"
+      "file": "caterpillar-L2.svg",
+      "title": "Bug",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f41b.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Bug — Emoji One · CC BY 4.0",
+      "full": "\"Bug\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f41b.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Flower Pot \u2014 lorc (game-icons.net) \u00b7 CC BY 3.0",
-      "full": "\"Flower Pot\" by lorc (game-icons.net), https://github.com/game-icons/icons/blob/master/lorc/flower-pot.svg, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 3.0"
+      "file": "dragonfly-L2.svg",
+      "title": "Dragonfly",
+      "author": "lorc (game-icons.net)",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "source": "https://github.com/game-icons/icons/blob/master/lorc/dragonfly.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Dragonfly — lorc (game-icons.net) · CC BY 3.0",
+      "full": "\"Dragonfly\" by lorc (game-icons.net), https://github.com/game-icons/icons/blob/master/lorc/dragonfly.svg, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Rainbow \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Rainbow\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f308.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "flower-pot-L1.svg",
+      "title": "Flower pot L1",
+      "author": "Microsoft Corporation",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/microsoft/fluentui-emoji/blob/main/LICENSE",
+      "source": "https://github.com/microsoft/fluentui-emoji/blob/main/assets/Potted%20plant/Flat/potted_plant_flat.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Flower pot L1 — Microsoft Corporation · MIT",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Rainbow \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Rainbow\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f308.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "flower-pot-L3.svg",
+      "title": "Flower Pot",
+      "author": "lorc (game-icons.net)",
+      "license": "CC BY 3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0/",
+      "source": "https://github.com/game-icons/icons/blob/master/lorc/flower-pot.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Flower Pot — lorc (game-icons.net) · CC BY 3.0",
+      "full": "\"Flower Pot\" by lorc (game-icons.net), https://github.com/game-icons/icons/blob/master/lorc/flower-pot.svg, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Bird L1 \u2014 Google Inc \u00b7 Apache 2.0",
-      "full": "bird-L1.svg: Google Inc (Apache 2.0). License notice retained with assets.",
-      "license": "Apache 2.0"
+      "file": "rainbow-L1.svg",
+      "title": "Rainbow",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f308.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Rainbow — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Rainbow\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f308.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Bird \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Bird\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f426.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "rainbow-L2.svg",
+      "title": "Rainbow",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f308.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Rainbow — Emoji One · CC BY 4.0",
+      "full": "\"Rainbow\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f308.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Bird \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Bird\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f426.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "bird-L1.svg",
+      "title": "Bird L1",
+      "author": "Google Inc",
+      "license": "Apache 2.0",
+      "licenseUrl": "https://github.com/googlefonts/noto-emoji/blob/main/svg/LICENSE",
+      "source": "https://github.com/googlefonts/noto-emoji/blob/main/2D/svg/emoji_u1f426.svg",
+      "modified": "Modified into black-and-white coloring line art. License notice retained with assets.",
+      "line": "Bird L1 — Google Inc · Apache 2.0",
+      "full": "Retain license notice; see license copies"
     },
     {
-      "line": "Rabbit \u2014 Twemoji contributors (Twitter and other contributors) \u00b7 CC BY 4.0",
-      "full": "\"Rabbit\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f407.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "bird-L2.svg",
+      "title": "Bird",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f426.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Bird — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Bird\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f426.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     },
     {
-      "line": "Rabbit \u2014 Emoji One \u00b7 CC BY 4.0",
-      "full": "\"Rabbit\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f407.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art.",
-      "license": "CC BY 4.0"
+      "file": "bird-L3.svg",
+      "title": "Bird",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f426.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Bird — Emoji One · CC BY 4.0",
+      "full": "\"Bird\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f426.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
+    },
+    {
+      "file": "rabbit-L1.svg",
+      "title": "Rabbit",
+      "author": "Twemoji contributors (Twitter and other contributors)",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f407.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Rabbit — Twemoji contributors (Twitter and other contributors) · CC BY 4.0",
+      "full": "\"Rabbit\" by Twemoji contributors (Twitter and other contributors), https://github.com/jdecked/twemoji/blob/b6b55fef1e8636b540a6d016a4729ca8cdf2e60b/assets/svg/1f407.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
+    },
+    {
+      "file": "rabbit-L2.svg",
+      "title": "Rabbit",
+      "author": "Emoji One",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "source": "https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f407.svg",
+      "modified": "Modified into black-and-white coloring line art.",
+      "line": "Rabbit — Emoji One · CC BY 4.0",
+      "full": "\"Rabbit\" by Emoji One, https://github.com/EmojiTwo/emojitwo/blob/master/svg/1f407.svg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Modified into black-and-white coloring line art."
     }
   ],
-  "note": "Line art adapted from licensed sources. Full notices in assets/coloring/licenses/."
+  "note": "Full license notices ship in assets/coloring/licenses/. Tap a source link to open it."
 };

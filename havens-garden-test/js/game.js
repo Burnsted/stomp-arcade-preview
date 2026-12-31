@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.151-howto';
+const VER = 'v0.1.152-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -4805,7 +4805,35 @@ function enterCredits() {
   snapshotRuntime();
 }
 
-/** CC BY / license credits for Trace & Color SVG pages. */
+/** Word-wrap text to fit maxW; never truncates with ellipsis. */
+function wrapCreditLines(text, maxW, font) {
+  const raw = String(text || '');
+  if (!raw) return [];
+  cx.font = font;
+  const words = raw.split(/\s+/);
+  const lines = [];
+  let cur = '';
+  words.forEach((w) => {
+    const next = cur ? cur + ' ' + w : w;
+    if (cur && cx.measureText(next).width > maxW) {
+      lines.push(cur);
+      // Long unbroken tokens (URLs): hard-break by character
+      if (cx.measureText(w).width > maxW) {
+        let chunk = '';
+        for (let i = 0; i < w.length; i++) {
+          const t = chunk + w[i];
+          if (chunk && cx.measureText(t).width > maxW) { lines.push(chunk); chunk = w[i]; }
+          else chunk = t;
+        }
+        cur = chunk;
+      } else cur = w;
+    } else cur = next;
+  });
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/** CC BY / license credits for Trace & Color SVG pages — full wrap, tappable source. */
 function drawCredits() {
   drawHomeCreamPattern();
   const top = padT + 58;
@@ -4813,59 +4841,121 @@ function drawCredits() {
   drawUiText('Artist credits', W / 2, top + 8, {
     font: '800 22px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
   });
-  drawUiText('Trace & Color pictures · CC BY and more', W / 2, top + 32, {
+  drawUiText('Trace & Color pictures · tap a source link to open', W / 2, top + 32, {
     font: '700 13px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
   });
   const credits = (window.HGColoringCatalog && HGColoringCatalog.credits) || [];
-  const note = (window.HGColoringCatalog && HGColoringCatalog.note) || 'Notices: assets/coloring/licenses/';
+  const note = (window.HGColoringCatalog && HGColoringCatalog.note)
+    || 'Full license notices ship in assets/coloring/licenses/.';
   const listTop = top + 52;
   const listH = bot - listTop;
-  const rowH = 44;
-  const contentH = credits.length * rowH + 56;
+  const bx = 16, bw = W - 32, padX = 12, textW = bw - padX * 2;
+  const titleFont = '800 14px Fredoka, system-ui, sans-serif';
+  const bodyFont = '700 12px Fredoka, system-ui, sans-serif';
+  const linkFont = '700 12px Fredoka, system-ui, sans-serif';
+  const lineH = 16;
+  const gap = 10;
+
+  // Measure each card height (full wrap — no truncation)
+  const cards = credits.map((c) => {
+    const title = String((c && c.title) || 'Picture');
+    const author = 'Author: ' + String((c && c.author) || 'Unknown');
+    const license = 'License: ' + String((c && c.license) || '');
+    const modified = String((c && c.modified) || 'Modified into black-and-white coloring line art.');
+    const source = String((c && c.source) || '');
+    const titleLines = wrapCreditLines(title, textW, titleFont);
+    const authorLines = wrapCreditLines(author, textW, bodyFont);
+    const licenseLines = wrapCreditLines(license, textW, bodyFont);
+    const modifiedLines = wrapCreditLines(modified, textW, bodyFont);
+    const sourceLines = source ? wrapCreditLines('Source: ' + source, textW, linkFont) : [];
+    const inner = (titleLines.length + authorLines.length + licenseLines.length
+      + modifiedLines.length + sourceLines.length) * lineH + 18;
+    return {
+      c, titleLines, authorLines, licenseLines, modifiedLines, sourceLines, source, h: Math.max(72, inner)
+    };
+  });
+  let contentH = gap;
+  cards.forEach((card) => { contentH += card.h + gap; });
+  contentH += 40;
   const maxScroll = Math.max(0, contentH - listH);
   creditsScroll = Math.max(0, Math.min(maxScroll, creditsScroll));
   hit.creditsScroll = { x: 12, y: listTop, w: W - 24, h: listH, max: maxScroll };
+  hit.creditsLinks = [];
+
   cx.save();
   cx.beginPath();
   cx.rect(12, listTop, W - 24, listH);
   cx.clip();
-  credits.forEach((c, i) => {
-    const y = listTop + 22 + i * rowH - creditsScroll;
-    if (y < listTop - 24 || y > listTop + listH + 24) return;
-    const bx = 16, bw = W - 32, bh = 38;
-    cx.fillStyle = '#FFF8E7';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 1.6;
-    cx.beginPath();
-    if (cx.roundRect) cx.roundRect(bx, y - 16, bw, bh, 8); else cx.rect(bx, y - 16, bw, bh);
-    cx.fill(); cx.stroke();
-    const line = String((c && c.line) || c || '');
-    const lic = (c && c.license) ? String(c.license) : '';
-    cx.fillStyle = '#3a2a18';
-    cx.font = '700 12px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
-    cx.textBaseline = 'middle';
-    let t = line;
-    while (t.length > 8 && cx.measureText(t).width > bw - 20) t = t.slice(0, -2);
-    if (t !== line) t += '…';
-    cx.fillText(t, bx + 10, y - 2);
-    if (lic) {
-      cx.fillStyle = '#6a5040';
-      cx.font = '700 11px Fredoka, system-ui, sans-serif';
-      cx.fillText(lic, bx + 10, y + 14);
+
+  let y = listTop + gap - creditsScroll;
+  cards.forEach((card) => {
+    const { titleLines, authorLines, licenseLines, modifiedLines, sourceLines, source, h } = card;
+    if (y + h >= listTop - 4 && y <= listTop + listH + 4) {
+      cx.fillStyle = '#FFF8E7';
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 1.6;
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(bx, y, bw, h, 10); else cx.rect(bx, y, bw, h);
+      cx.fill(); cx.stroke();
+
+      let ty = y + 14;
+      const drawBlock = (lines, font, color) => {
+        cx.fillStyle = color;
+        cx.font = font;
+        cx.textAlign = 'left';
+        cx.textBaseline = 'top';
+        lines.forEach((ln) => {
+          cx.fillText(ln, bx + padX, ty);
+          ty += lineH;
+        });
+      };
+      drawBlock(titleLines, titleFont, '#3a2a18');
+      drawBlock(authorLines, bodyFont, '#3a2a18');
+      drawBlock(licenseLines, bodyFont, '#5a4030');
+      drawBlock(modifiedLines, bodyFont, '#6a5040');
+      if (sourceLines.length && source) {
+        const linkTop = ty;
+        cx.fillStyle = '#1565C0';
+        cx.font = linkFont;
+        cx.textAlign = 'left';
+        cx.textBaseline = 'top';
+        sourceLines.forEach((ln) => {
+          cx.fillText(ln, bx + padX, ty);
+          // underline each wrapped source line
+          const tw = cx.measureText(ln).width;
+          cx.strokeStyle = '#1565C0';
+          cx.lineWidth = 1;
+          cx.beginPath();
+          cx.moveTo(bx + padX, ty + lineH - 3);
+          cx.lineTo(bx + padX + tw, ty + lineH - 3);
+          cx.stroke();
+          ty += lineH;
+        });
+        hit.creditsLinks.push({
+          x: bx + padX - 4,
+          y: linkTop - 2,
+          w: textW + 8,
+          h: sourceLines.length * lineH + 4,
+          url: source
+        });
+      }
     }
+    y += h + gap;
   });
-  const ny = listTop + 22 + credits.length * rowH - creditsScroll;
-  if (ny < listTop + listH) {
+
+  if (y < listTop + listH) {
     cx.fillStyle = '#5a4030';
     cx.font = '700 12px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText(note, W / 2, ny + 10);
+    cx.textBaseline = 'top';
+    const noteLines = wrapCreditLines(note, W - 40, '700 12px Fredoka, system-ui, sans-serif');
+    noteLines.forEach((ln, i) => cx.fillText(ln, W / 2, y + 4 + i * lineH));
   }
   cx.restore();
+
   if (maxScroll > 4) {
     cx.fillStyle = 'rgba(90,64,48,0.35)';
-    const bh = Math.max(24, listH * (listH / contentH));
+    const bh = Math.max(24, listH * (listH / Math.max(1, contentH)));
     const by = listTop + (listH - bh) * (creditsScroll / maxScroll);
     cx.fillRect(W - 14, by, 4, bh);
   }
@@ -12976,7 +13066,7 @@ function onDown(e) {
   if (state === ST.CREDITS) {
     pointerId = p.id; lastPtr = p;
     if (hit.creditsScroll && inRect(p, hit.creditsScroll)) {
-      creditsDrag = { y: p.y, scroll: creditsScroll | 0 };
+      creditsDrag = { y: p.y, scroll: creditsScroll | 0, moved: 0 };
     }
     return;
   }
@@ -13555,6 +13645,7 @@ function onMove(e) {
   }
   if (state === ST.CREDITS && creditsDrag) {
     const dy = p.y - creditsDrag.y;
+    if (Math.abs(dy) > 8) creditsDrag.moved = 1;
     const max = (hit.creditsScroll && hit.creditsScroll.max) || 0;
     creditsScroll = Math.max(0, Math.min(max, creditsDrag.scroll - dy));
     lastPtr = p;
@@ -13707,7 +13798,23 @@ function onUp(e) {
     return;
   }
   if (state === ST.CREDITS) {
+    const dragged = !!(creditsDrag && creditsDrag.moved);
+    const drag = creditsDrag;
     creditsDrag = null;
+    if (!dragged && drag) {
+      const link = (hit.creditsLinks || []).find((r) => inRect(p, r));
+      if (link && link.url) {
+        try {
+          if (navigator && typeof navigator.share === 'function') {
+            /* prefer open in new tab for attribution URLs */
+          }
+          window.open(link.url, '_blank', 'noopener,noreferrer');
+          AudioFX.ui();
+        } catch (e) {
+          try { window.location.href = link.url; } catch (e2) {}
+        }
+      }
+    }
     if (pointerId === p.id) { pointerId = null; lastPtr = null; }
     dragging = 0;
     return;
