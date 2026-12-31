@@ -1,0 +1,267 @@
+{
+  "ver": 3,
+  "count": 29,
+  "franz": 29,
+  "placeholders": 0,
+  "comingSoon": false,
+  "cats": [
+    {
+      "id": "flowers",
+      "label": "Flowers"
+    },
+    {
+      "id": "bugs",
+      "label": "Bugs"
+    },
+    {
+      "id": "garden",
+      "label": "Garden"
+    },
+    {
+      "id": "animals",
+      "label": "Animals"
+    },
+    {
+      "id": "haven",
+      "label": "Haven"
+    },
+    {
+      "id": "franz",
+      "label": "New"
+    }
+  ],
+  "ids": [
+    {
+      "id": "01-ladybug",
+      "t": "Ladybug",
+      "c": "franz",
+      "n": 34,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "04-butterfly",
+      "t": "Butterfly",
+      "c": "franz",
+      "n": 40,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "05-bee-hive",
+      "t": "Bee Hive",
+      "c": "franz",
+      "n": 32,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "13-hedgehog",
+      "t": "Hedgehog",
+      "c": "franz",
+      "n": 26,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "14-puppy",
+      "t": "Puppy",
+      "c": "franz",
+      "n": 29,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "15-duckling",
+      "t": "Duckling",
+      "c": "franz",
+      "n": 28,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "16-sunflower",
+      "t": "Sunflower",
+      "c": "franz",
+      "n": 40,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "17-tulip-pot",
+      "t": "Tulip Pot",
+      "c": "franz",
+      "n": 40,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "18-flower-bouquet",
+      "t": "Flower Bouquet",
+      "c": "franz",
+      "n": 32,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "19-birdhouse",
+      "t": "Birdhouse",
+      "c": "franz",
+      "n": 37,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "20-fairy-cottage",
+      "t": "Fairy Cottage",
+      "c": "franz",
+      "n": 37,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "21-strawberry-patch",
+      "t": "Strawberry Patch",
+      "c": "franz",
+      "n": 35,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "22-dragonfly-pond",
+      "t": "Dragonfly Pond",
+      "c": "franz",
+      "n": 36,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "23-sprout-pot",
+      "t": "Sprout Pot",
+      "c": "franz",
+      "n": 35,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "24-apple-tree",
+      "t": "Apple Tree",
+      "c": "franz",
+      "n": 27,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "25-rain-boots",
+      "t": "Rain Boots",
+      "c": "franz",
+      "n": 28,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "26-bird-nest",
+      "t": "Bird Nest",
+      "c": "franz",
+      "n": 25,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "28-garden-gnome",
+      "t": "Garden Gnome",
+      "c": "franz",
+      "n": 41,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "29-seed-wheelbarrow",
+      "t": "Seed Wheelbarrow",
+      "c": "franz",
+      "n": 27,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "30-pumpkin-patch",
+      "t": "Pumpkin Patch",
+      "c": "franz",
+      "n": 23,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "31-three-pots",
+      "t": "Three Pots",
+      "c": "franz",
+      "n": 28,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "bunny",
+      "t": "Bunny",
+      "c": "franz",
+      "n": 38,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "caterpillar",
+      "t": "Caterpillar",
+      "c": "franz",
+      "n": 34,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "frog",
+      "t": "Frog",
+      "c": "franz",
+      "n": 38,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "greenhouse",
+      "t": "Greenhouse",
+      "c": "franz",
+      "n": 34,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "kitty",
+      "t": "Kitty",
+      "c": "franz",
+      "n": 31,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "mushroom",
+      "t": "Mushroom",
+      "c": "franz",
+      "n": 40,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "rainbow-garden",
+      "t": "Rainbow Garden",
+      "c": "franz",
+      "n": 36,
+      "ph": 0,
+      "thumb": true
+    },
+    {
+      "id": "watering-can",
+      "t": "Watering Can",
+      "c": "franz",
+      "n": 29,
+      "ph": 0,
+      "thumb": true
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#A8DCF5",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun / gold tag"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "muzzle / bib / cloud"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "bush / leaf"
+  },
+  {
+    "n": 6,
+    "hex": "#D4A574",
+    "name": "puppy golden fur"
+  },
+  {
+    "n": 7,
+    "hex": "#8B5A2B",
+    "name": "ear inner dark brown"
+  },
+  {
+    "n": 8,
+    "hex": "#E85A4F",
+    "name": "collar red"
+  },
+  {
+    "n": 9,
+    "hex": "#5B8DEF",
+    "name": "ball blue"
+  },
+  {
+    "n": 10,
+    "hex": "#1A1A1A",
+    "name": "nose black / ear outer"
+  }
+]
