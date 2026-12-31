@@ -161,21 +161,6 @@ const HGColorStudio = (() => {
     return n > 0 && hit / n > 0.72;
   }
 
-  /** Kid-clear butterfly silhouette (one dashed path) — Twemoji SVG compounds are too tangled. */
-  function butterflyKidPath(vb) {
-    const cx = vb.x + vb.w * 0.5, cy = vb.y + vb.h * 0.48;
-    const sx = vb.w * 0.42, sy = vb.h * 0.42;
-    const pts = [];
-    const push = (x, y) => pts.push({ x: cx + x * sx, y: cy + y * sy });
-    // Right wing outer → body tip → left wing outer → close (single loop)
-    push(0.08, -0.72); push(0.42, -0.95); push(0.92, -0.55); push(0.78, -0.05);
-    push(0.95, 0.35); push(0.55, 0.72); push(0.18, 0.42); push(0.06, 0.78);
-    push(0, 0.95); push(-0.06, 0.78); push(-0.18, 0.42); push(-0.55, 0.72);
-    push(-0.95, 0.35); push(-0.78, -0.05); push(-0.92, -0.55); push(-0.42, -0.95);
-    push(-0.08, -0.72); push(0, -0.55); push(0.08, -0.72);
-    return pts;
-  }
-
   function parseViewBox(svg) {
     const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number);
     if (vb.length === 4 && vb.every((n) => isFinite(n))) return { x: vb[0], y: vb[1], w: vb[2], h: vb[3] };
@@ -218,24 +203,28 @@ const HGColorStudio = (() => {
         }
         if (len > 8) pathLens.push({ el, len });
       });
-      pathLens.sort((a, b) => b.len - a.len);
-      // One clean dashed path per shape for little hands (L1 = 1 path; L2/L3 at most 2)
-      let take = level >= 2 ? Math.min(2, pathLens.length) : 1;
-      if (pathLens[1] && level >= 2 && pathLens[1].len > pathLens[0].len * 0.7) take = 2;
+      // Prefer document order for butterfly L1 (wings then body); else longest first
+      if (!(id === 'butterfly' && level === 1)) pathLens.sort((a, b) => b.len - a.len);
+      // Clean dashed paths: butterfly L1 = wings + body; others L1 = 1, L2/L3 ≤ 2
+      let take = (id === 'butterfly' && level === 1) ? Math.min(2, pathLens.length)
+        : (level >= 2 ? Math.min(2, pathLens.length) : 1);
+      if (pathLens[1] && level >= 2 && pathLens[1].len > pathLens[0].len * 0.7) take = Math.max(take, 2);
       const paths = [];
-      if (id === 'butterfly' && level === 1) {
-        const pts = butterflyKidPath(vb);
-        paths.push({ pts, len: pts.length });
-      } else {
-        for (let i = 0; i < pathLens.length && paths.length < take; i++) {
-          const raw = simplifyLoop(sampleGeom(pathLens[i].el, 56));
-          if (raw.length < 8) continue;
-          if (paths.some((p) => pathNearDup(p.pts, raw))) continue;
-          paths.push({ pts: raw, len: pathLens[i].len });
-        }
-        if (!paths.length && pathLens[0]) {
-          paths.push({ pts: simplifyLoop(sampleGeom(pathLens[0].el, 56)), len: pathLens[0].len });
-        }
+      const kidButterfly = (id === 'butterfly' && level === 1);
+      for (let i = 0; i < pathLens.length && paths.length < take; i++) {
+        // Franz butterfly L1: keep dense smooth samples (no aggressive thin — reads as wings)
+        const raw = kidButterfly
+          ? sampleGeom(pathLens[i].el, 120)
+          : simplifyLoop(sampleGeom(pathLens[i].el, 64));
+        if (raw.length < 8) continue;
+        if (paths.some((p) => pathNearDup(p.pts, raw))) continue;
+        paths.push({ pts: raw, len: pathLens[i].len });
+      }
+      if (!paths.length && pathLens[0]) {
+        paths.push({
+          pts: kidButterfly ? sampleGeom(pathLens[0].el, 120) : simplifyLoop(sampleGeom(pathLens[0].el, 64)),
+          len: pathLens[0].len
+        });
       }
 
       const blob = new Blob([text], { type: 'image/svg+xml' });
@@ -298,34 +287,38 @@ const HGColorStudio = (() => {
       stripInkFills();
       return;
     }
-    // Trace mode: dotted remaining + solid traced
+    // Trace mode: smooth dotted remaining + solid traced (quadratic — not faceted zig-zag)
     g.lineCap = 'round'; g.lineJoin = 'round';
     const lw = Math.max(3.5, page.width * 0.012);
+    const strokeSmooth = (pts, from, to) => {
+      if (to <= from) return;
+      g.beginPath();
+      g.moveTo(pts[from].x, pts[from].y);
+      for (let k = from + 1; k <= to; k++) {
+        const p0 = pts[k - 1], p1 = pts[k];
+        const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2;
+        if (k === from + 1) g.lineTo(mx, my);
+        else g.quadraticCurveTo(p0.x, p0.y, mx, my);
+      }
+      g.lineTo(pts[to].x, pts[to].y);
+      g.stroke();
+    };
     tracePaths.forEach((tp, i) => {
       const pts = tp.pts;
       if (!pts.length) return;
       // remaining dotted
-      g.strokeStyle = '#9E9E9E';
+      g.strokeStyle = '#8A8A8A';
       g.lineWidth = lw;
-      g.setLineDash([5, 7]);
+      g.setLineDash([10, 12]);
       const start = Math.floor((pts.length - 1) * Math.max(0, tp.prog));
-      g.beginPath();
-      for (let k = start; k < pts.length; k++) {
-        if (k === start) g.moveTo(pts[k].x, pts[k].y);
-        else g.lineTo(pts[k].x, pts[k].y);
-      }
-      g.stroke();
+      strokeSmooth(pts, start, pts.length - 1);
       g.setLineDash([]);
       // traced solid
       if (tp.prog > 0.01 || i < tracePathI) {
         const end = i < tracePathI ? pts.length - 1 : Math.floor((pts.length - 1) * tp.prog);
         g.strokeStyle = '#37474F';
         g.lineWidth = Math.max(4.5, page.width * 0.016);
-        g.beginPath();
-        for (let k = 0; k <= end; k++) {
-          if (k) g.lineTo(pts[k].x, pts[k].y); else g.moveTo(pts[k].x, pts[k].y);
-        }
-        g.stroke();
+        strokeSmooth(pts, 0, end);
       }
     });
   }
@@ -1116,6 +1109,82 @@ const HGColorStudio = (() => {
     cx.fillText('Done', hits.done.x + s / 2, hits.done.y + s + 12);
   }
 
+  /**
+   * Painted Haven butterfly pointer for Trace start (Home-tile sprite),
+   * not crude clip-art fingers. Soft glow + bob toward the start dot.
+   */
+  function drawStorybookPointer(cx, x, y, ang) {
+    cx.save();
+    cx.translate(x, y);
+    const bob = Math.sin(performance.now() / 260) * 3;
+    // Soft contact glow at tip
+    cx.fillStyle = 'rgba(255, 220, 120, 0.38)';
+    cx.beginPath();
+    cx.arc(Math.cos(ang) * 8, Math.sin(ang) * 8 - 6 + bob, 18, 0, 7);
+    cx.fill();
+    const bf = (window.Assets && Assets.get && (Assets.get('butterfly01') || Assets.get('bugButterfly') || Assets.get('butterfly02'))) || null;
+    if (bf && bf.complete && bf.naturalWidth) {
+      const s = 56;
+      cx.translate(-4, -10 + bob);
+      cx.rotate(ang * 0.15);
+      cx.drawImage(bf, -s * 0.5, -s * 0.55, s, s * 0.9);
+    } else if (window.HGCoach && HGCoach.drawFinger) {
+      HGCoach.drawFinger(cx, 0, 18 + bob, 'tap', (performance.now() / 1000) % 4, { scale: 0.85 });
+    } else {
+      // Tiny painted butterfly fallback
+      cx.translate(0, bob);
+      cx.fillStyle = '#7EC8FF';
+      cx.beginPath(); cx.ellipse(-12, 0, 14, 9, -0.45, 0, 7); cx.fill();
+      cx.beginPath(); cx.ellipse(12, 0, 14, 9, 0.45, 0, 7); cx.fill();
+      cx.fillStyle = '#F6C94A';
+      cx.beginPath(); cx.ellipse(-10, -2, 6, 4, -0.45, 0, 7); cx.fill();
+      cx.beginPath(); cx.ellipse(10, -2, 6, 4, 0.45, 0, 7); cx.fill();
+      cx.fillStyle = '#3a2a18';
+      cx.fillRect(-2.5, -14, 5, 28);
+    }
+    cx.restore();
+  }
+
+  /** Soft painted paper — meadow-tinted cream frame, light center for dashes. */
+  function drawTracePaper(cx, x, y, w, h) {
+    cx.save();
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, y, w, h, 12); else cx.rect(x, y, w, h);
+    cx.clip();
+    // Base cream paper
+    const g = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
+    g.addColorStop(0, '#FFF9EE');
+    g.addColorStop(0.5, '#FFF4E4');
+    g.addColorStop(1, '#F2F6E6');
+    cx.fillStyle = g;
+    cx.fillRect(x, y, w, h);
+    // Meadow edge wash (frame) — stronger at borders, light in the middle
+    const vg = cx.createRadialGradient(x + w * 0.5, y + h * 0.45, Math.min(w, h) * 0.22, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.72);
+    vg.addColorStop(0, 'rgba(255, 252, 245, 0)');
+    vg.addColorStop(0.55, 'rgba(232, 240, 210, 0.18)');
+    vg.addColorStop(1, 'rgba(186, 210, 150, 0.34)');
+    cx.fillStyle = vg;
+    cx.fillRect(x, y, w, h);
+    // Faint petal / leaf wash (painted paper, not plain white)
+    for (let i = 0; i < 22; i++) {
+      const px = x + ((i * 97 + 40) % w);
+      const py = y + ((i * 53 + 30) % h);
+      const edge = Math.min(px - x, py - y, x + w - px, y + h - py) < Math.min(w, h) * 0.18;
+      cx.fillStyle = edge
+        ? (i % 2 ? 'rgba(170, 200, 120, 0.16)' : 'rgba(190, 170, 220, 0.12)')
+        : (i % 3 ? 'rgba(200, 220, 160, 0.06)' : 'rgba(210, 190, 230, 0.05)');
+      cx.beginPath();
+      cx.ellipse(px, py, 22 + (i % 5) * 4, 12 + (i % 4) * 3, (i % 7) * 0.4, 0, 7);
+      cx.fill();
+    }
+    cx.restore();
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.6;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, y, w, h, 12); else cx.rect(x, y, w, h);
+    cx.stroke();
+  }
+
   function drawStudio(cx, W, H, padT, padB, helpers) {
     hits = {};
     layoutPage();
@@ -1126,13 +1195,7 @@ const HGColorStudio = (() => {
     drawTitle(cx, W);
     if (mode === 'trace' || mode === 'color') drawStepStrip(cx, W);
 
-    cx.fillStyle = '#ffffff';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.6;
-    cx.beginPath();
-    if (cx.roundRect) cx.roundRect(pageBox.x, pageBox.y, pageBox.w, pageBox.h, 12);
-    else cx.rect(pageBox.x, pageBox.y, pageBox.w, pageBox.h);
-    cx.fill(); cx.stroke();
+    drawTracePaper(cx, pageBox.x, pageBox.y, pageBox.w, pageBox.h);
     if (paint) cx.drawImage(paint, pageBox.x, pageBox.y, pageBox.w, pageBox.h);
     if (ink) cx.drawImage(ink, pageBox.x, pageBox.y, pageBox.w, pageBox.h);
     hits.page = Object.assign({}, pageBox);
@@ -1148,22 +1211,10 @@ const HGColorStudio = (() => {
       if (d) {
         const pulse = 1 + 0.14 * Math.sin(performance.now() / 180);
         const ang = d.next ? Math.atan2(d.next.y - d.y, d.next.x - d.x) : 0;
-        // Painted hand / pointer (picture-led — not text-only)
-        const hx = d.x - Math.cos(ang) * 46 - Math.sin(ang) * 10;
-        const hy = d.y - Math.sin(ang) * 46 + Math.cos(ang) * 10;
-        cx.save();
-        cx.translate(hx, hy);
-        cx.rotate(ang + 0.35);
-        cx.fillStyle = '#F6C9A0';
-        cx.beginPath(); cx.ellipse(0, 8, 14, 18, 0, 0, 7); cx.fill(); // palm
-        cx.strokeStyle = '#8A5A38'; cx.lineWidth = 2; cx.stroke();
-        cx.fillStyle = '#F6C9A0';
-        cx.beginPath(); cx.ellipse(0, -10, 6.5, 14, 0, 0, 7); cx.fill(); // pointing finger
-        cx.stroke();
-        for (let f = -1; f <= 1; f++) {
-          cx.beginPath(); cx.ellipse(f * 8, 0, 4.2, 10, 0.15 * f, 0, 7); cx.fill(); cx.stroke();
-        }
-        cx.restore();
+        // Painted Haven butterfly pointer (Home-tile sprite) — not clip-art fingers
+        const hx = d.x - Math.cos(ang) * 48 - Math.sin(ang) * 6;
+        const hy = d.y - Math.sin(ang) * 48 + Math.cos(ang) * 6 + 36;
+        drawStorybookPointer(cx, hx, hy, ang);
         // Numbered start dot + direction arrow
         cx.fillStyle = '#FFD54F';
         cx.beginPath(); cx.arc(d.x, d.y, 15 * pulse, 0, 7); cx.fill();
