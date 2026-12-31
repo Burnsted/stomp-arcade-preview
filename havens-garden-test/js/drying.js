@@ -38,6 +38,7 @@ const HGDrying = (() => {
     'seed', 'seeds-fall-1', 'seeds-fall-2', 'seeds-fall-3',
     'haven-basket-walk-1', 'haven-basket-walk-2', 'haven-basket-walk-3', 'haven-basket-walk-4',
     'haven-basket-walk-1-empty',
+    'haven-seed-drop', 'haven-seed-pinch',
     'seed-1-dry', 'seed-2-drop', 'seed-3-basket', 'seed-3b-carry', 'seed-4-plant'
   ].concat(KINDS.flatMap((k) => [
     'hang-' + k + '-fresh', 'hang-' + k + '-half', 'hang-' + k + '-dry'
@@ -106,18 +107,33 @@ const HGDrying = (() => {
 
   function layout() {
     const playH = Math.max(220, bot - top - 8);
-    const rackH = Math.min(playH * 0.62, W * 0.92 * (RACK_H / RACK_W));
+    const wide = W > H * 1.05;
+    // Banner A can be taller than playfieldTop after a slim runner frame — keep head clear
+    const bannerClear = Math.max(top + 8, 14 + Math.ceil((W - 20) * (112 / 370)) + 12);
+    const feet = bot - Math.max(10, H * 0.04);
+    // ≥ hive height (~30–35% H), but head always below the painted banner
+    let havenH = Math.max(H * 0.30, Math.min(H * 0.35, playH * 0.42));
+    havenH = Math.min(havenH, feet - bannerClear);
+    havenH = Math.max(havenH, Math.min(H * 0.30, feet - bannerClear));
+    const counterH = 44;
+    const rackMax = feet - havenH - 10 - (bannerClear + counterH);
+    const rackH = Math.max(120, Math.min(rackMax, wide ? playH * 0.55 : W * 0.55 * (RACK_H / RACK_W)));
     const rackW = rackH * (RACK_W / RACK_H);
-    const rackX = (W - rackW) / 2;
-    const rackY = top + Math.max(12, playH * 0.06);
+    const rackX = Math.max(8, (W - rackW) * 0.22);
+    const rackY = bannerClear + counterH + Math.max(0, (feet - havenH - 12 - bannerClear - counterH - rackH) * 0.35);
     const scale = rackW / RACK_W;
-    const basketIm = img(basketKey());
-    const bAspect = basketIm ? (basketIm.naturalWidth / basketIm.naturalHeight) : (500 / 450);
-    const bH = Math.min(playH * 0.28, W * 0.42);
-    const bW = bH * bAspect;
-    const bX = (W - bW) / 2;
-    const bY = Math.min(bot - bH - 18, rackY + rackH * 0.78);
-    return { rackX, rackY, rackW, rackH, scale, bX, bY, bW, bH };
+    const bH = Math.min(playH * 0.22, W * 0.32);
+    const bW = bH * (500 / 450);
+    // Haven in the lower empty ground to the right — full body including head
+    const havenX = Math.min(W - 16 - havenH * 0.28, Math.max(rackX + rackW * 0.85, W * 0.62));
+    const havenFeetY = feet;
+    // White-lined basket on the grass between rack and Haven (she's placing it)
+    const bX = Math.min(havenX - bW * 0.85, rackX + rackW * 0.55);
+    const bY = feet - bH * (420 / 450);
+    return {
+      playH, rackX, rackY, rackW, rackH, scale,
+      bX, bY, bW, bH, havenH, havenX, havenFeetY, bannerClear
+    };
   }
 
   function hangRect(L, i) {
@@ -168,18 +184,63 @@ const HGDrying = (() => {
   }
 
   function drawBg(cx) {
-    const g = cx.createLinearGradient(0, top, 0, bot);
-    g.addColorStop(0, '#9fd6ff');
-    g.addColorStop(0.45, '#c8ebff');
-    g.addColorStop(0.7, '#8fce6a');
-    g.addColorStop(1, '#6fad48');
-    cx.fillStyle = g;
-    cx.fillRect(0, top, W, Math.max(0, bot - top));
-    // soft meadow wash — never a plain flat page
-    cx.fillStyle = 'rgba(255,248,220,0.18)';
+    const h = Math.max(0, bot - top);
+    // Painted meadow / sunny garden (no baked Haven/basket — those are drawn live)
+    const plate = window.Assets && Assets.get && (Assets.get('plateMeadow') || Assets.get('meadowDay'));
+    if (plate && plate.complete && plate.naturalWidth) {
+      const iw = plate.naturalWidth, ih = plate.naturalHeight;
+      const scale = Math.max(W / iw, h / ih);
+      const dw = iw * scale, dh = ih * scale;
+      cx.drawImage(plate, (W - dw) / 2, top + (h - dh) * 0.55, dw, dh);
+    } else {
+      // Sunny garden-shed wash inspired by seed-2-drop (sky → meadow ground)
+      const g = cx.createLinearGradient(0, top, 0, bot);
+      g.addColorStop(0, '#8ecfff');
+      g.addColorStop(0.35, '#cfe9ff');
+      g.addColorStop(0.55, '#b7e08a');
+      g.addColorStop(0.78, '#7fbf55');
+      g.addColorStop(1, '#5f9a3e');
+      cx.fillStyle = g;
+      cx.fillRect(0, top, W, h);
+      // Soft path
+      cx.fillStyle = 'rgba(210, 170, 110, 0.45)';
+      cx.beginPath();
+      cx.moveTo(W * 0.35, bot);
+      cx.quadraticCurveTo(W * 0.48, top + h * 0.55, W * 0.42, top + h * 0.35);
+      cx.quadraticCurveTo(W * 0.55, top + h * 0.55, W * 0.62, bot);
+      cx.closePath();
+      cx.fill();
+    }
+    // Warm shed light from the left
+    const sun = cx.createRadialGradient(W * 0.15, top + 20, 10, W * 0.2, top + 40, W * 0.55);
+    sun.addColorStop(0, 'rgba(255, 236, 160, 0.35)');
+    sun.addColorStop(1, 'rgba(255, 236, 160, 0)');
+    cx.fillStyle = sun;
+    cx.fillRect(0, top, W, h);
+  }
+
+  function drawHaven(cx, L) {
+    if (phase === PHASE.done) return;
+    const A = window.Assets;
+    const front = A && A.get && (A.get('havenFront') || A.get('havenStand') || A.get('havenWalk01'));
+    const walk = phase === PHASE.carry
+      ? (img('haven-basket-walk-' + (1 + (Math.floor(carryT * 6) % 4))) || img('haven-basket-walk-1'))
+      : (img('haven-basket-walk-1') || front || img('haven-seed-pinch'));
+    if (!walk) return;
+    const hh = L.havenH;
+    const hw = hh * ((walk.naturalWidth || walk.width) / (walk.naturalHeight || walk.height));
+    let x = L.havenX - hw * 0.5;
+    let y = L.havenFeetY - hh;
+    if (phase === PHASE.carry) {
+      x = -hw + (W + hw * 2) * Math.min(1, carryT / 1.2);
+      y = L.havenFeetY - hh;
+    }
+    // Soft ground shadow under her feet
+    cx.fillStyle = 'rgba(40, 60, 20, 0.26)';
     cx.beginPath();
-    cx.ellipse(W * 0.5, top + 40, W * 0.55, 36, 0, 0, 7);
+    cx.ellipse(x + hw / 2, L.havenFeetY - 2, hw * 0.38, hh * 0.035, 0, 0, 7);
     cx.fill();
+    cx.drawImage(walk, x, y, hw, hh);
   }
 
   function drawArrow(cx, x0, y0, x1, y1, color) {
@@ -252,10 +313,13 @@ const HGDrying = (() => {
         if (phase === PHASE.hang && h.stage !== 'dry') hangHits.push(Object.assign({ i }, r));
       });
 
-      // Basket
+      // White-lined basket at Haven's feet (she's placing / holding it by the rack)
       const bIm = img(basketKey());
       if (bIm) cx.drawImage(bIm, L.bX, L.bY, L.bW, L.bH);
       basketHit = { x: L.bX, y: L.bY, w: L.bW, h: L.bH };
+
+      // Full-size Haven beside the rack (≥ hive height)
+      if (phase !== PHASE.carry) drawHaven(cx, L);
 
       // Falling seeds
       falling.forEach((f) => {
@@ -266,45 +330,38 @@ const HGDrying = (() => {
         }
       });
 
-      // Picture counter: seeds in basket (no text-only instruction)
-      const chip = img(basketKey());
-      if (chip) {
-        const cw = 64, ch = 58;
-        const cx0 = W - cw - 14, cy0 = top + 10;
-        cx.drawImage(chip, cx0, cy0, cw, ch);
-        // fill dots
-        for (let i = 0; i < seedsGoal; i++) {
-          const sIm = img('seed');
-          const sx = cx0 + 8 + (i % 4) * 12;
-          const sy = cy0 + ch + 4 + Math.floor(i / 4) * 12;
-          if (i < seedsInBasket && sIm) cx.drawImage(sIm, sx, sy, 10, 12);
-          else {
-            cx.fillStyle = 'rgba(40,30,20,0.2)';
-            cx.beginPath(); cx.arc(sx + 5, sy + 6, 3.5, 0, 7); cx.fill();
-          }
+      // Painted seed counter (seed.webp pictures — never plain dots)
+      {
+        const sIm = img('seed');
+        const w = 118, h = 40, x = (W - w) / 2, y = L.bannerClear || (top + 8);
+        cx.save();
+        cx.fillStyle = '#FFF8E7'; cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.4;
+        cx.beginPath();
+        if (cx.roundRect) cx.roundRect(x, y, w, h, 8); else cx.rect(x, y, w, h);
+        cx.fill(); cx.stroke();
+        if (sIm) cx.drawImage(sIm, x + 12, y + 5, 26, 30);
+        else {
+          cx.fillStyle = '#6b3a18';
+          cx.beginPath(); cx.ellipse(x + 26, y + 20, 8, 10, 0, 0, 7); cx.fill();
         }
+        cx.fillStyle = '#2a2218';
+        cx.font = '800 20px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'center'; cx.textBaseline = 'middle';
+        cx.fillText(seedsInBasket + ' / ' + seedsGoal, x + 74, y + h / 2 + 1);
+        cx.restore();
       }
 
-      // Guide arrows
+      // Guide arrows — dry flower → basket (never a finger)
       if (phase === PHASE.hang && flowerHits[0]) {
         const t = flowerHits.find((f) => hung[f.i] && hung[f.i].stage !== 'dry') || flowerHits[0];
-        drawArrow(cx, W * 0.5, top + 28, t.cx, t.y + 8, '#ee7a1a');
+        drawArrow(cx, W * 0.5, top + 36, t.cx, t.y + 8, '#ee7a1a');
       } else if (phase === PHASE.shake) {
         const dry = flowerHits.find((f) => hung[f.i] && hung[f.i].stage === 'dry' && hung[f.i].seedsLeft > 0);
         if (dry && basketHit) {
           drawArrow(cx, dry.cx, dry.y + dry.h * 0.55, basketHit.x + basketHit.w * 0.5, basketHit.y + 12, '#ee7a1a');
         }
       } else if (phase === PHASE.carry) {
-        // Haven walking with basket across the rack feet
-        const frame = 1 + (Math.floor(carryT * 6) % 4);
-        const walk = img('haven-basket-walk-' + frame) || img('haven-basket-walk-1');
-        if (walk) {
-          const hh = Math.min(H * 0.38, (bot - top) * 0.55);
-          const hw = hh * (walk.naturalWidth / walk.naturalHeight);
-          const x = -hw + (W + hw * 2) * Math.min(1, carryT / 1.2);
-          const y = bot - hh - 8;
-          cx.drawImage(walk, x, y, hw, hh);
-        }
+        drawHaven(cx, L);
         const next = img('seed-4-plant') || img('seed-3b-carry');
         if (next) {
           const nw = Math.min(110, W * 0.28), nh = nw;
@@ -405,10 +462,18 @@ const HGDrying = (() => {
   function onPointerUp() { return null; }
 
   function peek() {
+    const L = layout();
     return {
       phase, kind, seedsInBasket, seedsGoal,
       hung: hung.map((h) => Object.assign({}, h)),
-      continueHit, marketHit, ready: !!ready
+      continueHit, marketHit, ready: !!ready,
+      // Ted 189: Haven head must sit fully below the banner
+      haven: {
+        x: L.havenX, feetY: L.havenFeetY, h: L.havenH,
+        headY: L.havenFeetY - L.havenH,
+        bannerClear: L.bannerClear, top
+      },
+      counter: { seedsInBasket, seedsGoal }
     };
   }
 

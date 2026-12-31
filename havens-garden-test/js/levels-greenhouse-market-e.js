@@ -259,18 +259,28 @@ const HGLevelsE = (() => {
     text(cx, '?', qx + q / 2, qy + q / 2 + 2, q * 0.6, INK);
     hits.push({ id: 'help', x: qx - 4, y: qy - 4, w: q + 8, h: q + 8 });
 
-    const y0 = top + th + 8, room = bot - y0, pw = v.W - (v.homeR || 0), inW = Math.min(pw - 2 * m, wide ? 1120 : 720), x0 = (pw - inW) / 2, // homeR: the floating Home's strip, sideways phones
+    const y0 = top + th + 8, room = Math.max(180, bot - y0), pw = v.W - (v.homeR || 0), inW = Math.min(pw - 2 * m, wide ? 1120 : 720), x0 = (pw - inW) / 2, // homeR: the floating Home's strip, sideways phones
       gap = big ? 20 : 12;
     let ly = y0, lh = room, lx = x0, lw = inW;
     if (demo) {
       if (wide && !big) { const dw = inW * 0.36; drawDemo(cx, shown, x0, y0, dw, room); lx = x0 + dw + gap; lw = inW - dw - gap; }
-      else { const dh = Math.min(room * 0.36, big ? 340 : 230); drawDemo(cx, shown, x0, y0, inW, dh); ly = y0 + dh + gap; lh = room - dh - gap; }
+      else { const dh = Math.min(room * 0.36, big ? 340 : 230); drawDemo(cx, shown, x0, y0, inW, dh); ly = y0 + dh + gap; lh = Math.max(160, room - dh - gap); }
     }
     const now = nextLevel(shown), allDone = done(shown) >= 3;
     for (let n = 1; n <= 3; n++) {
       let bx, by, bw, bh;
-      if (wide) { bw = (lw - gap * 2) / 3; bh = Math.min(lh, bw * 1.15, big ? 430 : 999); bx = lx + (n - 1) * (bw + gap); by = ly + (lh - bh) / 2; }
-      else { bh = Math.min((lh - gap * 2) / 3, big ? 230 : 170); bw = lw; bx = lx; by = ly + (lh - bh * 3 - gap * 2) / 2 + (n - 1) * (bh + gap); }
+      if (wide) {
+        bw = (lw - gap * 2) / 3;
+        bh = Math.max(120, Math.min(lh, bw * 1.15, big ? 430 : 999));
+        bx = lx + (n - 1) * (bw + gap);
+        by = ly + Math.max(0, (lh - bh) / 2);
+      } else {
+        // Never allow negative / hairline cards (Ted 189 — 187/188 upright squash)
+        bh = Math.max(96, Math.min((lh - gap * 2) / 3, big ? 230 : 170));
+        bw = lw;
+        bx = lx;
+        by = ly + Math.max(0, (lh - bh * 3 - gap * 2) / 2) + (n - 1) * (bh + gap);
+      }
       drawLevel(cx, n, bx, by, bw, bh, wide, !allDone && n === now);
     }
   }

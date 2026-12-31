@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.188-howto';
+const VER = 'v0.1.189-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -983,6 +983,8 @@ let girlPose = 'idle'; // idle | stand | walk | pick | plant | water | jump | ch
 let girlPoseT = 0;
 /** After drying: Haven holds the white-lined seed basket into the Greenhouse. */
 let seedBasketCarry = 0;
+/** Flower kind in the carried basket (from that Flower Run) — no packet tray in this flow. */
+let seedBasketKind = 'daisy';
 let girlGait = 'idle'; // idle | walk | run
 let girl = {
   x: W * (SAVE.girlNX || 0.5),
@@ -1728,6 +1730,13 @@ function giveSeedPacket() {
 }
 /** Everything she can plant now, one entry per kind. */
 function plantKinds() {
+  // Ted 189: after drying she plants FROM THE BASKET — only that run's flower kind
+  if (seedBasketCarry) {
+    const id = seedBasketKind || 'daisy';
+    const packs = seedPacks();
+    const n = Math.max(packs[id] | 0, EX().seeds | 0);
+    if (n > 0) return [{ id, n, seed: 1 }];
+  }
   const out = [], at = {};
   const add = (id, n, seed) => {
     if (at[id]) { at[id].n += n; return; }
@@ -1752,11 +1761,33 @@ function resolvePlantFlowerId(preferredId) {
 }
 /** Use up one flower or seed of a kind. False when there is none left. */
 function takePlantSource(id) {
+  const packs = seedPacks();
+  // Basket-plant path: always spend a dried seed first (never a leftover bouquet flower)
+  if (seedBasketCarry && (seedBasketKind || 'daisy') === id) {
+    if ((packs[id] | 0) > 0) {
+      packs[id] -= 1;
+      if (!packs[id]) delete packs[id];
+      EX().seeds = Math.max(0, (EX().seeds | 0) - 1);
+      if (!(packs[id] | 0) && (EX().seeds | 0) <= 0) seedBasketCarry = 0;
+      return true;
+    }
+    if ((EX().seeds | 0) > 0) {
+      EX().seeds -= 1;
+      if ((EX().seeds | 0) <= 0) seedBasketCarry = 0;
+      return true;
+    }
+  }
   const i = bouquet.findIndex((b) => spById(b).id === id);
   if (i >= 0) { bouquet.splice(i, 1); return true; }
-  const packs = seedPacks();
-  if ((packs[id] | 0) > 0) { packs[id] -= 1; if (!packs[id]) delete packs[id]; return true; }
-  if (SEED_CYCLE.indexOf(id) >= 0 && (EX().seeds | 0) > 0) { EX().seeds -= 1; return true; }
+  if ((packs[id] | 0) > 0) {
+    packs[id] -= 1;
+    if (!packs[id]) delete packs[id];
+    return true;
+  }
+  if (SEED_CYCLE.indexOf(id) >= 0 && (EX().seeds | 0) > 0) {
+    EX().seeds -= 1;
+    return true;
+  }
   return false;
 }
 
@@ -3170,6 +3201,44 @@ function resolveWaterFocus() {
   };
 }
 
+/**
+ * Basket-plant focus: stand beside the next empty pot (or the pot she's planting into)
+ * so seeds drop into the pot mouth — never onto the aisle dirt (Ted 189).
+ */
+function resolvePlantFocus() {
+  if (!(state === ST.GREENHOUSE && !gardenCam.outdoor && seedBasketCarry
+      && (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready')
+      && hasPlantableSource() && !bedsNeedWaterJob())) {
+    return null;
+  }
+  const spots = plantSpots();
+  let idx = plantAnim && plantSpot >= 0 ? plantSpot : freeIndoorSpot();
+  if (idx < 0) return null;
+  const spot = spots.find((s) => s.i === idx) || spots[idx];
+  if (!spot) return null;
+  const g = gardenGirl();
+  const h = g.h;
+  const bedW = spot.hitW || 44;
+  const bedMinX = spot.hitX != null ? spot.hitX : spot.x - bedW / 2;
+  const bedMaxX = bedMinX + bedW;
+  const minMargin = h * 0.32;
+  let face = 1;
+  // Stand in the aisle BESIDE the pot (clear of the wood), hand reaches the rim
+  let standX = bedMinX - h * 0.22 - Math.max(8, bedW * 0.08);
+  if (standX < minMargin) {
+    face = -1;
+    standX = bedMaxX + h * 0.22 + Math.max(8, bedW * 0.08);
+    if (standX > W - minMargin) standX = W - minMargin;
+  }
+  // Feet on the dirt aisle in front of the planter lip — never inside the box
+  const standY = spot.y + Math.max(18, (spot.hitH || 44) * 0.42);
+  return {
+    x: standX, y: standY, h, face, idx, outdoor: 0,
+    potX: spot.x, potY: spot.y - Math.max(10, (spot.hitH || 44) * 0.22),
+    spot
+  };
+}
+
 /** Drops from Haven's spout tip into the focused bed — matches baked water-pose stream. */
 function emitCanWaterDrops(focus, dt) {
   if (!focus) return;
@@ -3868,23 +3937,48 @@ function finishRunnerToNursery() {
   snapshotRuntime('runner');
 }
 
+/** Seeds from the rack become plantable seeds of that flower kind (Claude J / Ted 189). */
+function bankDriedSeeds(info) {
+  const n = Math.max(0, (info && info.seeds) | 0);
+  const id = (info && info.kind) || seedBasketKind || 'daisy';
+  if (!n) return;
+  const packs = seedPacks();
+  const ex = EX();
+  if (ex.packKinds.indexOf(id) < 0) ex.packKinds.push(id);
+  packs[id] = (packs[id] | 0) + n;
+  seedBasketKind = id;
+  seedlingSel = id;
+}
+
 /** After drying (or when there is nothing to dry): open Greenhouse with her seeds/flowers. */
 function finishDryingToGreenhouse() {
   const ghOpts = { skipLevels: 1 };
   // Coming from the drying rack — she still holds the white-lined basket.
-  if (state === ST.DRYING || EX().dryingDone) seedBasketCarry = 1;
-  if ((bouquet.length || (EX().seeds | 0) > 0) && hasPlantRoom()) {
+  if (state === ST.DRYING || EX().dryingDone) {
+    seedBasketCarry = 1;
+    seedBasketKind = EX().dryingKind || seedBasketKind || 'daisy';
+    seedlingSel = seedBasketKind;
+    seedTrayArmed = 0; // never open the packet tray in this flow
+  }
+  if (hasPlantableSource() && hasPlantRoom()) {
     SAVE.step = 'plant';
     enterGreenhouse('plant', ghOpts);
   } else if (bedsNeedWaterJob()) {
     SAVE.step = 'water';
     enterGreenhouse('water', ghOpts);
-    setCue(gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!');
   } else {
     enterGreenhouse(hasPlantableSource() ? 'plant' : 'look', ghOpts);
-    if (!bouquet.length && !(EX().seeds | 0)) setCue('Run again for flowers!');
-    else if (!hasPlantRoom()) setCue('Beds are full');
   }
+  // Ted 189: plant-from-basket is inside at the raised beds / pots — never outdoor first
+  try {
+    gardenCam.outdoor = 0;
+    nurseryView = 'inside';
+    if (typeof resetGardenCam === 'function') resetGardenCam(0);
+  } catch (e) {}
+  if (seedBasketCarry) setCue(''); // arrows only — no "Tap a pot to plant!"
+  else if (!bouquet.length && !(EX().seeds | 0) && !Object.keys(seedPacks()).length) setCue('Run again for flowers!');
+  else if (!hasPlantRoom()) setCue('Beds are full');
+  else if (bedsNeedWaterJob()) setCue(gardenCam.outdoor ? 'Water the beds!' : 'Water the pots!');
 }
 
 /** Hang the picked flowers, shake seeds into the basket, carry it to the Greenhouse. */
@@ -3921,19 +4015,21 @@ function enterDrying(opts) {
       kind, count, seeds,
       onDone: (info) => {
         // Seeds from the basket become plantable seeds of that kind
-        const n = Math.max(1, (info && info.seeds) | 0);
-        EX().seeds = (EX().seeds | 0) + n;
+        const k = (info && info.kind) || kind || 'daisy';
+        bankDriedSeeds({ seeds: Math.max(1, (info && info.seeds) | 0), kind: k });
+        EX().dryingKind = k;
         EX().dryingDone = 1;
         journeyMarkDone('run');
         persist('drying');
         girlPose = 'stand';
+        seedBasketKind = k;
         seedBasketCarry = 1; // same white-lined basket into the Greenhouse
+        seedlingSel = k; // plant from basket — no packet picker
         finishDryingToGreenhouse();
         snapshotRuntime('drying');
       },
       onMarket: (info) => {
-        const n = Math.max(0, (info && info.seeds) | 0);
-        if (n) EX().seeds = (EX().seeds | 0) + n;
+        bankDriedSeeds(info);
         EX().dryingDone = 1;
         persist('drying');
         seedBasketCarry = 0;
@@ -4193,9 +4289,18 @@ function enterGreenhouse(mode, opts) {
   snapshotRuntime();
   // Kid coach: goal card first (1-2-3 plant/water/pick + one tip line)
   // Ted I4 drying→plant: skip the levels picker so she walks in with the seed basket.
+  // Claude J / Ted 189: still start the Greenhouse level so planting counts toward the card.
   if (opts.skipLevels) {
-    try { if (window.HGLevelsE && HGLevelsE.clear) HGLevelsE.clear(); } catch (e) {}
+    try {
+      if (window.HGLevelsE) {
+        HGLevelsE.clear();
+        if (HGLevelsE.on('greenhouse')) {
+          HGLevelsE.start('greenhouse', HGLevelsE.nextLevel('greenhouse'));
+        }
+      }
+    } catch (e) {}
     ghCoachCard = 0;
+    coachModeId = 'greenhouse';
   } else {
     const info = ghLevelInfo();
     const steps = cardStepsFor('greenhouse') || {};
@@ -4288,17 +4393,35 @@ function doPlantAt(spotIdx, outdoor, preferredId) {
   setCue('');
   clearToasts();
 
-  const g = greenhouseGirlScreen();
+  // Stand beside the pot before the seed flies (basket plant must not drop onto aisle dirt)
+  let g = greenhouseGirlScreen();
+  let focus = null;
+  if (seedBasketCarry && !outdoor) {
+    focus = resolvePlantFocus();
+    if (focus) {
+      girl.x = focus.x; girl.y = focus.y; girl.face = focus.face;
+      girl.tx = girl.x; girl.ty = girl.y;
+      g = { x: focus.x, y: focus.y, h: focus.h };
+    }
+  }
   const ba = seedlingDrag
     ? { x: seedlingDrag.x, y: seedlingDrag.y }
-    : basketPos(g.x, g.y, g.h);
-  const dest = spotXY(spotIdx, outdoor);
+    : seedBasketCarry
+      ? { x: g.x + (girl.face || 1) * g.h * 0.18, y: g.y - g.h * 0.38 }
+      : basketPos(g.x, g.y, g.h);
+  // Prefer the live pot hit from focus / ghSpotByIndex — never fall back to aisle center
+  const spot = (!outdoor && (focus && focus.spot)) || ghSpotByIndex(spotIdx, outdoor);
+  const dest = spot
+    ? { x: spot.x, y: spot.y - Math.max(12, (spot.hitH || 44) * 0.28) }
+    : spotXY(spotIdx, outdoor);
   const flowerId = resolvePlantFlowerId(preferredId);
   seedlingDrag = null;
   if (!flowerId) return;
+  // Basket plant always flies a seed (even if bouquet still holds matching flowers)
+  const fromSeed = seedBasketCarry ? 1 : (bouquet.some((b) => spById(b).id === flowerId) ? 0 : 1);
   plantFly = {
     id: flowerId,
-    fromSeed: bouquet.some((b) => spById(b).id === flowerId) ? 0 : 1,
+    fromSeed,
     x0: ba.x,
     y0: ba.y - Y(8),
     x1: dest.x,
@@ -9318,9 +9441,10 @@ function drawGirl(x, y, walking) {
   const prod = !!Assets.get('havenRun');
   const visFrac = prod ? 1.12 : 1;
   const h = state === ST.GREENHOUSE ? gardenGirl().h : H * girlFrameFrac() * visFrac;
-  // Ted I4: same white-lined basket she filled at the rack
-  if (state === ST.GREENHOUSE && seedBasketCarry) {
-    const walk = Assets.get('seedStepWalk1') || Assets.get('seedStepWalkEmpty');
+  // Ted I4/189: white-lined basket walk sprite while planting from the basket
+  if (state === ST.GREENHOUSE && seedBasketCarry && (nurseryMode === 'plant' || plantAnim)) {
+    const walk = Assets.get('seedStepWalk1') || Assets.get('seedStepWalkEmpty')
+      || Assets.get('seedStepSeedDrop');
     if (walk) {
       cx.save();
       drawAnchored(walk, x, y, h * girl.squash, girl.face, 0);
@@ -9410,6 +9534,10 @@ function drawCue(text) {
   if (window.HGLevelsE && HGLevelsE.holds()) return; // the level shows the goal as a picture
   let msg = text || activeToastText();
   if (!msg || isCounterCue(msg)) return;
+  // Ted 189: basket plant flow uses arrows only — never text-only "Tap a pot" / "Pick a seed"
+  if (state === ST.GREENHOUSE && seedBasketCarry) {
+    if (msg === KID_HINT.GREENHOUSE || msg === 'Pick a seed!' || msg === 'Tap a pot to plant!') return;
+  }
   // "Tap a pot to plant!" only when she really can: otherwise point at the next real job
   if (state === ST.GREENHOUSE && msg === KID_HINT.GREENHOUSE && !canStartPlant()) {
     if (nurseryView === 'inside' && ghTipShows()) return; // the "Tap Water!" sign already says it
@@ -10757,6 +10885,11 @@ function drawSeedlingTray() {
   hit.seedlings = [];
   hit.seedTray = null;
   if (state !== ST.GREENHOUSE || plantAnim || gardenCam.outdoor) return;
+  // Ted 189: after drying she plants from the carried basket — no packet picker / no tray
+  if (seedBasketCarry) {
+    drawBasketSeedChip();
+    return;
+  }
   if (nurseryMode !== 'plant' && nurseryMode !== 'look' && nurseryMode !== 'ready') return;
   if (!hasPlantableSource()) return;
   // Goal card covers mid-screen — hide tray so the header isn't cut in half behind it
@@ -10777,6 +10910,31 @@ function drawSeedlingTray() {
   const title = freeIndoorSpot() >= 0 ? 'Pick a seed!' : 'Seeds for later';
   drawKindTray(plantKinds(), { y, maxW, center: 1 }, title, 0);
   drawDraggedFlower();
+}
+
+/** Picture seed count for the carried white-lined basket (no text-only cue). */
+function drawBasketSeedChip() {
+  const id = seedBasketKind || 'daisy';
+  const packs = seedPacks();
+  const n = Math.max(packs[id] | 0, EX().seeds | 0);
+  if (n <= 0) return;
+  const basket = Assets.get('seedStepBasketSome') || Assets.get('seedStepBasketFull') || Assets.get('seedStepBasketEmpty');
+  const seed = Assets.get('seedStepSeed') || Assets.get('seed');
+  const cw = 118, ch = 40;
+  const x = (W - cw) / 2;
+  const y = Math.max(padT + 58, (chromeBannerBottom || padT + 56) + 8);
+  // Painted seed counter (same storybook chip as drying — never plain dots)
+  drawUiChrome(x, y, cw, ch, 8, { fill: '#FFF8E7', alpha: 0.96, line: 2.4 });
+  if (seed) cx.drawImage(seed, x + 12, y + 5, 26, 30);
+  else {
+    cx.fillStyle = '#6b3a18';
+    cx.beginPath(); cx.ellipse(x + 26, y + 20, 8, 10, 0, 0, 7); cx.fill();
+  }
+  if (basket) cx.drawImage(basket, x + cw - 38, y + 4, 32, 32);
+  drawUiText(n + '', x + 62, y + ch / 2 + 1, {
+    font: '800 20px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+  });
+  hit.seedTray = { x, y, w: cw, h: ch }; // picture hit only — not a packet tray
 }
 
 /** Tiny seed packet icon for the planting tray (Batch H3 painted packets when present). */
@@ -10981,7 +11139,9 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
 
 /** Haven stands in the picture, behind the flowers in front of her, with her shadow on the ground. */
 function drawGardenHaven() {
-  const focus = resolveWaterFocus();
+  const waterFocus = resolveWaterFocus();
+  const plantFocus = !waterFocus ? resolvePlantFocus() : null;
+  const focus = waterFocus || plantFocus;
   const g = gardenGirl();
   const x = focus ? focus.x : g.x;
   const y = focus ? focus.y : g.y;
@@ -10989,9 +11149,10 @@ function drawGardenHaven() {
   if (focus) girl.face = focus.face;
   cx.fillStyle = gardenCam.outdoor ? 'rgba(30, 50, 10, 0.28)' : 'rgba(70, 36, 8, 0.32)';
   cx.beginPath(); cx.ellipse(x, y - 1, h * 0.2, h * 0.045, 0, 0, 7); cx.fill();
-  // Ted I4: white-lined seed basket — draw the walk sprite directly (same feet as walk-N).
-  if (seedBasketCarry) {
-    const walk = Assets.get('seedStepWalk1') || Assets.get('seedStepWalkEmpty') || Assets.get('havenWalk01');
+  // Ted I4/189: plant from basket — keep the white-lined basket (walk sprite), drop seeds into the pot.
+  if (seedBasketCarry && (nurseryMode === 'plant' || plantAnim)) {
+    const walk = Assets.get('seedStepWalk1') || Assets.get('seedStepWalkEmpty')
+      || Assets.get('seedStepSeedDrop') || Assets.get('havenWalk01');
     if (walk) {
       drawAnchored(walk, x, y, h * (girl.squash || 1), girl.face || 1, 0);
       hit.sceneHaven = {
@@ -11519,7 +11680,9 @@ function drawGreenhouse() {
     const u = Math.min(1, plantFly.t / plantFly.life);
     const e = u * u * (3 - 2 * u);
     const x = plantFly.x0 + (plantFly.x1 - plantFly.x0) * e;
-    const y = plantFly.y0 + (plantFly.y1 - plantFly.y0) * e - Math.sin(u * Math.PI) * 70;
+    // Basket seeds arc gently into the pot mouth (not a high aisle lob)
+    const loft = (plantFly.fromSeed && seedBasketCarry) ? 28 : 70;
+    const y = plantFly.y0 + (plantFly.y1 - plantFly.y0) * e - Math.sin(u * Math.PI) * loft;
     // Landing ring on the empty pot
     const pulse = 0.55 + 0.45 * Math.sin(u * Math.PI * 4);
     cx.save();
@@ -11530,8 +11693,16 @@ function drawGreenhouse() {
     cx.ellipse(plantFly.x1, plantFly.y1 + 4, 22 * pulse, 12 * pulse, 0, 0, 7);
     cx.stroke();
     cx.restore();
-    // Seed packet / sprout flying (bigger than a tiny flower)
-    if (plantFly.fromSeed) {
+    // Basket plant: painted seed into the pot. Packet tray plant: seed packet. Else: flower.
+    if (plantFly.fromSeed && seedBasketCarry) {
+      const seed = Assets.get('seedStepSeed') || Assets.get('seed');
+      const sc = 28 + 10 * Math.sin(u * Math.PI);
+      if (seed) cx.drawImage(seed, x - sc / 2, y - sc / 2, sc, sc * 1.15);
+      else {
+        cx.fillStyle = '#6b3a18';
+        cx.beginPath(); cx.ellipse(x, y, sc * 0.35, sc * 0.42, 0, 0, 7); cx.fill();
+      }
+    } else if (plantFly.fromSeed) {
       const sc = 1.2 + 0.35 * Math.sin(u * Math.PI);
       cx.save();
       cx.translate(x, y);
@@ -12408,6 +12579,18 @@ function drawGhWaterGuide() {
     const seed = (hit.seedlings || []).find((q) => q.id && !q.next && !q.cut);
     const potI = freeIndoorSpot();
     const pot = spots.find((q) => q.i === potI) || spots[potI];
+    // Ted 189: basket → next pot (no packet tray in the drying→plant flow)
+    if (seedBasketCarry && pot) {
+      const hw = pot.hitW || 44, hh = pot.hitH || 44;
+      const pf = resolvePlantFocus() || g0;
+      glowAt(pot, hw, hh, true);
+      pointArrow(pf.x + (pf.face || 1) * pf.h * 0.18, pf.y - pf.h * 0.35, pot.x, pot.y - Math.max(10, hh * 0.2), '#5ecf7a', {
+        x: pot.hitX != null ? pot.hitX : pot.x - hw / 2,
+        y: pot.hitY != null ? pot.hitY : pot.y - hh * 0.7,
+        w: hw, h: hh, i: pot.i, kind: 'plant'
+      });
+      return;
+    }
     if (!seedlingSel && !seedlingDrag && seed) {
       pointArrow(g0.x, g0.y - g0.h * 0.15, seed.x + seed.w / 2, seed.y + 8, '#5ecf7a', {
         x: seed.x, y: seed.y, w: seed.w, h: seed.h, kind: 'seed'
@@ -12990,10 +13173,31 @@ const HOME_TILE_PASTELS = [
  */
 /** Batch G banner A — phone 370×112, tablet 1000×132 (Ted picks A). */
 const _bannerG = {};
+const BANNER_G_NAMES = ['banner-a-390', 'banner-a-1024', 'wordmark', 'pocket-bug', 'pocket-coin'];
 function bannerG(name) {
   let im = _bannerG[name];
   if (!im) { im = _bannerG[name] = new Image(); im.src = './assets/batch-g/banner/' + name + '.svg'; }
   return (im.complete && im.naturalWidth) ? im : null;
+}
+/** Warm banner SVGs at boot so Home / Run / Drying never flash cream + bare numbers (I3 race). */
+function ensureBannerG() {
+  BANNER_G_NAMES.forEach((n) => { if (!_bannerG[n]) bannerG(n); else if (!_bannerG[n].src) _bannerG[n].src = './assets/batch-g/banner/' + n + '.svg'; });
+}
+ensureBannerG();
+/** Last drawHomeStoryBanner paint status — for pre-publish visreg (Ted 189). */
+let _bannerPaint = { art: 0, wordmark: 0, pocketBug: 0, pocketCoin: 0, slim: 0, bottom: 0 };
+function bannerProbe() {
+  ensureBannerG();
+  const ready = {};
+  BANNER_G_NAMES.forEach((n) => { ready[n] = !!bannerG(n); });
+  return {
+    ready,
+    allReady: BANNER_G_NAMES.every((n) => ready[n]),
+    paint: Object.assign({}, _bannerPaint),
+    // banner A image asset drawn + counter pills have icons
+    bannerAPresent: !!(_bannerPaint.art || (_bannerPaint.slim && ready['banner-a-1024'])),
+    countersHaveIcons: !!(_bannerPaint.pocketBug && _bannerPaint.pocketCoin)
+  };
 }
 let homeMenuSpot = null; // where the menu button sits inside the Home banner
 
@@ -13048,16 +13252,44 @@ function drawHomeStoryBanner(opts) {
   const by = padT + 2;
   homeMenuSpot = null;
   hit.navPlaces = null;
+  ensureBannerG();
+  _bannerPaint = { art: 0, wordmark: 0, pocketBug: 0, pocketCoin: 0, slim: slim ? 1 : 0, bottom: 0 };
   const put = (name, r) => { const im = bannerG(name); if (im) cx.drawImage(im, r.x, r.y, r.w, r.h); return im; };
+  /** Counter pills must always show cream chip + icon — never bare numbers (Ted 189). */
   const drawCount = (name, r, text) => {
-    put(name, r);
-    drawUiText(text, r.x + r.w * 0.6, r.y + r.h * 0.66, {
+    const drew = !!put(name, r);
+    if (!drew) {
+      const rr = Math.min(r.h * 0.45, 12);
+      cx.save();
+      cx.fillStyle = '#FFF8E7';
+      cx.strokeStyle = '#3a2415';
+      cx.lineWidth = 2;
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(r.x, r.y, r.w, r.h, rr); else cx.rect(r.x, r.y, r.w, r.h);
+      cx.fill(); cx.stroke();
+      // Tiny icon mark so the pill never reads as bare text
+      if (name === 'pocket-bug') {
+        cx.fillStyle = '#3aa7c8';
+        cx.beginPath();
+        cx.ellipse(r.x + r.h * 0.42, r.y + r.h * 0.5, r.h * 0.28, r.h * 0.18, -0.4, 0, 7);
+        cx.ellipse(r.x + r.h * 0.62, r.y + r.h * 0.5, r.h * 0.28, r.h * 0.18, 0.4, 0, 7);
+        cx.fill();
+      } else {
+        cx.fillStyle = '#e8b84a';
+        cx.beginPath(); cx.arc(r.x + r.h * 0.48, r.y + r.h * 0.5, r.h * 0.28, 0, 7); cx.fill();
+        cx.strokeStyle = '#b07a20'; cx.lineWidth = 1.2; cx.stroke();
+      }
+      cx.restore();
+    }
+    if (name === 'pocket-bug') _bannerPaint.pocketBug = 1;
+    if (name === 'pocket-coin') _bannerPaint.pocketCoin = 1;
+    drawUiText(text, r.x + r.w * 0.62, r.y + r.h * 0.66, {
       font: '800 ' + Math.max(11, Math.round(r.h * 0.48)) + 'px Fredoka, system-ui, sans-serif',
-      color: '#2A2218', halo: 0, fit: r.w * 0.55
+      color: '#2A2218', halo: 0, fit: r.w * 0.52
     });
   };
 
-  // ——— Landscape slim one-row bar (no Home, no hamburger) ———
+  // ——— Landscape slim / Flower Run one-row bar (185/186: meadow strip + wordmark + icon pills) ———
   if (slim) {
     const rowH = Math.min(44, Math.max(38, Math.round(H * 0.11)));
     const gap = 6;
@@ -13066,12 +13298,28 @@ function drawHomeStoryBanner(opts) {
     const rightNeed = countW * 2 + gap + pad;
     const wordMaxW = Math.max(140, W - x - rightNeed - gap);
     const wordH = Math.min(40, rowH - 2);
-    const strip = bannerG('banner-a-1024');
-    if (strip) { // the same painted banner, one row tall
-      const bw = W - pad * 2, art = bw * strip.naturalHeight / strip.naturalWidth;
-      const box = () => { cx.beginPath(); if (cx.roundRect) cx.roundRect(pad, by - 2, bw, rowH + 2, 10); else cx.rect(pad, by - 2, bw, rowH + 2); };
-      cx.save(); box(); cx.clip(); cx.drawImage(strip, pad, by - (art - rowH) * 0.8, bw, art); cx.restore();
+    const bw = W - pad * 2;
+    const box = () => { cx.beginPath(); if (cx.roundRect) cx.roundRect(pad, by - 2, bw, rowH + 2, 10); else cx.rect(pad, by - 2, bw, rowH + 2); };
+    const strip = bannerG('banner-a-1024') || bannerG('banner-a-390');
+    if (strip) {
+      // I3 added strip; keep painted meadow row (185/186 slim look), not a cream box
+      const art = bw * strip.naturalHeight / strip.naturalWidth;
+      cx.save(); box(); cx.clip();
+      cx.drawImage(strip, pad, by - (art - rowH) * 0.8, bw, art);
+      cx.restore();
       cx.strokeStyle = '#3a2415'; cx.lineWidth = 2.6; box(); cx.stroke();
+      _bannerPaint.art = 1;
+      x += 10;
+    } else {
+      // Painted meadow strip fallback so slim never looks like a cream page header
+      const g = cx.createLinearGradient(pad, by, pad, by + rowH);
+      g.addColorStop(0, '#8fd0ff'); g.addColorStop(0.45, '#9fd86a'); g.addColorStop(1, '#6fad48');
+      cx.save(); box(); cx.clip();
+      cx.fillStyle = g; cx.fillRect(pad, by - 2, bw, rowH + 4);
+      cx.fillStyle = '#ffe08a'; cx.beginPath(); cx.arc(pad + bw * 0.82, by + 8, 7, 0, 7); cx.fill();
+      cx.restore();
+      cx.strokeStyle = '#3a2415'; cx.lineWidth = 2.6; box(); cx.stroke();
+      _bannerPaint.art = 1; // painted strip present (fallback still counts as painted, not cream box)
       x += 10;
     }
     const wordIm = bannerG('wordmark');
@@ -13079,6 +13327,7 @@ function drawHomeStoryBanner(opts) {
     if (wordIm) {
       wordW = Math.min(wordMaxW, wordH * (wordIm.naturalWidth / wordIm.naturalHeight));
       cx.drawImage(wordIm, x, by + (rowH - wordH) / 2, wordW, wordH);
+      _bannerPaint.wordmark = 1;
     } else {
       drawUiText("Haven's Garden", x + wordMaxW / 2, by + rowH * 0.68, {
         font: '800 ' + Math.round(wordH * 0.72) + 'px Fredoka, system-ui, sans-serif',
@@ -13096,6 +13345,7 @@ function drawHomeStoryBanner(opts) {
     drawCount('pocket-coin', coin, String(flowerPoints()));
 
     chromeBannerBottom = by + rowH + 4;
+    _bannerPaint.bottom = chromeBannerBottom;
     return chromeBannerBottom;
   }
 
@@ -13110,11 +13360,15 @@ function drawHomeStoryBanner(opts) {
   const bh = G.h * kx;
   const at = (r, ratio) => ({ x: bx + r[0] * kx, y: by + r[1] * kx, w: r[2] * kx, h: r[2] * kx * ratio });
 
-  if (!put(G.art, { x: bx, y: by, w: bw, h: bh })) {
+  if (put(G.art, { x: bx, y: by, w: bw, h: bh })) {
+    _bannerPaint.art = 1;
+  } else {
     drawUiChrome(bx, by, bw, bh, 8, { fill: '#FFE8C8', alpha: 1, line: 2.6 });
   }
   const word = at(G.word, 172 / 956);
-  if (!put('wordmark', word)) {
+  if (put('wordmark', word)) {
+    _bannerPaint.wordmark = 1;
+  } else {
     drawUiText("Haven's Garden", word.x + word.w / 2, word.y + word.h * 0.72, {
       font: '800 ' + Math.round(Math.max(14, word.h * 0.72)) + 'px Fredoka, system-ui, sans-serif',
       color: '#d92b86', halo: 5, fit: word.w
@@ -13126,6 +13380,7 @@ function drawHomeStoryBanner(opts) {
   hit.bugsChip = bug;
 
   chromeBannerBottom = by + bh + 8;
+  _bannerPaint.bottom = chromeBannerBottom;
   return chromeBannerBottom;
 }
 
@@ -13159,11 +13414,9 @@ function floatingHomeRect() {
     // Finish / help / again / trophy cards already offer Levels / Yay! — hide Home so it
     // never covers the card, Level rows, or CTAs (Ted 185).
     if (trophyCeleb || phase === 'finish' || phase === 'help' || phase === 'again') return null;
-    // Levels picker: park top-left under the banner, clear of Level 1–3 rows and the "?"
-    if (phase === 'levels') {
-      const top = Math.max(padT + 8, (chromeBannerBottom || padT + 56) + 6);
-      return { x: 12, y: top, w: s, h: s };
-    }
+    // Ted 189 / Claude J: keep Home bottom-right on the levels picker.
+    // Parking it under the banner made fitAboveHome set padB ≈ H − banner, so Level
+    // 1/2/3 cards got negative height and could not be tapped (187/188 upright).
     const x = W - s - 12;
     const y = H - s - Math.max(10, safeInsetBottom() + 4); // one spot on every screen; pages end above it (fitAboveHome)
     return { x, y, w: s, h: s };
@@ -14307,12 +14560,14 @@ function update(dt) {
   }
 
   if (state === ST.GREENHOUSE) {
-    // Keep Haven planted on the aisle (or beside the bed she's watering)
+    // Keep Haven planted on the aisle (or beside the bed she's watering / planting)
     const waterFocus = resolveWaterFocus();
+    const plantFocus = !waterFocus ? resolvePlantFocus() : null;
     const gPos = gardenGirl();
-    girl.x = waterFocus ? waterFocus.x : gPos.x;
-    girl.y = waterFocus ? waterFocus.y : gPos.y;
-    if (waterFocus) girl.face = waterFocus.face;
+    const focus = waterFocus || plantFocus;
+    girl.x = focus ? focus.x : gPos.x;
+    girl.y = focus ? focus.y : gPos.y;
+    if (focus) girl.face = focus.face;
     girl.tx = girl.x; girl.ty = girl.y;
     girl.walking = 0;
     const waterJob = (nurseryMode === 'water' || bedsNeedWaterJob()) && !plantAnim;
@@ -15178,6 +15433,11 @@ function handleGreenhouseTap(p) {
       const bed = outdoor ? outdoorAt(idx) : bedAt(idx);
       if (bed && (bed.grown | 0) >= 3) { clipBed(idx, outdoor); return; }
       if (bedHasRoom(bed) && hasPlantableSource()) {
+        if (seedBasketCarry) {
+          if (!seedlingSel) seedlingSel = seedBasketKind || 'daisy';
+          doPlantAt(idx, outdoor, seedlingSel);
+          return;
+        }
         seedTrayArmed = 1;
         if (!seedlingSel && !seedlingDrag) {
           setCue('Pick a seed!');
@@ -15214,6 +15474,11 @@ function handleGreenhouseTap(p) {
         if (bedHasRoom(bed) && !(bed && (bed.grown | 0))) {
           nurseryMode = 'plant';
           SAVE.step = 'plant';
+          if (seedBasketCarry) {
+            if (!seedlingSel) seedlingSel = seedBasketKind || 'daisy';
+            doPlantAt(emptyIdx, outdoor, seedlingSel);
+            return;
+          }
           seedTrayArmed = 1;
           if (seedlingSel) {
             doPlantAt(emptyIdx, outdoor, seedlingSel);
@@ -15237,10 +15502,15 @@ function handleGreenhouseTap(p) {
         doWaterAt(idx, outdoor);
         return;
       }
-      // Empty pot + seeds/flowers → arm bottom tray
+      // Empty pot + seeds/flowers → arm bottom tray (or plant from basket)
       if (hasPlantableSource() && bedHasRoom(b) && !(b && (b.grown | 0))) {
         nurseryMode = 'plant';
         SAVE.step = 'plant';
+        if (seedBasketCarry) {
+          if (!seedlingSel) seedlingSel = seedBasketKind || 'daisy';
+          doPlantAt(idx, outdoor, seedlingSel);
+          return;
+        }
         seedTrayArmed = 1;
         if (seedlingSel) doPlantAt(idx, outdoor, seedlingSel);
         else { setCue('Pick a seed!'); AudioFX.ui(); }
@@ -15248,6 +15518,13 @@ function handleGreenhouseTap(p) {
       }
       if (b && b.grown) { celebrateBed(idx, outdoor); return; }
       if (hasPlantableSource() && bedHasRoom(b)) {
+        if (seedBasketCarry) {
+          nurseryMode = 'plant';
+          SAVE.step = 'plant';
+          if (!seedlingSel) seedlingSel = seedBasketKind || 'daisy';
+          doPlantAt(idx, outdoor, seedlingSel);
+          return;
+        }
         setCue('Pick a seed!');
         nurseryMode = 'plant';
         SAVE.step = 'plant';
@@ -16534,6 +16811,7 @@ window.HavensGarden = {
   setBouquet: (arr) => { bouquet = Array.isArray(arr) ? arr.slice() : []; SAVE.bouquet = bouquet.slice(); },
   getExtras: () => EX(),
   sceneHavenH,
+  bannerProbe,
   startMeadow, startRunner, finishRunnerToNursery, enterDrying, finishDryingToGreenhouse,
   applyRunnerResultsToBasket,
   /** Test helper: show the painted Go to Market prompt after a Flower Run goal. */
@@ -16722,6 +17000,17 @@ window.HavensGarden = {
   getBouquetBeds: () => { const sz = HGNursery.outdoorDef(); return sz.planters.map((b) => nativeToScreen(b.x + b.w / 2, b.y + b.h * 0.3, sz)); },
   getCbnHits: () => (window.HGCbn ? HGCbn.getHits() : null),
   buyUpgrade, doPlantAt, doWaterAt, doPick,
+  /** Test helper: freeze basket-plant mid-flight into the target pot for shots. */
+  freezePlantFlyMid: () => {
+    if (!plantFly || !plantAnim) return null;
+    plantFly.t = plantFly.life * 0.45;
+    return {
+      x0: plantFly.x0, y0: plantFly.y0, x1: plantFly.x1, y1: plantFly.y1,
+      girl: { x: girl.x, y: girl.y, face: girl.face },
+      spot: plantSpot
+    };
+  },
+  peekPlantFly: () => (plantFly ? Object.assign({}, plantFly) : null),
   worldToScreen, screenToWorld,
   startButterflyChase, finishBugNetRelease, goTitleHome, goPlantHome, choosePlace, flowerPoints,
   getRunner: () => (window.HGRunner ? HGRunner.getState() : null),
