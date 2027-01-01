@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.210-howto';
+const VER = 'v0.1.211-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -251,6 +251,11 @@ function drawKidHint(forceMsg) {
   const y = (state === ST.RUNNER || (state === ST.PAUSED && prevState === ST.RUNNER))
     ? belowBanner(4)
     : belowBanner(6);
+  // Ted 211: Market title is a rustic wood / cream cloth banner — never pink, never a cream chip
+  if (state === ST.MARKET && !forceMsg) {
+    drawMarketTitleBanner(msg, y);
+    return;
+  }
   cx.save();
   cx.font = '800 20px Fredoka, system-ui, sans-serif';
   const tw = Math.min(W - 28, Math.max(140, cx.measureText(msg).width + 28));
@@ -6951,47 +6956,293 @@ function drawCounterJar(x, y, s, pts) {
   cx.restore();
 }
 
-function drawMarketSlot(x, y, w, h, ready) {
-  drawUiChrome(x, y, w, h, 18, {
-    fill: ready ? '#FFF8E7' : '#E8E0D4',
-    alpha: ready ? 0.5 : 0.32
-  });
-  if (ready) {
-    // soft pulse ring so kids see it's tappable
-    const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
-    cx.strokeStyle = `rgba(255,180,40,${0.35 + 0.4 * pulse})`;
-    cx.lineWidth = 3;
-    roundRectPath(x + 3, y + 3, w - 6, h - 6, 14);
+/** Ted 211: wooden market counter / ground strip (not a rounded panel). */
+function drawMarketWoodCounter(x, y, w, h) {
+  const wood = cx.createLinearGradient(x, y, x, y + h);
+  wood.addColorStop(0, '#c08a48');
+  wood.addColorStop(0.45, '#a06a34');
+  wood.addColorStop(1, '#7a4a22');
+  cx.fillStyle = wood;
+  cx.fillRect(x, y, w, h);
+  cx.save();
+  cx.beginPath(); cx.rect(x, y, w, h); cx.clip();
+  cx.strokeStyle = 'rgba(40, 20, 8, 0.35)';
+  cx.lineWidth = 1.6;
+  const rows = Math.max(3, Math.round(h / 18));
+  for (let i = 0; i <= rows; i++) {
+    const gy = y + 3 + i * (h / rows);
+    cx.beginPath();
+    cx.moveTo(x + 2, gy);
+    cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2.5 : -2), x + w - 2, gy);
     cx.stroke();
   }
+  // Vertical plank seams
+  cx.strokeStyle = 'rgba(35, 16, 6, 0.28)';
+  for (let i = 1; i < 5; i++) {
+    const sx = x + (w * i) / 5;
+    cx.beginPath(); cx.moveTo(sx, y + 2); cx.lineTo(sx + (i % 2 ? 1 : -1), y + h - 2); cx.stroke();
+  }
+  cx.fillStyle = 'rgba(255, 220, 160, 0.18)';
+  cx.fillRect(x, y, w, Math.max(6, h * 0.16));
+  cx.restore();
+  cx.strokeStyle = '#3a200e';
+  cx.lineWidth = 2.4;
+  cx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
 }
 
-/** The big yellow button under the table. */
+/** Ted 211: rustic wooden plank / cream cloth title — never pink. */
+function drawMarketTitleBanner(msg, y) {
+  if (!msg) return;
+  cx.save();
+  cx.font = '800 20px Fredoka, system-ui, sans-serif';
+  const tw = Math.min(W - 36, Math.max(168, cx.measureText(msg).width + 48));
+  cx.restore();
+  const th = 42;
+  const tx = (W - tw) / 2;
+  // Posts + rope so it reads hung in the scene
+  cx.fillStyle = '#6a4420';
+  cx.fillRect(tx + 6, y - 10, 5, 14);
+  cx.fillRect(tx + tw - 11, y - 10, 5, 14);
+  cx.strokeStyle = '#5a3418';
+  cx.lineWidth = 2.2;
+  cx.beginPath();
+  cx.moveTo(tx + 8, y - 8); cx.quadraticCurveTo(tx + tw * 0.25, y - 2, tx + 18, y + 4);
+  cx.moveTo(tx + tw - 8, y - 8); cx.quadraticCurveTo(tx + tw * 0.75, y - 2, tx + tw - 18, y + 4);
+  cx.stroke();
+  // Warm wood plank (stain the blank sign so it never reads as a pink/cream chip)
+  const img = Assets.get('homeSignBlank');
+  if (img && img.width) {
+    cx.drawImage(img, tx, y, tw, th);
+    cx.fillStyle = 'rgba(120, 70, 28, 0.28)';
+    rr(tx, y, tw, th, 6); cx.fill();
+  } else {
+    const wood = cx.createLinearGradient(tx, y, tx, y + th);
+    wood.addColorStop(0, '#e2c090');
+    wood.addColorStop(0.5, '#c08a50');
+    wood.addColorStop(1, '#956030');
+    cx.fillStyle = wood;
+    rr(tx, y, tw, th, 6); cx.fill();
+  }
+  cx.save();
+  rr(tx, y, tw, th, 6); cx.clip();
+  cx.strokeStyle = 'rgba(60, 30, 10, 0.35)';
+  cx.lineWidth = 1.3;
+  for (let i = 0; i < 4; i++) {
+    const gy = y + 8 + i * 8;
+    cx.beginPath(); cx.moveTo(tx + 6, gy); cx.quadraticCurveTo(tx + tw * 0.5, gy + (i % 2 ? 2 : -2), tx + tw - 6, gy); cx.stroke();
+  }
+  cx.restore();
+  cx.strokeStyle = '#3a200e';
+  cx.lineWidth = 2.6;
+  rr(tx + 1, y + 1, tw - 2, th - 2, 5); cx.stroke();
+  drawUiText(msg, W / 2, y + th * 0.62, {
+    font: '800 19px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0, fit: tw - 24
+  });
+}
+
+/**
+ * Ted 211 Concept 1: wooden crate with BIG item picture and count on the chalkboard face.
+ * No empty boards, no floating numbers below.
+ */
+function drawMarketCrate(x, y, w, h, kind, n, opts) {
+  opts = opts || {};
+  const want = opts.want; // 'sell' | 'fetch' | falsy
+  const active = !!(want === 'sell' || (n > 0 && !want));
+  // Crate body
+  const wood = cx.createLinearGradient(x, y, x + w, y + h);
+  wood.addColorStop(0, active ? '#d2a05a' : '#b89262');
+  wood.addColorStop(0.5, active ? '#b07838' : '#967848');
+  wood.addColorStop(1, active ? '#8a5828' : '#6e5030');
+  cx.fillStyle = wood;
+  rr(x, y, w, h, 6); cx.fill();
+  cx.save();
+  rr(x, y, w, h, 6); cx.clip();
+  cx.strokeStyle = 'rgba(40, 18, 6, 0.4)';
+  cx.lineWidth = 1.5;
+  for (let i = 0; i < 5; i++) {
+    const gy = y + 4 + i * ((h - 6) / 4);
+    cx.beginPath(); cx.moveTo(x + 2, gy); cx.lineTo(x + w - 2, gy + (i % 2 ? 1.5 : -1)); cx.stroke();
+  }
+  // Slats
+  cx.strokeStyle = 'rgba(30, 12, 4, 0.28)';
+  cx.beginPath();
+  cx.moveTo(x + w * 0.33, y + 2); cx.lineTo(x + w * 0.33, y + h - 2);
+  cx.moveTo(x + w * 0.66, y + 2); cx.lineTo(x + w * 0.66, y + h - 2);
+  cx.stroke();
+  cx.restore();
+  if (want === 'sell') {
+    const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
+    cx.strokeStyle = 'rgba(255, 176, 32, ' + (0.45 + 0.4 * pulse) + ')';
+    cx.lineWidth = 3.2;
+    rr(x + 2, y + 2, w - 4, h - 4, 5); cx.stroke();
+  }
+  cx.strokeStyle = '#3a200e';
+  cx.lineWidth = 2.6;
+  rr(x + 1, y + 1, w - 2, h - 2, 5); cx.stroke();
+
+  // Crate rim / lip so it reads as a box, not a flat tile
+  cx.fillStyle = 'rgba(60, 30, 10, 0.35)';
+  cx.fillRect(x + 3, y + 3, w - 6, 5);
+  cx.fillRect(x + 3, y + 3, 5, h - 6);
+  cx.fillRect(x + w - 8, y + 3, 5, h - 6);
+
+  // Chalkboard painted ON the crate face (count lives here — never floating below)
+  const boardH = Math.max(24, Math.min(38, h * 0.34));
+  const boardY = y + h - boardH - 5;
+  const boardX = x + 7;
+  const boardW = w - 14;
+  // Wood frame around chalkboard
+  cx.fillStyle = '#6a4420';
+  rr(boardX - 2, boardY - 2, boardW + 4, boardH + 4, 3); cx.fill();
+  cx.fillStyle = '#2c2c2c';
+  rr(boardX, boardY, boardW, boardH, 2); cx.fill();
+  cx.strokeStyle = '#1a1a1a';
+  cx.lineWidth = 1.4;
+  rr(boardX + 0.5, boardY + 0.5, boardW - 1, boardH - 1, 2); cx.stroke();
+  // Chalk dust number
+  const label = String(n | 0);
+  drawUiText(label, x + w / 2, boardY + boardH / 2 + 1, {
+    font: '800 ' + Math.max(17, Math.round(boardH * 0.74)) + 'px Fredoka, system-ui, sans-serif',
+    color: '#f4f0e4', halo: 0
+  });
+
+  // BIG item picture above the board
+  const picH = Math.max(28, boardY - y - 8);
+  const picW = Math.min(w - 12, picH * 1.15);
+  const px = x + (w - picW) / 2;
+  const py = y + 4;
+  if (want === 'fetch') {
+    const half = picW * 0.46;
+    if (window.HGLevelsE && HGLevelsE.pic) {
+      // pic/draw1 signature is (cx, name, x, y, w, h)
+      HGLevelsE.pic(cx, kind === 'jar' ? 'hive' : 'greenhouse', px, py + 2, half, picH - 4);
+      HGLevelsE.arrow(cx, px + half + 8, py + picH / 2, 8);
+      HGLevelsE.pic(cx, kind === 'jar' ? 'jar' : kind === 'bouquet' ? 'bouquet' : 'flowers',
+        px + half + 18, py + 2, picW - half - 18, picH - 4);
+    } else {
+      drawPlaceStoryScene(kind === 'jar' ? 'hive' : 'nursery', px, py, picW * 0.45, picH);
+      if (kind === 'jar') drawHoneyJarProp(px + picW * 0.72, py + picH / 2, picH * 0.55);
+      else if (kind === 'bouquet') drawBouquetProp(px + picW * 0.72, py + picH / 2, picH * 0.55);
+      else drawFlowerStackProp(px + picW * 0.72, py + picH / 2, 3, picH * 0.5);
+    }
+  } else {
+    cx.save();
+    if (!n) cx.globalAlpha = 0.45;
+    if (kind === 'jar') drawHoneyJarProp(px + picW / 2, py + picH * 0.55, picH * 0.7);
+    else if (kind === 'bouquet') drawBouquetProp(px + picW / 2, py + picH * 0.55, picH * 0.7);
+    else drawFlowerStackProp(px + picW / 2, py + picH * 0.55, Math.max(1, n | 0), picH * 0.62);
+    cx.restore();
+  }
+  return { x, y, w, h, kind, n, want };
+}
+
+/** Ted 211 Concept 1: Sell all = painted wheelbarrow + cream coin tag. */
 function drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, beside) {
-  const bw = beside ? 200 : Math.min(wideMarket ? 360 : 280, W - 48);
-  const bh = Math.max(sellBarH + 8, wideMarket ? 64 : 58);
-  const bx = beside ? W - bw - 84 : (W - bw) / 2; // the ? button keeps the corner
-  const by = beside ? sellBandBot - 37 - bh / 2 : sellBandBot - bh;
-  cx.fillStyle = '#FFE27A';
-  cx.fillRect(bx, by, bw, bh);
-  cx.strokeStyle = '#2A2218';
-  cx.lineWidth = 3;
-  cx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-  const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
-  cx.strokeStyle = 'rgba(255,160,20,' + (0.4 + 0.45 * pulse) + ')';
-  cx.lineWidth = 3.5;
-  cx.strokeRect(bx + 4.5, by + 4.5, bw - 9, bh - 9);
+  const bw = beside ? 220 : Math.min(wideMarket ? 360 : 320, W - 40);
+  const bh = Math.max(sellBarH + 22, wideMarket ? 92 : 84);
+  const bx = beside ? W - bw - 78 : (W - bw) / 2;
+  const by = beside ? sellBandBot - 44 - bh / 2 : sellBandBot - bh + 2;
+  // Soft ground shadow
+  cx.fillStyle = 'rgba(40, 24, 10, 0.28)';
+  cx.beginPath();
+  cx.ellipse(bx + bw * 0.42, by + bh - 2, bw * 0.4, 8, 0, 0, 7);
+  cx.fill();
+
+  // Prefer runner wheelbarrow sprite when available; else hand-painted barrow
+  const wb = Assets.get && Assets.get('runner_obs_wheelbarrow');
+  let tubX, tubY, tubW, tubH;
+  if (wb && wb.width) {
+    const ih = bh - 6;
+    const iw = Math.min(bw * 0.72, ih * (wb.width / wb.height));
+    const ix = bx + 4, iy = by + 2;
+    cx.drawImage(wb, ix, iy, iw, ih);
+    tubX = ix; tubY = iy; tubW = iw; tubH = ih * 0.55;
+  } else {
+    // Wheel
+    const wheelR = Math.max(16, bh * 0.32);
+    const wx = bx + bw * 0.2;
+    const wy = by + bh - wheelR - 1;
+    cx.fillStyle = '#4a3018';
+    cx.beginPath(); cx.arc(wx, wy, wheelR, 0, 7); cx.fill();
+    cx.fillStyle = '#d2c0a0';
+    cx.beginPath(); cx.arc(wx, wy, wheelR * 0.4, 0, 7); cx.fill();
+    cx.strokeStyle = '#2a1808'; cx.lineWidth = 2.4;
+    cx.beginPath(); cx.arc(wx, wy, wheelR, 0, 7); cx.stroke();
+    cx.beginPath();
+    cx.moveTo(wx - wheelR * 0.4, wy); cx.lineTo(wx + wheelR * 0.4, wy);
+    cx.moveTo(wx, wy - wheelR * 0.4); cx.lineTo(wx, wy + wheelR * 0.4);
+    cx.stroke();
+    // Tub
+    tubX = bx + bw * 0.06; tubY = by + 4; tubW = bw * 0.7; tubH = bh * 0.58;
+    const tub = cx.createLinearGradient(tubX, tubY, tubX, tubY + tubH);
+    tub.addColorStop(0, '#e0b070'); tub.addColorStop(0.55, '#b07838'); tub.addColorStop(1, '#8a5528');
+    cx.fillStyle = tub;
+    cx.beginPath();
+    cx.moveTo(tubX + 10, tubY);
+    cx.lineTo(tubX + tubW - 2, tubY + 6);
+    cx.lineTo(tubX + tubW * 0.9, tubY + tubH);
+    cx.lineTo(tubX + 2, tubY + tubH - 4);
+    cx.closePath(); cx.fill();
+    cx.strokeStyle = '#3a200e'; cx.lineWidth = 2.6; cx.stroke();
+    // Handles
+    cx.strokeStyle = '#5a3418'; cx.lineWidth = 5; cx.lineCap = 'round';
+    cx.beginPath();
+    cx.moveTo(tubX + tubW * 0.86, tubY + tubH * 0.3);
+    cx.lineTo(bx + bw - 6, by + bh * 0.18);
+    cx.moveTo(tubX + tubW * 0.88, tubY + tubH * 0.52);
+    cx.lineTo(bx + bw - 4, by + bh * 0.38);
+    cx.stroke();
+  }
+
+  // Basket of flowers in the barrow
   const basket = Assets.get && (Assets.get('basket') || Assets.get('multiPickBasket'));
   if (basket && basket.width) {
-    const ih = Math.min(40, bh - 12);
+    const ih = Math.min(tubH * 0.9, 48);
     const iw = ih * (basket.width / basket.height);
-    cx.drawImage(basket, bx + 18, by + (bh - ih) / 2, iw, ih);
+    cx.drawImage(basket, tubX + tubW * 0.18, tubY + 2, iw, ih);
+  } else {
+    drawFlowerStackProp(tubX + tubW * 0.4, tubY + tubH * 0.4, 4, tubH * 0.55);
   }
-  drawUiText('Sell all!', bx + bw * 0.52, by + bh / 2 - 6, {
-    font: '800 ' + (wideMarket ? 28 : 24) + 'px Fredoka, system-ui, sans-serif',
-    color: '#1e1814', halo: 0
+
+  // "Sell all!" cream lettering with dark outline on the tub
+  const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
+  cx.save();
+  cx.font = '800 ' + Math.round(beside ? 18 : (wideMarket ? 26 : 23)) + 'px Fredoka, system-ui, sans-serif';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
+  cx.strokeStyle = '#2a1808'; cx.lineWidth = 4.5;
+  const lx = tubX + tubW * 0.58, ly = tubY + tubH * 0.78;
+  cx.strokeText('Sell all!', lx, ly);
+  cx.fillStyle = '#FFF8E7'; cx.fillText('Sell all!', lx, ly);
+  cx.restore();
+
+  // Cream coin tag with dark outline — easy to read +N
+  const tagLabel = '+' + (sellTotal | 0);
+  cx.save();
+  cx.font = '800 ' + Math.round(beside ? 16 : 19) + 'px Fredoka, system-ui, sans-serif';
+  const tagTw = Math.max(40, cx.measureText(tagLabel).width + 32);
+  cx.restore();
+  const tagH = 30;
+  const tagX = bx + bw - tagTw - 2;
+  const tagY = by + bh - tagH - 2;
+  // Painted parchment tag hanging off the barrow
+  const parch = cx.createLinearGradient(tagX, tagY, tagX, tagY + tagH);
+  parch.addColorStop(0, '#fff8e8'); parch.addColorStop(1, '#e8d2a8');
+  cx.fillStyle = parch;
+  rr(tagX, tagY, tagTw, tagH, 5); cx.fill();
+  cx.strokeStyle = '#2a1808'; cx.lineWidth = 2.8;
+  rr(tagX + 0.5, tagY + 0.5, tagTw - 1, tagH - 1, 4.5); cx.stroke();
+  // Twine
+  cx.strokeStyle = '#6a4420'; cx.lineWidth = 1.6;
+  cx.beginPath(); cx.moveTo(tagX + 6, tagY); cx.lineTo(tagX + 10, tagY - 6); cx.stroke();
+  if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, tagX + 14, tagY + tagH / 2, 8);
+  else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(tagX + 14, tagY + tagH / 2, 8, 0, 7); cx.fill(); }
+  drawUiText(tagLabel, tagX + tagTw * 0.62, tagY + tagH / 2 + 1, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a3410', halo: 0
   });
-  drawCoinCount('+' + sellTotal, bx + bw * 0.52 - 10, by + bh / 2 + 16, 9);
+  cx.strokeStyle = 'rgba(255, 180, 40, ' + (0.2 + 0.35 * pulse) + ')';
+  cx.lineWidth = 3;
+  rr(bx + 1, by + 1, bw - 2, bh - 2, 10); cx.stroke();
+
   return { x: bx, y: by, w: bw, h: bh, on: 1 };
 }
 
@@ -7022,9 +7273,10 @@ function drawMarketScene() {
   // Phone: taller so picture + big number + readable label all fit for a five-year-old
   // Sideways phone: one low row with Sell all beside the goods, so Haven's head stays clear of the top bar
   const lowMarket = H < 520 && W >= 700;
-  const sellRowH = lowMarket ? 74 : wideMarket ? 78 : 92;
-  const sellBarH = 52;
-  const sellBandBot = lowMarket ? groundY + 6 : groundY - 14;
+  // Ted 211: room for crates + wheelbarrow (taller Sell all object)
+  const sellRowH = lowMarket ? 74 : wideMarket ? 84 : 102;
+  const sellBarH = lowMarket ? 56 : 78;
+  const sellBandBot = lowMarket ? groundY + 6 : groundY - 10;
   const sellBandTop = lowMarket ? sellBandBot - sellRowH : sellBandBot - sellBarH - 10 - sellRowH - 8;
   const cartFloor = sellBandTop - 6;
 
@@ -7147,57 +7399,35 @@ function drawMarketScene() {
   {
     const sellRowY = sellBandTop;
     const bandH = lowMarket ? sellRowH - 4 : sellRowH + sellBarH + 10;
-    const sellSide = lowMarket ? 270 : 0; // room at the right for Sell all
+    const sellSide = lowMarket ? 270 : 0; // room at the right for Sell all / wheelbarrow
     const tableW = W - 28 - (lowMarket ? 62 : 0); // sideways the floating Home has the corner
-    // Picture hint: flowers → arrow → coins (in a level the goal sign has this place)
     const mLevel = window.HGLevelsE && HGLevelsE.playing('market');
-    if (!mLevel) {
-      const hx = 18, hy = top + 4, hw = Math.min(200, W * 0.42), hh = 44;
-      drawUiChrome(hx, hy, hw, hh, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2 });
-      drawFlowerStackProp(hx + 22, hy + hh / 2 + 4, 3, 22);
-      cx.strokeStyle = '#E8A020';
-      cx.lineWidth = 3;
-      cx.beginPath();
-      cx.moveTo(hx + 48, hy + hh / 2);
-      cx.lineTo(hx + hw - 58, hy + hh / 2);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(hx + hw - 58, hy + hh / 2);
-      cx.lineTo(hx + hw - 70, hy + hh / 2 - 8);
-      cx.lineTo(hx + hw - 70, hy + hh / 2 + 8);
-      cx.closePath();
-      cx.fillStyle = '#E8A020';
-      cx.fill();
-      if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, hx + hw - 28, hy + hh / 2, 12);
-      else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(hx + hw - 28, hy + hh / 2, 12, 0, 7); cx.fill(); }
-    }
-    // Ted 209: bigger painted wood "Shop" sign hung on the stall (~2×), glow when she can buy
+    // Ted 211: wooden market counter under the crates / wheelbarrow (not a cream panel)
+    drawMarketWoodCounter(10, sellRowY - 8, tableW + 8, bandH + 16);
+
+    // Ted 211: rope-hung Shop sign — smaller than 209 so cart flowers stay visible
     {
       const homeR = floatingHomeRect();
       const canBuy = !!(pickShopSpendTarget().canBuy);
-      const signMax = lowMarket ? 176 : (wideMarket ? 236 : 216);
-      const signH = Math.max(52, Math.min(lowMarket ? 56 : 72, signMax * 0.36));
+      const signMax = lowMarket ? 118 : (wideMarket ? 148 : 132);
+      const signH = Math.max(36, Math.min(lowMarket ? 40 : 48, signMax * 0.36));
       const stall = shopSignStall || { x: standX, y: standY, w: standW, h: standH };
-      // Hang on the cart awning (center of stall) — big plank must stay fully on-screen
-      let cx0 = stall.x + stall.w * 0.55;
-      let sy = stall.y + Math.max(2, stall.h * 0.015);
-      const bounce = canBuy ? Math.sin(performance.now() / 420) * 5.5 : 0;
+      // Hang toward the cart's right awning — leaves flowers / Haven clear
+      let cx0 = stall.x + stall.w * 0.72;
+      let sy = stall.y + Math.max(2, stall.h * 0.02);
+      const bounce = canBuy ? Math.sin(performance.now() / 420) * 3.5 : 0;
       sy += bounce;
       const halfW = signMax / 2;
-      // Prefer staying on the stall; if Haven/ladybug clip the left edge, shift right onto the cart
-      const minLeft = Math.max(stall.x + 6, marketHavenRight + 6);
+      const minLeft = Math.max(stall.x + stall.w * 0.45, marketHavenRight + 6);
       if (cx0 - halfW < minLeft) cx0 = minLeft + halfW;
-      // Keep the whole plank on-screen and on/near the stall (never clip "Shop")
       cx0 = Math.max(halfW + 8, Math.min(W - halfW - 8, cx0));
-      cx0 = Math.min(cx0, stall.x + stall.w - Math.min(halfW, stall.w * 0.35));
-      // Keep clear of sell band / goods card; only dodge floating Home when vertically overlapping it
+      cx0 = Math.min(cx0, stall.x + stall.w - Math.min(halfW, stall.w * 0.22));
       if (sy + signH > sellBandTop - 10) sy = Math.max(top + 4, sellBandTop - signH - 12);
       if (homeR && sy + signH > homeR.y - 8) {
         sy = Math.max(top + 4, homeR.y - signH - 10);
         cx0 = Math.min(cx0, homeR.x - halfW - 8);
         cx0 = Math.max(halfW + 8, cx0);
       }
-      // Never behind the banner, and beside (or under) the level's goal card
       sy = Math.max(sy, belowBanner(8) + 6);
       const goal = mLevel && HGLevelsE.peek ? HGLevelsE.peek().bar : null;
       if (goal && cx0 - halfW < goal.x + goal.w + 6 && cx0 + halfW > goal.x - 6
@@ -7206,84 +7436,74 @@ function drawMarketScene() {
         if (right + halfW <= W - 8) cx0 = right;
         else sy = goal.y + goal.h + 10;
       }
-      // Soft gold glow when she can afford a Shop good
       if (canBuy) {
         const gx = cx0, gy = sy + signH / 2;
         const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 380);
-        const rad = Math.max(signMax, signH) * 0.7;
+        const rad = Math.max(signMax, signH) * 0.55;
         const g = cx.createRadialGradient(gx, gy, rad * 0.1, gx, gy, rad);
-        g.addColorStop(0, 'rgba(255, 220, 90, ' + (0.42 + 0.2 * pulse) + ')');
-        g.addColorStop(0.5, 'rgba(255, 190, 60, ' + (0.2 + 0.12 * pulse) + ')');
+        g.addColorStop(0, 'rgba(255, 220, 90, ' + (0.35 + 0.18 * pulse) + ')');
+        g.addColorStop(0.55, 'rgba(255, 190, 60, ' + (0.14 + 0.1 * pulse) + ')');
         g.addColorStop(1, 'rgba(255, 190, 60, 0)');
-        cx.save();
-        cx.fillStyle = g;
-        cx.beginPath();
-        cx.ellipse(gx, gy, rad, rad * 0.75, 0, 0, 7);
-        cx.fill();
-        cx.restore();
+        cx.save(); cx.fillStyle = g;
+        cx.beginPath(); cx.ellipse(gx, gy, rad, rad * 0.75, 0, 0, 7); cx.fill(); cx.restore();
       }
+      // Rope loops above the plank
+      cx.strokeStyle = '#5a3418';
+      cx.lineWidth = 2.4;
+      cx.beginPath();
+      cx.moveTo(cx0 - halfW * 0.55, sy - 10); cx.lineTo(cx0 - halfW * 0.35, sy + 2);
+      cx.moveTo(cx0 + halfW * 0.55, sy - 10); cx.lineTo(cx0 + halfW * 0.35, sy + 2);
+      cx.stroke();
       const sign = drawMarketShopWoodSign('Shop', cx0, sy, signMax, signH);
       hit.market.toShop = {
-        x: sign.x - 8,
-        y: sign.y - 8,
-        w: Math.max(56, sign.w + 16),
-        h: Math.max(56, sign.h + 16)
+        x: sign.x - 6, y: sign.y - 6,
+        w: Math.max(52, sign.w + 12), h: Math.max(48, sign.h + 12)
       };
     }
 
     if (mLevel) {
-      // The table shows what the goal needs: tap one to sell it, or its picture leads to where they grow
-      cx.fillStyle = '#FFF8E7'; cx.fillRect(14, sellRowY - 6, tableW, bandH + 12);
-      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.strokeRect(14.5, sellRowY - 5.5, tableW - 1, bandH + 11);
       const goal = HGLevelsE.peek().have.map((k) => k[0]);
       const kinds = [['flower', flN], ['jar', jarN], ['bouquet', bq.length]].filter((k) => k[1] || goal.indexOf(k[0]) >= 0);
-      const gap = 10, side = canSellAny ? sellSide : 0, sw = Math.min(230, (W - 44 - side - gap * (kinds.length - 1)) / Math.max(1, kinds.length));
-      const all = canSellAny && kinds.length > 0, sh = all ? sellRowH - 8 : bandH - 8;
+      const gap = 10, side = canSellAny ? sellSide : 0;
+      const sw = Math.min(210, (W - 44 - side - gap * (kinds.length - 1)) / Math.max(1, kinds.length));
+      const all = canSellAny && kinds.length > 0;
+      const sh = all ? sellRowH - 8 : bandH - 8;
       const x0 = (W - side - sw * kinds.length - gap * (kinds.length - 1)) / 2;
-      kinds.forEach((k, i) => HGLevelsE.drawSlot(k[0], x0 + i * (sw + gap), sellRowY, sw, sh, k[1]));
+      kinds.forEach((k, i) => {
+        const sx = x0 + i * (sw + gap), sy = sellRowY;
+        // drawSlot records the tap map; Concept-1 crate is painted by the host hook inside drawSlot
+        HGLevelsE.drawSlot(k[0], sx, sy, sw, sh, k[1]);
+      });
       if (all) hit.market.sellAll = drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, lowMarket);
     } else if (!canSellAny) {
-      // Empty: picture of where to get flowers + arrow to Greenhouse (hide zero counters)
-      const bx = 14, by = sellRowY - 6, bw = tableW, bh = bandH + 12;
-      drawUiChrome(bx, by, bw, bh, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
-      drawFlowerStackProp(bx + bw * 0.22, by + bh * 0.42, 4, 36);
-      cx.strokeStyle = '#5ECF7A'; cx.lineWidth = 4;
-      cx.beginPath();
-      cx.moveTo(bx + bw * 0.38, by + bh * 0.45);
-      cx.lineTo(bx + bw * 0.58, by + bh * 0.45);
-      cx.stroke();
-      cx.beginPath();
-      cx.moveTo(bx + bw * 0.58, by + bh * 0.45);
-      cx.lineTo(bx + bw * 0.52, by + bh * 0.38);
-      cx.lineTo(bx + bw * 0.52, by + bh * 0.52);
-      cx.closePath(); cx.fillStyle = '#5ECF7A'; cx.fill();
-      // Greenhouse picture button
-      const gw = 88, gh = 72;
-      const gx = bx + bw * 0.68, gy = by + (bh - gh) / 2;
-      drawUiChrome(gx, gy, gw, gh, 4, { fill: '#E8F6FF', alpha: 0.98, line: 2.2 });
+      // Empty stock: crate pointing to Greenhouse (painted object, not a chrome chip)
+      const bx = 18, by = sellRowY, bw = Math.min(tableW - 8, lowMarket ? 320 : 360), bh = Math.max(64, sellRowH - 4);
+      drawMarketCrate(bx, by, bw * 0.42, bh, 'flower', 0, { want: 'fetch' });
+      // Greenhouse stepping stone / wood tile
+      const gw = Math.min(110, bw * 0.34), gh = bh;
+      const gx = bx + bw * 0.55, gy = by;
+      const wood = cx.createLinearGradient(gx, gy, gx + gw, gy + gh);
+      wood.addColorStop(0, '#c8e8a8'); wood.addColorStop(1, '#7ab868');
+      cx.fillStyle = wood;
+      rr(gx, gy, gw, gh, 10); cx.fill();
+      cx.strokeStyle = '#3a200e'; cx.lineWidth = 2.6;
+      rr(gx + 1, gy + 1, gw - 2, gh - 2, 9); cx.stroke();
       drawPlaceStoryScene('nursery', gx + 8, gy + 6, gw - 16, gh - 16);
       hit.market.toGreenhouse = { x: gx, y: gy, w: gw, h: gh };
     } else {
-      cx.fillStyle = '#FFF8E7';
-      cx.fillRect(14, sellRowY - 6, tableW, bandH + 12);
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 2;
-      cx.strokeRect(14.5, sellRowY - 5.5, tableW - 1, bandH + 11);
-
-      const previewY = sellRowY + 8;
-      const previewH = Math.max(36, sellRowH - 16);
       const slots = [
-        { n: bq.length, draw: (x, y, s) => drawBouquetProp(x, y, s) },
-        { n: jarN, draw: (x, y, s) => drawHoneyJarProp(x, y, s) },
-        { n: flN, draw: (x, y, s) => drawFlowerStackProp(x, y, Math.max(1, flN), s) }
+        { kind: 'bouquet', n: bq.length },
+        { kind: 'jar', n: jarN },
+        { kind: 'flower', n: flN }
       ].filter((s) => s.n > 0);
-      const slotW = (W - 48 - sellSide) / Math.max(1, slots.length);
+      const gap = 10;
+      const crateW = Math.min(150, ((W - 36 - sellSide) - gap * (slots.length - 1)) / Math.max(1, slots.length));
+      const crateH = Math.max(56, sellRowH - 6);
+      const totalW = slots.length * crateW + gap * (slots.length - 1);
+      const x0 = 18 + Math.max(0, (W - 36 - sellSide - totalW) / 2);
       slots.forEach((slot, i) => {
-        const sx = 24 + i * slotW + slotW / 2;
-        slot.draw(sx - 18, previewY + previewH / 2, 34);
-        drawMarketCountPill(sx + 22, previewY + previewH / 2, slot.n, 1);
+        drawMarketCrate(x0 + i * (crateW + gap), sellRowY, crateW, crateH, slot.kind, slot.n, { want: null });
       });
-
       hit.market.sellAll = drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, lowMarket);
     }
   }
@@ -14473,15 +14693,53 @@ function drawFloatingHome() {
   const r = floatingHomeRect();
   if (!r) { hit.navHome = null; return; }
   cx.save();
+  const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2;
+  // Ted 211 Market: painted stepping stone with "Home" (Concept 1) — elsewhere keep round house plate
+  if (state === ST.MARKET) {
+    const rad = r.w / 2;
+    cx.fillStyle = 'rgba(40, 24, 10, 0.25)';
+    cx.beginPath(); cx.ellipse(cx0 + 2, cy0 + rad * 0.55, rad * 0.9, rad * 0.28, 0, 0, 7); cx.fill();
+    const stone = cx.createRadialGradient(cx0 - rad * 0.2, cy0 - rad * 0.25, rad * 0.15, cx0, cy0, rad);
+    stone.addColorStop(0, '#d8d0c0');
+    stone.addColorStop(0.55, '#b8b0a0');
+    stone.addColorStop(1, '#8a8478');
+    cx.fillStyle = stone;
+    cx.beginPath();
+    // Irregular stepping-stone silhouette
+    cx.moveTo(cx0 - rad * 0.85, cy0 - rad * 0.15);
+    cx.quadraticCurveTo(cx0 - rad * 0.95, cy0 - rad * 0.7, cx0 - rad * 0.2, cy0 - rad * 0.9);
+    cx.quadraticCurveTo(cx0 + rad * 0.55, cy0 - rad * 0.95, cx0 + rad * 0.88, cy0 - rad * 0.2);
+    cx.quadraticCurveTo(cx0 + rad * 0.98, cy0 + rad * 0.45, cx0 + rad * 0.35, cy0 + rad * 0.85);
+    cx.quadraticCurveTo(cx0 - rad * 0.4, cy0 + rad * 0.95, cx0 - rad * 0.85, cy0 - rad * 0.15);
+    cx.closePath();
+    cx.fill();
+    cx.strokeStyle = '#4a4034';
+    cx.lineWidth = 2.4;
+    cx.stroke();
+    // Speckle texture
+    cx.fillStyle = 'rgba(70, 60, 50, 0.18)';
+    for (let i = 0; i < 7; i++) {
+      cx.beginPath();
+      cx.arc(cx0 + Math.cos(i * 1.7) * rad * 0.35, cy0 + Math.sin(i * 2.1) * rad * 0.28, 1.6 + (i % 3) * 0.6, 0, 7);
+      cx.fill();
+    }
+    drawUiText('Home', cx0, cy0 + 2, {
+      font: '800 ' + Math.max(12, Math.round(r.w * 0.26)) + 'px Fredoka, system-ui, sans-serif',
+      color: '#3b2417', halo: 0
+    });
+    cx.restore();
+    hit.navHome = { x: r.x - 4, y: r.y - 4, w: r.w + 8, h: r.h + 8 };
+    return;
+  }
   // Soft round plate + painted house (Ted 354: never bhShopHome cart)
   cx.fillStyle = 'rgba(255, 248, 231, 0.92)';
   cx.strokeStyle = '#5a4030';
   cx.lineWidth = 2.4;
   cx.beginPath();
-  cx.arc(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, 0, 7);
+  cx.arc(cx0, cy0, r.w / 2, 0, 7);
   cx.fill();
   cx.stroke();
-  const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2, hs = r.w * 0.55;
+  const hs = r.w * 0.55;
   cx.fillStyle = '#1e1814';
   cx.beginPath();
   cx.moveTo(cx0, cy0 - hs * 0.38);
@@ -14619,36 +14877,57 @@ const homeSignZ = () => (Math.min(W, H) >= 700 ? 1.45 : 1);
 /** Ted 209: taller Market Shop wood sign — readable at arm's length. */
 function drawMarketShopWoodSign(label, cx0, y, maxW, wantH) {
   const img = Assets.get('homeSignBlank');
-  const h = Math.max(48, wantH || Math.min(66, maxW * 0.34));
-  // Use the full requested board width (short labels still get a big plank)
-  const w = Math.max(140, Math.min(maxW, Math.max(maxW * 0.92, label.length * 18 + 48)));
+  // Ted 211: smaller rope-hung Shop so cart flowers stay visible
+  const h = Math.max(34, wantH || Math.min(66, maxW * 0.34));
+  const w = Math.max(Math.min(110, maxW), Math.min(maxW, Math.max(maxW * 0.92, label.length * 14 + 36)));
   const x = cx0 - w / 2;
   cx.save();
-  cx.fillStyle = 'rgba(42, 26, 12, 0.28)';
+  // Branch + ropes above the plank
+  cx.strokeStyle = '#5a3418';
+  cx.lineWidth = 3.2;
+  cx.lineCap = 'round';
   cx.beginPath();
-  if (cx.roundRect) cx.roundRect(x + 2, y + 3, w, h, 7); else cx.rect(x + 2, y + 3, w, h);
+  cx.moveTo(x + w * 0.12, y - 8); cx.lineTo(x + w * 0.88, y - 8);
+  cx.stroke();
+  cx.lineWidth = 2.2;
+  cx.beginPath();
+  cx.moveTo(x + w * 0.22, y - 8); cx.quadraticCurveTo(x + w * 0.28, y - 2, x + w * 0.3, y + 2);
+  cx.moveTo(x + w * 0.78, y - 8); cx.quadraticCurveTo(x + w * 0.72, y - 2, x + w * 0.7, y + 2);
+  cx.stroke();
+  cx.fillStyle = 'rgba(42, 26, 12, 0.3)';
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x + 2, y + 3, w, h, 6); else cx.rect(x + 2, y + 3, w, h);
   cx.fill();
   if (img && img.width) {
     cx.drawImage(img, x, y, w, h);
+    // Warm wood stain so the blank board never reads as a white chip
+    cx.fillStyle = 'rgba(110, 60, 22, 0.32)';
+    if (cx.roundRect) { cx.beginPath(); cx.roundRect(x, y, w, h, 6); cx.fill(); }
+    else cx.fillRect(x, y, w, h);
   } else {
     const plank = cx.createLinearGradient(x, y, x, y + h);
-    plank.addColorStop(0, '#e8c48a');
-    plank.addColorStop(0.45, '#d4a45c');
-    plank.addColorStop(1, '#b07a38');
+    plank.addColorStop(0, '#e0b878');
+    plank.addColorStop(0.45, '#c08a48');
+    plank.addColorStop(1, '#8a5828');
     cx.fillStyle = plank;
     cx.strokeStyle = '#5a3418';
     cx.lineWidth = 2.6;
     cx.beginPath();
-    if (cx.roundRect) cx.roundRect(x, y, w, h, 7); else cx.rect(x, y, w, h);
+    if (cx.roundRect) cx.roundRect(x, y, w, h, 6); else cx.rect(x, y, w, h);
     cx.fill();
     cx.stroke();
   }
-  drawUiText(label, cx0, y + h * 0.68, {
-    font: '800 ' + Math.max(20, Math.round(h * 0.52)) + 'px Fredoka, system-ui, sans-serif',
-    color: '#3b2417', halo: 0, fit: w - 20
+  cx.strokeStyle = '#3a200e';
+  cx.lineWidth = 2.4;
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x + 1, y + 1, w - 2, h - 2, 5); else cx.rect(x + 1, y + 1, w - 2, h - 2);
+  cx.stroke();
+  drawUiText(label, cx0, y + h * 0.66, {
+    font: '800 ' + Math.max(18, Math.round(h * 0.5)) + 'px Fredoka, system-ui, sans-serif',
+    color: '#3b2417', halo: 0, fit: w - 16
   });
   cx.restore();
-  return { x, y, w, h };
+  return { x, y: y - 10, w, h: h + 10 };
 }
 
 function drawWoodNameSign(label, cx0, y, maxW) {
@@ -18323,7 +18602,9 @@ if (window.HGLevelsE) {
     /** Bloomed pots still waiting to pick (null id = any flower). */
     blooming: (id) => (SAVE.beds || []).filter((b) => b && (b.grown | 0) >= 3 && (!id || spById(bedMix(b)[0] || 'daisy').id === id)),
     seeds: (n) => { EX().seeds = Math.max(EX().seeds | 0, n); }, seedSpots: () => hit.seedlings || [],
-    stock: () => ({ flower: bouquet.length, bouquet: (EX().marketBouquets || []).length, jar: hiveShelf.length }), sellOne
+    stock: () => ({ flower: bouquet.length, bouquet: (EX().marketBouquets || []).length, jar: hiveShelf.length }), sellOne,
+    // Ted 211: Market level slots are Concept-1 crates (big picture + chalkboard count)
+    marketCrate: (kind, x, y, w, h, n, want) => drawMarketCrate(x, y, w, h, kind, n, { want })
   });
 }
 
