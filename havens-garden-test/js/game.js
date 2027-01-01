@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.230-howto';
+const VER = 'v0.1.231-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -16073,7 +16073,7 @@ function drawHowTo() {
   const big = Math.min(W, H) >= 700;
   const steps = [
     { t: 'Run and pick!', d: ['Swipe left or right for flowers.', 'Swipe up to hop, down to duck.'] },
-    { t: "Don't get tickled!", d: ['Keep picking flowers,', 'and the spider stays behind you.'] },
+    { t: "Don't get tickled!", d: ['Keep picking flowers,', 'and Eek stays behind you.'] },
     { t: 'Grow flowers!', d: ['Plant them and water them.', 'Pick them when they bloom.'] },
     { t: 'Make bouquets!', d: ['Put six flowers in a bed.', 'Then sell them at the Market.'] },
     { t: 'Catch butterflies!', d: ['Hold your finger to run.', 'Let them go in your greenhouse.'] },
