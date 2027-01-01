@@ -1,13 +1,14 @@
 'use strict';
 /**
- * Haven's Garden — Free Draw art studio (v0.1.207).
+ * Haven's Garden — Free Draw art studio (v0.1.208).
  * Full-screen paper under banner A; painted tuckable tray (storybook art).
- * Readable 44px action chips; small parchment minimap while scrolling.
+ * Square sheet so rotate keeps the drawing; pixel undo; draft survives reopen.
  * Trace / Color-by-Numbers stay in color-studio.js / cbn.js — untouched here.
  */
 const HGFreeDraw = (() => {
   const MAX_GALLERY = 10;
-  const PAPER_SCALE = 2; // paper is 2× viewport each way
+  const PAPER_SCALE = 1.5; // square sheet, 1.5× the long side — rotate never reshapes it
+  const MAX_DATA = 240000; // one saved drawing so ten never fill the save
   const MAX_PIXELS = 2.2e6;
   const DRAW_TOOLS = { crayon: 1, marker: 1, brush: 1, glitter: 1, rainbow: 1, eraser: 1 };
   const COLORS = [
@@ -42,7 +43,7 @@ const HGFreeDraw = (() => {
   ];
 
   let view = { W: 390, H: 844, padT: 40, padB: 20 };
-  let paper = null, overlay = null; // paint + sticker composite buffer
+  let paper = null; // her drawing only — see-through where she has not drawn
   let paperCss = { w: 100, h: 100 }; // world size in CSS px
   let pan = { x: 0, y: 0 }; // top-left of viewport on paper (CSS)
   let colorI = 0, sizeI = 1, tool = 'crayon';
@@ -56,9 +57,9 @@ const HGFreeDraw = (() => {
   let panDrag = null, rainbowT = 0, scribbleT = 0;
   let clearAsk = 0, newAsk = 0, galleryOpen = 0;
   let hits = {};
-  let dirty = 0, draftId = null;
+  let dirty = 0, draftId = null, loading = null, savedAt = 0;
   let grain = null; // cached noise tile for crayon
-  let strokeCount = 0; // uncapped draw counter (undo stack caps at 12)
+  let strokeCount = 0; // uncapped draw counter (undo stack caps by pixel budget)
   let didScroll = 0; // has she panned at least once
   let minimapShowT = 0; // seconds left to show minimap (fades after scroll)
 
@@ -117,9 +118,10 @@ const HGFreeDraw = (() => {
 
   function ensurePaper(force) {
     const base = paperBase();
-    const cw = Math.max(200, Math.round(base.w * PAPER_SCALE));
-    const ch = Math.max(280, Math.round(base.h * PAPER_SCALE));
-    if (!force && paper && paperCss.w === cw && paperCss.h === ch) return;
+    // Square sheet from the long side — turning the tablet keeps the same sheet
+    const cw = Math.max(280, Math.round(Math.max(view.W, view.H) * PAPER_SCALE));
+    const ch = cw;
+    if (!force && paper && paperCss.w >= base.w && paperCss.h >= base.h) { clampPan(); return; }
     const k = dprCap(cw, ch);
     const mk = () => {
       const c = document.createElement('canvas');
@@ -130,23 +132,26 @@ const HGFreeDraw = (() => {
     const old = paper;
     const oldCss = { ...paperCss };
     paper = mk();
-    overlay = mk();
     paperCss = { w: cw, h: ch };
     const g = paper.getContext('2d');
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = PAPERS[paperI].hex;
-    g.fillRect(0, 0, paper.width, paper.height);
+    g.setTransform(1, 0, 0, 1, 0, 0); // sheet holds only ink; paper color paints under it
+    g.clearRect(0, 0, paper.width, paper.height);
     if (old && oldCss.w) {
-      // Preserve prior art when rotating / resizing (letterbox into new paper)
-      const sx = paper.width / Math.max(1, old.width);
-      const sy = paper.height / Math.max(1, old.height);
-      const s = Math.min(sx, sy);
-      const dw = old.width * s, dh = old.height * s;
-      g.drawImage(old, (paper.width - dw) / 2, (paper.height - dh) / 2, dw, dh);
+      // Bigger screen: same drawing stays put at the same size
+      placeOnPaper(old, oldCss);
     }
     clampPan();
     // Only clear undo on brand-new paper (start), not on rotate
-    if (!old || force) { undoStack = []; redoStack = []; }
+    if (!old || force) { undoStack = []; redoStack = []; before = null; box = null; whole = 0; }
+  }
+
+  /** Put a whole drawing on the sheet where it was made; only shrink if bigger than the sheet. */
+  function placeOnPaper(img, css) {
+    const w = (css && css.w) || paperCss.w, h = (css && css.h) || paperCss.h;
+    const s = Math.min(1, paperCss.w / w, paperCss.h / h) * px();
+    const g = paper.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(img, 0, 0, w * s, h * s);
   }
 
   function px() { return paper.width / paperCss.w; }
@@ -174,63 +179,83 @@ const HGFreeDraw = (() => {
     pan.y = Math.max(0, Math.min(Math.max(0, paperCss.h - vp.h), pan.y));
   }
 
-  function pushUndo() {
+  /* Undo keeps exact pixels of the part that changed — no downscale blur. */
+  const UNDO_PIXELS = 9e6;
+  let before = null, box = null, whole = 0;
+  const copyOf = (src, b) => {
+    const c = document.createElement('canvas');
+    c.width = b.w; c.height = b.h;
+    c.getContext('2d').drawImage(src, b.x, b.y, b.w, b.h, 0, 0, b.w, b.h);
+    return c;
+  };
+  const allOf = () => ({ x: 0, y: 0, w: paper.width, h: paper.height });
+  function pushUndo(stroke) {
     if (!paper) return;
+    endStroke();
     try {
-      // Downscale snapshot for memory — restore by stretch (acceptable for kids undo)
-      const snap = document.createElement('canvas');
-      const k = 0.45;
-      snap.width = Math.max(64, (paper.width * k) | 0);
-      snap.height = Math.max(64, (paper.height * k) | 0);
-      snap.getContext('2d').drawImage(paper, 0, 0, snap.width, snap.height);
-      const stick = JSON.parse(JSON.stringify(stickers));
-      undoStack.push({ snap, stick, paperI });
-      if (undoStack.length > 12) undoStack.shift();
+      if (!before || before.width !== paper.width) {
+        before = document.createElement('canvas');
+        before.width = paper.width; before.height = paper.height;
+      }
+      const g = before.getContext('2d');
+      g.globalCompositeOperation = 'copy'; g.drawImage(paper, 0, 0);
+      undoStack.push({ snap: null, box: null, stick: JSON.parse(JSON.stringify(stickers)), paperI });
+      box = null; whole = stroke ? 0 : 1;
+      if (undoStack.length > 20) undoStack.shift();
       redoStack = [];
       dirty = 1;
     } catch (e) {}
   }
-
-  function restoreSnap(entry) {
-    if (!entry || !paper) return;
-    const g = paper.getContext('2d');
-    paperI = entry.paperI | 0;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = PAPERS[paperI].hex;
-    g.fillRect(0, 0, paper.width, paper.height);
-    g.imageSmoothingEnabled = true;
-    g.drawImage(entry.snap, 0, 0, paper.width, paper.height);
-    stickers = entry.stick || [];
-    dirty = 1;
+  function touchBox(x0, y0, x1, y1, pad) {
+    const a = Math.min(x0, x1) - pad, b = Math.min(y0, y1) - pad;
+    const c = Math.max(x0, x1) + pad, d = Math.max(y0, y1) + pad;
+    box = box
+      ? { a: Math.min(box.a, a), b: Math.min(box.b, b), c: Math.max(box.c, c), d: Math.max(box.d, d) }
+      : { a, b, c, d };
   }
-
+  /** The last change is over: keep only the part of `before` that it touched. */
+  function endStroke() {
+    const e = undoStack[undoStack.length - 1];
+    if (!e || e.snap || !before) return;
+    let b = allOf();
+    if (!whole) {
+      if (!box) b = { x: 0, y: 0, w: 1, h: 1 };
+      else {
+        const x = Math.max(0, Math.floor(box.a)), y = Math.max(0, Math.floor(box.b));
+        b = {
+          x, y,
+          w: Math.max(1, Math.min(paper.width, Math.ceil(box.c)) - x),
+          h: Math.max(1, Math.min(paper.height, Math.ceil(box.d)) - y)
+        };
+      }
+    }
+    e.box = b; e.snap = copyOf(before, b);
+    let n = 0, k = undoStack.length;
+    while (k > 0 && (n += undoStack[k - 1].box.w * undoStack[k - 1].box.h) <= UNDO_PIXELS) k--;
+    if (k > 0) undoStack.splice(0, Math.min(k, undoStack.length - 1));
+  }
+  /** Put a kept part back, and hand over what was there. */
+  function swapSnap(e) {
+    const cur = { snap: copyOf(paper, e.box), box: e.box, stick: JSON.parse(JSON.stringify(stickers)), paperI };
+    const g = paper.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(e.box.x, e.box.y, e.box.w, e.box.h);
+    g.drawImage(e.snap, e.box.x, e.box.y);
+    paperI = e.paperI | 0;
+    stickers = e.stick || [];
+    activeSticker = -1;
+    dirty = 1;
+    return cur;
+  }
   function undo() {
-    if (!undoStack.length) return false;
-    const cur = { snap: null, stick: JSON.parse(JSON.stringify(stickers)), paperI };
-    try {
-      const s = document.createElement('canvas');
-      s.width = Math.max(64, (paper.width * 0.45) | 0);
-      s.height = Math.max(64, (paper.height * 0.45) | 0);
-      s.getContext('2d').drawImage(paper, 0, 0, s.width, s.height);
-      cur.snap = s;
-      redoStack.push(cur);
-    } catch (e) {}
-    restoreSnap(undoStack.pop());
+    if (!undoStack.length || !paper) return false;
+    endStroke();
+    redoStack.push(swapSnap(undoStack.pop()));
     return true;
   }
-
   function redo() {
-    if (!redoStack.length) return false;
-    const cur = { snap: null, stick: JSON.parse(JSON.stringify(stickers)), paperI };
-    try {
-      const s = document.createElement('canvas');
-      s.width = Math.max(64, (paper.width * 0.45) | 0);
-      s.height = Math.max(64, (paper.height * 0.45) | 0);
-      s.getContext('2d').drawImage(paper, 0, 0, s.width, s.height);
-      cur.snap = s;
-      undoStack.push(cur);
-    } catch (e) {}
-    restoreSnap(redoStack.pop());
+    if (!redoStack.length || !paper) return false;
+    undoStack.push(swapSnap(redoStack.pop()));
     return true;
   }
 
@@ -256,6 +281,7 @@ const HGFreeDraw = (() => {
     const scale = px();
     const base = SIZES[sizeI] * scale;
     const col = activeColor();
+    touchBox(x0 * scale, y0 * scale, x1 * scale, y1 * scale, base * 1.6 + 4);
     // Interpolate for smooth fast strokes
     const dx = x1 - x0, dy = y1 - y0;
     const dist = Math.hypot(dx, dy);
@@ -271,6 +297,7 @@ const HGFreeDraw = (() => {
       g.lineCap = 'round'; g.lineJoin = 'round';
       g.beginPath(); g.moveTo(x0 * scale, y0 * scale); g.lineTo(x1 * scale, y1 * scale); g.stroke();
       g.restore();
+      dirty = 1;
       return;
     }
 
@@ -349,6 +376,7 @@ const HGFreeDraw = (() => {
 
   function flattenStickersOntoPaper() {
     if (!stickers.length || !paper) return;
+    whole = 1;
     const g = paper.getContext('2d');
     const scale = px();
     stickers.forEach((s) => blitSticker(g, s, scale));
@@ -370,27 +398,76 @@ const HGFreeDraw = (() => {
     g.restore();
   }
 
-  function serializeDrawing() {
+  /** The part of the sheet she drew on — thumbs crop to the art, not empty page. */
+  function inkBox() {
+    const n = 128, c = document.createElement('canvas');
+    c.width = n; c.height = n;
+    const g = c.getContext('2d'); g.drawImage(paper, 0, 0, n, n);
+    let a = n, b = n, e = -1, h = -1;
+    try {
+      const d = g.getImageData(0, 0, n, n).data;
+      for (let i = 0; i < n * n; i++) {
+        if (d[i * 4 + 3] > 20) {
+          const x = i % n, y = (i / n) | 0;
+          a = Math.min(a, x); e = Math.max(e, x);
+          b = Math.min(b, y); h = Math.max(h, y);
+        }
+      }
+    } catch (err) {}
+    const k = paperCss.w / n;
+    let x0 = a * k, y0 = b * k, x1 = (e + 1) * k, y1 = (h + 1) * k;
+    stickers.forEach((s) => {
+      x0 = Math.min(x0, s.x - s.s / 2); x1 = Math.max(x1, s.x + s.s / 2);
+      y0 = Math.min(y0, s.y - s.s / 2); y1 = Math.max(y1, s.y + s.s / 2);
+    });
+    if (x1 <= x0 || y1 <= y0) return null;
+    const w = Math.min(paperCss.w, Math.max(x1 - x0, (y1 - y0) / 0.85, paperCss.w * 0.3) * 1.12);
+    const hh = Math.min(paperCss.h, w * 0.85);
+    return {
+      x: Math.max(0, Math.min(paperCss.w - w, (x0 + x1 - w) / 2)),
+      y: Math.max(0, Math.min(paperCss.h - hh, (y0 + y1 - hh) / 2)),
+      w, h: hh
+    };
+  }
+
+  /** Stickers she can still move stay beside the drawing — not baked in (or they come back twice). */
+  function serializeDrawing(withStickers) {
     if (!paper) return null;
-    // Composite stickers for save
-    const tmp = document.createElement('canvas');
-    tmp.width = paper.width; tmp.height = paper.height;
-    const g = tmp.getContext('2d');
-    g.drawImage(paper, 0, 0);
-    const scale = px();
-    stickers.forEach((s) => blitSticker(g, s, scale));
     let data = '';
-    try { data = tmp.toDataURL('image/jpeg', 0.72); } catch (e) {
-      try { data = tmp.toDataURL('image/png'); } catch (e2) { return null; }
+    for (const k of [1, 0.8, 0.62, 0.48, 0.36]) {
+      const tmp = document.createElement('canvas');
+      tmp.width = Math.round(paper.width * k); tmp.height = Math.round(paper.height * k);
+      const g = tmp.getContext('2d');
+      g.fillStyle = PAPERS[paperI].hex; g.fillRect(0, 0, tmp.width, tmp.height);
+      g.drawImage(paper, 0, 0, tmp.width, tmp.height);
+      if (withStickers) stickers.forEach((s) => blitSticker(g, s, px() * k));
+      try { data = tmp.toDataURL('image/jpeg', 0.72); } catch (err) { return null; }
+      if (data.length <= MAX_DATA) break;
     }
     return {
       id: draftId || ('fd-' + Date.now()),
       at: Date.now(),
       paperI, pan: { x: pan.x, y: pan.y },
-      paperCss: { w: paperCss.w, h: paperCss.h },
+      paperCss: { w: paperCss.w, h: paperCss.h }, ink: inkBox(),
       stickers: JSON.parse(JSON.stringify(stickers)),
       data
     };
+  }
+
+  /** Saved JPEG has paper color baked in — lift it so eraser / new paper color still work. */
+  function liftPaper() {
+    try {
+      const g = paper.getContext('2d');
+      const c = hexToRgb(PAPERS[paperI].hex);
+      const q = g.getImageData(0, 0, paper.width, paper.height);
+      const d = q.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] && Math.abs(d[i] - c.r) + Math.abs(d[i + 1] - c.g) + Math.abs(d[i + 2] - c.b) < 15) {
+          d[i + 3] = 0;
+        }
+      }
+      g.putImageData(q, 0, 0);
+    } catch (e) {}
   }
 
   function loadDrawing(entry) {
@@ -400,30 +477,39 @@ const HGFreeDraw = (() => {
     paperI = entry.paperI | 0;
     const g = paper.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = PAPERS[paperI].hex;
-    g.fillRect(0, 0, paper.width, paper.height);
-    const img = new Image();
+    g.clearRect(0, 0, paper.width, paper.height);
+    const img = new Image(), id = entry.id;
+    loading = id;
+    const ready = () => { if (loading === id) loading = null; };
     img.onload = () => {
-      g.drawImage(img, 0, 0, paper.width, paper.height);
-      dirty = 0;
+      // Sheet may have been remade (first frame / rotate): always use the one on screen
+      if (loading === id && draftId === id) { placeOnPaper(img, entry.paperCss); liftPaper(); }
+      ready();
     };
+    img.onerror = ready;
     img.src = entry.data;
-    stickers = Array.isArray(entry.stickers) ? entry.stickers : [];
+    // New drafts keep moveable stickers beside the JPEG (`ink` marks the new format).
+    // Older drafts baked stickers into the picture — don't stack them again on reopen.
+    stickers = (entry.ink && Array.isArray(entry.stickers))
+      ? JSON.parse(JSON.stringify(entry.stickers))
+      : [];
+    activeSticker = -1; strokeCount = 0; dirty = 0;
     if (entry.pan) { pan.x = entry.pan.x || 0; pan.y = entry.pan.y || 0; }
     clampPan();
-    undoStack = []; redoStack = [];
+    undoStack = []; redoStack = []; before = null; box = null; whole = 0;
     return true;
   }
 
   function persistDraft(force) {
+    if (loading) return; // never save an empty sheet over a drawing still opening
     if (!dirty && !force) return;
     const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
       || (typeof EX === 'function' ? EX() : null);
     if (!ex) return;
-    const packed = serializeDrawing();
+    const packed = serializeDrawing(false);
     if (!packed) return;
     ex.freeDrawDraft = packed;
-    dirty = 0;
+    dirty = 0; savedAt = Date.now();
     try {
       if (typeof persist === 'function') persist('free-draw-draft');
       else if (window.HavensGarden && HavensGarden.persist) HavensGarden.persist('free-draw-draft');
@@ -471,7 +557,7 @@ const HGFreeDraw = (() => {
     const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
       || (typeof EX === 'function' ? EX() : null);
     const draft = ex && ex.freeDrawDraft;
-    paper = null; stickers = []; pan = { x: 0, y: 0 }; draftId = null;
+    paper = null; stickers = []; pan = { x: 0, y: 0 }; draftId = null; loading = null;
     ensurePaper(1);
     if (draft && draft.data) loadDrawing(draft);
     else {
@@ -918,9 +1004,9 @@ const HGFreeDraw = (() => {
     }
     if (paper) {
       cx.save();
-      // Multiply keeps parchment visible under light sheets / empty regions
-      cx.globalCompositeOperation = (paperI <= 1) ? 'multiply' : 'source-over';
-      cx.globalAlpha = alpha * ((paperI <= 1) ? 0.85 : 0.95);
+      // Transparent ink sheet: source-over so crayons/stickers read as a real thumbnail
+      cx.globalCompositeOperation = 'source-over';
+      cx.globalAlpha = alpha * 0.95;
       cx.imageSmoothingEnabled = true;
       cx.drawImage(paper, 0, 0, paper.width, paper.height, ix, iy, iw, ih);
       cx.restore();
@@ -992,8 +1078,9 @@ const HGFreeDraw = (() => {
     cx.textBaseline = 'middle';
     cx.lineJoin = 'round';
     cx.miterLimit = 2;
-    cx.strokeStyle = 'rgba(255, 246, 225, 0.95)';
-    cx.lineWidth = 2.4;
+    // Thinner halo so wide words don't visually spill past the wood edge
+    cx.strokeStyle = 'rgba(255, 246, 225, 0.92)';
+    cx.lineWidth = Math.max(1.6, Math.min(2.2, fs * 0.16));
     cx.strokeText(text, x, y);
     cx.fillStyle = '#1e1208';
     cx.fillText(text, x, y);
@@ -1024,19 +1111,36 @@ const HGFreeDraw = (() => {
     const on = drawer === a.id || (a.id === 'gallery' && galleryOpen) || (a.id === 'colors' && drawer === 'colors');
     // Always wood plate — never flat green wash on Done
     drawWoodPlate(cx, bx, by, aw, rowH, 6, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.1)');
+    const padX = 4;
+    let markW = 0;
     let labelX = bx + aw / 2;
-    let fs = 14.5;
     if (a.id === 'done') {
       drawPaintedDoneMark(cx, bx, by, aw, rowH);
-      labelX = bx + aw * 0.58;
-    } else if (a.frame && aw >= 56) {
-      drawFrameGlyph(cx, bx + 4, by + (rowH - 14) / 2, 14);
-      labelX = bx + aw / 2 + 7;
-      fs = 14;
+      markW = 14;
+      labelX = bx + (markW + aw) / 2;
+    } else if (a.frame && aw >= 62) {
+      const glyph = Math.min(12, rowH - 10);
+      drawFrameGlyph(cx, bx + 3, by + (rowH - glyph) / 2, glyph);
+      markW = glyph + 2;
+      labelX = bx + (markW + aw) / 2;
     }
-    // Slightly tighter word if chip is narrow
-    const label = (a.id === 'stickers' && aw < 56) ? 'Sticker' : a.label;
-    drawChipLabel(cx, label, labelX, by + rowH / 2, fs);
+    // Fit readable label inside the painted chip — keep clear air past the halo stroke
+    let label = a.label;
+    if (a.id === 'stickers' && aw < 68) label = 'Sticker';
+    if (a.id === 'gallery' && aw < 58) label = 'Art';
+    let fs = Math.min(aw < 70 ? 11 : 12.5, Math.max(9, rowH * 0.28));
+    const maxW = Math.max(10, aw - padX * 2 - markW - 8);
+    const fits = () => {
+      cx.font = '700 ' + fs + 'px Fredoka, system-ui, sans-serif';
+      const halo = Math.max(1.6, Math.min(2.2, fs * 0.16));
+      return cx.measureText(label).width + halo * 2 <= maxW;
+    };
+    while (fs > 8 && !fits()) fs -= 0.5;
+    if (a.id === 'stickers' && !fits()) {
+      label = 'Sticker';
+      while (fs > 8 && !fits()) fs -= 0.5;
+    }
+    drawChipLabel(cx, label, labelX, by + rowH / 2 + 0.5, fs);
     hits.actions.push({ id: a.id, x: bx, y: by, w: aw, h: rowH });
   }
 
@@ -1167,8 +1271,9 @@ const HGFreeDraw = (() => {
         hits[id] = { x: bx, y: yMid, w: arrowW, h: midH };
       });
 
-      const actGap = 4;
-      const actPad = 6;
+      // Slightly tighter gaps so 6 chips keep air around words like "Stickers"
+      const actGap = 3;
+      const actPad = 4;
       const aw = (T.w - actPad * 2 - actGap * (ACTIONS.length - 1)) / ACTIONS.length;
       ACTIONS.forEach((a, i) => {
         const bx = T.x + actPad + i * (aw + actGap);
@@ -1301,7 +1406,7 @@ const HGFreeDraw = (() => {
     // mini preview
     if (paper) {
       const sw = pw - 28, sh = ph - 48;
-      rbox(cx, no.x + 14, no.y + 12, sw, sh, 4); cx.fillStyle = '#fff'; cx.fill(); cx.stroke();
+      rbox(cx, no.x + 14, no.y + 12, sw, sh, 4); cx.fillStyle = PAPERS[paperI].hex; cx.fill(); cx.stroke();
       cx.drawImage(paper, no.x + 16, no.y + 14, sw - 4, sh - 4);
     }
     rbox(cx, yes.x + 14, yes.y + 12, pw - 28, ph - 48, 4); cx.fillStyle = PAPERS[paperI].hex; cx.fill(); cx.stroke();
@@ -1320,11 +1425,13 @@ const HGFreeDraw = (() => {
     const vp = viewportRect();
     hits.page = { x: vp.x, y: vp.y, w: vp.w, h: vp.h };
 
-    // Paper (clipped to viewport, edge to edge under banner)
+    // Paper color under transparent ink (clipped to viewport, edge to edge under banner)
     cx.save();
     cx.beginPath();
     cx.rect(vp.x, vp.y, vp.w, vp.h);
     cx.clip();
+    cx.fillStyle = PAPERS[paperI].hex;
+    cx.fillRect(vp.x - pan.x, vp.y - pan.y, paperCss.w, paperCss.h);
     cx.drawImage(
       paper,
       pan.x * px(), pan.y * px(), vp.w * px(), vp.h * px(),
@@ -1385,15 +1492,14 @@ const HGFreeDraw = (() => {
 
     if (clearAsk || newAsk) {
       if (hits.clearYes && x >= hits.clearYes.x && x <= hits.clearYes.x + hits.clearYes.w && y >= hits.clearYes.y && y <= hits.clearYes.y + hits.clearYes.h) {
-        // New page
+        // New page — clear ink only (paper color paints under the sheet)
         pushUndo();
         const g = paper.getContext('2d');
         g.setTransform(1, 0, 0, 1, 0, 0);
-        g.fillStyle = PAPERS[paperI].hex;
-        g.fillRect(0, 0, paper.width, paper.height);
+        g.clearRect(0, 0, paper.width, paper.height);
         stickers = [];
         draftId = 'fd-' + Date.now();
-        dirty = 1;
+        dirty = 1; strokeCount = 0;
         clearAsk = 0; newAsk = 0;
         persistDraft(1);
         return { type: 'cleared' };
@@ -1430,15 +1536,7 @@ const HGFreeDraw = (() => {
         const s = (hits.papers || []).find((r) => inHit(p, r));
         if (s) {
           pushUndo();
-          paperI = s.i;
-          const snap = document.createElement('canvas');
-          snap.width = paper.width; snap.height = paper.height;
-          snap.getContext('2d').drawImage(paper, 0, 0);
-          const g = paper.getContext('2d');
-          g.setTransform(1, 0, 0, 1, 0, 0);
-          g.fillStyle = PAPERS[paperI].hex;
-          g.fillRect(0, 0, paper.width, paper.height);
-          g.drawImage(snap, 0, 0);
+          paperI = s.i; // ink stays; new color paints under the transparent sheet
           drawer = null;
           dirty = 1;
           return { type: 'ui' };
@@ -1555,7 +1653,7 @@ const HGFreeDraw = (() => {
     if (hitStickerAt(pp.x, pp.y) >= 0) flattenStickersOntoPaper();
     activePtr = ptrId == null ? 1 : ptrId;
     drawing = 1;
-    pushUndo();
+    pushUndo(1);
     strokeCount += 1;
     last = pp;
     strokeSegment(pp.x, pp.y, pp.x, pp.y, 0);
@@ -1628,6 +1726,7 @@ const HGFreeDraw = (() => {
     pointers.delete(id);
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0) {
+      endStroke();
       // After a Move-tool scroll, snap back to the last draw tool so one finger draws again
       if (panDrag && panDrag.moved && tool === 'move') {
         tool = DRAW_TOOLS[lastDrawTool] ? lastDrawTool : 'crayon';
@@ -1650,7 +1749,8 @@ const HGFreeDraw = (() => {
 
   function tick(dt) {
     if (minimapShowT > 0) minimapShowT = Math.max(0, minimapShowT - (dt || 1 / 30));
-    if (dirty) persistDraft(0);
+    // Autosave while drawing, but not every frame — and never while a draft is still loading
+    if (dirty && !loading && Date.now() - savedAt > 900) persistDraft(0);
     return null;
   }
 
@@ -1670,6 +1770,16 @@ const HGFreeDraw = (() => {
   function exportThumb() {
     const packed = serializeDrawing();
     return packed && packed.data;
+  }
+
+  // Survive a full page close / tab kill while she still has ink on the sheet
+  if (typeof window !== 'undefined') {
+    const flush = () => { try { if (dirty && !loading) persistDraft(1); } catch (e) {} };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flush();
+    });
   }
 
   return {

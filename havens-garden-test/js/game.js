@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.207-howto';
+const VER = 'v0.1.208-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -2993,11 +2993,17 @@ function beginMarketSaleFX(gained) {
   const next = HGUnlocks.next(EX());
   const have = flowerPoints();
   const need = next ? (next.at | 0) : 0;
+  // Prefer the short Home-sign name for the toast (not the long ladder label)
+  let nextLabel = next ? next.label : null;
+  if (next && next.id) {
+    const meta = typeof homePlaceMeta === 'function' ? homePlaceMeta(next.id) : null;
+    if (meta && meta.label) nextLabel = meta.label;
+  }
   marketSaleFX = {
     t: 0,
     life: 3.2,
     gained: gained | 0,
-    nextLabel: next ? next.label : null,
+    nextLabel,
     nextNeed: need,
     nextHave: have | 0,
     nextLeft: next ? Math.max(0, need - have) : 0
@@ -7215,14 +7221,13 @@ function drawMarketSpendPrompt() {
     hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 42 * k };
   } else {
     // Can't buy yet — send her back to Flower Run (never a dead end)
-    const runY = Math.min(y + 278 * k, y + h - 70 * k);
+    // "Later" must always fit — on sideways phones the old clamp dropped it
+    const runY = Math.min(y + 264 * k, y + h - 118 * k);
     drawPaintedStoryBtn(bx, runY, bw, 62 * k, 'Flower Run', 'run');
     hit.market.spendRun = { x: bx, y: runY, w: bw, h: 62 * k };
-    const laterY = Math.min(runY + 72 * k, y + h - 48 * k);
-    if (laterY + 40 * k <= y + h - 8) {
-      drawPaintedStoryBtn(bx, laterY, bw, 40 * k, 'Later', 'later');
-      hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 40 * k };
-    }
+    const laterY = runY + 68 * k;
+    drawPaintedStoryBtn(bx, laterY, bw, 42 * k, 'Later', 'later');
+    hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 42 * k };
   }
 }
 
@@ -8382,7 +8387,7 @@ function drawShopScene() {
             : it.id === 'sparkle' ? 'Sparkle' : it.label || 'Item');
     const status = owned
       ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear') : 'Yours!')
-      : (grey ? 'Need ✿' : (it.cost + ' ✿'));
+      : (grey ? 'Need ' + it.cost + ' ✿' : (it.cost + ' ✿'));
     drawUiText(short, x + cellW / 2, y + cardH - foot * 0.52, {
       font: '800 ' + Math.round(15 * big) + 'px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 3, fit: cellW - 8
     });
@@ -14553,7 +14558,16 @@ function homePlaceLocked(meta, bugsDone) {
 
 function homePlayNextMeta() {
   const n = journeyNextIndex();
-  const stop = n >= 0 ? JOURNEY_STOPS[n] : JOURNEY_STOPS[0];
+  let stop = n >= 0 ? JOURNEY_STOPS[n] : JOURNEY_STOPS[0];
+  // Never point Play next at a padlock: while the next place still needs coins,
+  // show an open earlier game with the most levels left to win
+  if (n > 0 && journeyStopLocked(n)) {
+    stop = JOURNEY_STOPS.slice(0, n)
+      .filter((q, i) => !journeyStopLocked(i))
+      .reduce((best, q) => (
+        Math.min(3, journeyModeWins(q.id)) < Math.min(3, journeyModeWins(best.id)) ? q : best
+      ), JOURNEY_STOPS[0]);
+  }
   return homePlaceMeta(stop.id);
 }
 
@@ -15273,6 +15287,9 @@ function drawPaintedSceneShimmer() {
   }
   if (!sceneShimmer) return;
   const t = ((performance.now() - (sceneShimmer.t0 || 0)) / 1000);
+  // Weak Wi-Fi / leave-before-ready must not keep "Opening the garden…" forever
+  if (sceneShimmer.st == null) sceneShimmer.st = state;
+  if (t > 6 || sceneShimmer.st !== state) { sceneShimmer = null; return; }
   // Soft meadow underlay so the garden never goes blank
   const plate = Assets.meadow && Assets.meadow('day');
   if (plate) {
@@ -17337,7 +17354,13 @@ function frame(now) {
     try { console.warn('[Haven] draw', err); } catch (e0) {}
   }
   try {
-    if (window.HGLevelsE) HGLevelsE.draw();
+    if (window.HGLevelsE) {
+      // In the Shop the Market order counter must not sit on the Shop sign
+      const hide = state === ST.SHOP && !(HGLevelsE.active && HGLevelsE.active());
+      if (hide) { cx.save(); cx.beginPath(); cx.rect(0, 0, 0, 0); cx.clip(); }
+      HGLevelsE.draw();
+      if (hide) cx.restore();
+    }
     // Color Book gets the same Back / Home chrome as How to play
     if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS) drawChrome();
     if (state === ST.CBN || state === ST.CBNMAP) {
@@ -18511,7 +18534,30 @@ window.HavensGarden = {
     };
   },
   PK, PK_LEGACY, PK_PRIOR, SCHEMA_VERSION, LAYOUT_VERSION,
-  ST, SaveStore: window.HGSaveStore || null
+  ST, SaveStore: window.HGSaveStore || null,
+  /** Test hooks (Ted 208): loading card, Market Later, Play next */
+  armSceneShimmer: (scene, ageMs) => {
+    sceneShimmer = { scene: scene || 'missing', t0: performance.now() - (ageMs | 0), st: state };
+    return sceneShimmer;
+  },
+  tickSceneShimmer: () => { drawPaintedSceneShimmer(); return sceneShimmer; },
+  armMarketSpendPrompt: (opts) => {
+    opts = opts || {};
+    marketSpendPrompt = {
+      t: 0,
+      itemId: opts.itemId || ((HGSystems.SHOP[0] || {}).id),
+      coins: opts.coins != null ? opts.coins : 2,
+      canBuy: !!opts.canBuy,
+      needMore: opts.needMore | 0 || 12
+    };
+    return marketSpendPrompt;
+  },
+  marketSpendHits: () => (hit && hit.market) || null,
+  homePlayNext: () => homePlayNextMeta(),
+  homePlayNextLocked: () => {
+    const meta = homePlayNextMeta();
+    return !!(meta && homePlaceLocked(meta, 0));
+  }
 };
 
 /**
