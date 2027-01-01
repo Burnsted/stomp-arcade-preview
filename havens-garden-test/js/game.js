@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.192-howto';
+const VER = 'v0.1.193-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -10467,13 +10467,11 @@ function drawAchievementsScene() {
   drawUiChrome(14, sheetTop, W - 28, sheetH, 4, {
     fill: '#FFF8E7', alpha: 0.94, line: 2.4
   });
-  drawUiText('Worlds', W / 2, sheetTop + 26, {
+  drawUiText('Worlds', W / 2, sheetTop + 28, {
     font: '800 ' + (wide ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
-  const starN = (window.HGStars && HGStars.star(EX())) || 1;
-  drawUiText('Star ' + starN + ' · pick a world', W / 2, sheetTop + 50, {
-    font: '800 ' + (wide ? 16 : 13) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
-  });
+  // Ted 193: no plain "Star · pick a world" line or Badge Board button —
+  // Badge Board already has its own Home tile.
 
   const w2ok = world2Unlocked();
   const w2solid = !!(window.HGWorld2);
@@ -10490,8 +10488,8 @@ function drawAchievementsScene() {
   const cols = landscape || wide ? 3 : 1;
   const gap = wide ? 14 : 10;
   const padX = wide ? 28 : 22;
-  const viewTop = sheetTop + 68;
-  const cardH = cols === 1 ? Math.min(150, (sheetH - 90) / 3 - 8) : Math.min(220, sheetH - 100);
+  const viewTop = sheetTop + 48;
+  const cardH = cols === 1 ? Math.min(168, (sheetH - 64) / 3 - 8) : Math.min(240, sheetH - 72);
   const cardW = cols === 1 ? (W - padX * 2) : (W - padX * 2 - gap * (cols - 1)) / cols;
 
   cards.forEach((c, i) => {
@@ -10529,15 +10527,6 @@ function drawAchievementsScene() {
     hit.achieveWorlds.push({ id: c.id, x, y, w: cardW, h: cardH, on: c.open ? 1 : 0 });
   });
 
-  const bw = Math.min(W - 48, wide ? 300 : 240);
-  const bh = wide ? 52 : 46;
-  const bx = (W - bw) / 2;
-  const bY = sheetBot - bh - 12;
-  drawUiChrome(bx, bY, bw, bh, 10, { fill: '#ffd4a8', alpha: 0.96, line: 2.4 });
-  drawUiText('Badge Board', W / 2, bY + bh * 0.58, {
-    font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  hit.achieveSeeTrophies = { x: bx, y: bY, w: bw, h: bh };
   boardScrollMax = 0;
   boardScrollY = 0;
 }
@@ -13439,12 +13428,31 @@ const _bannerG = {};
 const BANNER_G_NAMES = ['banner-a-390', 'banner-a-1024', 'wordmark', 'pocket-bug', 'pocket-coin'];
 function bannerG(name) {
   let im = _bannerG[name];
-  if (!im) { im = _bannerG[name] = new Image(); im.src = './assets/batch-g/banner/' + name + '.svg'; }
+  if (!im) {
+    im = _bannerG[name] = new Image();
+    im.decoding = 'async';
+    const url = './assets/batch-g/banner/' + name + '.svg';
+    // Ted 193: fetch→blob typed as image/svg+xml so wrong MIME (octet-stream
+    // from some local shot servers) still paints banner A + icon pills.
+    if (typeof fetch === 'function') {
+      fetch(url).then((r) => {
+        if (!r.ok) throw new Error('banner ' + name);
+        return r.blob();
+      }).then((b) => {
+        const typed = (b.type && b.type.indexOf('svg') >= 0)
+          ? b
+          : new Blob([b], { type: 'image/svg+xml' });
+        im.src = URL.createObjectURL(typed);
+      }).catch(() => { im.src = url; });
+    } else {
+      im.src = url;
+    }
+  }
   return (im.complete && im.naturalWidth) ? im : null;
 }
 /** Warm banner SVGs at boot so Home / Run / Drying never flash cream + bare numbers (I3 race). */
 function ensureBannerG() {
-  BANNER_G_NAMES.forEach((n) => { if (!_bannerG[n]) bannerG(n); else if (!_bannerG[n].src) _bannerG[n].src = './assets/batch-g/banner/' + n + '.svg'; });
+  BANNER_G_NAMES.forEach((n) => { if (!_bannerG[n]) bannerG(n); });
 }
 ensureBannerG();
 /** Last drawHomeStoryBanner paint status — for pre-publish visreg (Ted 189). */

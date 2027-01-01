@@ -3046,15 +3046,15 @@ const HGRunner = (() => {
     const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
     const squashY = duckT > 0 ? 0.68 : 1 - squash * 0.28;
     const squashX = duckT > 0 ? 1.08 : 1 + squash * 0.18;
-    // Ted 7:58 PM: smaller shoulder-width wings — draw Haven body under them so
-    // most of her stays visible around/behind the wings; only rear head peeks on top.
+    // Ted 193: body-width multi-color wings on her BACK — Haven body under them so
+    // most of her stays visible around/through; only rear head peeks at the top.
     const showWings = flightT > 0 && !tickledNow();
     const wingShield = showWings; // no blink — always one solid wing piece while flying
     const hxDraw = gx + cryShake;
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      // Body first (normal 177/186 size), then shoulder-scaled boost art on top.
+      // Body first (normal 177/186 size), then body-width boost art on her back.
       if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
         cx.fillStyle = 'rgba(45,36,28,0.9)';
         cx.beginPath();
@@ -3428,41 +3428,57 @@ const HGRunner = (() => {
   let lastBoostDraw = null;
 
   /**
-   * Ted: ONE finished boost PNG offline (wings meeting + rear head).
-   * Ted 7:58 PM: scale so total wing span ≈ Haven's body/shoulders — not full height.
+   * Ted 193: ONE finished boost PNG — multi-color lobes (none pink), on her BACK.
+   * Wing span ≈ Haven body width (shoulders→hips), not head-sized and not full height.
    * Haven body is drawn underneath; only the rear head peeks at the top of the wings.
    */
   function drawBakedBoost(cx, gx, gy, drawH, leanTilt) {
-    const kitName = (COSTUMES[worldId] && COSTUMES[worldId].kit) || 'Blue';
-    const key = 'runner_haven_boost_' + String(kitName).toLowerCase();
-    let img = Assets && Assets.get && Assets.get(key);
+    const keys = [
+      'runner_haven_boost_multi',
+      // Fallbacks keep a one-piece bake if multi missing (never pink kit by default)
+      'runner_haven_boost_orange', 'runner_haven_boost_blue', 'runner_haven_boost_yellow'
+    ];
+    let img = null;
+    for (let i = 0; i < keys.length; i++) {
+      img = Assets && Assets.get && Assets.get(keys[i]);
+      if (img && img.width) break;
+      img = null;
+    }
     if (!(img && img.width)) {
       try {
         if (Assets && Assets.loadKeys) {
           Assets.loadKeys([
-            'runner_haven_boost_blue', 'runner_haven_boost_orange',
+            'runner_haven_boost_multi',
+            'runner_haven_boost_orange', 'runner_haven_boost_blue',
             'runner_haven_boost_yellow', 'runner_haven_boost_pink'
           ]);
         }
       } catch (e) {}
-      img = Assets && Assets.get && Assets.get(key);
+      for (let i = 0; i < keys.length; i++) {
+        img = Assets && Assets.get && Assets.get(keys[i]);
+        if (img && img.width) break;
+        img = null;
+      }
     }
     if (!(img && img.width)) {
       // Fallback only if bake missing — still one piece, no head overlay
       return drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt);
     }
-    // Wing span ≈ Haven shoulders/body width (not elbow-wide, not full-height)
-    const shoulderW = drawH * 0.44;
-    const sc = shoulderW / img.width;
+    // Body width (shoulders→hips span) — wider than head (~0.3), not full height
+    const bodyW = drawH * 0.62;
+    const sc = bodyW / img.width;
     let dw = img.width * sc;
     let dh = img.height * sc;
-    if (dw > W * 0.72) {
-      const f = (W * 0.72) / dw;
+    if (dw > W * 0.78) {
+      const f = (W * 0.78) / dw;
       dw *= f; dh *= f;
     }
     const wx = clampWingCenterX(gx, dw * 0.48);
-    // Align baked rear-head (top of PNG) with Haven's head; wings cover upper back only
-    const top = gy - drawH * 0.98;
+    // Ted 193: wings on her BACK — nest the wing V under her head so only the
+    // back of her head peeks at the top; most of Haven shows around/through.
+    // (Bake is wings-only; Haven's drawn head is the peek.)
+    const neckY = gy - drawH * 0.78;
+    const top = neckY - dh * 0.22;
     // Soft contact shadow under the figure (only extra draw)
     cx.save();
     cx.fillStyle = 'rgba(40, 28, 12, 0.22)';
@@ -3479,7 +3495,7 @@ const HGRunner = (() => {
       cx.drawImage(img, wx - dw / 2, top, dw, dh);
     }
     cx.restore();
-    lastBoostDraw = { wx, top, dw, dh, drawH, shoulderW, wingSpan: dw, havenH: drawH };
+    lastBoostDraw = { wx, top, dw, dh, drawH, shoulderW: bodyW, wingSpan: dw, havenH: drawH };
     return wx;
   }
 
@@ -3581,8 +3597,8 @@ const HGRunner = (() => {
     const lowerPx = 160;
     const spanPx = upperPx + lowerPx;
     const neckY = gy - drawH * 0.90;
-    // Fallback path matches baked shoulder span (Ted 7:58 PM)
-    const shoulderW = drawH * 0.44;
+    // Fallback path matches baked body-width span (Ted 193)
+    const shoulderW = drawH * 0.62;
     let sc = shoulderW / Math.max(1, wingHalfWidth(1) * 2);
     let scX = sc;
     let scY = sc * (spanPx / 300);
@@ -5198,7 +5214,7 @@ const HGRunner = (() => {
       havenH: havenH, havenFootY: fy, horizonY: horizonY(), footY: footY(),
       fenceL: fenceOuterXAtY(fy, -1), fenceR: fenceOuterXAtY(fy, 1),
       laneXs: laneCentersAt(fy).slice(),
-      // Ted 191: wing span should stay ~shoulder width (≈0.58× havenH), not full height
+      // Ted 193: wing span ≈ body width (shoulders→hips, ≈0.62× havenH), not head-sized
       boostWingSpan: boost ? boost.wingSpan : null,
       boostHavenH: boost ? boost.havenH : null,
       jumpDur: JUMP_DUR,
