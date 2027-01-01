@@ -168,8 +168,11 @@ const HGRunner = (() => {
     duck: { key: 'sbChicken', hMul: 0.5, aspect: 0.950, cap: 70, building: 0 }
   };
 
-  /** Ted redline: Haven ~ hive/table scale on phone (~32% portrait height). */
-  const HAVEN_H_RATIO = 0.32;
+  /**
+   * Ted 194: ~15% smaller than the 177/186 0.32 ratio (feet stay on the path).
+   * Wings / boost art scale with havenH — path, fences, lanes unchanged.
+   */
+  const HAVEN_H_RATIO = 0.272;
   /** Shared Franz frame 256×320; draw by content body height, keep aspect. */
   const FRAME_W = 256;
   const FRAME_H = 320;
@@ -292,6 +295,7 @@ const HGRunner = (() => {
   let powersGrabbed = 0;
   let boostT = 0;
   let boostsWon = 0;
+  let jumpCount = 0;
   let coinsWon = 0;
   let landSafeT = 0;
   /** The goal card before a run: { prize } while it is showing, else null. */
@@ -308,6 +312,9 @@ const HGRunner = (() => {
   let goalCelebrateT = 0;
   let goalReached = false;
   let goalPromptT = 3.2;
+  /** Ted 194: small painted L/R arrows beside Haven — Level 1 only, first ~3s. */
+  let swipeArrowT = 0;
+  const SWIPE_ARROW_SEC = 3;
   let cottageCooldownZ = 0;
   /** Flowers flying into the basket (picked) or tumbling away (bumped). */
   let flyPicks = [];
@@ -622,6 +629,7 @@ const HGRunner = (() => {
     powersGrabbed = 0;
     boostT = 0;
     boostsWon = 0;
+    jumpCount = 0;
     coinsWon = 0;
     landSafeT = 0;
     goalCard = opts.card || null;
@@ -635,6 +643,8 @@ const HGRunner = (() => {
     goalCelebrateT = 0;
     goalReached = false;
     goalPromptT = 3.2;
+    // Fresh Level 1 day run: brief side arrows (never a text card over Goal)
+    swipeArrowT = (level === 1 && worldId !== 'night' && !opts.card) ? SWIPE_ARROW_SEC : 0;
     cottageCooldownZ = 0;
     ptr = null;
     laneDebounceUntil = 0;
@@ -1171,19 +1181,34 @@ const HGRunner = (() => {
       laneAnim = dir < 0 ? -1.15 : 1.15;
       // Juice: quick spark burst at feet when the lane latch fires
       burstSparks(laneXs()[lane], havenFootY() - H * 0.08, 5, '#fff8d0');
+      if (swipeArrowT > 0) swipeArrowT = 0; // first real swipe — hint done
       return true;
     }
     return false;
   }
 
+  /** Replay / first-run pulse for the painted L/R pair (host + ? help). */
+  function pulseSwipeHint() {
+    if (ended || goalCard) return;
+    if (level !== 1 || worldId === 'night') return;
+    swipeArrowT = SWIPE_ARROW_SEC;
+  }
+
   function tryJump() {
-    if (goalCard) { if (goalCardT >= 0.35) goalCard = null; return; }
+    if (goalCard) {
+      if (goalCardT >= 0.35) {
+        goalCard = null;
+        if (level === 1 && worldId !== 'night') swipeArrowT = SWIPE_ARROW_SEC;
+      }
+      return;
+    }
     if (stumbleT > 0.2) return;
     if (jumpT > 0) { jumpBufferT = 0.18; return; }
     if (duckT > 0.1) { jumpBufferT = 0.18; return; }
     jumpT = JUMP_DUR;
     jumpCoyoteT = 0;
     duckT = 0;
+    jumpCount++;
     laneX = laneXs()[lane]; // lock to lane center for the whole arc
   }
 
@@ -1251,6 +1276,8 @@ const HGRunner = (() => {
       if (goalCardT < 0.35) return null; // the tap that opened the run
       goalCard = null;
       ptr = null;
+      // Ted 194: Level 1 Go → brief L/R arrows beside Haven (not a text card)
+      if (level === 1 && worldId !== 'night') swipeArrowT = SWIPE_ARROW_SEC;
       return 'go';
     }
     ptr = {
@@ -1342,7 +1369,8 @@ const HGRunner = (() => {
       logsCleared: logsCleared,
       worldId: worldId,
       chicksRescued: chicksRescuedRun,
-      chicksCarried: chicksCarried
+      chicksCarried: chicksCarried,
+      jumps: jumpCount | 0
     };
     return results;
   }
@@ -1364,6 +1392,7 @@ const HGRunner = (() => {
     if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
     if (calloutT > 0) calloutT = Math.max(0, calloutT - dt);
     if (jumpHintT > 0) jumpHintT = Math.max(0, jumpHintT - dt);
+    if (swipeArrowT > 0) swipeArrowT = Math.max(0, swipeArrowT - dt);
     if (flyPicks.length) {
       flyPicks.forEach((f) => { f.t += dt; });
       flyPicks = flyPicks.filter((f) => f.t < f.life);
@@ -3046,22 +3075,24 @@ const HGRunner = (() => {
     const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
     const squashY = duckT > 0 ? 0.68 : 1 - squash * 0.28;
     const squashX = duckT > 0 ? 1.08 : 1 + squash * 0.18;
-    // Ted 193: body-width multi-color wings on her BACK — Haven body under them so
-    // most of her stays visible around/through; only rear head peeks at the top.
+    // Ted 194: Batch K multi-color boost — full painted Haven+wings frames (clean,
+    // no square cutaways). Same feet/drawH as run; flap ~10/sec; scales with Haven.
     const showWings = flightT > 0 && !tickledNow();
-    const wingShield = showWings; // no blink — always one solid wing piece while flying
+    const wingShield = showWings;
     const hxDraw = gx + cryShake;
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      // Body first (normal 177/186 size), then body-width boost art on her back.
-      if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
-        cx.fillStyle = 'rgba(45,36,28,0.9)';
-        cx.beginPath();
-        cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
-        cx.fill();
+      if (!drawBoostFlap(cx, hxDraw, gy, drawH, leanTilt, Assets)) {
+        // Fallback: body + older one-piece bake
+        if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+          cx.fillStyle = 'rgba(45,36,28,0.9)';
+          cx.beginPath();
+          cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+          cx.fill();
+        }
+        drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
       }
-      drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
       cx.translate(hxDraw, gy);
@@ -3170,6 +3201,7 @@ const HGRunner = (() => {
       drawFlowerGoalHud(cx);
       if (duskT < 5) drawWorldNameHud(cx);
       drawKidSwipeHint(cx);
+      drawSwipeArrowPair(cx);
       drawCallout(cx);
       if (calloutT <= 0) drawComboHud(cx); // same spot as the callout: one at a time
     }
@@ -3428,9 +3460,47 @@ const HGRunner = (() => {
   let lastBoostDraw = null;
 
   /**
-   * Ted 193: ONE finished boost PNG — multi-color lobes (none pink), on her BACK.
-   * Wing span ≈ Haven body width (shoulders→hips), not head-sized and not full height.
-   * Haven body is drawn underneath; only the rear head peeks at the top of the wings.
+   * Ted 194 Batch K: haven-boost-multi-1..4 — full figure with clean wings on her back.
+   * Draw like haven-run frames (same feet / drawH), flap ~10/sec.
+   */
+  function drawBoostFlap(cx, gx, gy, drawH, leanTilt, Assets) {
+    const A = Assets || window.Assets;
+    const frame = 1 + (((performance.now() / 100) | 0) % 4);
+    const key = 'runner_haven_boost_multi_' + frame;
+    let img = A && A.get && A.get(key);
+    if (!(img && img.width)) {
+      try {
+        if (A && A.loadKeys) {
+          A.loadKeys([
+            'runner_haven_boost_multi_1', 'runner_haven_boost_multi_2',
+            'runner_haven_boost_multi_3', 'runner_haven_boost_multi_4'
+          ]);
+        }
+      } catch (e) {}
+      img = A && A.get && A.get(key);
+    }
+    if (!(img && img.width)) return false;
+    // Same footing as run frames — feet at gy, height = drawH (scales with Haven 0.272)
+    const dw = drawH * (img.width / img.height);
+    const dh = drawH;
+    const wx = clampWingCenterX(gx, dw * 0.48);
+    const top = gy - dh;
+    cx.save();
+    if (leanTilt) {
+      cx.translate(wx, gy);
+      cx.rotate(leanTilt * 0.1);
+      cx.drawImage(img, -dw / 2, -dh, dw, dh);
+    } else {
+      cx.drawImage(img, wx - dw / 2, top, dw, dh);
+    }
+    cx.restore();
+    lastBoostDraw = { wx, top, dw, dh, drawH, shoulderW: dw * 0.62, wingSpan: dw, havenH: drawH, frame };
+    return true;
+  }
+
+  /**
+   * Ted 193 fallback: ONE finished boost PNG — multi-color lobes on her BACK.
+   * Used only when Batch K flap frames are missing.
    */
   function drawBakedBoost(cx, gx, gy, drawH, leanTilt) {
     const keys = [
@@ -3965,25 +4035,30 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Big kid tip — BELOW world title; never on the Goal HUD or pennant banner. */
+  /**
+   * Jump tip only when a log is coming (Ted 194: no start text card —
+   * Level 1 swipe uses painted L/R arrows beside Haven instead).
+   */
   function drawKidSwipeHint(cx) {
-    // Tips help at the start, or when a log is coming; then they get out of the way
     const logAhead = (duskT < 25 || jumpHintT > 0) && jumpT <= 0 && flightT <= 0
       && entities.some((e) => e.kind === 'ob' && e.mode === 'jump' && !e.hit && e.lane === lane && e.z < 1.5 && e.z > 0.2);
     if (calloutT > 0 || goalCelebrateT > 0 || ended || ohNoT > 0) return;
-    if (!logAhead && duskT > 6) return;
-    const msg = logAhead ? 'Swipe up to jump!' : (isNight() ? 'Catch fireflies!' : 'Swipe! Pick flowers!');
+    if (!logAhead) return;
+    const msg = 'Swipe up to jump!';
     cx.save();
     cx.font = '800 17px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
     const tw = Math.min(W - 48, Math.max(150, cx.measureText(msg).width + 24));
     const th = 28;
     const landscape = W > H * 1.05;
-    // Item 18: sideways phone — keep the tip off Haven's head (side, not center)
     const x = landscape ? Math.max(10, W - tw - 14) : (W - tw) / 2;
-    const y = landscape
-      ? Math.max(playTop + 72, (worldLabelBottom || (playTop + 90)) + 6)
-      : Math.max(playTop + 152, (worldLabelBottom || (playTop + 130)) + 10);
+    // Sit well below Goal + bandages — never cover the HUD
+    const y = Math.max(
+      (goalHudBottom || (playTop + 54)) + KNEE_ICON + 36,
+      landscape
+        ? Math.max(playTop + 72, (worldLabelBottom || (playTop + 90)) + 6)
+        : Math.max(playTop + 152, (worldLabelBottom || (playTop + 130)) + 10)
+    );
     cx.fillStyle = 'rgba(255,248,231,0.96)';
     cx.fillRect(x, y, tw, th);
     cx.strokeStyle = '#2A2218';
@@ -3991,6 +4066,51 @@ const HGRunner = (() => {
     cx.strokeRect(x, y, tw, th);
     cx.fillStyle = '#1e1814';
     cx.fillText(msg, x + tw / 2, y + 19);
+    cx.restore();
+  }
+
+  /** Small painted L/R arrow pair beside Haven (Ted 194). Never over Goal. */
+  function drawSwipeArrowPair(cx) {
+    if (swipeArrowT <= 0 || goalCard || ended || level !== 1 || isNight()) return;
+    if (ohNoT > 0 || goalCelebrateT > 0 || flightT > 0) return;
+    const havenH = H * HAVEN_H_RATIO;
+    const foot = havenFootY();
+    const hx = laneX || laneXs()[1];
+    // Mid-torso height — clear of Goal bar and bandage row
+    const hudFloor = (goalHudBottom || (playTop + 54)) + KNEE_ICON + 18;
+    const ay = Math.max(hudFloor + 28, foot - havenH * 0.48);
+    const gap = Math.max(42, havenH * 0.42);
+    const sc = Math.max(0.72, Math.min(1.15, havenH / 220));
+    const pulse = 0.82 + 0.18 * Math.sin(performance.now() / 160);
+    const fade = Math.min(1, swipeArrowT / 0.4);
+    cx.save();
+    cx.globalAlpha = fade * pulse;
+    paintSideArrow(cx, hx - gap, ay, -1, sc);
+    paintSideArrow(cx, hx + gap, ay, 1, sc);
+    cx.restore();
+  }
+
+  /** One Bees-style painted chevron: dir -1 left, +1 right. */
+  function paintSideArrow(cx, x, y, dir, sc) {
+    cx.save();
+    cx.translate(x, y);
+    cx.scale(dir < 0 ? -sc : sc, sc);
+    // Soft cream halo so it reads on path dirt
+    cx.fillStyle = 'rgba(255,248,231,0.55)';
+    cx.beginPath();
+    cx.ellipse(0, 0, 26, 18, 0, 0, 7);
+    cx.fill();
+    cx.beginPath();
+    cx.moveTo(18, 0);
+    cx.lineTo(-10, -14);
+    cx.lineTo(-10, 14);
+    cx.closePath();
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 3.6;
+    cx.lineJoin = 'round';
+    cx.stroke();
+    cx.fillStyle = '#2a9fd8';
+    cx.fill();
     cx.restore();
   }
 
@@ -5226,7 +5346,7 @@ const HGRunner = (() => {
   return {
     reset, setViewport, update, draw, drawGetReady, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
     onPointerDown, onPointerMove, onPointerUp,
-    changeLane, tryJump, tryDuck,
+    changeLane, tryJump, tryDuck, pulseSwipeHint,
     debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetLane, debugSetEntities, debugSetCollected,
     debugAdvance, debugClearPowers, debugForceHit, debugClearScrape, debugHoldScrape,
     debugCollideObstacle, setOnHit, setOnPick,

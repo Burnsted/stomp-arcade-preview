@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.193-howto';
+const VER = 'v0.1.194-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1088,6 +1088,38 @@ function openUnlocked(id) {
   choosePlace(id);
 }
 
+/** Current star-path dress prize (Leaf / Starlight) — shows where to get it. */
+function nextStarDressPrize() {
+  if (!window.HGStars) return null;
+  const jobs = HGStars.jobs(EX()) || [];
+  const path = HGStars.path(EX(), HGStars.world(EX())) || [];
+  const now = path.find((s) => s.now);
+  const prize = now && now.prize;
+  if (!prize || prize.kind !== 'dress') return null;
+  const open = jobs.filter((j) => !j.done);
+  const tip = (open[0] && open[0].text) || (prize.name || 'Dress');
+  const have = jobs.reduce((n, j) => n + (j.done ? 1 : 0), 0);
+  return {
+    label: prize.name || 'Dress',
+    tip,
+    have,
+    need: Math.max(1, jobs.length || 3),
+    draw: (x, y, w, h) => {
+      // Painted wardrobe hint — leaf/star colors, never a blank box
+      cx.save();
+      cx.fillStyle = prize.id === 'star' ? '#c8d8ff' : '#c8ecb0';
+      cx.strokeStyle = '#3b2417';
+      cx.lineWidth = 2;
+      if (cx.roundRect) { cx.beginPath(); cx.roundRect(x, y, w, h, 8); cx.fill(); cx.stroke(); }
+      else { cx.fillRect(x, y, w, h); cx.strokeRect(x, y, w, h); }
+      drawUiText(prize.id === 'star' ? '★' : '❀', x + w / 2, y + h * 0.58, {
+        font: '800 ' + Math.round(h * 0.48) + 'px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0
+      });
+      cx.restore();
+    }
+  };
+}
+
 /** The next thing to open, ready to draw on the run's goal and results cards. */
 function nextPrize() {
   // Prefer Home's glowing Next when it still needs coins — same order kids see on Home
@@ -1105,6 +1137,16 @@ function nextPrize() {
     }
     // Path still has a Next — don't advertise a different world unlock (Bee Flower Run etc.)
     return null;
+  }
+  // Leaf / Starlight: show the dress and the next little job (where to get it)
+  const dress = nextStarDressPrize();
+  if (dress) {
+    return {
+      label: dress.label + ' · ' + dress.tip,
+      have: dress.have,
+      need: dress.need,
+      draw: dress.draw
+    };
   }
   const step = HGUnlocks.next(EX());
   if (!step) return null;
@@ -4587,6 +4629,8 @@ function doWaterAt(spotIdx, outdoor) {
     if (before < 3) {
       addSpark(p.x, p.y - 10);
       addPetals(p.x, p.y - 6, '#ffe08a', quiet ? 4 : 10);
+      noteStars('water', 1);
+      noteStars('grow', 1);
       // Count bloom toward basket goal as soon as it flowers (kid sees +1)
       if (!outdoor && !(b.bloomNoted | 0)) {
         b.bloomNoted = 1;
@@ -5674,6 +5718,10 @@ function bindCoachHost() {
   HGCoach.bind({
     getSeen: () => ensureHowtoSeen(),
     setSeen: (m) => { EX().howtoSeen = m || {}; persist('howto-seen'); },
+    // Ted 194: ? / first run → brief L/R arrows beside Haven (not cream "Swipe to run!")
+    pulseRunSwipe: () => {
+      try { if (window.HGRunner && HGRunner.pulseSwipeHint) HGRunner.pulseSwipeHint(); } catch (e) {}
+    },
     onGoalGo: (id) => {
       AudioFX.ui();
       if (id === 'greenhouse') ghCoachCard = 0;
@@ -5899,6 +5947,8 @@ function noteButterflyCaught(id) {
   if (HGField.caught.length > netPaid) { netPaid = HGField.caught.length; addFlowerPoints(1); }
   AudioFX.pick(Math.min(6, 2 + netSwings++ % 5));
   claimBadges({ butterflyCatch: 1, butterflyKind: id });
+  noteStars('butterflies', 1);
+  if (HGField.caught.length) noteStars('butterflies', HGField.caught.length | 0, { one: 1 });
   persist('butterfly');
 }
 
@@ -6165,7 +6215,10 @@ function world3Unlocked() {
   if (ex.world3Open) return true;
   if (window.HGStars && HGStars.world(ex) >= 3) return true;
   const w2 = ex.world2 || {};
-  return !!(w2.gate);
+  if (w2.gate) return true;
+  // Ted 194 / Claude: finished World 2 runs open Moonlily even if gate flag lagged
+  const runs = w2.runs || {};
+  return !!(runs.vines && runs.canopy && runs.orchids);
 }
 function worldHost(n) {
   return n === 3 ? window.HGWorld3 : window.HGWorld2;
@@ -6193,7 +6246,48 @@ function persistWorldSave(n) {
   const host = worldHost(n);
   if (!host || !host.save) return;
   EX()[worldSaveKey(n)] = host.save();
+  // After World 2 finish, reload so the Moonlily gate opens on this same visit
+  if (n === 2 && host.load) {
+    try { host.load(loadWorldSave(2)); } catch (e) {}
+  }
   persist('world' + n);
+}
+
+/** Apply HGStars.note results — unlock dresses / open worlds / toast where to get next. */
+function noteStars(what, n, opts) {
+  if (!window.HGStars) return [];
+  const out = HGStars.note(EX(), what, n, opts) || [];
+  out.forEach((ev) => {
+    if (!ev) return;
+    if (ev.type === 'job') {
+      // Picture-led: soft toast with the job words (never a text wall)
+      if (ev.text) showToast(ev.text + '!');
+    }
+    if (ev.type === 'step' && ev.prize) {
+      const p = ev.prize;
+      if (p.kind === 'dress' && p.id) {
+        if (!EX().ownedDresses) EX().ownedDresses = {};
+        EX().ownedDresses[p.id] = 1;
+        if (!EX().wornDress) EX().wornDress = p.id;
+        showToast((p.name || 'New dress') + '!');
+        if (p.opens === 2) { /* Leaf opens World 2 path flavor */ }
+        if (p.opens === 3) EX().world3Open = 1;
+      } else if (p.kind === 'coins' && p.n) {
+        addFlowerPoints(p.n | 0);
+        showToast('+' + (p.n | 0) + ' coins!');
+      } else if (p.kind === 'chest' && p.n) {
+        addFlowerPoints(p.n | 0);
+        showToast('Treasure!');
+      } else if (p.kind === 'game' && p.name) {
+        showToast(p.name + '!');
+      } else if (p.name) {
+        showToast(p.name + '!');
+      }
+      if (HGStars.world(EX()) >= 3) EX().world3Open = 1;
+    }
+  });
+  persist('stars');
+  return out;
 }
 
 function enterAchievements() {
@@ -6280,21 +6374,17 @@ function handleWorldPlayEvents(evs) {
     }
     if (ev.type === 'finish') {
       persistWorldSave(n);
-      if (window.HGStars) {
-        const notes = HGStars.note(EX(), n === 2 ? 'vines' : 'moths', 1);
-        // Map a few finish kinds into star jobs when present
-        if (ev.game === 'canopy') HGStars.note(EX(), 'canopy', ev.count | 0, { one: 1 });
-        if (ev.game === 'orchids') HGStars.note(EX(), 'orchids', ev.count | 0, { one: 1 });
-        if (ev.game === 'lanterns') HGStars.note(EX(), 'lanterns', ev.count | 0);
-        if (ev.game === 'planter') HGStars.note(EX(), 'lilies', ev.count | 0, { one: 1 });
-        if (ev.game === 'hive' && n === 3) HGStars.note(EX(), 'moonjars', ev.count | 0);
-        void notes;
-        // Star prize may open World 3
-        if (HGStars.world(EX()) >= 3) EX().world3Open = 1;
-        persist('stars');
-      }
+      // Star jobs for this world's games (Leaf / Starlight routes)
+      if (ev.game === 'vines') noteStars('vines', 1);
+      else if (ev.game === 'moths') noteStars('moths', 1);
+      if (ev.game === 'canopy') { noteStars('canopy', ev.count | 0); noteStars('canopy', ev.count | 0, { one: 1 }); }
+      if (ev.game === 'orchids') { noteStars('orchids', ev.count | 0); noteStars('orchids', ev.count | 0, { one: 1 }); }
+      if (ev.game === 'lanterns') noteStars('lanterns', ev.count | 0);
+      if (ev.game === 'planter') { noteStars('lilies', ev.count | 0); noteStars('lilies', ev.count | 0, { one: 1 }); }
+      if (ev.game === 'hive' && n === 3) noteStars('moonjars', ev.count | 0);
       if (ev.coins) addFlowerPoints(ev.coins | 0);
     }
+    if (ev.type === 'jump') noteStars('jump', 1);
     if (ev.type === 'change') persistWorldSave(n);
   });
 }
@@ -7741,6 +7831,7 @@ function updateHive(dt) {
       EX().jarsEmpty = Math.max(0, HIVE_SHELF_MAX - hiveShelf.length);
       addFlowerPoints(four ? 6 : 3);
       claimBadges(four ? { jarFilled: 1, shelfFull: 1 } : { jarFilled: 1 });
+      noteStars('jars', 1);
       AudioFX.pick(ev.jars);
       showToast('Jar full!');
       persist('hive-jar');
@@ -7899,9 +7990,12 @@ function updateFireflies(dt) {
         journeyMarkDone('night');
       }
       addFlowerPoints(LANTERN_COINS + (all ? GARDEN_COINS : 0));
+      noteStars('lanterns', 1);
       if (all) AudioFX.sunrise(); else AudioFX.grow();
       persist('lantern');
       snapshotRuntime('lantern');
+    } else if (ev.type === 'catch') {
+      noteStars('fireflies', (ev.n | 0) || 1);
     } else if (ev.type === 'done') {
       if (nightLevel) { claimBadges({}); nightLevel.won(); return; }
       fireflyWinOpen = 1;
@@ -8072,6 +8166,10 @@ function drawShopItemArt(it, x, y, s, need) {
 /** First Y clear of painted banner A — move titles/chips only, never the play scene (Ted / Claude J). */
 function belowBanner(extra) {
   return Math.max(padT + 8, (chromeBannerBottom || padT + 56) + (extra != null ? extra : 8));
+}
+/** World maps / cards sit under the painted banner (Ted 194). */
+function bannerBottomY() {
+  return chromeBannerBottom || (padT + 56);
 }
 
 /** Shared sub-menu place title (nav chrome is already global via drawChrome). */
@@ -9290,6 +9388,7 @@ function cbnTap(p) {
       cbnOnFirstFinish(page);
     }
     journeyMarkDone('color');
+    noteStars('color', 1);
     if (window.HGFeedback) HGFeedback.play('level');
     cue = 'Done!';
     startParty('bigger');
@@ -10467,11 +10566,19 @@ function drawAchievementsScene() {
   drawUiChrome(14, sheetTop, W - 28, sheetH, 4, {
     fill: '#FFF8E7', alpha: 0.94, line: 2.4
   });
-  drawUiText('Worlds', W / 2, sheetTop + 28, {
-    font: '800 ' + (wide ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  // Ted 194: painted wood title sign under the banner (same storybook style as stop signs)
+  const titleW = Math.min(W - 48, wide ? 420 : 300);
+  const titleH = wide ? 64 : 56;
+  const titleX = (W - titleW) / 2;
+  const titleY = sheetTop + 10;
+  drawUiChrome(titleX, titleY, titleW, titleH, 8, { fill: '#fdefd2', alpha: 1, line: 2.6 });
+  drawUiText('Worlds', W / 2, titleY + titleH * 0.42, {
+    font: '800 ' + (wide ? 26 : 20) + 'px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0
   });
-  // Ted 193: no plain "Star · pick a world" line or Badge Board button —
-  // Badge Board already has its own Home tile.
+  drawUiText('Haven\'s Garden · pick a world', W / 2, titleY + titleH * 0.78, {
+    font: '700 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#2f6e4c', halo: 0, fit: titleW - 24
+  });
+  // Ted 193: no Badge Board button here — Badge Board already has its own Home tile.
 
   const w2ok = world2Unlocked();
   const w2solid = !!(window.HGWorld2);
@@ -10488,7 +10595,7 @@ function drawAchievementsScene() {
   const cols = landscape || wide ? 3 : 1;
   const gap = wide ? 14 : 10;
   const padX = wide ? 28 : 22;
-  const viewTop = sheetTop + 48;
+  const viewTop = titleY + titleH + 12;
   const cardH = cols === 1 ? Math.min(168, (sheetH - 64) / 3 - 8) : Math.min(240, sheetH - 72);
   const cardW = cols === 1 ? (W - padX * 2) : (W - padX * 2 - gap * (cols - 1)) / cols;
 
@@ -13247,20 +13354,24 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
       cx.stroke();
     }
   } else if (kind === 'sound') {
-    // Ted 8:07 PM: painted storybook sound — bee + bluebell "horn", never flat yellow clip-art
-    try { Assets.loadKeys && Assets.loadKeys(['plateMeadow', 'flowerBluebell', 'bee01', 'bugBee', 'flowerSunflower']); } catch (e0) {}
-    plateCover(Assets.get('plateMeadow'), 0.22, 0.95);
-    blit(Assets.get('flowerBluebell'), x + w * 0.32, y + h * 0.58, h * 0.58);
-    blit(Assets.get('flowerBluebell'), x + w * 0.52, y + h * 0.66, h * 0.42);
-    blit(Assets.get('flowerSunflower'), x + w * 0.78, y + h * 0.78, h * 0.28);
-    const bee = Assets.get('bee01') || Assets.get('bugBee');
-    if (muted) {
-      // Quiet: bee rests low; soft hush veil
-      blit(bee, x + w * 0.72, y + h * 0.55, h * 0.26);
-      cx.fillStyle = 'rgba(80, 70, 60, 0.28)';
-      cx.fillRect(x, y, w, h);
+    // Ted 194 Batch K: painted Sound on/off circle
+    const snd = Assets.get(muted ? 'soundOff' : 'soundOn');
+    if (snd && snd.width) {
+      cx.drawImage(snd, x, y, w, h);
     } else {
-      blit(bee, x + w * 0.7, y + h * 0.3, h * 0.36);
+      try { Assets.loadKeys && Assets.loadKeys(['plateMeadow', 'flowerBluebell', 'bee01', 'bugBee', 'flowerSunflower']); } catch (e0) {}
+      plateCover(Assets.get('plateMeadow'), 0.22, 0.95);
+      blit(Assets.get('flowerBluebell'), x + w * 0.32, y + h * 0.58, h * 0.58);
+      blit(Assets.get('flowerBluebell'), x + w * 0.52, y + h * 0.66, h * 0.42);
+      blit(Assets.get('flowerSunflower'), x + w * 0.78, y + h * 0.78, h * 0.28);
+      const bee = Assets.get('bee01') || Assets.get('bugBee');
+      if (muted) {
+        blit(bee, x + w * 0.72, y + h * 0.55, h * 0.26);
+        cx.fillStyle = 'rgba(80, 70, 60, 0.28)';
+        cx.fillRect(x, y, w, h);
+      } else {
+        blit(bee, x + w * 0.7, y + h * 0.3, h * 0.36);
+      }
     }
   } else if (kind === 'credits') {
     plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
@@ -13277,16 +13388,27 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
     blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.42, y + h * 0.42, h * 0.48);
     blit(Assets.get('jarFull'), x + w * 0.7, y + h * 0.7, h * 0.32);
   } else if (kind === 'bugs') {
-    plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
-    blit(Assets.get('bugLadybug'), x + w * 0.38, y + h * 0.5, h * 0.5);
-    blit(Assets.get('bugButterfly'), x + w * 0.7, y + h * 0.38, h * 0.36);
+    // Ted 194 Batch K painted Bug Book tile (circle art fills the tile)
+    const bugTile = Assets.get('homeTileBugbook');
+    if (bugTile && bugTile.width) {
+      cx.drawImage(bugTile, x, y, w, h);
+    } else {
+      plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
+      blit(Assets.get('bugLadybug'), x + w * 0.38, y + h * 0.5, h * 0.5);
+      blit(Assets.get('bugButterfly'), x + w * 0.7, y + h * 0.38, h * 0.36);
+    }
   } else if (kind === 'badges') {
-    // Her gold trophy from the Badge Board, out in the meadow. Its name plate falls below the picture.
-    plateCover(Assets.get('plateMeadow'), 0.3, 0.95);
-    const k = h * 0.9 / 124;
-    cx.translate(x + w / 2, y + h * 0.05);
-    cx.scale(k, k);
-    drawStorybookBadgeMedal(-45, 0, 90, 180, 'gold', true, 0, 0, 'run', { hideCount: 1 });
+    // Ted 194 Batch K painted Badge Board tile
+    const badgeTile = Assets.get('homeTileBadges');
+    if (badgeTile && badgeTile.width) {
+      cx.drawImage(badgeTile, x, y, w, h);
+    } else {
+      plateCover(Assets.get('plateMeadow'), 0.3, 0.95);
+      const k = h * 0.9 / 124;
+      cx.translate(x + w / 2, y + h * 0.05);
+      cx.scale(k, k);
+      drawStorybookBadgeMedal(-45, 0, 90, 180, 'gold', true, 0, 0, 'run', { hideCount: 1 });
+    }
   } else if (kind === 'share') {
     plateCover(Assets.get('plateMeadow'), 0.3, 0.95);
     blit(Assets.get('havenFront'), x + w * 0.27, y + h * 0.56, h * 0.8);
@@ -13505,6 +13627,60 @@ function drawBannerHouse(x, y, s) {
   cx.restore();
 }
 
+/** Cream counter-style pill (Ted 194 Worlds / Share chrome) — Batch K pictures only. */
+function drawBannerActionPill(r, kind) {
+  if (!r) return;
+  const rr = Math.min(r.h * 0.45, 12);
+  cx.save();
+  cx.fillStyle = '#FFF8E7';
+  cx.strokeStyle = '#3a2415';
+  cx.lineWidth = 2;
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(r.x, r.y, r.w, r.h, rr); else cx.rect(r.x, r.y, r.w, r.h);
+  cx.fill(); cx.stroke();
+  const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2, s = Math.min(r.w, r.h);
+  const img = Assets.get(kind === 'share' ? 'homeTileShare' : 'homeTileWorlds');
+  if (img && img.width) {
+    const pad = s * 0.08;
+    cx.beginPath();
+    cx.arc(cx0, cy0, s * 0.42, 0, 7);
+    cx.clip();
+    cx.drawImage(img, cx0 - s * 0.42 + pad * 0.2, cy0 - s * 0.42 + pad * 0.2, s * 0.84 - pad * 0.4, s * 0.84 - pad * 0.4);
+  } else if (kind === 'worlds') {
+    cx.fillStyle = '#6eb8e8';
+    cx.beginPath(); cx.arc(cx0, cy0, s * 0.32, 0, 7); cx.fill();
+    cx.strokeStyle = '#2A6A38'; cx.lineWidth = Math.max(1.2, s * 0.05);
+    cx.beginPath(); cx.arc(cx0, cy0, s * 0.32, 0, 7); cx.stroke();
+    cx.beginPath(); cx.ellipse(cx0, cy0, s * 0.14, s * 0.32, 0, 0, 7); cx.stroke();
+    cx.beginPath(); cx.moveTo(cx0 - s * 0.32, cy0); cx.lineTo(cx0 + s * 0.32, cy0); cx.stroke();
+  } else if (kind === 'share') {
+    const nodes = [[-0.18, -0.18], [0.22, 0], [-0.18, 0.18]];
+    cx.strokeStyle = '#c45a2a'; cx.lineWidth = Math.max(1.6, s * 0.07); cx.lineCap = 'round';
+    cx.beginPath();
+    cx.moveTo(cx0 + nodes[0][0] * s, cy0 + nodes[0][1] * s);
+    cx.lineTo(cx0 + nodes[1][0] * s, cy0 + nodes[1][1] * s);
+    cx.moveTo(cx0 + nodes[2][0] * s, cy0 + nodes[2][1] * s);
+    cx.lineTo(cx0 + nodes[1][0] * s, cy0 + nodes[1][1] * s);
+    cx.stroke();
+    cx.fillStyle = '#e07030';
+    nodes.forEach(([dx, dy]) => {
+      cx.beginPath(); cx.arc(cx0 + dx * s, cy0 + dy * s, s * 0.09, 0, 7); cx.fill();
+    });
+  }
+  cx.restore();
+}
+
+/** Home-only Share pill — drawn in the banner row next to Worlds (Ted 194). */
+function drawHomeShareInBanner(nextX, y, size) {
+  hit.shareChip = null;
+  if (state !== ST.MENU) return nextX;
+  const share = { x: nextX + 5, y: y, w: size, h: size };
+  if (share.x + share.w > W - 8) share.x = W - share.w - 8;
+  drawBannerActionPill(share, 'share');
+  hit.shareChip = share;
+  return share.x + share.w;
+}
+
 /**
  * Ted 180/354: Home floats bottom-right. Banner is wordmark + counters only
  * (no hamburger / Where-to). Landscape slim ~40px row.
@@ -13526,6 +13702,9 @@ function drawHomeStoryBanner(opts) {
   cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
   homeMenuSpot = null;
   hit.navPlaces = null;
+  hit.worldsChip = null;
+  // Share is Home-only — clear unless drawHomeShareButton sets it
+  if (state !== ST.MENU) hit.shareChip = null;
   ensureBannerG();
   _bannerPaint = { art: 0, wordmark: 0, pocketBug: 0, pocketCoin: 0, slim: slim ? 1 : 0, bottom: 0 };
   const put = (name, r) => { const im = bannerG(name); if (im) cx.drawImage(im, r.x, r.y, r.w, r.h); return im; };
@@ -13566,11 +13745,13 @@ function drawHomeStoryBanner(opts) {
   // ——— Landscape slim / Flower Run one-row bar (185/186: meadow strip + wordmark + icon pills) ———
   if (slim) {
     const rowH = Math.min(44, Math.max(38, Math.round(H * 0.11)));
-    const gap = 6;
+    const gap = 5;
     let x = pad;
-    const countW = Math.min(72, Math.max(56, W * 0.09));
-    const rightNeed = countW * 2 + gap + pad;
-    const wordMaxW = Math.max(140, W - x - rightNeed - gap);
+    // Ted 194: bug + coin + Worlds globe in the same slim row
+    const countW = Math.min(64, Math.max(48, W * 0.075));
+    const worldW = Math.min(rowH - 4, countW * 0.85);
+    const rightNeed = countW * 2 + worldW + gap * 2 + pad;
+    const wordMaxW = Math.max(120, W - x - rightNeed - gap);
     const wordH = Math.min(40, rowH - 2);
     const bw = W - pad * 2;
     const box = () => { cx.beginPath(); if (cx.roundRect) cx.roundRect(pad, by - 2, bw, rowH + 2, 10); else cx.rect(pad, by - 2, bw, rowH + 2); };
@@ -13617,13 +13798,18 @@ function drawHomeStoryBanner(opts) {
     x += countW + gap;
     const coin = { x: x, y: cy, w: countW, h: countW * (40 / 116) };
     drawCount('pocket-coin', coin, String(flowerPoints()));
+    x += countW + gap;
+    const world = { x: x, y: by + (rowH - worldW) / 2, w: worldW, h: worldW };
+    drawBannerActionPill(world, 'worlds');
+    hit.worldsChip = world;
+    drawHomeShareInBanner(world.x + world.w, world.y, worldW);
 
     chromeBannerBottom = by + rowH + 4;
     _bannerPaint.bottom = chromeBannerBottom;
     return chromeBannerBottom;
   }
 
-  // ——— Portrait / tablet: full-width banner art; counters only (no menu chip) ———
+  // ——— Portrait / tablet: full-width banner art; counters + Worlds pill ———
   const big = wide || W >= 700;
   const G = big
     ? { art: 'banner-a-1024', w: 1000, h: 132, word: [160, 2, 600], bug: [770, 11, 110], coin: [770, 54, 110] }
@@ -13652,6 +13838,34 @@ function drawHomeStoryBanner(opts) {
   drawCount('pocket-bug', bug, bugsHave + '/' + WORLD1_BUG_GOAL);
   drawCount('pocket-coin', coin, String(flowerPoints()));
   hit.bugsChip = bug;
+  // Ted 194: Worlds globe pill in the counter row (same cream pill style)
+  let world;
+  if (big) {
+    // Tablet: stacked bug/coin on the right — Worlds sits beside them
+    const wh = Math.min(coin.h, bug.h) * 1.05;
+    world = { x: Math.min(bx + bw - wh - 6, coin.x + coin.w + 8), y: (bug.y + coin.y + coin.h) / 2 - wh / 2, w: wh, h: wh };
+  } else {
+    // Phone: bug + coin along the bottom — Worlds to their right
+    const wh = Math.min(bug.h, coin.h) * 1.05;
+    world = { x: Math.min(bx + bw - wh - 4, coin.x + coin.w + 6), y: coin.y + (coin.h - wh) / 2, w: wh, h: wh };
+  }
+  drawBannerActionPill(world, 'worlds');
+  hit.worldsChip = world;
+  // Home only: Share pill sits in the same counter row
+  if (state === ST.MENU) {
+    const share = {
+      x: Math.min(bx + bw - world.w - 4, world.x + world.w + 6),
+      y: world.y,
+      w: world.w,
+      h: world.h
+    };
+    // If Worlds already at the right edge, tuck Share just left of Worlds
+    if (share.x + share.w > bx + bw - 2 || Math.abs(share.x - world.x) < 2) {
+      share.x = Math.max(bx + 4, world.x - world.w - 6);
+    }
+    drawBannerActionPill(share, 'share');
+    hit.shareChip = share;
+  }
 
   chromeBannerBottom = by + bh + 8;
   _bannerPaint.bottom = chromeBannerBottom;
@@ -13843,15 +14057,13 @@ function drawMenu() {
 
   const mapTop = drawHomeStoryBanner({ wide, landscape, pad });
 
-  // Ted 8:07 PM: 13 Home tiles — journey + Botanical + Worlds/Badges/Bug Book/Share + Settings last
-  // Phone upright: 3×5; sideways / tablet: 4 cols (no scroll)
+  // Ted 194: 11 Home tiles — journey + Botanical + Badges/Bug Book + Settings
+  // (Worlds + Share moved to banner / Home chrome — no scroll on phone or tablet)
   const tiles = JOURNEY_STOPS.map((s) => ({ kind: 'stop', stop: s }))
     .concat([
       { kind: 'gate', stop: null },
-      { kind: 'extra', id: 'worlds', label: 'Worlds', scene: 'run' },
       { kind: 'extra', id: 'badges', label: 'Badge Board', scene: 'badges' },
       { kind: 'extra', id: 'bugbook', label: 'Bug Book', scene: 'bugs' },
-      { kind: 'extra', id: 'share', label: 'Share', scene: 'share' },
       { kind: 'settings', stop: null }
     ]);
   const cols = landscape ? 4 : 3;
@@ -14787,6 +14999,12 @@ function update(dt) {
         if (done.winCoins) addFlowerPoints(done.winCoins);
         claimBadges({ bestRunFlowers: done.total | 0, fullBasket: done.won ? 1 : 0 });
         bankFinishedRun(done);
+        noteStars('run', 1);
+        if (done.total) {
+          noteStars('flowers', done.total | 0);
+          noteStars('flowers', done.total | 0, { one: 1 });
+        }
+        if (done.jumps) noteStars('jump', done.jumps | 0);
         if (!done.won || !HGLevelsE.finish('run')) HGLevelsE.failed('run');
         // Go to Market is a picture button on the level's own finish card: a second card on top hid it
         snapshotRuntime('runner-dusk');
@@ -14803,6 +15021,13 @@ function update(dt) {
           if (duskRes.winCoins) addFlowerPoints(duskRes.winCoins);
           claimBadges({ bestRunFlowers: duskRes.total | 0, fullBasket: duskRes.won ? 1 : 0 });
           if (duskRes.won && duskRes.worldId !== 'night') runGoMarketPrompt = { t: 0 };
+          // World 1 star path — Leaf dress route (Ted 194)
+          noteStars('run', 1);
+          if (duskRes.total) {
+            noteStars('flowers', duskRes.total | 0);
+            noteStars('flowers', duskRes.total | 0, { one: 1 });
+          }
+          if (duskRes.jumps) noteStars('jump', duskRes.jumps | 0);
         }
         snapshotRuntime('runner-dusk');
       }
@@ -15034,6 +15259,9 @@ function handleNavTap(p) {
   }
   if (inRect(p, hit.navHome)) { goTitleHome(); return true; }
   if (inRect(p, hit.navBack)) { goBackNav(); return true; }
+  // Ted 194: Worlds globe pill on every banner; Share chip on Home only
+  if (inRect(p, hit.worldsChip)) { AudioFX.ui(); enterWorldsMap(); return true; }
+  if (inRect(p, hit.shareChip)) { AudioFX.ui(); enterShareFriend(); return true; }
   // Ted 3:54: no hamburger — leftover navPlaces hits route to Settings
   if (inRect(p, hit.navPlaces)) { enterSettings(); return true; }
   return false;
@@ -15416,6 +15644,16 @@ function onDown(e) {
       enterBugBook();
       return;
     }
+    if (hit.worldsChip && inRect(p, hit.worldsChip)) {
+      AudioFX.ui();
+      enterWorldsMap();
+      return;
+    }
+    if (hit.shareChip && inRect(p, hit.shareChip)) {
+      AudioFX.ui();
+      enterShareFriend();
+      return;
+    }
     // Defer place entry to pointer-up (journey path + Level 1/2/3)
     // BATCH-E SEAM: journeyLevels Level 1/2/3 wiring lands in Claude batch E — leave hooks only
     pointerId = p.id; lastPtr = p; dragging = 0;
@@ -15600,6 +15838,7 @@ function onDown(e) {
         AudioFX.ui();
         persist('market');
         journeyMarkDone('market');
+        noteStars('sell', 1);
         const sold = (r.bouquets | 0) + bunchesSold(r.flowers | 0);
         if (hadBq || sold) claimBadges({ bouquetSold: Math.max(1, sold) });
         if (window.HGLevelsE) HGLevelsE.sold({ flowers: r.flowers, jars: r.jars, bouquets: r.bouquets, inBouquets: inBq });
@@ -17193,6 +17432,7 @@ function sellOne(kind, r) {
   AudioFX.pick(3);
   persist('market');
   journeyMarkDone('market');
+  noteStars('sell', 1);
   if (kind === 'bouquet') claimBadges({ bouquetSold: 1 });
   else if (kind === 'flower' && bunchesSold(1)) claimBadges({ bouquetSold: bunchesSold(1) });
   HGLevelsE.sold({ flowers: kind === 'flower' ? 1 : 0, jars: kind === 'jar' ? 1 : 0, bouquets: kind === 'bouquet' ? 1 : 0, inBouquets: kind === 'bouquet' ? n : 0 });
@@ -17273,6 +17513,7 @@ window.HavensGarden = {
   getExtras: () => EX(),
   sceneHavenH,
   bannerProbe,
+  bannerBottom: () => bannerBottomY(),
   startMeadow, startRunner, finishRunnerToNursery, enterDrying, finishDryingToGreenhouse,
   applyRunnerResultsToBasket,
   /** Test helper: show the painted Go to Market prompt after a Flower Run goal. */
