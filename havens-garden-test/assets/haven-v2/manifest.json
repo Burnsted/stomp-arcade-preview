@@ -1,0 +1,406 @@
+{
+ "tall": 820,
+ "note": "Every picture: her feet are at (footX, footY), and footX is always the middle of the picture; the top of her hair is at headY, so footY - headY is the same height in all of them. Draw with scale = wanted height / tall, not from the whole picture height, because a net or flower can reach above her head.",
+ "sprites": [
+  {
+   "file": "water.webp",
+   "w": 518,
+   "h": 820,
+   "footX": 259,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Greenhouse and outdoor beds: watering"
+   ],
+   "replaces": [
+    "haven-water.png",
+    "haven-pose-water.png"
+   ]
+  },
+  {
+   "file": "pick.webp",
+   "w": 834,
+   "h": 918,
+   "footX": 417,
+   "footY": 918,
+   "headY": 98,
+   "screens": [
+    "Flowers: picking, basket in hand"
+   ],
+   "replaces": [
+    "haven-pick.png",
+    "haven-pose-pick.png"
+   ]
+  },
+  {
+   "file": "plant.webp",
+   "w": 644,
+   "h": 820,
+   "footX": 322,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Greenhouse: planting"
+   ],
+   "replaces": [
+    "haven-plant.png",
+    "haven-pose-plant.png"
+   ]
+  },
+  {
+   "file": "sell.webp",
+   "w": 612,
+   "h": 820,
+   "footX": 306,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Market: selling at the cart"
+   ],
+   "replaces": [
+    "haven-pose-sell.png"
+   ]
+  },
+  {
+   "file": "catch.webp",
+   "w": 898,
+   "h": 898,
+   "footX": 449,
+   "footY": 898,
+   "headY": 78,
+   "screens": [
+    "Butterfly Catch: with her net"
+   ],
+   "replaces": [
+    "haven-chase.png",
+    "haven-pose-catch.png"
+   ]
+  },
+  {
+   "file": "bees.webp",
+   "w": 476,
+   "h": 820,
+   "footX": 238,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Bee Garden: pointing at the bees"
+   ],
+   "replaces": [
+    "haven-pose-bees.png"
+   ]
+  },
+  {
+   "file": "title-wave.webp",
+   "w": 456,
+   "h": 820,
+   "footX": 228,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Title screen"
+   ],
+   "replaces": [
+    "title/haven-wave.webp",
+    "haven-skip.png"
+   ]
+  },
+  {
+   "file": "home-stand.webp",
+   "w": 286,
+   "h": 820,
+   "footX": 143,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Home, and anywhere she just stands"
+   ],
+   "replaces": [
+    "haven-front.png",
+    "haven-three-quarter.png"
+   ]
+  },
+  {
+   "file": "color-crayon.webp",
+   "w": 506,
+   "h": 820,
+   "footX": 253,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Color Book"
+   ],
+   "replaces": [
+    "haven-front.png in the Color Book"
+   ]
+  },
+  {
+   "file": "night-lantern.webp",
+   "w": 548,
+   "h": 820,
+   "footX": 274,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Firefly Night"
+   ],
+   "replaces": [
+    "haven-front.png in Firefly Night"
+   ]
+  },
+  {
+   "file": "cheer.webp",
+   "w": 420,
+   "h": 820,
+   "footX": 210,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Any win card"
+   ],
+   "replaces": [
+    "haven-jump.png"
+   ]
+  },
+  {
+   "file": "walk-1.webp",
+   "w": 538,
+   "h": 820,
+   "footX": 269,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Walking, frame 1 of 4 (faces right)"
+   ],
+   "replaces": [
+    "haven-walk-01.png"
+   ]
+  },
+  {
+   "file": "walk-2.webp",
+   "w": 546,
+   "h": 829,
+   "footX": 273,
+   "footY": 829,
+   "headY": 9,
+   "screens": [
+    "Walking, frame 2 of 4"
+   ],
+   "replaces": [
+    "haven-walk-02.png"
+   ]
+  },
+  {
+   "file": "walk-3.webp",
+   "w": 548,
+   "h": 829,
+   "footX": 274,
+   "footY": 828,
+   "headY": 8,
+   "screens": [
+    "Walking, frame 3 of 4"
+   ],
+   "replaces": [
+    "haven-walk-03.png"
+   ]
+  },
+  {
+   "file": "walk-4.webp",
+   "w": 546,
+   "h": 829,
+   "footX": 273,
+   "footY": 829,
+   "headY": 9,
+   "screens": [
+    "Walking, frame 4 of 4"
+   ],
+   "replaces": [
+    "haven-walk-04.png"
+   ]
+  },
+  {
+   "file": "run.webp",
+   "w": 698,
+   "h": 820,
+   "footX": 349,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Running (faces right), Flowers tile and card"
+   ],
+   "replaces": [
+    "haven-run.png"
+   ]
+  },
+  {
+   "file": "fly-sky.webp",
+   "w": 612,
+   "h": 820,
+   "footX": 306,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Flower Run wings, seen from behind"
+   ],
+   "replaces": [
+    "the wing shield drawn in runner.js"
+   ]
+  },
+  {
+   "file": "fly-sunny.webp",
+   "w": 612,
+   "h": 820,
+   "footX": 306,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Flower Run wings, yellow"
+   ],
+   "replaces": []
+  },
+  {
+   "file": "fly-monarch.webp",
+   "w": 612,
+   "h": 820,
+   "footX": 306,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Flower Run wings, orange"
+   ],
+   "replaces": []
+  },
+  {
+   "file": "fly-leaf.webp",
+   "w": 612,
+   "h": 820,
+   "footX": 306,
+   "footY": 820,
+   "headY": 0,
+   "screens": [
+    "Flower Run wings, green (instead of the pink ones)"
+   ],
+   "replaces": []
+  },
+  {
+   "file": "runner/haven-run-01.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-run-01.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-run-02.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-run-02.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-run-03.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-run-03.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-run-04.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-run-04.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-run-05.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-run-05.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-run-06.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-run-06.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-jump.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-jump.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-lean-left.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-lean-left.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-lean-right.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-lean-right.png"
+   ],
+   "same size and place as the old picture": true
+  },
+  {
+   "file": "runner/haven-pick.webp",
+   "w": 256,
+   "h": 320,
+   "screens": [
+    "Flower Run, seen from behind"
+   ],
+   "replaces": [
+    "runner/haven-pick.png"
+   ],
+   "same size and place as the old picture": true
+  }
+ ]
+}

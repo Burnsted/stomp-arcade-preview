@@ -1,0 +1,274 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 282.7,
+    "y": 109.7,
+    "area": 185204.7,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 120.0,
+    "y": 100.0,
+    "area": 9438.2,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a",
+    "n": 3,
+    "x": 780.8,
+    "y": 94.7,
+    "area": 5341.4,
+    "role": "cloud"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 154.3,
+    "y": 374.2,
+    "area": 501021.6,
+    "role": "garden"
+  },
+  {
+    "id": "leaf",
+    "n": 5,
+    "x": 786.5,
+    "y": 433.3,
+    "area": 52413.6,
+    "role": "leaf"
+  },
+  {
+    "id": "leaf_1",
+    "n": 5,
+    "x": 330.0,
+    "y": 777.3,
+    "area": 10172.6,
+    "role": "leaf"
+  },
+  {
+    "id": "stem",
+    "n": 10,
+    "x": 308.7,
+    "y": 815.8,
+    "area": 2438.4,
+    "role": "stem"
+  },
+  {
+    "id": "head",
+    "n": 9,
+    "x": 499.7,
+    "y": 244.8,
+    "area": 7583.3,
+    "role": "head"
+  },
+  {
+    "id": "eye_l",
+    "n": 3,
+    "x": 462.0,
+    "y": 265.0,
+    "area": 1763.9,
+    "role": "eye"
+  },
+  {
+    "id": "eye_r",
+    "n": 3,
+    "x": 538.0,
+    "y": 265.0,
+    "area": 1763.9,
+    "role": "eye"
+  },
+  {
+    "id": "elytron_l",
+    "n": 7,
+    "x": 407.7,
+    "y": 408.4,
+    "area": 85458.6,
+    "role": "elytron"
+  },
+  {
+    "id": "elytron_r",
+    "n": 7,
+    "x": 592.1,
+    "y": 408.4,
+    "area": 85483.8,
+    "role": "elytron"
+  },
+  {
+    "id": "spot_0",
+    "n": 9,
+    "x": 395.0,
+    "y": 520.0,
+    "area": 3606.6,
+    "role": "spot"
+  },
+  {
+    "id": "spot_1",
+    "n": 9,
+    "x": 382.0,
+    "y": 630.0,
+    "area": 3606.6,
+    "role": "spot"
+  },
+  {
+    "id": "spot_2",
+    "n": 9,
+    "x": 405.0,
+    "y": 730.0,
+    "area": 3186.3,
+    "role": "spot"
+  },
+  {
+    "id": "spot_3",
+    "n": 9,
+    "x": 605.0,
+    "y": 520.0,
+    "area": 3606.6,
+    "role": "spot"
+  },
+  {
+    "id": "spot_4",
+    "n": 9,
+    "x": 618.0,
+    "y": 630.0,
+    "area": 3606.6,
+    "role": "spot"
+  },
+  {
+    "id": "spot_5",
+    "n": 9,
+    "x": 595.0,
+    "y": 730.0,
+    "area": 3186.3,
+    "role": "spot"
+  },
+  {
+    "id": "spot_center",
+    "n": 9,
+    "x": 500.0,
+    "y": 348.0,
+    "area": 3186.3,
+    "role": "spot"
+  },
+  {
+    "id": "ant_l_club",
+    "n": 9,
+    "x": 436.0,
+    "y": 173.1,
+    "area": 1775.8,
+    "role": "antenna"
+  },
+  {
+    "id": "ant_r_club",
+    "n": 9,
+    "x": 515.2,
+    "y": 173.3,
+    "area": 1775.8,
+    "role": "antenna"
+  },
+  {
+    "id": "daisy_bl_p0",
+    "n": 3,
+    "x": 80.3,
+    "y": 877.8,
+    "area": 2139.7,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_bl_p1",
+    "n": 3,
+    "x": 113.1,
+    "y": 832.5,
+    "area": 1939.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_bl_p2",
+    "n": 3,
+    "x": 166.5,
+    "y": 850.0,
+    "area": 1938.0,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_bl_p3",
+    "n": 3,
+    "x": 166.9,
+    "y": 905.8,
+    "area": 1945.5,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_bl_p4_1_1",
+    "n": 3,
+    "x": 113.2,
+    "y": 923.7,
+    "area": 1746.4,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_bl_center",
+    "n": 2,
+    "x": 128.0,
+    "y": 878.0,
+    "area": 2045.7,
+    "role": "flower_center"
+  },
+  {
+    "id": "daisy_br_p0",
+    "n": 3,
+    "x": 827.3,
+    "y": 874.8,
+    "area": 2141.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_br_p1",
+    "n": 3,
+    "x": 860.1,
+    "y": 829.5,
+    "area": 1939.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_br_p2",
+    "n": 3,
+    "x": 913.5,
+    "y": 847.0,
+    "area": 1938.0,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_br_p3",
+    "n": 3,
+    "x": 913.9,
+    "y": 902.8,
+    "area": 1945.5,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_br_p4",
+    "n": 3,
+    "x": 860.2,
+    "y": 920.7,
+    "area": 1749.2,
+    "role": "flower_petals"
+  },
+  {
+    "id": "daisy_br_center",
+    "n": 2,
+    "x": 875.0,
+    "y": 875.0,
+    "area": 2045.7,
+    "role": "flower_center"
+  },
+  {
+    "id": "grass_tuft",
+    "n": 6,
+    "x": 704.5,
+    "y": 929.9,
+    "area": 4910.4,
+    "role": "bush"
+  }
+]

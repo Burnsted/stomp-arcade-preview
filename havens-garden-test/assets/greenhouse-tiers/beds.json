@@ -1,0 +1,250 @@
+{
+ "coordinateSpace": {
+  "width": 390,
+  "height": 844,
+  "origin": "top-left"
+ },
+ "notes": "Tiered greenhouse: 4 rows of 4 pots, front row first. Plates tiers-1 (2 rows), tiers-2 (3 rows), tiers-3 (4 rows).",
+ "beds": [
+  {
+   "id": "row1_1",
+   "rect": {
+    "x": 4.0,
+    "y": 644,
+    "w": 68,
+    "h": 92
+   },
+   "row": 0,
+   "center": {
+    "x": 38,
+    "y": 713
+   },
+   "plantScale": 0.265
+  },
+  {
+   "id": "row1_2",
+   "rect": {
+    "x": 74.0,
+    "y": 644,
+    "w": 68,
+    "h": 92
+   },
+   "row": 0,
+   "center": {
+    "x": 108,
+    "y": 713
+   },
+   "plantScale": 0.265
+  },
+  {
+   "id": "row1_3",
+   "rect": {
+    "x": 248.0,
+    "y": 644,
+    "w": 68,
+    "h": 92
+   },
+   "row": 0,
+   "center": {
+    "x": 282,
+    "y": 713
+   },
+   "plantScale": 0.265
+  },
+  {
+   "id": "row1_4",
+   "rect": {
+    "x": 318.0,
+    "y": 644,
+    "w": 68,
+    "h": 92
+   },
+   "row": 0,
+   "center": {
+    "x": 352,
+    "y": 713
+   },
+   "plantScale": 0.265
+  },
+  {
+   "id": "row2_1",
+   "rect": {
+    "x": 10.0,
+    "y": 552,
+    "w": 68,
+    "h": 84
+   },
+   "row": 1,
+   "center": {
+    "x": 44,
+    "y": 613
+   },
+   "plantScale": 0.24
+  },
+  {
+   "id": "row2_2",
+   "rect": {
+    "x": 78.0,
+    "y": 552,
+    "w": 68,
+    "h": 84
+   },
+   "row": 1,
+   "center": {
+    "x": 112,
+    "y": 613
+   },
+   "plantScale": 0.24
+  },
+  {
+   "id": "row2_3",
+   "rect": {
+    "x": 244.0,
+    "y": 552,
+    "w": 68,
+    "h": 84
+   },
+   "row": 1,
+   "center": {
+    "x": 278,
+    "y": 613
+   },
+   "plantScale": 0.24
+  },
+  {
+   "id": "row2_4",
+   "rect": {
+    "x": 312.0,
+    "y": 552,
+    "w": 68,
+    "h": 84
+   },
+   "row": 1,
+   "center": {
+    "x": 346,
+    "y": 613
+   },
+   "plantScale": 0.24
+  },
+  {
+   "id": "row3_1",
+   "rect": {
+    "x": 22.0,
+    "y": 471,
+    "w": 60,
+    "h": 76
+   },
+   "row": 2,
+   "center": {
+    "x": 52,
+    "y": 524
+   },
+   "plantScale": 0.215
+  },
+  {
+   "id": "row3_2",
+   "rect": {
+    "x": 87.0,
+    "y": 471,
+    "w": 60,
+    "h": 76
+   },
+   "row": 2,
+   "center": {
+    "x": 117,
+    "y": 524
+   },
+   "plantScale": 0.215
+  },
+  {
+   "id": "row3_3",
+   "rect": {
+    "x": 243.0,
+    "y": 471,
+    "w": 60,
+    "h": 76
+   },
+   "row": 2,
+   "center": {
+    "x": 273,
+    "y": 524
+   },
+   "plantScale": 0.215
+  },
+  {
+   "id": "row3_4",
+   "rect": {
+    "x": 308.0,
+    "y": 471,
+    "w": 60,
+    "h": 76
+   },
+   "row": 2,
+   "center": {
+    "x": 338,
+    "y": 524
+   },
+   "plantScale": 0.215
+  },
+  {
+   "id": "row4_1",
+   "rect": {
+    "x": 32.0,
+    "y": 398,
+    "w": 60,
+    "h": 70
+   },
+   "row": 3,
+   "center": {
+    "x": 62,
+    "y": 445
+   },
+   "plantScale": 0.19
+  },
+  {
+   "id": "row4_2",
+   "rect": {
+    "x": 92.0,
+    "y": 398,
+    "w": 60,
+    "h": 70
+   },
+   "row": 3,
+   "center": {
+    "x": 122,
+    "y": 445
+   },
+   "plantScale": 0.19
+  },
+  {
+   "id": "row4_3",
+   "rect": {
+    "x": 238.0,
+    "y": 398,
+    "w": 60,
+    "h": 70
+   },
+   "row": 3,
+   "center": {
+    "x": 268,
+    "y": 445
+   },
+   "plantScale": 0.19
+  },
+  {
+   "id": "row4_4",
+   "rect": {
+    "x": 298.0,
+    "y": 398,
+    "w": 60,
+    "h": 70
+   },
+   "row": 3,
+   "center": {
+    "x": 328,
+    "y": 445
+   },
+   "plantScale": 0.19
+  }
+ ]
+}
