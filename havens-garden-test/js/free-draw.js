@@ -1,8 +1,8 @@
 'use strict';
 /**
- * Haven's Garden — Free Draw art studio (v0.1.206).
- * Full-screen paper under banner A; painted slim tuckable tray (storybook art).
- * After scroll/pan, one finger draws again under the finger at the new pan.
+ * Haven's Garden — Free Draw art studio (v0.1.207).
+ * Full-screen paper under banner A; painted tuckable tray (storybook art).
+ * Readable 44px action chips; small parchment minimap while scrolling.
  * Trace / Color-by-Numbers stay in color-studio.js / cbn.js — untouched here.
  */
 const HGFreeDraw = (() => {
@@ -59,7 +59,8 @@ const HGFreeDraw = (() => {
   let dirty = 0, draftId = null;
   let grain = null; // cached noise tile for crayon
   let strokeCount = 0; // uncapped draw counter (undo stack caps at 12)
-  let didScroll = 0; // show minimap only after she pans
+  let didScroll = 0; // has she panned at least once
+  let minimapShowT = 0; // seconds left to show minimap (fades after scroll)
 
   function contentTop() { return view.padT + 8; }
   function setView(W, H, padT, padB) {
@@ -106,8 +107,8 @@ const HGFreeDraw = (() => {
         tray: { side: 1, x: view.W - tw, y: base.y + 6, w: tw, h: Math.max(160, base.h - 12) }
       };
     }
-    // Portrait: slim tray with readable action labels (~14% height)
-    const trayH = trayOpen ? Math.min(128, Math.max(108, view.H * 0.145)) : 42;
+    // Portrait: tools · sizes/undo · 44px actions (~20% so nothing is crammed)
+    const trayH = trayOpen ? Math.min(188, Math.max(168, view.H * 0.205)) : 42;
     return {
       x: base.x, y: base.y, w: base.w, h: base.h,
       tray: { side: 0, x: 0, y: view.H - view.padB - trayH, w: view.W, h: trayH }
@@ -465,7 +466,7 @@ const HGFreeDraw = (() => {
     clearAsk = 0; newAsk = 0; drawing = 0; activePtr = null;
     pointers.clear(); panDrag = null; stickerDrag = null; pinch = null;
     activeSticker = -1; rainbowT = 0;
-    strokeCount = 0; didScroll = 0;
+    strokeCount = 0; didScroll = 0; minimapShowT = 0;
     hits = {};
     const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
       || (typeof EX === 'function' ? EX() : null);
@@ -886,54 +887,77 @@ const HGFreeDraw = (() => {
   }
 
   function drawMinimap(cx, vp) {
-    // Hide until she scrolls — empty parchment box reads as clutter at start
+    // Fade in only while / just after scrolling — never a big empty box
     hits.minimap = null;
-    if (!didScroll) return;
+    if (!didScroll || minimapShowT <= 0) return;
+    const alpha = Math.min(1, minimapShowT / 0.35);
     const trayReserve = vp.tray ? (vp.tray.side ? 8 : vp.tray.h + 6) : 8;
-    const mw = Math.min(72, vp.w * 0.18);
-    const mh = Math.max(44, mw * (paperCss.h / Math.max(1, paperCss.w)));
-    const mx = vp.x + 10;
-    const my = vp.y + vp.h - trayReserve - mh - 8;
+    const mw = 56, mh = 80;
+    const mx = vp.x + 8;
+    const my = vp.y + vp.h - trayReserve - mh - 6;
     cx.save();
-    // Painted parchment thumbnail of the whole page
-    drawParchmentPlate(cx, mx - 4, my - 4, mw + 8, mh + 8, 7);
-    const pad = 7;
-    const ix = mx + pad - 4, iy = my + pad - 4, iw = mw - (pad - 4) * 2, ih = mh - (pad - 4) * 2;
-    cx.fillStyle = PAPERS[paperI].hex;
-    rbox(cx, ix, iy, iw, ih, 3); cx.fill();
+    cx.globalAlpha = alpha;
+    drawParchmentPlate(cx, mx, my, mw, mh, 6);
+    const pad = 6;
+    const ix = mx + pad, iy = my + pad, iw = mw - pad * 2, ih = mh - pad * 2;
+    cx.save();
+    rbox(cx, ix, iy, iw, ih, 2); cx.clip();
+    // Parchment wash first so empty paper never reads as a blank white box
+    const parch = cx.createLinearGradient(ix, iy, ix, iy + ih);
+    parch.addColorStop(0, '#f0dcb6');
+    parch.addColorStop(0.5, '#e8cda0');
+    parch.addColorStop(1, '#d9b888');
+    cx.fillStyle = parch;
+    cx.fillRect(ix, iy, iw, ih);
+    // Soft paper tint only for non-cream sheets — cream/white keep parchment look
+    if (paperI > 1) {
+      cx.globalAlpha = alpha * 0.55;
+      cx.fillStyle = PAPERS[paperI].hex;
+      cx.fillRect(ix, iy, iw, ih);
+      cx.globalAlpha = alpha;
+    }
     if (paper) {
       cx.save();
-      rbox(cx, ix, iy, iw, ih, 3); cx.clip();
+      // Multiply keeps parchment visible under light sheets / empty regions
+      cx.globalCompositeOperation = (paperI <= 1) ? 'multiply' : 'source-over';
+      cx.globalAlpha = alpha * ((paperI <= 1) ? 0.85 : 0.95);
       cx.imageSmoothingEnabled = true;
       cx.drawImage(paper, 0, 0, paper.width, paper.height, ix, iy, iw, ih);
-      // Live stickers so the thumbnail isn't a blank sheet
+      cx.restore();
+      cx.globalAlpha = alpha;
       stickers.forEach((s) => {
         const Assets = window.Assets;
         const img = Assets && (Assets.get(s.key) || (s.alt && Assets.get(s.alt)));
         if (!img || !img.width) return;
         const sx = ix + (s.x / paperCss.w) * iw;
         const sy = iy + (s.y / paperCss.h) * ih;
-        const hh = Math.max(4, (s.s / paperCss.h) * ih);
+        const hh = Math.max(3, (s.s / paperCss.h) * ih);
         const ww = hh * (img.width / img.height);
         cx.drawImage(img, sx - ww / 2, sy - hh / 2, ww, hh);
       });
-      cx.restore();
     }
+    cx.strokeStyle = 'rgba(100, 70, 35, 0.22)';
+    cx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const gy = iy + 5 + i * ((ih - 8) / 4);
+      cx.beginPath(); cx.moveTo(ix + 2, gy); cx.lineTo(ix + iw - 2, gy + (i % 2 ? 1 : -1)); cx.stroke();
+    }
+    cx.restore();
     const visW = vp.w, visH = Math.max(40, vp.h - (vp.tray && !vp.tray.side ? vp.tray.h : 0));
     const rx = ix + (pan.x / paperCss.w) * iw;
     const ry = iy + (pan.y / paperCss.h) * ih;
-    const rw = Math.max(8, (visW / paperCss.w) * iw);
-    const rh = Math.max(8, (visH / paperCss.h) * ih);
+    const rw = Math.max(6, (visW / paperCss.w) * iw);
+    const rh = Math.max(6, (visH / paperCss.h) * ih);
     cx.strokeStyle = '#E07820';
-    cx.lineWidth = 2.4;
-    rbox(cx, rx, ry, rw, rh, 2); cx.stroke();
-    cx.fillStyle = 'rgba(224,120,32,0.22)';
-    rbox(cx, rx, ry, rw, rh, 2); cx.fill();
+    cx.lineWidth = 2;
+    rbox(cx, rx, ry, rw, rh, 1.5); cx.stroke();
+    cx.fillStyle = 'rgba(224,120,32,0.2)';
+    rbox(cx, rx, ry, rw, rh, 1.5); cx.fill();
     cx.restore();
-    hits.minimap = { x: mx - 4, y: my - 4, w: mw + 8, h: mh + 8 };
+    hits.minimap = { x: mx, y: my, w: mw, h: mh };
   }
 
-  /** Tiny painted picture-frame glyph for My Drawings chip. */
+  /** Tiny painted picture-frame glyph for My Art chip. */
   function drawFrameGlyph(cx, x, y, s) {
     cx.save();
     const g = cx.createLinearGradient(x, y, x + s, y + s);
@@ -961,14 +985,67 @@ const HGFreeDraw = (() => {
     cx.restore();
   }
 
+  /** Bold outlined chip label — dark letters + cream halo for wood chips. */
+  function drawChipLabel(cx, text, x, y, fs) {
+    cx.font = '700 ' + fs + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.textBaseline = 'middle';
+    cx.lineJoin = 'round';
+    cx.miterLimit = 2;
+    cx.strokeStyle = 'rgba(255, 246, 225, 0.95)';
+    cx.lineWidth = 2.4;
+    cx.strokeText(text, x, y);
+    cx.fillStyle = '#1e1208';
+    cx.fillText(text, x, y);
+  }
+
+  /** Small painted leaf on Done — wood chip stays wood (no flat green wash). */
+  function drawPaintedDoneMark(cx, x, y, w, h) {
+    cx.save();
+    const lx = x + 5, ly = y + h * 0.28;
+    const lw = 12, lh = h * 0.44;
+    const g = cx.createLinearGradient(lx, ly, lx + lw, ly + lh);
+    g.addColorStop(0, '#8bc34a');
+    g.addColorStop(0.55, '#558b2f');
+    g.addColorStop(1, '#33691e');
+    cx.fillStyle = g;
+    cx.strokeStyle = '#2e1808';
+    cx.lineWidth = 1.3;
+    cx.beginPath();
+    cx.moveTo(lx + lw * 0.5, ly);
+    cx.quadraticCurveTo(lx + lw * 1.2, ly + lh * 0.35, lx + lw * 0.55, ly + lh);
+    cx.quadraticCurveTo(lx - lw * 0.2, ly + lh * 0.4, lx + lw * 0.5, ly);
+    cx.closePath();
+    cx.fill(); cx.stroke();
+    cx.restore();
+  }
+
+  function drawActionChip(cx, a, bx, by, aw, rowH) {
+    const on = drawer === a.id || (a.id === 'gallery' && galleryOpen) || (a.id === 'colors' && drawer === 'colors');
+    // Always wood plate — never flat green wash on Done
+    drawWoodPlate(cx, bx, by, aw, rowH, 6, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.1)');
+    let labelX = bx + aw / 2;
+    let fs = 14.5;
+    if (a.id === 'done') {
+      drawPaintedDoneMark(cx, bx, by, aw, rowH);
+      labelX = bx + aw * 0.58;
+    } else if (a.frame && aw >= 56) {
+      drawFrameGlyph(cx, bx + 4, by + (rowH - 14) / 2, 14);
+      labelX = bx + aw / 2 + 7;
+      fs = 14;
+    }
+    // Slightly tighter word if chip is narrow
+    const label = (a.id === 'stickers' && aw < 56) ? 'Sticker' : a.label;
+    drawChipLabel(cx, label, labelX, by + rowH / 2, fs);
+    hits.actions.push({ id: a.id, x: bx, y: by, w: aw, h: rowH });
+  }
+
   function drawTray(cx, vp) {
     const T = vp.tray;
     hits.tray = T;
     cx.save();
-    // Painted wood tray body
     drawWoodPlate(cx, T.x, T.y, T.w, T.h, T.side ? 10 : 12, 'rgba(90, 140, 70, 0.08)');
 
-    // Painted tuck tab (parchment + carved chevron)
     const tuck = T.side
       ? { x: T.x + 5, y: T.y + T.h / 2 - 20, w: 34, h: 40 }
       : { x: T.x + T.w / 2 - 28, y: T.y + 3, w: 56, h: 26 };
@@ -1002,8 +1079,16 @@ const HGFreeDraw = (() => {
     hits.actions = [];
     hits.crayons = [];
 
+    const ACTIONS = [
+      { id: 'stickers', label: 'Stickers' },
+      { id: 'paper', label: 'Paper' },
+      { id: 'colors', label: 'Colors' },
+      { id: 'gallery', label: 'My Art', frame: 1 },
+      { id: 'new', label: 'New' },
+      { id: 'done', label: 'Done' }
+    ];
+
     if (T.side) {
-      // Landscape: two columns of big tools, then blobs + arrows, then action chips
       let y = T.y + 10;
       const toolW = Math.min(48, (T.w - 24) / 2);
       TOOLS.forEach((id, i) => {
@@ -1031,102 +1116,63 @@ const HGFreeDraw = (() => {
         hits[id] = { x: bx, y: by, w: 42, h: 34 };
       });
       y += 40;
-      const actions = [
-        { id: 'stickers', label: 'Stickers' },
-        { id: 'paper', label: 'Paper' },
-        { id: 'colors', label: 'Colors' },
-        { id: 'gallery', label: 'My Art', frame: 1 },
-        { id: 'new', label: 'New' },
-        { id: 'done', label: 'Done' }
-      ];
-      actions.forEach((a, i) => {
-        const bx = T.x + 8, by = Math.min(y + i * 38, T.y + T.h - 36 - (actions.length - 1 - i) * 34);
-        const on = drawer === a.id || (a.id === 'gallery' && galleryOpen) || (a.id === 'colors' && drawer === 'colors');
-        drawWoodPlate(cx, bx, by, T.w - 16, 34, 5,
-          a.id === 'done' ? 'rgba(70, 150, 55, 0.35)' : (on ? 'rgba(255, 200, 80, 0.28)' : null));
-        const labelX = a.frame ? bx + (T.w - 16) / 2 + 10 : bx + (T.w - 16) / 2;
-        if (a.frame) drawFrameGlyph(cx, bx + 8, by + 7, 20);
-        cx.font = '700 14px Fredoka, system-ui, sans-serif';
-        cx.textAlign = 'center';
-        cx.textBaseline = 'middle';
-        cx.fillStyle = 'rgba(255, 236, 200, 0.9)';
-        cx.fillText(a.label, labelX + 0.5, by + 17.5);
-        cx.fillStyle = '#2a1808';
-        cx.fillText(a.label, labelX, by + 17);
-        hits.actions.push({ id: a.id, x: bx, y: by, w: T.w - 16, h: 34 });
+      ACTIONS.forEach((a, i) => {
+        const bx = T.x + 8, by = Math.min(y + i * 48, T.y + T.h - 48 - (ACTIONS.length - 1 - i) * 46);
+        drawActionChip(cx, a, bx, by, T.w - 16, 44);
       });
     } else {
-      // Portrait: row 1 tools · row 2 sizes + undo/redo + big action chips
-      // Colors opens via Colors chip OR second tap on a draw tool
-      const topPad = 28;
-      const row1H = Math.min(50, T.h - topPad - 40);
-      const toolGap = 3;
-      const toolW = Math.min(row1H, (T.w - 12 - toolGap * (TOOLS.length - 1)) / TOOLS.length);
-      const toolsW = TOOLS.length * toolW + toolGap * (TOOLS.length - 1);
-      const x0 = T.x + (T.w - toolsW) / 2;
+      // Portrait Ted 207 — three clean rows:
+      // 1) tools  2) size dots + undo/redo  3) SIX action chips ≥44px
+      const topPad = 26;
+      const actH = 46;
+      const midH = 34;
+      const bottomPad = 4;
+      const yAct = T.y + T.h - bottomPad - actH;
+      const yMid = yAct - 4 - midH;
+      const toolRowH = Math.max(40, Math.min(50, yMid - (T.y + topPad) - 4));
       const y1 = T.y + topPad;
+      const pad = 8;
+      const toolGap = 4;
+      const toolW = Math.min(toolRowH, (T.w - pad * 2 - toolGap * (TOOLS.length - 1)) / TOOLS.length);
+      const toolsW = TOOLS.length * toolW + toolGap * (TOOLS.length - 1);
+      let x0 = T.x + (T.w - toolsW) / 2;
+
       TOOLS.forEach((id, i) => {
-        const bx = x0 + i * (toolW + toolGap), by = y1;
+        const bx = x0 + i * (toolW + toolGap);
         const on = tool === id;
-        drawWoodPlate(cx, bx, by, toolW, toolW, 6, on ? 'rgba(255, 200, 80, 0.3)' : 'rgba(240, 220, 170, 0.1)');
-        drawPaintedTool(cx, id, bx, by, toolW, on);
-        hits.tools.push({ id, x: bx, y: by, w: toolW, h: toolW });
+        drawWoodPlate(cx, bx, y1, toolW, toolRowH, 6, on ? 'rgba(255, 200, 80, 0.3)' : 'rgba(240, 220, 170, 0.1)');
+        drawPaintedTool(cx, id, bx, y1 + (toolRowH - toolW) / 2, toolW, on);
+        hits.tools.push({ id, x: bx, y: y1, w: toolW, h: toolRowH });
       });
 
-      const y2 = y1 + toolW + 4;
-      const rowH = Math.max(34, Math.min(40, T.y + T.h - y2 - 4));
-      // Short readable labels — gallery uses painted frame + "My Art"
-      const actions = [
-        { id: 'stickers', label: 'Stickers' },
-        { id: 'paper', label: 'Paper' },
-        { id: 'colors', label: 'Colors' },
-        { id: 'gallery', label: 'My Art', frame: 1 },
-        { id: 'new', label: 'New' },
-        { id: 'done', label: 'Done' }
-      ];
-      // Left cluster: size blobs + undo/redo; right: action chips — share width
-      const pad = 5;
-      const blobN = SIZES.length;
-      const blobSlot = Math.min(26, 24 + (T.w > 420 ? 4 : 0));
-      const arrowW = Math.min(28, rowH - 2);
-      const leftCluster = blobN * blobSlot + 4 + 2 * (arrowW + 2);
-      const actGap = 3;
-      const actAvail = Math.max(160, T.w - pad * 2 - leftCluster - 2);
-      const aw = (actAvail - actGap * (actions.length - 1)) / actions.length;
-
+      // Clean mid row: sizes + undo/redo centered
+      const blobSlot = 30;
+      const arrowW = 34;
+      const midGap = 8;
+      const midW = SIZES.length * blobSlot + midGap + 2 * (arrowW + 4);
+      let mx0 = T.x + (T.w - midW) / 2;
       SIZES.forEach((_, i) => {
-        const bx = T.x + pad + i * blobSlot, by = y2, on = sizeI === i;
-        drawPaintBlob(cx, bx + blobSlot / 2, by + rowH / 2, 4.5 + i * 2.8, on ? COLORS[colorI].hex : '#b8956a', on);
-        hits.sizes.push({ i, x: bx, y: by, w: blobSlot, h: rowH });
+        const bx = mx0 + i * blobSlot, on = sizeI === i;
+        drawPaintBlob(cx, bx + blobSlot / 2, yMid + midH / 2, 5 + i * 2.8, on ? COLORS[colorI].hex : '#b8956a', on);
+        hits.sizes.push({ i, x: bx, y: yMid, w: blobSlot, h: midH });
       });
+      mx0 += SIZES.length * blobSlot + midGap;
       [['undo', -1], ['redo', 1]].forEach(([id, dir], i) => {
-        const bx = T.x + pad + blobN * blobSlot + 4 + i * (arrowW + 2), by = y2;
-        drawWoodPlate(cx, bx, by, arrowW, rowH, 5, null);
+        const bx = mx0 + i * (arrowW + 4);
+        drawWoodPlate(cx, bx, yMid, arrowW, midH, 5, null);
         const disabled = id === 'undo' ? !undoStack.length : !redoStack.length;
         cx.globalAlpha = disabled ? 0.4 : 1;
-        drawPaintedArrow(cx, bx - 1, by - 1, Math.min(arrowW + 2, rowH + 2), dir);
+        drawPaintedArrow(cx, bx - 1, yMid + (midH - arrowW) / 2 - 1, arrowW + 2, dir);
         cx.globalAlpha = 1;
-        hits[id] = { x: bx, y: by, w: arrowW, h: rowH };
+        hits[id] = { x: bx, y: yMid, w: arrowW, h: midH };
       });
-      const actX0 = T.x + pad + leftCluster + 2;
-      actions.forEach((a, i) => {
-        const bx = actX0 + i * (aw + actGap), by = y2;
-        const on = drawer === a.id || (a.id === 'gallery' && galleryOpen);
-        // Squared wood chip (not a pill) — green wash on Done only
-        drawWoodPlate(cx, bx, by, aw, rowH, a.id === 'done' ? 3 : 5,
-          a.id === 'done' ? 'rgba(70, 150, 55, 0.38)' : (on ? 'rgba(255, 200, 80, 0.28)' : null));
-        const hasFrame = !!a.frame && aw >= 40;
-        const fs = Math.max(11, Math.min(15, aw * (hasFrame ? 0.22 : 0.30)));
-        const labelX = hasFrame ? bx + aw / 2 + 7 : bx + aw / 2;
-        if (hasFrame) drawFrameGlyph(cx, bx + 4, by + (rowH - 16) / 2, 16);
-        cx.font = '700 ' + fs + 'px Fredoka, system-ui, sans-serif';
-        cx.textAlign = 'center';
-        cx.textBaseline = 'middle';
-        cx.fillStyle = 'rgba(255, 236, 200, 0.9)';
-        cx.fillText(a.label, labelX + 0.5, by + rowH / 2 + 0.5);
-        cx.fillStyle = '#2a1808';
-        cx.fillText(a.label, labelX, by + rowH / 2);
-        hits.actions.push({ id: a.id, x: bx, y: by, w: aw, h: rowH });
+
+      const actGap = 4;
+      const actPad = 6;
+      const aw = (T.w - actPad * 2 - actGap * (ACTIONS.length - 1)) / ACTIONS.length;
+      ACTIONS.forEach((a, i) => {
+        const bx = T.x + actPad + i * (aw + actGap);
+        drawActionChip(cx, a, bx, yAct, aw, actH);
       });
     }
     cx.restore();
@@ -1484,6 +1530,7 @@ const HGFreeDraw = (() => {
       pan.y = ((y - m.y) / m.h) * paperCss.h - vp.h / 2;
       clampPan();
       didScroll = 1;
+      minimapShowT = 1.4;
       return { type: 'pan' };
     }
 
@@ -1548,7 +1595,10 @@ const HGFreeDraw = (() => {
         pan.x = nx;
         pan.y = ny;
         clampPan();
-        if (panDrag.moved) didScroll = 1;
+        if (panDrag.moved) {
+          didScroll = 1;
+          minimapShowT = 1.4;
+        }
         return { type: 'pan' };
       }
     }
@@ -1598,7 +1648,8 @@ const HGFreeDraw = (() => {
     }
   }
 
-  function tick() {
+  function tick(dt) {
+    if (minimapShowT > 0) minimapShowT = Math.max(0, minimapShowT - (dt || 1 / 30));
     if (dirty) persistDraft(0);
     return null;
   }
@@ -1612,7 +1663,7 @@ const HGFreeDraw = (() => {
       hits: JSON.parse(JSON.stringify(hits)),
       // Uncapped stroke count — undo stack caps at 12 and was falsely failing drawAfterScroll
       marks: strokeCount + stickers.length,
-      strokeCount, didScroll, lastDrawTool
+      strokeCount, didScroll, lastDrawTool, minimapShowT
     };
   }
 
