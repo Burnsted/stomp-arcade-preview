@@ -160,7 +160,7 @@ const HGShopCatalog = (() => {
       if (g && (HGLevelsF.done(g) | 0) >= (level | 0)) return true;
     }
     // Soft open from lifetime coins for higher steps once the world is open
-    const world = (ITEMS.find((i) => i.gate && i.gate.game === game) || { gate: { world: 1 } }).gate.world | 1;
+    const world = (ITEMS.find((i) => i.gate && i.gate.game === game) || { gate: { world: 1 } }).gate.world || 1;
     if (!worldOpen(ex, world)) return false;
     const earned = coinsEarned(ex);
     if ((level | 0) <= 2 && earned >= (WORLD[world].earnedAt | 0) + 40) return true;
@@ -170,7 +170,7 @@ const HGShopCatalog = (() => {
 
   function isGateOpen(ex, it) {
     if (!it || !it.gate) return true;
-    if (!worldOpen(ex, it.gate.world | 1)) return false;
+    if (!worldOpen(ex, it.gate.world || 1)) return false;
     if (it.gate.game === 'all') {
       // Garden swing: every journey stop done, or world 3 fully open by earnings
       return worldOpen(ex, 3) && coinsEarned(ex) >= 800;
@@ -188,7 +188,7 @@ const HGShopCatalog = (() => {
   function owns(ex, it) {
     if (!it) return false;
     if (it.free) return true;
-    if (it.upgradeOf) return ownedStep(ex, it.upgradeOf) >= (it.step | 1);
+    if (it.upgradeOf) return ownedStep(ex, it.upgradeOf) >= (it.step || 1);
     return !!(ex && ex.owned && ex.owned[it.id]);
   }
 
@@ -196,8 +196,8 @@ const HGShopCatalog = (() => {
     if (!it.upgradeOf) return true;
     const have = ownedStep(ex, it.upgradeOf);
     // show the next step to buy, plus already owned steps as "Yours"
-    if (have >= (it.step | 1)) return true;
-    if (have + 1 === (it.step | 1)) return true;
+    if (have >= (it.step || 1)) return true;
+    if (have + 1 === (it.step || 1)) return true;
     return false;
   }
 
@@ -218,10 +218,9 @@ const HGShopCatalog = (() => {
     if (e.basketCoins || e.netScale || e.jarCoins || e.saleBonus || e.marketBonusEvery) return true;
     if (e.plantFast || e.multiPick || e.waterFast || e.waterSplash) return true;
     if (e.jarWide || e.winCoins || e.bumpShort) return true;
+    if (e.mothFast || e.lanternReach || e.vineHint) return true; // wired in World 2/3 hosts
     if (e.crayons || e.stickers) return true;
     if (e.look) return true; // prettier stall steps, etc.
-    // World 2/3 tools without a live reader stay "More to come"
-    if (e.vineHint || e.mothFast || e.lanternReach) return false;
     return false;
   }
 
@@ -229,7 +228,9 @@ const HGShopCatalog = (() => {
     if (!it) return { state: 'missing' };
     if (it.free || owns(ex, it)) {
       if (it.kind === 'dress') {
-        const worn = (ex && ex.wornDress) === it.id || (it.id === 'dressPink' && !(ex && ex.wornDress));
+        const wid = wornId(it);
+        const worn = (ex && ex.wornDress) === it.id || (ex && ex.wornDress) === wid
+          || (it.id === 'dressPink' && !(ex && ex.wornDress));
         return { state: worn ? 'wearing' : 'owned' };
       }
       return { state: 'owned' };
@@ -237,7 +238,7 @@ const HGShopCatalog = (() => {
     if (!isWired(it)) {
       return {
         state: 'soon',
-        world: (it.gate && it.gate.world) | 1,
+        world: (it.gate && it.gate.world) || 1,
         go: GAME_PLACE[it.gate && it.gate.game] || 'run',
         where: (it.gate && it.gate.label) || 'More to come'
       };
@@ -245,9 +246,9 @@ const HGShopCatalog = (() => {
     if (!isGateOpen(ex, it)) {
       return {
         state: 'locked',
-        world: it.gate.world | 1,
+        world: it.gate.world || 1,
         go: GAME_PLACE[it.gate.game] || 'run',
-        where: it.gate.label || WORLD[it.gate.world | 1].name
+        where: it.gate.label || WORLD[it.gate.world || 1].name
       };
     }
     if (!canAfford(ex, it)) {
@@ -281,9 +282,15 @@ const HGShopCatalog = (() => {
       waterSplash: 0,
       jarWide: 1,
       winCoins: 0,
+      orchidCoins: 0,
+      moonCoins: 0,
       crayons: 0,
       stickers: 0,
       bumpShort: 1,
+      canopyNet: 1,
+      mothFast: 1,
+      lanternReach: 1,
+      lilyFast: 1,
       stall: 0
     };
     const basket = ownedStep(ex, 'biggerBasket');
@@ -293,7 +300,8 @@ const HGShopCatalog = (() => {
     const net = ownedStep(ex, 'bigNet');
     if (net >= 2) out.netScale = 1.5;
     else if (net >= 1) out.netScale = 1.25;
-    if (owns(ex, item('canopyNet'))) out.netScale = Math.max(out.netScale, 1.35);
+    // Canopy Net is for Butterfly Canopy (own game), not World 1 Catch
+    if (owns(ex, item('canopyNet'))) out.canopyNet = 1.25;
     const jars = ownedStep(ex, 'honeyJar');
     out.jarCoins = jars >= 2 ? 2 : (jars >= 1 ? 1 : 0);
     const stall = ownedStep(ex, 'marketStall');
@@ -301,15 +309,19 @@ const HGShopCatalog = (() => {
     if (stall >= 3) out.saleBonus = 1;
     // Ladybug dress — Claude P2 flowerLuck / +1 every 5 bouquet sales
     if ((ex && ex.wornDress) === 'dressSky') out.marketBonusEvery = 5;
-    if (owns(ex, item('shovel')) || owns(ex, item('pondTrowel'))) out.plantFast = 1;
+    if (owns(ex, item('shovel'))) out.plantFast = 1;
+    if (owns(ex, item('pondTrowel'))) out.lilyFast = 0.65; // Pond Planter grows faster
     if (owns(ex, item('sparkle'))) out.multiPick = 1;
     const can = ownedStep(ex, 'wateringCan');
-    if (can >= 1) out.waterFast = 1;
+    // Step 1: one fewer sip; step 2: two fewer (waterSplash maps to stronger waterFast)
+    out.waterFast = Math.min(2, can);
     if (can >= 2) out.waterSplash = 1;
     if (owns(ex, item('fireflyJar'))) out.jarWide = 1.25;
-    if (owns(ex, item('orchidJar'))) out.winCoins += 2;
-    if (owns(ex, item('moonDipper'))) out.winCoins += 2;
+    if (owns(ex, item('orchidJar'))) { out.orchidCoins = 2; out.winCoins += 2; }
+    if (owns(ex, item('moonDipper'))) { out.moonCoins = 2; out.winCoins += 2; }
     if (owns(ex, item('vineGloves'))) out.bumpShort = 0.5;
+    if (owns(ex, item('mothLamp'))) out.mothFast = 1.8;
+    if (owns(ex, item('lanternPole'))) out.lanternReach = 1.25;
     out.crayons = Math.max(ownedStep(ex, 'crayonSet'), (ex && ex.owned && ex.owned.crayonSpecial) ? 1 : 0);
     out.stickers = ownedStep(ex, 'stickerPack');
     return out;
@@ -363,6 +375,9 @@ const HGShopCatalog = (() => {
     return ex;
   }
 
+  /** Prefer legacyDress id so older saves keep matching wornDress. */
+  function wornId(it) { return (it && (it.legacyDress || it.id)) || ''; }
+
   /** Buy or wear. Returns { ok, flash, worn?, bought? } */
   function purchase(ex, id) {
     const it = item(id);
@@ -376,8 +391,9 @@ const HGShopCatalog = (() => {
           ex.wornDress = '';
           return { ok: 1, flash: 'Wearing!', worn: 1 };
         }
-        ex.wornDress = (ex.wornDress === it.id) ? '' : it.id;
-        return { ok: 1, flash: ex.wornDress === it.id ? 'Wearing!' : 'Yours!', worn: 1 };
+        const wid = wornId(it);
+        ex.wornDress = (ex.wornDress === wid || ex.wornDress === it.id) ? '' : wid;
+        return { ok: 1, flash: ex.wornDress === wid ? 'Wearing!' : 'Yours!', worn: 1 };
       }
       return { ok: 1, flash: 'Yours!' };
     }
@@ -389,14 +405,20 @@ const HGShopCatalog = (() => {
     if ((ex.flowerPoints | 0) < (it.cost | 0)) return { ok: 0, flash: 'Need more ✿', need: 1 };
     ex.flowerPoints = (ex.flowerPoints | 0) - (it.cost | 0);
     if (it.upgradeOf) {
-      ex.owned[it.upgradeOf] = Math.max(ex.owned[it.upgradeOf] | 0, it.step | 1);
+      ex.owned[it.upgradeOf] = Math.max(ex.owned[it.upgradeOf] | 0, it.step || 1);
       // Mirror legacy flat flags for shovel/sparkle/net/crayons
       if (it.upgradeOf === 'bigNet') ex.owned.bigNet = ex.owned[it.upgradeOf] | 0;
       if (it.upgradeOf === 'crayonSet') ex.owned.crayonSpecial = 1;
     } else {
       ex.owned[it.id] = 1;
     }
-    if (it.kind === 'dress') ex.wornDress = it.id === 'dressPink' ? '' : it.id;
+    if (it.kind === 'dress') {
+      ex.wornDress = it.id === 'dressPink' ? '' : wornId(it);
+      if (it.legacyDress) {
+        if (!ex.ownedDresses) ex.ownedDresses = {};
+        ex.ownedDresses[it.legacyDress] = 1;
+      }
+    }
     if (it.id === 'sparkle') ex.sparkleUntil = Date.now() + 7 * 24 * 3600 * 1000;
     return { ok: 1, flash: 'Yours!', bought: 1 };
   }
@@ -405,7 +427,7 @@ const HGShopCatalog = (() => {
     const keys = Object.create(null);
     ITEMS.forEach((it) => {
       if (it.free || !isWired(it)) return;
-      if (it.upgradeOf) keys[it.upgradeOf] = Math.max(keys[it.upgradeOf] | 0, it.step | 1);
+      if (it.upgradeOf) keys[it.upgradeOf] = Math.max(keys[it.upgradeOf] | 0, it.step || 1);
       else keys[it.id] = 1;
     });
     return Object.keys(keys).every((k) => {

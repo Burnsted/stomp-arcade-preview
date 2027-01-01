@@ -14,7 +14,7 @@ const HGBoutique = (() => {
   let scrollMax = 0;
   let pathScrollX = 0;
   let pathScrollMax = 0;
-  let hits = [];
+  let hits = [], shelf = null; // shelf: goods band — ignore presses scrolled out of sight
   let flash = '';
   let flashT = 0;
   let celeb = 0;
@@ -261,7 +261,7 @@ const HGBoutique = (() => {
       const ls = Math.min(34, cellW * 0.28);
       const lh = ls * (160 / 106);
       drawImg(cx, 'shop-lock', x + cellW - ls - 4, ay + artS - lh * 0.85, ls, lh);
-      worldTag(cx, it.gate.world | 1, x + cellW / 2, footY, Math.min(cellW - 8, 120));
+      worldTag(cx, it.gate.world || 1, x + cellW / 2, footY, Math.min(cellW - 8, 120));
     } else {
       const tw = Math.max(58, Math.min(80, cellW * 0.58));
       priceTag(cx, it.cost, x + (cellW - tw) / 2, footY, tw);
@@ -286,27 +286,33 @@ const HGBoutique = (() => {
     const gap = phone ? 8 : 12;
     let dressW = dressH * 0.78;
     let arrowW = Math.max(14, Math.min(phone ? 20 : 26, dressH * 0.34));
+    // Ted 224: size scroll hints first, then reserve matching gutters so they never cover a dress
+    const hintH = Math.max(22, Math.min(phone ? 30 : 36, Math.round(h * 0.26)));
+    const hintW = hintH * (180 / 122);
+    const edgeGutter = Math.ceil(hintW + (phone ? 10 : 12));
+    const trackW = Math.max(60, innerW - edgeGutter * 2);
     const slotW = () => dressW + arrowW + gap;
-    while (dressH > 42 && Math.floor((innerW + gap) / Math.max(1, slotW())) < 4) {
+    while (dressH > 42 && Math.floor((trackW + gap) / Math.max(1, slotW())) < 4) {
       dressH -= 1;
       dressW = dressH * 0.78;
       arrowW = Math.max(14, Math.min(phone ? 20 : 26, dressH * 0.34));
     }
     const arrowH = arrowW * (122 / 180);
     const totalW = n * dressW + Math.max(0, n - 1) * (arrowW + gap);
-    pathScrollMax = Math.max(0, Math.ceil(totalW - innerW + 4));
+    pathScrollMax = Math.max(0, Math.ceil(totalW - trackW + 4));
     pathScrollX = Math.max(0, Math.min(pathScrollMax, pathScrollX));
 
     const dy = y + 4;
     const markBand = Math.max(36, h - dressH - 10);
     const layouts = [];
+    const trackX = innerX + edgeGutter;
 
     cx.save();
     cx.beginPath();
-    cx.rect(innerX, y, innerW, h);
+    cx.rect(trackX, y, trackW, h);
     cx.clip();
 
-    let cursor = innerX - pathScrollX;
+    let cursor = trackX - pathScrollX;
     path.forEach((it, j) => {
       const cx0 = cursor + dressW / 2;
       const dx = cursor;
@@ -346,12 +352,12 @@ const HGBoutique = (() => {
         priceTag(cx, it.cost, cx0 - tw / 2, Math.min(y + h - th - 2, markY + 2), tw);
       }
 
-      // Hit only when mostly visible in the clip
-      if (cx0 >= innerX - 8 && cx0 <= innerX + innerW + 8) {
+      // Hit only when mostly visible in the dress track (not under scroll arrows)
+      if (cx0 >= trackX - 8 && cx0 <= trackX + trackW + 8) {
         hits.push({
           id: 'item', itemId: it.id,
-          x: Math.max(innerX, dx - 2), y: dy - 2,
-          w: Math.min(dressW + 4, innerX + innerW - Math.max(innerX, dx - 2)),
+          x: Math.max(trackX, dx - 2), y: dy - 2,
+          w: Math.min(dressW + 4, trackX + trackW - Math.max(trackX, dx - 2)),
           h: dressH + Math.min(40, markBand),
           state: st.state, go: st.go
         });
@@ -370,18 +376,18 @@ const HGBoutique = (() => {
     while (gi < layouts.length) {
       const L0 = layouts[gi];
       if (L0.st.state !== 'locked') { gi += 1; continue; }
-      const worldId = (L0.it.gate && L0.it.gate.world) | 1;
+      const worldId = (L0.it.gate && L0.it.gate.world) || 1;
       let gj = gi + 1;
       while (gj < layouts.length) {
         const Lj = layouts[gj];
         if (Lj.st.state !== 'locked') break;
-        if (((Lj.it.gate && Lj.it.gate.world) | 1) !== worldId) break;
+        if (((Lj.it.gate && Lj.it.gate.world) || 1) !== worldId) break;
         gj += 1;
       }
       const left = layouts[gi].left;
       const right = layouts[gj - 1].right;
       const mid = (left + right) / 2;
-      if (mid > innerX - 20 && mid < innerX + innerW + 20) {
+      if (mid > trackX - 20 && mid < trackX + trackW + 20) {
         const groupSpan = right - left;
         const maxW = Math.min(phone ? 110 : 150, Math.max(96, groupSpan + 24));
         worldTag(cx, worldId, mid, tagY, maxW);
@@ -390,21 +396,19 @@ const HGBoutique = (() => {
     }
     cx.restore();
 
-    // Painted path-arrow hints when more dresses are off-screen (draw outside the clip)
-    const hintH = Math.max(28, Math.min(42, Math.round(h * 0.34)));
-    const hintW = hintH * (180 / 122);
+    // Painted path-arrow hints sit in the side gutters (never over a dress)
     const bob = Math.sin((Date.now() / 380)) * 3;
     if (pathScrollMax > 8 && pathScrollX > 3) {
       cx.save();
-      cx.translate(innerX + 6 + hintW / 2, y + h * 0.42 + bob);
+      cx.translate(innerX + edgeGutter / 2, y + h * 0.42 + bob);
       cx.scale(-1, 1);
       drawImg(cx, 'shop-path-arrow', -hintW / 2, -hintH / 2, hintW, hintH);
       cx.restore();
-      hits.push({ id: 'path-nudge', dir: -1, x: innerX, y: y, w: hintW + 12, h: h });
+      hits.push({ id: 'path-nudge', dir: -1, x: innerX, y: y, w: edgeGutter, h: h });
     }
     if (pathScrollMax > 8 && pathScrollX < pathScrollMax - 3) {
-      drawImg(cx, 'shop-path-arrow', innerX + innerW - hintW - 6, y + h * 0.42 - hintH / 2 + bob, hintW, hintH);
-      hits.push({ id: 'path-nudge', dir: 1, x: innerX + innerW - hintW - 12, y: y, w: hintW + 16, h: h });
+      drawImg(cx, 'shop-path-arrow', innerX + innerW - edgeGutter / 2 - hintW / 2, y + h * 0.42 - hintH / 2 + bob, hintW, hintH);
+      hits.push({ id: 'path-nudge', dir: 1, x: innerX + innerW - edgeGutter, y: y, w: edgeGutter, h: h });
     }
 
     // Drag strip for the path row (horizontal scroll)
@@ -661,6 +665,7 @@ const HGBoutique = (() => {
     const contentW = Math.max(200, shelfRight - padX);
     const nextBuyId = nextBuyableDress(ex);
     const shelfEnds = [];
+    shelf = { y: contentTop, h: contentH };
 
     cx.save();
     cx.beginPath();
@@ -758,6 +763,7 @@ const HGBoutique = (() => {
     for (let i = hits.length - 1; i >= 0; i--) {
       const h = hits[i];
       if (p.x < h.x || p.x > h.x + h.w || p.y < h.y || p.y > h.y + h.h) continue;
+      if (h.id !== 'cat' && shelf && (p.y < shelf.y || p.y > shelf.y + shelf.h)) continue; // scrolled out of sight
       if (h.id === 'cat') {
         cat = h.cat;
         scrollY = 0;

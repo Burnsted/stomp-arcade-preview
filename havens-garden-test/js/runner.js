@@ -1366,8 +1366,7 @@ const HGRunner = (() => {
     const gameOver = !!(opts && opts.gameOver); // caught by the chaser
     const won = !gameOver && totalPicked >= winFlowers;
     const prize = won ? (winCoinsHere()
-      + (typeof window.tedBasketBonus === 'function' ? (window.tedBasketBonus()|0) : 0)
-      + (typeof window.tedWinCoinBonus === 'function' ? (window.tedWinCoinBonus()|0) : 0)) : 0;
+      + (typeof window.tedBasketBonus === 'function' ? (window.tedBasketBonus()|0) : 0)) : 0;
     coinsWon += prize;
     results = {
       banked: 0,

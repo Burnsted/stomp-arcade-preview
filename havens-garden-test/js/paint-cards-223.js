@@ -280,7 +280,10 @@ const HGPaintCards = (() => {
   function drawSecondary(cx, x, y, w, h, text) {
     if (/color|crayon/i.test(text)) return drawPalette(cx, x, y, w, h, text);
     if (/later|levels|home|back/i.test(text)) return drawLeaf(cx, x, y, w, h, text);
-    return drawHangSign(cx, x, y, w, h, text, { arrow: false });
+    // Ted 224: Greenhouse (and other continue destinations) = pointed wooden signpost
+    return drawHangSign(cx, x, y, w, h, text, {
+      arrow: /again|play|level|go|greenhouse|nursery|sell|try|next/i.test(text)
+    });
   }
 
   return {

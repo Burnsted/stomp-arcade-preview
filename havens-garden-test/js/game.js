@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.223-howto';
+const VER = 'v0.1.224-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -48,9 +48,9 @@ const GH_LEVELS = [
 function ghSipsToBloom() {
   const info = ghLevelInfo();
   let need = (info && info.level >= 3) ? 3 : 2;
-  // Watering Can (Claude P2 waterLess): fewer taps to bloom
+  // Watering Can: step 1 = one fewer sip; step 2 = two fewer (Ted 224)
   try {
-    if (window.HGShopCatalog && HGShopCatalog.effects(EX()).waterFast) need = Math.max(1, need - 1);
+    if (window.HGShopCatalog) need = Math.max(1, need - (HGShopCatalog.effects(EX()).waterFast | 0));
   } catch (e) {}
   return need;
 }
@@ -1283,18 +1283,17 @@ function tedJarBonus() {
   if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).jarCoins | 0;
   return 0;
 }
-/** Orchid / Moon Dipper win coins (Claude P2). */
-function tedWinCoinBonus() {
-  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).winCoins | 0;
-  return 0;
+/** One Shop effect by name — Worlds 2/3 tools (orchidCoins, mothFast, …). */
+function tedShopFx(name, none) {
+  const v = window.HGShopCatalog ? HGShopCatalog.effects(EX())[name] : none;
+  return v == null ? none : v;
 }
 function tedJarWide() {
   if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).jarWide || 1;
   return 1;
 }
 function tedBumpShort() {
-  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).bumpShort || 1;
-  return 1;
+  return tedShopFx('bumpShort', 1) || 1;
 }
 function tedStickerPack() {
   if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).stickers | 0;
@@ -6121,7 +6120,7 @@ function updateButterflyField(dt) {
     // Spider chase / wings boost live in Flower Run only — Catch no longer emits those events
     if (ev.type === 'over') { AudioFX.rustle(); netOverT = 1.5; }
     if (ev.type === 'full') {
-      addFlowerPoints(netBonus(window.HGLevelsE && HGLevelsE.playing('butterflies') ? netLevel() : HGField.level) + tedWinCoinBonus());
+      addFlowerPoints(netBonus(window.HGLevelsE && HGLevelsE.playing('butterflies') ? netLevel() : HGField.level));
       EX().netWins = (EX().netWins | 0) + 1;
       journeyMarkDone('butterflies');
       // Safe in her basket from here on, whatever she taps next
@@ -16494,9 +16493,11 @@ function beginSceneLoad(scene) {
 
 /* ---------- Update ---------- */
 function update(dt) {
-  // Ted 8:19 Start over — hold ~3s then yes/no card
+  // Ted 8:19 / 224: Start over hold uses real seconds (slow tablets skip frames)
   if (resetHold && resetHold.armed) {
-    resetHold.t = (resetHold.t || 0) + dt;
+    resetHold.t = resetHold.at != null
+      ? (performance.now() - resetHold.at) / 1000
+      : (resetHold.t || 0) + dt;
     if (resetHold.t >= 3) {
       resetHold = null;
       resetConfirm = { from: 'settings', t: 0 };
@@ -17251,8 +17252,8 @@ function onDown(e) {
   if (state === ST.BADGES && window.HGBadgePlank) {
     pointerId = p.id; lastPtr = p; dragging = 0;
     const sc = HGBadgePlank.getScroll();
-    menuDragOrigin = { y: p.y, scroll: sc.y | 0, placeId: null, moved: 0, board: 1, plank: 1 };
-    if (HGBadgePlank.press(p)) { AudioFX.ui(); return; }
+    // Ted 224: tap counts on lift so a scroll never presses a badge row
+    menuDragOrigin = { y: p.y, scroll: sc.y | 0, placeId: null, moved: 0, board: 1, plank: 1, from: p };
     return;
   }
   if (state === ST.BADGES && achieveView()) { HGAchieveE.press(p); return; }
@@ -17293,7 +17294,7 @@ function onDown(e) {
       }
     }
     if (hit.resetHold && inRect(p, hit.resetHold)) {
-      resetHold = { t: 0, armed: 1, id: p.id };
+      resetHold = { t: 0, at: performance.now(), armed: 1, id: p.id };
       return;
     }
     for (const item of (hit.settingsItems || [])) {
@@ -17490,13 +17491,13 @@ function onDown(e) {
     if (window.HGBoutique) {
       pointerId = p.id; lastPtr = p; dragging = 0;
       const sc = HGBoutique.getScroll();
+      // Ted 224: tap counts on lift so a scroll/swipe never buys a dress
       menuDragOrigin = {
         x: p.x, y: p.y,
         scroll: sc.y | 0,
         pathScroll: sc.pathX | 0,
-        placeId: null, moved: 0, board: 1, boutique: 1
+        placeId: null, moved: 0, board: 1, boutique: 1, from: p
       };
-      if (HGBoutique.press(p)) { AudioFX.ui(); return; }
       return;
     }
     if (hit.shopBack && inRect(p, hit.shopBack)) { goBackNav(); return; }
@@ -18127,6 +18128,15 @@ function onUp(e) {
       return;
     }
     activateHomePlace(placeId);
+    return;
+  }
+  // Ted 224: Shop / Badge plank tap counts on lift so a scroll never buys or presses
+  if (menuDragOrigin && menuDragOrigin.from && (state === ST.SHOP || state === ST.BADGES)) {
+    const o = menuDragOrigin;
+    const board = o.boutique ? window.HGBoutique : window.HGBadgePlank;
+    const still = !o.moved && Math.hypot(p.x - o.from.x, p.y - o.from.y) <= 14;
+    menuDragOrigin = null; pointerId = null; lastPtr = null; dragging = 0;
+    if (still && board && board.press(o.from)) AudioFX.ui();
     return;
   }
   if ((state === ST.ACHIEVE || state === ST.BADGES) && menuDragOrigin) {
@@ -19319,7 +19329,7 @@ boot();
 window.tedNetScale = tedNetScale;
 window.tedBasketBonus = tedBasketBonus;
 window.tedJarBonus = tedJarBonus;
-window.tedWinCoinBonus = tedWinCoinBonus;
+window.tedShopFx = tedShopFx;
 window.tedJarWide = tedJarWide;
 window.tedBumpShort = tedBumpShort;
 window.tedStickerPack = tedStickerPack;
@@ -19584,7 +19594,7 @@ window.HavensGarden = {
   },
   peekPlantFly: () => (plantFly ? Object.assign({}, plantFly) : null),
   worldToScreen, screenToWorld,
-  tedNetScale, tedBasketBonus, tedJarBonus, tedWinCoinBonus, tedJarWide, tedBumpShort, tedStickerPack, tedCrayonSet,
+  tedNetScale, tedBasketBonus, tedJarBonus, tedShopFx, tedJarWide, tedBumpShort, tedStickerPack, tedCrayonSet,
   startButterflyChase, finishBugNetRelease, goTitleHome, goPlantHome, choosePlace, flowerPoints,
   getRunner: () => (window.HGRunner ? HGRunner.getState() : null),
   dismissRunIntro, showRunIntroAgain,

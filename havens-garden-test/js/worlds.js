@@ -184,6 +184,7 @@ const HGWorld = (world) => {
 
   /* ---------- what she has done ---------- */
   let save = { runs: {}, levels: {}, bugs: [] }, dress = '', gate = 0;
+  const bought = (hook, none) => (window.tedShopFx ? window.tedShopFx(hook, none) : none); // Shop tools
   const helps = (what) => (window.HGDress ? HGDress.can(dress, what) : 1);
   const BUG = TWO ? {                                                  // one new bug for each of the first finishes
     vines: [['violet-weevil', 'Violet Weevil', 'weevil'], ['jewel-beetle', 'Jewel Beetle', 'jewel'], ['leaf-bug', 'Leaf Bug', 'leafbug'], ['walking-stick', 'Walking Stick', 'stick']],
@@ -255,7 +256,7 @@ const HGWorld = (world) => {
       turned(fx, fy) { scaleAll(flies, fx, fy); jar.x *= fx; jar.y *= fy; jar.tx *= fx; jar.ty *= fy; },
       update(dt) {
         rest += dt;
-        const go = 1 - Math.exp(-dt * (hold ? 16 : 7)), reach = jw() * 0.52 + FLY() * 0.4, love = helps('fireflies');
+        const go = 1 - Math.exp(-dt * (hold ? 16 : 7)), reach = (jw() * 0.52 + FLY() * 0.4) * bought('lanternReach', 1), love = helps('fireflies');
         jar.x += (jar.tx - jar.x) * go; jar.y += (jar.ty - jar.y) * go;
         for (let i = 0; i < N; i++) if (i < lit) on[i] = Math.min(1, on[i] + dt * 1.6);
         flies.forEach((f) => {
@@ -336,7 +337,7 @@ const HGWorld = (world) => {
           const d = Math.hypot(q.x - lamp.x, q.y - lamp.y);
           q.love = d < near() && (q.love > 0.2 || led < 2) ? Math.min(1, (q.love || 0) + dt * 3) : Math.max(0, (q.love || 0) - dt);
           if (q.love > 0.2) {                                        // it circles the light and comes along
-            const a = q.ph * 1.6 + q.kind * 2, tx = lamp.x + Math.cos(a) * 58 * u, ty = lamp.y - 60 * u + Math.sin(a) * 34 * u, v = Math.min(1, dt * (3.2 - level * 0.3));
+            const a = q.ph * 1.6 + q.kind * 2, tx = lamp.x + Math.cos(a) * 58 * u, ty = lamp.y - 60 * u + Math.sin(a) * 34 * u, v = Math.min(1, dt * (3.2 - level * 0.3) * bought('mothFast', 1));
             q.turn = tx > q.x ? 1 : -1; q.x += (tx - q.x) * v; q.y += (ty - q.y) * v; q.vx = q.vy = 0; q.gx = q.x; q.gy = q.y; q.t = 0.4;
           } else drift(q, dt, (34 + level * 10) * u, 60 * u, H * 0.8);
           for (let i = 0; i < LILIES; i++) {
@@ -377,7 +378,7 @@ const HGWorld = (world) => {
 
   /* ---------- Pond Planter: carry a bud to an empty pad, the moon opens it, then pick the lily ---------- */
   function planter(level) {
-    const P = [4, 6, 8][level - 1], N = [6, 9, 12][level - 1], GROW = 3.4, beds = [];
+    const P = [4, 6, 8][level - 1], N = [6, 9, 12][level - 1], GROW = 3.4 * bought('lilyFast', 1), beds = [];
     for (let i = 0; i < P; i++) beds.push({ state: 'empty', t: 0, kind: 1 + i % 3 });
     let got = 0, held = null, rest = 9, sent = 0, flying = [];
     const home = () => ({ x: W * (wide ? 0.49 : 0.5), y: H - (phone ? 102 : 156 * u), s: u * (phone ? 1.3 : 1) });
@@ -532,7 +533,7 @@ const HGWorld = (world) => {
           if (was > 0.02 && q.z <= 0.02) {
             const near = q.all || Math.abs(hx - q.lane) < 0.52;
             if (q.kind === 'orchid' && near && got < N) { got++; q.got = 1; out.push({ type: 'catch', n: got }); return true; }
-            if (q.kind !== 'orchid' && near && !(jump > 0.1 && jump < 0.72) && got < N) { bump = 0.75; q.hit = 1; out.push({ type: 'bump' }); }
+            if (q.kind !== 'orchid' && near && !(jump > 0.1 && jump < 0.72) && got < N) { bump = 0.75 * bought('bumpShort', 1); q.hit = 1; out.push({ type: 'bump' }); }
           }
           return q.z > -0.17;
         });
@@ -588,7 +589,7 @@ const HGWorld = (world) => {
   function canopy(level) {
     const N = [10, 14, 18][level - 1], REST = [4.6, 3.6, 2.8][level - 1], SHY = [9, 1, 0.65][level - 1], bs = () => u * (phone ? 1.02 : wide ? 0.92 : 0.94);
     const seat = (n) => { const b = BOUGHS[lay()][n / 3 | 0], k = n % 3; return { x: b[0] * W + (k - 1) * 122 * bs(), y: b[1] * H + Math.sin(clock * 0.8 + (n / 3 | 0) * 2) * 4 * u - 30 * bs() }; };
-    const net = { x: W * 0.6, y: H * 0.8, tx: W * 0.6, ty: H * 0.8 }, R = () => 78 * u * (phone ? 1.25 : 1) * (helps('butterflies') > 1 ? 1.2 : 1);
+    const net = { x: W * 0.6, y: H * 0.8, tx: W * 0.6, ty: H * 0.8 }, R = () => 78 * u * (phone ? 1.25 : 1) * (helps('butterflies') > 1 ? 1.2 : 1) * bought('canopyNet', 1);
     let list = [], hold = 0, rest = 9, got = 0, made = 0;
     const free = () => { const used = list.filter((q) => q.mode !== 'free').map((q) => q.on), all = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter((n) => used.indexOf(n) < 0); return all[Math.random() * all.length | 0]; };
     const add = (edge) => { const n = free(), s = seat(n), q = { on: n, c: FLIES[made++ % 6], ph: rnd(0, 6), t: rnd(1, REST), shy: 0, mode: 'sit', x: s.x, y: s.y, turn: 1 }; if (edge) { q.mode = 'go'; q.t = 0; q.x0 = q.x = Math.random() < 0.5 ? -60 : W + 60; q.y0 = q.y = rnd(0.2, 0.5) * H; } list.push(q); };
@@ -696,7 +697,7 @@ const HGWorld = (world) => {
   function begin(id, lv) { stop = STOPS.findIndex((s) => s.id === id); game = GAMES[id](lv); game.id = id; game.level = lv; mode = 'play'; t = 0; }
   function finish() {
     const id = game.id, n = runs(id) + 1, list = BUG[id] || [], bug = list[n - 1];
-    won = { id, name: STOPS[stop].name, level: game.level, coins: COINS[game.level], bug: bug && save.bugs.indexOf(bug[0]) < 0 ? bug : null };
+    won = { id, name: STOPS[stop].name, level: game.level, coins: COINS[game.level] + (id === 'orchids' ? bought('orchidCoins', 0) : !TWO && id === 'hive' ? bought('moonCoins', 0) : 0), bug: bug && save.bugs.indexOf(bug[0]) < 0 ? bug : null };
     save.runs[id] = n; save.levels[id] = Math.max(won3(id), won.level); if (won.bug) save.bugs.push(bug[0]);
     // Ted 194: all World 2 stops done → open Moonlily gate on this same visit (no re-enter needed)
     if (TWO && runs('vines') && runs('canopy') && runs('orchids')) gate = 1;
