@@ -2,7 +2,8 @@
 /**
  * First-time name screen. Big letters, her own keyboard, no word or name suggestions,
  * so she spells it herself. The name goes back to the game and stays in this tablet's save.
- * Ted 225: painted meadow overlay — wood letter tiles, eraser, plank Space, flower Done.
+ * Ted 225/226: painted meadow overlay — wood letter tiles, eraser, plank Space, flower Done.
+ * Banner A is the real canvas chrome (hole at top); title + subtitle use separate planks.
  */
 const HGName = (() => {
   const MAX = 12;
@@ -11,14 +12,18 @@ const HGName = (() => {
   let art = null;
 
   const CSS = `
-#nameAsk{position:fixed;inset:0;z-index:8;color:#3b2416;font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:clamp(6px,1.4vh,14px);padding:0 8px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;touch-action:manipulation;overflow:hidden;
+#nameAsk{position:fixed;inset:0;z-index:8;color:#3b2416;font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:clamp(6px,1.4vh,14px);padding:0 8px max(14px,env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;touch-action:manipulation;overflow:hidden;background:transparent}
+#nameAsk::before{content:"";position:absolute;left:0;right:0;top:var(--nameBannerH,132px);bottom:0;z-index:0;pointer-events:none;
 background-color:#6aaa48;
 background-image:radial-gradient(ellipse at 50% 42%,rgba(255,248,220,0.08) 0%,rgba(42,28,12,0.18) 58%,rgba(28,16,8,0.48) 100%),url(assets/meadow/meadow-day.webp);
 background-size:cover,cover;background-position:center,center;background-repeat:no-repeat,no-repeat}
-#nameBanner{display:block;width:100%;max-width:100%;height:auto;max-height:min(18vh,132px);object-fit:contain;object-position:center top;margin:0;padding:max(4px,env(safe-area-inset-top)) 0 0;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(40,22,8,0.28))}
-#nameHead{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:min(92vw,520px);max-width:94vw;padding:10px 28px 12px;box-sizing:border-box;background:url(assets/batch-l/signs/blank-game.png) center/100% 100% no-repeat;filter:drop-shadow(0 4px 0 rgba(40,22,8,0.22))}
-#nameAsk h1{margin:0;font-size:clamp(26px,6.4vw,46px);font-weight:700;line-height:1.1;overflow-wrap:anywhere;color:#3b2416;text-shadow:0 1px 0 rgba(255,244,210,0.7)}
-#nameAsk p{margin:4px 0 0;font-size:clamp(15px,3.6vw,22px);font-weight:500;color:#5a3a1c}
+#nameAsk>*{position:relative;z-index:1}
+#nameBannerHole{flex:0 0 auto;width:100%;height:var(--nameBannerH,132px);pointer-events:none;margin:0;padding:0}
+#nameHeadWrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(94vw,520px)}
+#nameHead{display:flex;align-items:center;justify-content:center;width:100%;min-height:clamp(52px,8.5vh,78px);padding:14px 28px 16px;box-sizing:border-box;background:url(assets/batch-l/signs/blank-game.png) center/100% 100% no-repeat;filter:drop-shadow(0 4px 0 rgba(40,22,8,0.22))}
+#nameSub{display:flex;align-items:center;justify-content:center;width:min(92%,420px);min-height:clamp(40px,6.2vh,56px);padding:12px 24px 14px;box-sizing:border-box;background:url(assets/batch-l/signs/blank-game.png) center/100% 100% no-repeat;filter:drop-shadow(0 3px 0 rgba(40,22,8,0.18))}
+#nameAsk h1{margin:0;font-size:clamp(26px,6.4vw,46px);font-weight:700;line-height:1.15;overflow-wrap:anywhere;color:#3b2416;text-shadow:0 1px 0 rgba(255,244,210,0.7)}
+#nameAsk p{margin:0;font-size:clamp(15px,3.6vw,22px);font-weight:600;line-height:1.35;color:#5a3a1c;text-shadow:0 1px 0 rgba(255,244,210,0.55)}
 #nameBox{min-height:1.35em;min-width:min(86vw,560px);max-width:94vw;box-sizing:border-box;padding:10px 22px 12px;background-color:transparent;background-repeat:no-repeat;background-position:center;background-size:100% 100%;border:0;border-radius:0;font-size:clamp(36px,10vw,76px);font-weight:700;line-height:1.25;white-space:pre;color:#3b2416;text-shadow:0 1px 0 rgba(255,244,210,0.55);filter:drop-shadow(0 3px 0 rgba(40,22,8,0.2))}
 #nameBox.long{font-size:clamp(28px,7.4vw,58px)}
 #nameBox i{display:inline-block;width:4px;height:.85em;margin-left:4px;vertical-align:-.08em;background:#c43d78;animation:nameBlink 1s steps(2) infinite}
@@ -34,9 +39,9 @@ background-size:cover,cover;background-position:center,center;background-repeat:
 #nameAsk .no{min-width:clamp(108px,28vw,180px);color:#5a2030;clip-path:polygon(8% 18%,22% 8%,78% 6%,94% 16%,98% 48%,92% 86%,70% 96%,18% 94%,4% 72%,3% 36%)}
 #nameAsk .space{min-width:clamp(120px,32vw,220px);clip-path:polygon(4% 18%,10% 6%,90% 4%,97% 16%,98% 82%,90% 96%,8% 94%,2% 78%)}
 #nameAsk .go{min-width:clamp(128px,34vw,220px);min-height:clamp(64px,10vh,96px);color:#fff8e0;text-shadow:0 2px 0 #1e4818,0 0 8px rgba(30,72,24,0.45);clip-path:polygon(50% 2%,62% 10%,78% 6%,86% 18%,98% 28%,90% 42%,98% 58%,88% 70%,92% 86%,74% 90%,62% 98%,50% 90%,38% 98%,26% 90%,8% 86%,12% 70%,2% 58%,10% 42%,2% 28%,14% 18%,22% 6%,38% 10%)}
-#nameAsk .go[disabled]{color:#efe6c8;opacity:.72;filter:grayscale(.35) brightness(.92);pointer-events:none}
+#nameAsk .go[disabled]{opacity:.6;filter:saturate(.55) brightness(.96);color:#fff8e0;pointer-events:none}
 #nameRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:2px 0 4px}
-@media (max-height:560px){#nameBanner{max-height:72px}#nameKeys button,#nameAsk .big{height:44px}#nameAsk .go{min-height:48px}#nameAsk h1{font-size:24px}#nameBox{font-size:32px;padding:6px 16px}#nameHead{padding:6px 18px 8px}#nameAsk p{font-size:14px}}
+@media (max-height:560px){#nameAsk{--nameBannerH:88px}#nameKeys button,#nameAsk .big{height:44px}#nameAsk .go{min-height:48px}#nameAsk h1{font-size:24px}#nameBox{font-size:32px;padding:6px 16px}#nameHead{padding:8px 18px 10px;min-height:44px}#nameSub{padding:6px 16px 8px;min-height:30px}#nameAsk p{font-size:14px}}
 @media (max-width:420px){#nameKeys button{max-width:42px}}`;
 
   function pretty(s) { return s.toLowerCase().replace(/(^|[ ])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
@@ -162,21 +167,22 @@ background-size:cover,cover;background-position:center,center;background-repeat:
     });
   }
 
-  function paintDoneFlower(dim) {
+  function paintDoneFlower() {
+    // Always full color — disabled state uses CSS opacity ~60% + soft desaturate (Ted 226)
     return canvasURL(280, 160, (cx, w, h) => {
       cx.clearRect(0, 0, w, h);
       const cx0 = w * 0.5, cy0 = h * 0.5;
       cx.fillStyle = 'rgba(40,22,8,0.2)';
       cx.beginPath(); cx.ellipse(cx0 + 2, cy0 + 10, w * 0.34, 12, 0, 0, 7); cx.fill();
-      const petal = dim ? '#8aaa78' : '#5ecf7a';
-      const petalDeep = dim ? '#5a7a50' : '#2e8a40';
+      const petal = '#5ecf7a';
+      const petalDeep = '#2e8a40';
       for (let i = 0; i < 8; i++) {
         const a = i * Math.PI / 4 - Math.PI / 8;
         cx.save();
         cx.translate(cx0 + Math.cos(a) * 38, cy0 + Math.sin(a) * 32);
         cx.rotate(a);
         const g = cx.createRadialGradient(-4, -4, 2, 0, 0, 28);
-        g.addColorStop(0, dim ? '#c8d8b0' : '#9ae08a');
+        g.addColorStop(0, '#9ae08a');
         g.addColorStop(1, petal);
         cx.fillStyle = g;
         cx.beginPath(); cx.ellipse(0, 0, 28, 16, 0, 0, 7); cx.fill();
@@ -195,8 +201,8 @@ background-size:cover,cover;background-position:center,center;background-repeat:
       cx.quadraticCurveTo(cx0 + 24, cy0 + 40, cx0 + 16, cy0 + 30);
       cx.fill();
       const disk = cx.createRadialGradient(cx0 - 8, cy0 - 8, 4, cx0, cy0, 36);
-      disk.addColorStop(0, dim ? '#efe6c0' : '#ffe878');
-      disk.addColorStop(1, dim ? '#c8b878' : '#e8a820');
+      disk.addColorStop(0, '#ffe878');
+      disk.addColorStop(1, '#e8a820');
       cx.fillStyle = disk;
       cx.beginPath(); cx.arc(cx0, cy0, 34, 0, 7); cx.fill();
       cx.strokeStyle = '#6a4010'; cx.lineWidth = 3.4; cx.stroke();
@@ -244,12 +250,13 @@ background-size:cover,cover;background-position:center,center;background-repeat:
     const tiles = {};
     let n = 1;
     ROWS.join('').split('').forEach((ch) => { tiles[ch] = paintWoodTile(n++); });
+    const done = paintDoneFlower();
     art = {
       tiles,
       erase: paintEraser(),
       space: paintSpacePlank(),
-      done: paintDoneFlower(false),
-      doneOff: paintDoneFlower(true),
+      done,
+      doneOff: done,
       box: paintParchment()
     };
     return art;
@@ -283,22 +290,36 @@ background-size:cover,cover;background-position:center,center;background-repeat:
     return b;
   }
   function head(h, p) {
-    const d = document.createElement('div'); d.id = 'nameHead';
-    const a = document.createElement('h1'), c = document.createElement('p');
-    a.textContent = h; c.textContent = p; d.append(a, c); return d;
+    const wrap = document.createElement('div'); wrap.id = 'nameHeadWrap';
+    const title = document.createElement('div'); title.id = 'nameHead';
+    const a = document.createElement('h1'); a.textContent = h; title.append(a);
+    const sub = document.createElement('div'); sub.id = 'nameSub';
+    const c = document.createElement('p'); c.textContent = p; sub.append(c);
+    wrap.append(title, sub);
+    return wrap;
   }
-  function banner() {
-    const img = document.createElement('img');
-    img.id = 'nameBanner';
-    img.alt = '';
-    img.src = 'assets/batch-g/banner/banner-a-1024.svg';
-    img.srcset = 'assets/batch-g/banner/banner-a-390.svg 390w, assets/batch-g/banner/banner-a-1024.svg 1024w';
-    img.sizes = '100vw';
-    return img;
+  /** Reserve the canvas Banner A strip; pointer-events none so Worlds/coins stay tappable. */
+  function bannerHole() {
+    const d = document.createElement('div');
+    d.id = 'nameBannerHole';
+    d.setAttribute('aria-hidden', 'true');
+    return d;
+  }
+  function syncBannerHole() {
+    if (!el) return;
+    let h = 132;
+    try {
+      if (typeof chromeBannerBottom === 'number' && chromeBannerBottom > 40) h = Math.ceil(chromeBannerBottom + 4);
+      else if (window.innerWidth >= 700) h = 148;
+      else if (window.innerWidth > window.innerHeight * 1.05) h = 72;
+      else h = Math.round(Math.min(148, Math.max(112, window.innerWidth * 0.3)));
+    } catch (e) {}
+    el.style.setProperty('--nameBannerH', h + 'px');
   }
   function typing() {
     el.textContent = '';
     ensureArt();
+    syncBannerHole();
     const box = document.createElement('div'); box.id = 'nameBox'; box.setAttribute('aria-live', 'polite');
     paintBtn(box, art.box);
     const keys = document.createElement('div'); keys.id = 'nameKeys';
@@ -317,9 +338,11 @@ background-size:cover,cover;background-position:center,center;background-repeat:
     const done = btn('Done!', 'big go', finish);
     paintBtn(erase, art.erase);
     paintBtn(space, art.space);
-    paintBtn(done, art.doneOff);
+    paintBtn(done, art.done);
     row.append(erase, space, done);
-    el.append(banner(), head('What is your name?', 'Tap the letters to spell it.'), box, keys, row);
+    el.append(bannerHole(), head('What is your name?', 'Tap the letters to spell it.'), box, keys, row);
+    // Re-measure after a paint so Banner A height matches the live chrome
+    requestAnimationFrame(() => { syncBannerHole(); requestAnimationFrame(syncBannerHole); });
     paintName();
   }
   /** Ted 195: Done! / Enter saves and closes right away — no spell-check confirm card. */

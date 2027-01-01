@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.225-howto';
+const VER = 'v0.1.226-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5547,6 +5547,7 @@ function enterSettings(tab) {
   announce('Settings');
   AudioFX.ui();
   snapshotRuntime();
+  try { if (window.HGGiftReveal) HGGiftReveal.ensure(); } catch (e) {}
 }
 
 function enterShareFriend() {
@@ -11378,7 +11379,18 @@ function drawSettings() {
   const panelY = bannerBot + 8;
   const panelW = W - pad * 2;
   const panelBot = contentBottom() - 8;
-  const panelH = Math.max(180, panelBot - panelY);
+  // Ted 226: pre-size shed to packed Sound → options → Start over (no tall empty belly)
+  const startH = Math.min(big ? 56 : 48, 56);
+  const soundDrawH = landscape ? 110 : (big ? 140 : 118);
+  const footH = landscape ? 70 : (big ? 92 : 82);
+  const footCols = landscape ? 4 : 2;
+  const footRows = Math.ceil(4 / footCols);
+  const gap = 8;
+  const rowGap = 6;
+  const rowsGap = rowGap * (footRows - 1);
+  const headH = big ? 44 : 38;
+  const packedInner = headH + 4 + soundDrawH + gap + footH * footRows + rowsGap + gap + startH + 18;
+  const panelH = Math.max(210, Math.min(panelBot - panelY, packedInner + 36));
   const board = drawSettingsShedBoard(panelX, panelY, panelW, panelH);
   drawWoodNameSign('Settings', W / 2, board.y + 6, Math.min(board.w - 24, 220));
 
@@ -11389,7 +11401,7 @@ function drawSettings() {
   hit.resetNo = null;
 
   const PC = window.HGPaintCards;
-  const bodyY = board.y + (big ? 44 : 38);
+  const bodyY = board.y + headH;
   const bodyH = board.y + board.h - bodyY - 8;
   const paintObj = (it, ix, iy, tw, th) => {
     const labH = Math.max(16, th * 0.2);
@@ -11422,32 +11434,29 @@ function drawSettings() {
     cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
     cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
     if (it.id === 'gift') {
-      // Painted present — soft wood box + cream ribbon (Franz frame1 vibe)
-      const box = cx.createLinearGradient(cx0 - rr, cy0 - rr, cx0 + rr, cy0 + rr);
-      box.addColorStop(0, '#f6b0c8'); box.addColorStop(1, '#d87898');
-      cx.fillStyle = box;
-      cx.beginPath();
-      cx.moveTo(cx0 - rr * 0.55, cy0 - rr * 0.2);
-      cx.lineTo(cx0 + rr * 0.55, cy0 - rr * 0.28);
-      cx.lineTo(cx0 + rr * 0.5, cy0 + rr * 0.55);
-      cx.lineTo(cx0 - rr * 0.5, cy0 + rr * 0.6);
-      cx.closePath();
-      cx.fill();
-      cx.strokeStyle = '#2a1608'; cx.lineWidth = 2; cx.stroke();
-      cx.fillStyle = '#fff4dc';
-      cx.beginPath();
-      cx.moveTo(cx0 - rr * 0.12, cy0 - rr * 0.28);
-      cx.lineTo(cx0 + rr * 0.12, cy0 - rr * 0.3);
-      cx.lineTo(cx0 + rr * 0.1, cy0 + rr * 0.58);
-      cx.lineTo(cx0 - rr * 0.1, cy0 + rr * 0.6);
-      cx.closePath(); cx.fill();
-      cx.fillRect(cx0 - rr * 0.52, cy0 - rr * 0.02, rr * 1.04, rr * 0.2);
-      // Bow
-      cx.fillStyle = '#fff4dc';
-      cx.beginPath(); cx.ellipse(cx0 - rr * 0.16, cy0 - rr * 0.38, rr * 0.16, rr * 0.1, -0.4, 0, 7); cx.fill();
-      cx.beginPath(); cx.ellipse(cx0 + rr * 0.16, cy0 - rr * 0.4, rr * 0.16, rr * 0.1, 0.4, 0, 7); cx.fill();
-      cx.fillStyle = '#ffe08a';
-      cx.beginPath(); cx.arc(cx0, cy0 - rr * 0.36, rr * 0.1, 0, 7); cx.fill();
+      // Ted 226: Franz frame1 wrapped-present crop in the same round medallion
+      let drew = false;
+      try {
+        if (window.HGGiftReveal) {
+          HGGiftReveal.ensure();
+          drew = !!HGGiftReveal.drawGiftIcon(cx, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
+        }
+      } catch (eG) { drew = false; }
+      if (!drew) {
+        const box = cx.createLinearGradient(cx0 - rr, cy0 - rr, cx0 + rr, cy0 + rr);
+        box.addColorStop(0, '#f6b0c8'); box.addColorStop(1, '#d87898');
+        cx.fillStyle = box;
+        cx.beginPath();
+        cx.moveTo(cx0 - rr * 0.55, cy0 - rr * 0.2);
+        cx.lineTo(cx0 + rr * 0.55, cy0 - rr * 0.28);
+        cx.lineTo(cx0 + rr * 0.5, cy0 + rr * 0.55);
+        cx.lineTo(cx0 - rr * 0.5, cy0 + rr * 0.6);
+        cx.closePath();
+        cx.fill();
+        cx.strokeStyle = '#2a1608'; cx.lineWidth = 2; cx.stroke();
+        cx.fillStyle = '#fff4dc';
+        cx.fillRect(cx0 - rr * 0.52, cy0 - rr * 0.02, rr * 1.04, rr * 0.2);
+      }
     } else {
       drawPlaceStoryScene(it.scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
     }
@@ -11465,31 +11474,27 @@ function drawSettings() {
     { id: 'problems', label: 'Problems', scene: 'howto' },
     { id: 'gift', label: 'Gift', scene: 'run' }
   ];
-  const gap = 8;
-  const startH = Math.min(big ? 56 : 48, bodyH * 0.18);
-  const footCols = landscape ? 4 : 2;
-  const footRows = Math.ceil(footItems.length / footCols);
-  const footH = Math.min(big ? 88 : (landscape ? 72 : 78), (bodyH * 0.42) / footRows);
-  const soundH = Math.max(90, bodyH - footH * footRows - startH - gap * 2 - 8);
-  const soundW = Math.min(panelW - 48, landscape ? 300 : 240);
+  // Ted 226: pack Sound → options → Start over from the top (no dead air)
+  const soundW = Math.min(panelW - 48, landscape ? 300 : 260);
   const sx = panelX + (panelW - soundW) / 2;
   const sy = bodyY + 4;
   paintObj({
     id: 'sound',
     label: muted ? 'Sound: Off' : 'Sound: On',
     scene: 'sound'
-  }, sx, sy, soundW, Math.min(soundH, landscape ? 130 : 170));
+  }, sx, sy, soundW, soundDrawH);
 
-  const footY0 = panelY + panelH - footH * footRows - startH - gap - 14;
+  const footY0 = sy + soundDrawH + gap;
   const tileW = (panelW - 28 - gap * (footCols - 1)) / footCols;
   footItems.forEach((it, i) => {
     const c = i % footCols;
     const r = (i / footCols) | 0;
-    paintObj(it, panelX + 14 + c * (tileW + gap), footY0 + r * (footH + 6), tileW, footH);
+    paintObj(it, panelX + 14 + c * (tileW + gap), footY0 + r * (footH + rowGap), tileW, footH);
   });
+  // Start over sits just under the option boards (still inside the shed)
+  const soY = footY0 + footH * footRows + rowsGap + gap;
 
   // Ted 8:19 / 225: weathered Start over plaque — hold ~3s
-  const soY = panelY + panelH - startH - 10;
   const soW = Math.min(panelW - 40, 280);
   const soX = panelX + (panelW - soW) / 2;
   const holdT = resetHold ? resetHold.t : 0;
@@ -19078,6 +19083,10 @@ function askNameOnStart() {
 /** Her name. Asked once, kept only in this tablet's own save. Nothing is sent. */
 function askKidName(change) {
   if (!window.HGName) return;
+  // Ted 226: leave Gift/Title so the real Banner A chrome paints under the name hole
+  if (!change && (state === ST.GIFT || state === ST.TITLE || state === ST.BOOT)) {
+    try { goTitleHome(); } catch (e) {}
+  }
   HGName.open({
     start: change ? String(EX().playerName || '') : '',
     canClose: !!change,

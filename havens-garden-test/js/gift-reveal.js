@@ -1,10 +1,10 @@
 'use strict';
 /**
- * Ted 225: Franz present-reveal opening for a brand-new save.
+ * Ted 225/226: Franz present-reveal opening for a brand-new save.
  * Portrait frames (1080×1920). Cover on phone; tablet/landscape centers
- * the portrait over a blurred, enlarged copy. Baked link plaque is covered
- * by a painted plank ("Tap to open!" / "Tap to play!") until Franz ships
- * in-app frames without link text.
+ * the portrait over a blurred, enlarged copy. Bottom plaque area is cropped
+ * out and replaced with a painted grass strip; plank text only on frames
+ * 1 ("Tap to open!") and 3 ("Tap to play!") — frame 2 has no plank text.
  */
 const HGGiftReveal = (() => {
   const ROOT = 'assets/gift-reveal/';
@@ -118,9 +118,10 @@ const HGGiftReveal = (() => {
       cx.quadraticCurveTo(x - bow * 0.3, y + h * 0.5, x + notch, y + 2);
       cx.closePath();
     };
-    cx.fillStyle = 'rgba(30,18,8,0.28)';
+    // Soft contact shadow kept inside the plank band (never a strip under the canvas)
+    cx.fillStyle = 'rgba(30,18,8,0.22)';
     cx.beginPath();
-    cx.ellipse(x + w * 0.5, y + h - 1, w * 0.42, Math.max(4, h * 0.12), 0, 0, 7);
+    cx.ellipse(x + w * 0.5, y + h * 0.92, w * 0.38, Math.max(3, h * 0.08), 0, 0, 7);
     cx.fill();
     const g = cx.createLinearGradient(x, y, x + w * 0.15, y + h);
     g.addColorStop(0, '#e0b878');
@@ -141,6 +142,7 @@ const HGGiftReveal = (() => {
     cx.fillRect(x + 6, y + 3, w - 12, Math.max(4, h * 0.22));
     cx.restore();
     cx.strokeStyle = '#2a1608'; cx.lineWidth = 2.6; path(); cx.stroke();
+    if (!text) return;
     cx.font = '800 ' + Math.round(Math.min(28, h * 0.48)) + 'px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center'; cx.textBaseline = 'middle';
     cx.lineJoin = 'round';
@@ -149,6 +151,51 @@ const HGGiftReveal = (() => {
     cx.strokeText(text, x + w / 2, y + h / 2 + 1);
     cx.fillStyle = '#FFF8E7';
     cx.fillText(text, x + w / 2, y + h / 2 + 1);
+  }
+
+  /** Opaque painted meadow strip — no frame bleed, no fake wood rail under the plank. */
+  function paintGrassBase(cx, x, y, w, h) {
+    const g = cx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, '#86d062');
+    g.addColorStop(0.4, '#62b048');
+    g.addColorStop(1, '#3f8a30');
+    cx.fillStyle = g;
+    cx.fillRect(x - 2, y - 1, w + 4, h + 4);
+    cx.save();
+    cx.beginPath();
+    cx.rect(x - 2, y - 1, w + 4, h + 4);
+    cx.clip();
+    // Soft taller grass blades so the strip reads as garden, not a flat bar
+    for (let i = 0; i < 22; i++) {
+      const fx = x + w * ((i + 0.35) / 22);
+      const base = y + h * 0.55 + (i % 3) * 3;
+      cx.strokeStyle = (i % 2) ? 'rgba(40,100,30,0.35)' : 'rgba(30,80,24,0.28)';
+      cx.lineWidth = 1.6;
+      cx.beginPath();
+      cx.moveTo(fx, y + h);
+      cx.quadraticCurveTo(fx + ((i % 2) ? 3 : -3), base, fx + ((i % 2) ? 1 : -1), y + h * 0.2);
+      cx.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const fx = x + w * ((i + 0.5) / 12);
+      const fy = y + h * (0.22 + (i % 3) * 0.2);
+      cx.fillStyle = ['#ffe08a', '#f69cbd', '#fff8e7', '#9ad0ff'][i % 4];
+      cx.beginPath();
+      cx.arc(fx, fy, 2.2 + (i % 3) * 0.6, 0, 7);
+      cx.fill();
+    }
+    cx.restore();
+  }
+
+  /** Draw a Franz frame cropped above the baked plaque strip. */
+  function drawCroppedFrame(cx, im, rect) {
+    if (!im) return;
+    const iw = im.naturalWidth || 1080;
+    const ih = im.naturalHeight || 1920;
+    const crop = 0.118; // hide baked plaque / link strip
+    const srcH = ih * (1 - crop);
+    const destH = rect.h * (1 - crop);
+    cx.drawImage(im, 0, 0, iw, srcH, rect.x, rect.y, rect.w, destH);
   }
 
   function sparkles(cx, rect, t, burst) {
@@ -203,19 +250,19 @@ const HGGiftReveal = (() => {
     }
 
     if (phase === 2 && openT < 0.55 && im1) {
-      cx.drawImage(im1, fitted.x, fitted.y, fitted.w, fitted.h);
+      drawCroppedFrame(cx, im1, fitted);
       // Lid pop: rising crop of frame2
       if (im2) {
         const lift = openT / 0.55;
         cx.save();
         cx.globalAlpha = 0.35 + lift * 0.65;
         const ly = fitted.y - lift * fitted.h * 0.08;
-        cx.drawImage(im2, fitted.x, ly, fitted.w, fitted.h);
+        drawCroppedFrame(cx, im2, { x: fitted.x, y: ly, w: fitted.w, h: fitted.h });
         cx.restore();
       }
       sparkles(cx, fitted, sinceOpen, 1);
     } else if (show) {
-      cx.drawImage(show, fitted.x, fitted.y, fitted.w, fitted.h);
+      drawCroppedFrame(cx, show, fitted);
       if (phase === 2) sparkles(cx, fitted, sinceOpen, 1);
       else if (phase === 3) sparkles(cx, fitted, sinceOpen, 0);
     } else {
@@ -227,28 +274,27 @@ const HGGiftReveal = (() => {
       cx.fillRect(W * 0.28, H * 0.38, W * 0.44, H * 0.22);
     }
 
-    // Cover Franz's baked "Tap the link…" plaque with meadow wash + painted plank
-    const plaqueH = fitted.h * 0.14;
-    const plaqueY = fitted.y + fitted.h - plaqueH;
+    // Ted 226: opaque grass base replaces cropped plaque — fill to canvas bottom
+    const plaqueH = Math.max(fitted.h * 0.13, 64);
+    const plaqueY = Math.min(fitted.y + fitted.h - plaqueH, H - plaqueH);
+    paintGrassBase(cx, 0, plaqueY, W, H - plaqueY + 2);
     const plaqueW = Math.min(fitted.w * 0.78, 460);
     const plaqueX = fitted.x + (fitted.w - plaqueW) / 2;
-    // Opaque garden wash — hide the white ribbon plaque completely
-    const wash = cx.createLinearGradient(0, plaqueY - 8, 0, fitted.y + fitted.h);
-    wash.addColorStop(0, 'rgba(140, 190, 90, 0)');
-    wash.addColorStop(0.18, 'rgba(120, 175, 75, 0.95)');
-    wash.addColorStop(1, 'rgba(90, 150, 55, 1)');
-    cx.fillStyle = wash;
-    cx.fillRect(fitted.x - 2, plaqueY - 10, fitted.w + 4, fitted.y + fitted.h - plaqueY + 14);
-    // Tiny painted flowers along the wash so it reads as garden, not a flat bar
-    for (let i = 0; i < 9; i++) {
-      const fx = fitted.x + fitted.w * (0.08 + i * 0.1);
-      const fy = plaqueY + plaqueH * 0.12 + (i % 3) * 3;
-      cx.fillStyle = ['#ffe08a', '#f69cbd', '#fff8e7'][i % 3];
-      cx.beginPath(); cx.arc(fx, fy, 3 + (i % 2), 0, 7); cx.fill();
+    const plankHh = Math.min(48, plaqueH * 0.48);
+    const plankY = Math.min(plaqueY + Math.max(6, plaqueH * 0.12), H - plankHh - 10);
+    // Frame 1: Tap to open! · Frame 2: no plank · Frame 3: Tap to play!
+    if (phase === 1) {
+      paintPlank(cx, plaqueX, plankY, plaqueW, plankHh, 'Tap to open!');
+      plankHit = { x: plaqueX - 4, y: plaqueY - 4, w: plaqueW + 8, h: plaqueH + 8 };
+    } else if (phase === 3) {
+      paintPlank(cx, plaqueX, plankY, plaqueW, plankHh, 'Tap to play!');
+      plankHit = { x: plaqueX - 4, y: plaqueY - 4, w: plaqueW + 8, h: plaqueH + 8 };
+    } else {
+      plankHit = { x: 0, y: plaqueY, w: W, h: H - plaqueY };
     }
-    const label = phase === 1 ? 'Tap to open!' : 'Tap to play!';
-    paintPlank(cx, plaqueX, plaqueY + plaqueH * 0.28, plaqueW, plaqueH * 0.55, label);
-    plankHit = { x: plaqueX - 4, y: plaqueY - 4, w: plaqueW + 8, h: plaqueH + 8 };
+    // Seal the last pixels so plank shadow never reads as a mirrored strip
+    cx.fillStyle = '#3f8a30';
+    cx.fillRect(0, H - 5, W, 6);
 
     // Present hit — middle of the portrait (gift box)
     const pw = fitted.w * 0.55, ph = fitted.h * 0.34;
@@ -310,10 +356,23 @@ const HGGiftReveal = (() => {
     return advanceFromTap();
   }
 
+  /** Crop of Franz frame1's wrapped present for Settings Gift medallion. */
+  function drawGiftIcon(cx, dx, dy, dw, dh) {
+    const im = imgs[1];
+    if (!im || !im.naturalWidth) return false;
+    const iw = im.naturalWidth, ih = im.naturalHeight;
+    // Present box sits mid-portrait above the plaque
+    const sx = iw * 0.20, sy = ih * 0.38, sw = iw * 0.60, sh = ih * 0.30;
+    cx.drawImage(im, sx, sy, sw, sh, dx, dy, dw, dh);
+    return true;
+  }
+
   return {
     ensure, reset, draw, onPointerDown, finish,
     phase: () => phase,
     canSkip, elapsed,
+    frame: (n) => imgs[n] || null,
+    drawGiftIcon,
     /** Test helper — jump to a phase without finishing. */
     forcePhase: (p) => {
       phase = Math.max(1, Math.min(3, p | 0));
