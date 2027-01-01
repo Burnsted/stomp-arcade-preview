@@ -444,8 +444,7 @@ const HGDrying = (() => {
     }
 
     if (phase === PHASE.done) {
-      // One finish card: clear picture of the next step (plant in Greenhouse)
-      // Sideways: picture left / buttons right (Claude J 190) — keep painted btn pics
+      // Ted 225: painted scroll + wooden signposts (no cream card / box buttons)
       const side = W > H * 1.05;
       const cardW = Math.min(W - 28, side ? 560 : 340);
       const cardH = side ? Math.min(H - top - 90, 300) : Math.min(H * 0.62, 420);
@@ -453,25 +452,46 @@ const HGDrying = (() => {
       const y = Math.max(top + 12, (H - cardH) / 2 - 10);
       cx.fillStyle = 'rgba(20,18,28,0.35)';
       cx.fillRect(0, 0, W, H);
-      cx.fillStyle = '#FFF8E7';
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 3;
-      cx.beginPath();
-      if (cx.roundRect) cx.roundRect(x, y, cardW, cardH, 16); else cx.rect(x, y, cardW, cardH);
-      cx.fill(); cx.stroke();
-      const pic = img('seed-4-plant') || img('seed-3b-carry');
-      if (pic) {
-        const ph = side ? cardH - 32 : Math.min(cardW - 40, 220) * (pic.naturalHeight / pic.naturalWidth);
-        const pw = ph * (pic.naturalWidth / pic.naturalHeight);
-        cx.drawImage(pic, side ? x + 20 : x + (cardW - pw) / 2, y + (side ? 16 : 18), pw, ph);
+      const PC = window.HGPaintCards;
+      let contentTop = y + 18, contentBot = y + cardH - 18;
+      if (PC && PC.drawScroll) {
+        const geo = PC.drawScroll(cx, x, y, cardW, cardH);
+        contentTop = (geo && geo.contentTop) || contentTop;
+        contentBot = (geo && geo.contentBot) || contentBot;
+      } else {
+        cx.fillStyle = '#e8c990';
+        cx.strokeStyle = '#2A2218';
+        cx.lineWidth = 3;
+        cx.beginPath();
+        if (cx.roundRect) cx.roundRect(x, y, cardW, cardH, 16); else cx.rect(x, y, cardW, cardH);
+        cx.fill(); cx.stroke();
       }
-      const btnW = side ? cardW * 0.42 : cardW - 40;
-      const btnX = side ? x + cardW - btnW - 20 : x + 20;
-      const btnY = side ? y + cardH / 2 - 62 : y + cardH - 128;
-      // Keep painted pictures on BOTH buttons (Claude patch had removed them)
-      const marketPic = img('basket-full') || img('basket-some') || img('seed-3-basket');
-      continueHit = drawPicButton(cx, img('seed-3b-carry'), 'Greenhouse', btnX, btnY, btnW, 54, '#5ecf7a');
-      marketHit = drawPicButton(cx, marketPic, 'Market', btnX, btnY + 64, btnW, 46, '#ffe08a');
+      const pic = img('seed-4-plant') || img('seed-3b-carry');
+      const btnW = side ? cardW * 0.42 : Math.min(cardW - 36, 280);
+      const btnX = side ? x + cardW - btnW - 18 : x + (cardW - btnW) / 2;
+      let btnY;
+      if (pic) {
+        const maxPh = side ? (contentBot - contentTop - 16) : Math.min(cardW - 48, contentBot - contentTop - 130);
+        const ph = Math.max(60, maxPh);
+        const pw = Math.min(cardW * (side ? 0.48 : 0.72), ph * (pic.naturalWidth / pic.naturalHeight));
+        const px = side ? x + 18 : x + (cardW - pw) / 2;
+        const py = contentTop + (side ? 4 : 6);
+        cx.drawImage(pic, px, py, pw, Math.min(ph, pw * (pic.naturalHeight / pic.naturalWidth)));
+        btnY = side ? y + cardH / 2 - 70 : contentBot - 118;
+      } else {
+        btnY = side ? y + cardH / 2 - 70 : contentBot - 118;
+      }
+      if (PC && PC.drawHangSign) {
+        continueHit = PC.drawHangSign(cx, btnX, btnY, btnW, 52, 'Greenhouse', {
+          arrow: true, tint: 'rgba(70,160,70,0.22)'
+        });
+        marketHit = PC.drawHangSign(cx, btnX, btnY + 62, btnW, 46, 'Market', {
+          arrow: true, tint: 'rgba(230,180,60,0.22)'
+        });
+      } else {
+        continueHit = drawPicButton(cx, img('seed-3b-carry'), 'Greenhouse', btnX, btnY, btnW, 54, '#5ecf7a');
+        marketHit = drawPicButton(cx, img('basket-full') || img('basket-some'), 'Market', btnX, btnY + 64, btnW, 46, '#ffe08a');
+      }
     }
   }
 

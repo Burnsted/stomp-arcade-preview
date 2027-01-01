@@ -154,14 +154,18 @@ const HGBoutique = (() => {
     const tinted = tintedLeaf(catId);
     if (tinted) cx.drawImage(tinted, dx, dy, dw, dh);
     else drawImg(cx, 'shop-category-leaf', dx, dy, dw, dh);
-    // Cream leaf labels ≥13 phone / ≥16 tablet — thin green outline, not a dark mush
+    // Ted 225: leaf labels stay ≥13px phone / ≥16 tablet (readable Pets tab)
     const px = Math.max(phone ? 13 : 16, Math.round(on ? (phone ? 15 : 19) : (phone ? 13 : 16)));
-    creamText(label, x + w * 0.52, y + h * 0.58 - (on ? 4 : 0), {
+    const short = phone && w < 78
+      ? label.replace('Shoes & Hats', 'Shoes').replace('Garden Tools', 'Tools')
+        .replace('Pets & Buddies', 'Pets').replace('Decorations', 'Decor')
+      : label;
+    creamText(short, x + w * 0.52, y + h * 0.58 - (on ? 4 : 0), {
       font: '800 ' + px + 'px Fredoka, system-ui, sans-serif',
       color: '#FFFCEE',
       halo: 1.05,
       haloColor: 'rgba(18,48,14,0.78)',
-      fit: w * 0.88
+      fit: w * 0.92
     });
   }
 
@@ -181,13 +185,15 @@ const HGBoutique = (() => {
     return { w, h };
   }
 
-  /** World tag at native aspect (~520×280). Keep wide enough that "Moonlily Pond" isn't clipped. */
+  /** World tag at native aspect (~520×280). Cap to cell so Moonlily / Moon Moth never clip. */
   function worldTag(cx, worldId, cx0, y, maxW) {
     const Wmap = window.HGShopCatalog && HGShopCatalog.WORLD[worldId];
     const art = (Wmap && Wmap.tag) || 'shop-world-havens-garden';
     const im = load(art);
     const aspect = im ? (im.naturalWidth / Math.max(1, im.naturalHeight)) : 1.8;
-    const w = Math.max(100, Math.min(maxW || 140, 168));
+    const cap = Math.max(64, maxW || 140);
+    // Prefer fitting the cell over a hard 100px floor that overruns narrow Pets columns
+    const w = Math.min(cap, Math.max(Math.min(96, cap), Math.min(cap, 168)));
     const h = w / aspect;
     drawImg(cx, art, cx0 - w / 2, y, w, h);
     return { w, h };
@@ -258,10 +264,13 @@ const HGBoutique = (() => {
       const mh = mw * 0.7;
       drawImg(cx, 'shop-more-to-come-leaf', x + (cellW - mw) / 2, footY, mw, mh);
     } else if (st.state === 'locked') {
-      const ls = Math.min(34, cellW * 0.28);
+      const ls = Math.min(30, cellW * 0.24);
       const lh = ls * (160 / 106);
-      drawImg(cx, 'shop-lock', x + cellW - ls - 4, ay + artS - lh * 0.85, ls, lh);
-      worldTag(cx, it.gate.world || 1, x + cellW / 2, footY, Math.min(cellW - 8, 120));
+      // Ted 225 clip fix + 224 world gate (|| not bitwise |)
+      const tagMax = Math.max(56, cellW - 10);
+      const tagY = Math.min(footY, y + cellH - 36);
+      drawImg(cx, 'shop-lock', x + cellW - ls - 2, Math.max(ay + 4, ay + artS - lh * 0.9), ls, lh);
+      worldTag(cx, it.gate.world || 1, x + cellW / 2, tagY, tagMax);
     } else {
       const tw = Math.max(58, Math.min(80, cellW * 0.58));
       priceTag(cx, it.cost, x + (cellW - tw) / 2, footY, tw);
@@ -654,7 +663,8 @@ const HGBoutique = (() => {
 
     // Category leaf tags — cream labels, active raised, soft per-category tint
     const cats = HGShopCatalog.CATS;
-    const leafW = Math.min(sideHaven ? 118 : 108, (Math.min(shelfRight, W) - 20) / cats.length - 4);
+    // Ted 225: slightly wider phone leaves so ≥13px labels stay readable
+    const leafW = Math.min(sideHaven ? 118 : 118, (Math.min(shelfRight, W) - 16) / cats.length - 3);
     cats.forEach((c, i) => {
       const lx = 10 + i * (leafW + 4);
       leafTag(cx, c.label, lx, leafY, leafW, leafH, cat === c.id, phone, c.id);

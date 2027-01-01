@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.224-howto';
+const VER = 'v0.1.225-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -189,7 +189,8 @@ const ST = {
   PAUSED: 'PAUSED', BACKUPS: 'BACKUPS',
   BADGES: 'BADGES',
   SHARE: 'SHARE', HOMEGUIDE: 'HOMEGUIDE', PROBLEMS: 'PROBLEMS',
-  SETTINGS: 'SETTINGS'
+  SETTINGS: 'SETTINGS',
+  GIFT: 'GIFT'
 };
 
 /** Active Claude world host (2 = Glasshouse, 3 = Moonlily). */
@@ -254,7 +255,7 @@ function drawKidHint(forceMsg) {
   if (window.HGLevelsE && HGLevelsE.holds()) return; // the goal bar and the level cards say it in pictures
   const msg = forceMsg || kidHintText();
   if (!msg) return;
-  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) return;
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.GIFT) return;
   // Badge Board owns its own title + subtitle — never stack a second banner
   if (state === ST.BADGES && !forceMsg) return;
   // Ted 197: sit under banner A so butterfly/coin counters stay visible (Market plaque was covering them)
@@ -1814,15 +1815,14 @@ function pickSp() {
   return sp;
 }
 function playfieldTop() {
-  // Ted 184: Flower Run upright/tablet must match v0.1.177 geometry (padT+56).
-  // The painted banner still draws on top; it must NOT push playTop down or the
-  // sky / hills / fences / sidelines / Haven framing all shift. Landscape may
-  // keep the slim bar (chromeBannerBottom can be under 56px).
+  // Ted 184: upright Flower Run locks padT+56 so banner overlays without shifting lanes.
+  // Ted 225: tablet / landscape use full banner A — playfield starts under it so lanes
+  // are not covered (portrait phone gameplay geometry unchanged).
   if (isRunnerChrome()) {
     const landscape = W > H * 1.05;
-    if (!landscape) return padT + 56;
-    const slimBot = chromeBannerBottom || (padT + 56);
-    return Math.max(padT + 8, slimBot);
+    if (!landscape && W < 700) return padT + 56;
+    const bot = chromeBannerBottom || (padT + 56);
+    return Math.max(padT + 8, bot);
   }
   const bot = chromeBannerBottom || (padT + 56);
   return Math.max(padT + 8, bot);
@@ -5465,6 +5465,7 @@ function placeLocked(id) {
 function choosePlace(id) {
   if (id === 'grownups') { AudioFX.ui(); return; } // removed — keep hook so old taps stay safe
   if (id === 'sound') { toggleMute(); return; }
+  if (id === 'gift') { enterGiftReveal({ replay: 1 }); return; }
   if (id === 'pause') {
     placesOpen = 0;
     togglePauseGame();
@@ -11148,7 +11149,7 @@ function drawChrome() {
   hit.navPlaces = null;
   placesOpen = 0;
 
-  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) {
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.GIFT) {
     hit.navHome = null;
     return;
   }
@@ -11310,6 +11311,62 @@ function drawPlacesMenu() {
 /** Ted 8:07 / 8:19 PM: Settings — Sound only + Start over (hold 3s). No Grown-ups. */
 let resetConfirm = null; // { from: 'settings'|'url', t }
 let resetHold = null;    // { t, armed }
+function drawSettingsShedBoard(x, y, w, h) {
+  // Painted garden-shed notice board (no cream washed panel)
+  cx.save();
+  cx.fillStyle = 'rgba(40,22,8,0.2)';
+  cx.beginPath();
+  cx.ellipse(x + w * 0.5, y + h - 2, w * 0.42, 10, 0, 0, 7);
+  cx.fill();
+  // Shed roof
+  const roofH = Math.min(36, h * 0.12);
+  cx.fillStyle = '#8a4a28';
+  cx.strokeStyle = '#2a1608';
+  cx.lineWidth = 2.4;
+  cx.beginPath();
+  cx.moveTo(x - 10, y + roofH);
+  cx.lineTo(x + w * 0.5, y - 4);
+  cx.lineTo(x + w + 10, y + roofH);
+  cx.closePath();
+  cx.fill(); cx.stroke();
+  // Wall planks
+  const wall = cx.createLinearGradient(x, y + roofH, x + w * 0.2, y + h);
+  wall.addColorStop(0, '#d8b078');
+  wall.addColorStop(0.5, '#b88848');
+  wall.addColorStop(1, '#7a4a22');
+  cx.fillStyle = wall;
+  cx.fillRect(x, y + roofH, w, h - roofH);
+  cx.strokeStyle = '#2a1608';
+  cx.lineWidth = 2.6;
+  cx.strokeRect(x + 0.5, y + roofH + 0.5, w - 1, h - roofH - 1);
+  cx.strokeStyle = 'rgba(40,18,6,0.28)';
+  cx.lineWidth = 1.3;
+  for (let i = 0; i < 6; i++) {
+    const gx = x + 10 + i * ((w - 20) / 5);
+    cx.beginPath();
+    cx.moveTo(gx, y + roofH + 6);
+    cx.lineTo(gx + (i % 2 ? 2 : -2), y + h - 8);
+    cx.stroke();
+  }
+  // Hanging notice board
+  const bx = x + 14, by = y + roofH + 14, bw = w - 28, bh = h - roofH - 28;
+  const parch = cx.createLinearGradient(bx, by, bx, by + bh);
+  parch.addColorStop(0, '#f0d8a8');
+  parch.addColorStop(1, '#d4a868');
+  cx.fillStyle = parch;
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(bx, by, bw, bh, 10); else cx.rect(bx, by, bw, bh);
+  cx.fill();
+  cx.strokeStyle = '#4a2a10';
+  cx.lineWidth = 2.4;
+  cx.stroke();
+  [[bx + 18, by + 2], [bx + bw - 18, by + 2]].forEach(([px, py]) => {
+    cx.strokeStyle = '#8a5a28'; cx.lineWidth = 3; cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(px, py - 10); cx.lineTo(px, py + 6); cx.stroke();
+  });
+  cx.restore();
+  return { x: bx, y: by, w: bw, h: bh };
+}
 function drawSettings() {
   drawMeadowBG('day');
   const wide = W >= 900;
@@ -11322,115 +11379,145 @@ function drawSettings() {
   const panelW = W - pad * 2;
   const panelBot = contentBottom() - 8;
   const panelH = Math.max(180, panelBot - panelY);
+  const board = drawSettingsShedBoard(panelX, panelY, panelW, panelH);
+  drawWoodNameSign('Settings', W / 2, board.y + 6, Math.min(board.w - 24, 220));
 
-  drawUiChrome(panelX, panelY, panelW, panelH, 14, { fill: '#FFF8E7', alpha: 0.88, line: 2.6 });
-  drawUiText('Settings', W / 2, panelY + (big ? 34 : 26), {
-    font: '800 ' + (big ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0
-  });
-
-  hit.settingsTabs = []; // Grown-ups tab removed
+  hit.settingsTabs = [];
   hit.settingsItems = [];
   hit.resetHold = null;
   hit.resetYes = null;
   hit.resetNo = null;
 
-  const bodyY = panelY + (big ? 48 : 40);
-  const bodyH = panelY + panelH - bodyY - 12;
-  const paintCard = (it, ix, iy, tw, th) => {
-    const pastel = it.fill || '#FFE8C8';
-    cx.save();
-    cx.fillStyle = pastel;
-    cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2.2;
-    if (cx.roundRect) {
-      cx.beginPath();
-      cx.roundRect(ix, iy, tw, th, 12);
-      cx.fill();
-      cx.stroke();
-    } else {
-      cx.fillRect(ix, iy, tw, th);
-      cx.strokeRect(ix + 0.5, iy + 0.5, tw - 1, th - 1);
-    }
-    cx.restore();
-    const labH = Math.max(16, th * 0.18);
-    const artBox = Math.min(tw - 10, th - labH - 6);
+  const PC = window.HGPaintCards;
+  const bodyY = board.y + (big ? 44 : 38);
+  const bodyH = board.y + board.h - bodyY - 8;
+  const paintObj = (it, ix, iy, tw, th) => {
+    const labH = Math.max(16, th * 0.2);
+    const artBox = Math.min(tw - 8, th - labH - 4);
     const ax = ix + (tw - artBox) / 2;
-    const ay = iy + 4;
-    const rr = artBox * 0.5;
+    const ay = iy + 2;
+    const rr = artBox * 0.46;
     const cx0 = ax + artBox / 2;
     const cy0 = ay + artBox / 2;
+    // Wooden plaque behind the circular scene
     cx.save();
+    const g = cx.createLinearGradient(ix, iy, ix + tw, iy + th);
+    g.addColorStop(0, '#e2c090'); g.addColorStop(1, '#9a6834');
+    cx.fillStyle = g;
+    cx.strokeStyle = '#2a1608';
+    cx.lineWidth = 2.2;
     cx.beginPath();
-    cx.arc(cx0, cy0, rr, 0, 7);
-    cx.fillStyle = '#FFF8E7';
-    cx.fill();
-    cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2;
-    cx.stroke();
-    cx.beginPath();
-    cx.arc(cx0, cy0, rr - 1, 0, 7);
-    cx.clip();
-    drawPlaceStoryScene(it.scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
+    const notch = Math.max(6, tw * 0.06);
+    cx.moveTo(ix + notch, iy + 3);
+    cx.quadraticCurveTo(ix + tw * 0.5, iy - 3, ix + tw - notch, iy + 3);
+    cx.quadraticCurveTo(ix + tw + 2, iy + th * 0.5, ix + tw - notch, iy + th - 3);
+    cx.quadraticCurveTo(ix + tw * 0.5, iy + th + 4, ix + notch, iy + th - 3);
+    cx.quadraticCurveTo(ix - 2, iy + th * 0.5, ix + notch, iy + 3);
+    cx.closePath();
+    cx.fill(); cx.stroke();
+    cx.restore();
+    cx.save();
+    cx.beginPath(); cx.arc(cx0, cy0, rr, 0, 7);
+    cx.fillStyle = '#FFF8E7'; cx.fill();
+    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
+    cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
+    if (it.id === 'gift') {
+      // Painted present — soft wood box + cream ribbon (Franz frame1 vibe)
+      const box = cx.createLinearGradient(cx0 - rr, cy0 - rr, cx0 + rr, cy0 + rr);
+      box.addColorStop(0, '#f6b0c8'); box.addColorStop(1, '#d87898');
+      cx.fillStyle = box;
+      cx.beginPath();
+      cx.moveTo(cx0 - rr * 0.55, cy0 - rr * 0.2);
+      cx.lineTo(cx0 + rr * 0.55, cy0 - rr * 0.28);
+      cx.lineTo(cx0 + rr * 0.5, cy0 + rr * 0.55);
+      cx.lineTo(cx0 - rr * 0.5, cy0 + rr * 0.6);
+      cx.closePath();
+      cx.fill();
+      cx.strokeStyle = '#2a1608'; cx.lineWidth = 2; cx.stroke();
+      cx.fillStyle = '#fff4dc';
+      cx.beginPath();
+      cx.moveTo(cx0 - rr * 0.12, cy0 - rr * 0.28);
+      cx.lineTo(cx0 + rr * 0.12, cy0 - rr * 0.3);
+      cx.lineTo(cx0 + rr * 0.1, cy0 + rr * 0.58);
+      cx.lineTo(cx0 - rr * 0.1, cy0 + rr * 0.6);
+      cx.closePath(); cx.fill();
+      cx.fillRect(cx0 - rr * 0.52, cy0 - rr * 0.02, rr * 1.04, rr * 0.2);
+      // Bow
+      cx.fillStyle = '#fff4dc';
+      cx.beginPath(); cx.ellipse(cx0 - rr * 0.16, cy0 - rr * 0.38, rr * 0.16, rr * 0.1, -0.4, 0, 7); cx.fill();
+      cx.beginPath(); cx.ellipse(cx0 + rr * 0.16, cy0 - rr * 0.4, rr * 0.16, rr * 0.1, 0.4, 0, 7); cx.fill();
+      cx.fillStyle = '#ffe08a';
+      cx.beginPath(); cx.arc(cx0, cy0 - rr * 0.36, rr * 0.1, 0, 7); cx.fill();
+    } else {
+      drawPlaceStoryScene(it.scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
+    }
     cx.restore();
     drawUiText(it.label, ix + tw / 2, iy + th - labH * 0.28, {
       font: '800 ' + (landscape ? 12 : (big ? 15 : 13)) + 'px Fredoka, system-ui, sans-serif',
-      color: '#1e1814', halo: 0
+      color: '#1e1814', halo: 0, fit: tw - 8
     });
     hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tw, h: th });
   };
 
-  // Sound hero card
   const footItems = [
-    { id: 'credits', label: 'Artist credits', fill: '#E8D8C8', scene: 'credits' },
-    { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#D8F0C0', scene: 'homescreen' },
-    { id: 'problems', label: 'Problems', fill: '#F0D0D0', scene: 'howto' }
+    { id: 'credits', label: 'Artist credits', scene: 'credits' },
+    { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', scene: 'homescreen' },
+    { id: 'problems', label: 'Problems', scene: 'howto' },
+    { id: 'gift', label: 'Gift', scene: 'run' }
   ];
-  const footRows = landscape ? 1 : 1;
-  const footCols = landscape ? 3 : 3;
   const gap = 8;
   const startH = Math.min(big ? 56 : 48, bodyH * 0.18);
-  const footH = Math.min(big ? 88 : (landscape ? 72 : 80), bodyH * 0.28);
-  const soundH = Math.max(100, bodyH - footH - startH - gap * 2 - 8);
-  const soundW = Math.min(panelW - 36, landscape ? 320 : 260);
+  const footCols = landscape ? 4 : 2;
+  const footRows = Math.ceil(footItems.length / footCols);
+  const footH = Math.min(big ? 88 : (landscape ? 72 : 78), (bodyH * 0.42) / footRows);
+  const soundH = Math.max(90, bodyH - footH * footRows - startH - gap * 2 - 8);
+  const soundW = Math.min(panelW - 48, landscape ? 300 : 240);
   const sx = panelX + (panelW - soundW) / 2;
   const sy = bodyY + 4;
-  paintCard({
+  paintObj({
     id: 'sound',
     label: muted ? 'Sound: Off' : 'Sound: On',
-    fill: muted ? '#F0C8D0' : '#C8ECA0',
     scene: 'sound'
-  }, sx, sy, soundW, Math.min(soundH, landscape ? 140 : 190));
+  }, sx, sy, soundW, Math.min(soundH, landscape ? 130 : 170));
 
-  const footY = panelY + panelH - footH - startH - gap - 12;
+  const footY0 = panelY + panelH - footH * footRows - startH - gap - 14;
   const tileW = (panelW - 28 - gap * (footCols - 1)) / footCols;
   footItems.forEach((it, i) => {
     const c = i % footCols;
-    paintCard(it, panelX + 14 + c * (tileW + gap), footY, tileW, footH);
+    const r = (i / footCols) | 0;
+    paintObj(it, panelX + 14 + c * (tileW + gap), footY0 + r * (footH + 6), tileW, footH);
   });
 
-  // Ted 8:19: painted Start over — hold ~3s (Haven can't wipe by accident)
+  // Ted 8:19 / 225: weathered Start over plaque — hold ~3s
   const soY = panelY + panelH - startH - 10;
   const soW = Math.min(panelW - 40, 280);
   const soX = panelX + (panelW - soW) / 2;
   const holdT = resetHold ? resetHold.t : 0;
   const holdFrac = Math.max(0, Math.min(1, holdT / 3));
-  cx.save();
-  cx.fillStyle = '#F0D0C8';
-  cx.strokeStyle = '#2A2218';
-  cx.lineWidth = 2.4;
-  if (cx.roundRect) { cx.beginPath(); cx.roundRect(soX, soY, soW, startH, 12); cx.fill(); cx.stroke(); }
-  else { cx.fillRect(soX, soY, soW, startH); cx.strokeRect(soX + 0.5, soY + 0.5, soW - 1, startH - 1); }
-  if (holdFrac > 0) {
-    cx.fillStyle = 'rgba(224, 90, 70, 0.45)';
-    if (cx.roundRect) { cx.beginPath(); cx.roundRect(soX, soY, soW * holdFrac, startH, 12); cx.fill(); }
-    else cx.fillRect(soX, soY, soW * holdFrac, startH);
+  if (PC && PC.drawHangSign) {
+    PC.drawHangSign(cx, soX, soY, soW, startH, holdFrac > 0 ? ('Hold… ' + Math.ceil(3 - holdT)) : 'Start over', {
+      arrow: false, tint: 'rgba(200,70,50,0.28)'
+    });
+  } else {
+    cx.save();
+    const g = cx.createLinearGradient(soX, soY, soX, soY + startH);
+    g.addColorStop(0, '#e8b090'); g.addColorStop(1, '#a05840');
+    cx.fillStyle = g; cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.4;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(soX, soY, soW, startH, 10); else cx.rect(soX, soY, soW, startH);
+    cx.fill(); cx.stroke();
+    cx.restore();
+    drawUiText(holdFrac > 0 ? ('Hold… ' + Math.ceil(3 - holdT)) : 'Start over', soX + soW / 2, soY + startH / 2 + 1, {
+      font: '800 ' + (big ? 18 : 15) + 'px Fredoka, system-ui, sans-serif', color: '#5a2018', halo: 0
+    });
   }
-  cx.restore();
-  drawUiText(holdFrac > 0 ? ('Hold… ' + Math.ceil(3 - holdT)) : 'Start over', soX + soW / 2, soY + startH / 2 + 1, {
-    font: '800 ' + (big ? 18 : 15) + 'px Fredoka, system-ui, sans-serif', color: '#5a2018', halo: 0
-  });
+  if (holdFrac > 0) {
+    cx.save();
+    cx.fillStyle = 'rgba(224, 90, 70, 0.4)';
+    cx.fillRect(soX + 4, soY + 4, (soW - 8) * holdFrac, startH - 8);
+    cx.restore();
+  }
   hit.resetHold = { x: soX, y: soY, w: soW, h: startH };
-  void footRows;
 
   if (resetConfirm) drawResetConfirmCard();
 }
@@ -11438,31 +11525,44 @@ function drawSettings() {
 /** Painted yes/no before wiping the save (Settings hold or ?reset=1). */
 function drawResetConfirmCard() {
   const w = Math.min(W - 28, 360);
-  const h = Math.min(H * 0.42, 260);
+  const h = Math.min(H * 0.42, 280);
   const x = (W - w) / 2;
   const y = Math.max(belowBanner(8), (H - h) / 2 - 10);
   cx.fillStyle = 'rgba(20,16,12,0.45)';
   cx.fillRect(0, 0, W, H);
-  drawUiChrome(x, y, w, h, 14, { fill: '#FFF8E7', alpha: 0.97, line: 3 });
-  drawUiText('Start over?', W / 2, y + 42, {
+  const PC = window.HGPaintCards;
+  let top = y + 36, bot = y + h - 20;
+  if (PC && PC.drawScroll) {
+    const geo = PC.drawScroll(cx, x, y, w, h);
+    top = (geo && geo.contentTop) || top;
+    bot = (geo && geo.contentBot) || bot;
+  } else {
+    drawUiChrome(x, y, w, h, 14, { fill: '#f0d8a8', alpha: 0.97, line: 3 });
+  }
+  drawUiText('Start over?', W / 2, top + 18, {
     font: '800 26px Fredoka, system-ui, sans-serif', color: '#5a2018', halo: 0
   });
-  drawUiText('This erases the garden and begins at Flower Run.', W / 2, y + 84, {
-    font: '700 15px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: w - 36
+  drawUiText('This erases the garden and begins at Flower Run.', W / 2, top + 52, {
+    font: '700 15px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: w - 48
   });
-  const bw = (w - 48) / 2;
+  const bw = (w - 56) / 2;
   const bh = 52;
-  const by = y + h - bh - 22;
-  drawUiChrome(x + 16, by, bw, bh, 10, { fill: '#F0A090', alpha: 1, line: 2.4 });
-  drawUiText('Yes', x + 16 + bw / 2, by + bh / 2 + 1, {
-    font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
-  });
-  drawUiChrome(x + 16 + bw + 16, by, bw, bh, 10, { fill: '#C8ECA0', alpha: 1, line: 2.4 });
-  drawUiText('No', x + 16 + bw + 16 + bw / 2, by + bh / 2 + 1, {
-    font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
-  });
-  hit.resetYes = { x: x + 16, y: by, w: bw, h: bh };
-  hit.resetNo = { x: x + 16 + bw + 16, y: by, w: bw, h: bh };
+  const by = bot - bh - 8;
+  if (PC && PC.drawHangSign) {
+    hit.resetYes = PC.drawHangSign(cx, x + 18, by, bw, bh, 'Yes', { arrow: false, tint: 'rgba(200,80,60,0.25)' });
+    hit.resetNo = PC.drawHangSign(cx, x + 18 + bw + 16, by, bw, bh, 'No', { arrow: false, tint: 'rgba(80,160,70,0.25)' });
+  } else {
+    drawUiChrome(x + 16, by, bw, bh, 10, { fill: '#F0A090', alpha: 1, line: 2.4 });
+    drawUiText('Yes', x + 16 + bw / 2, by + bh / 2 + 1, {
+      font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
+    });
+    drawUiChrome(x + 16 + bw + 16, by, bw, bh, 10, { fill: '#C8ECA0', alpha: 1, line: 2.4 });
+    drawUiText('No', x + 16 + bw + 16 + bw / 2, by + bh / 2 + 1, {
+      font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
+    });
+    hit.resetYes = { x: x + 16, y: by, w: bw, h: bh };
+    hit.resetNo = { x: x + 16 + bw + 16, y: by, w: bw, h: bh };
+  }
 }
 
 /** Mini illustrated preview for each runner world card. */
@@ -11749,8 +11849,72 @@ function drawAchieveWorldName(name, x, y, maxW, preferSize) {
   return size + 4;
 }
 
+function drawWorldGateCard(c, x, y, cardW, cardH, wide) {
+  // Ted 225: arched garden gate + world art (no flat pastel rectangle cards)
+  const labH = Math.max(34, cardH * 0.3);
+  const gateH = cardH - labH + 6;
+  const gateW = Math.min(cardW - 8, gateH * 0.92);
+  const gx = x + (cardW - gateW) / 2;
+  const gy = y + 4;
+  const archR = gateW * 0.48;
+  const cx0 = gx + gateW / 2;
+  const cyArch = gy + archR * 0.92;
+  cx.save();
+  cx.globalAlpha = c.open ? 1 : 0.85;
+  // Soft ground shadow
+  cx.fillStyle = 'rgba(40,22,8,0.18)';
+  cx.beginPath();
+  cx.ellipse(cx0, y + cardH - 4, gateW * 0.42, 7, 0, 0, 7);
+  cx.fill();
+  // Wood posts + arch
+  const wood = cx.createLinearGradient(gx, gy, gx + gateW, gy + gateH);
+  wood.addColorStop(0, '#e0b878');
+  wood.addColorStop(0.5, '#a87838');
+  wood.addColorStop(1, '#6a4018');
+  const postW = Math.max(10, gateW * 0.1);
+  cx.fillStyle = wood;
+  cx.fillRect(gx, cyArch, postW, gateH - (cyArch - gy));
+  cx.fillRect(gx + gateW - postW, cyArch, postW, gateH - (cyArch - gy));
+  cx.beginPath();
+  cx.arc(cx0, cyArch, archR, Math.PI, 0);
+  cx.lineTo(gx + gateW - postW, cyArch);
+  cx.arc(cx0, cyArch, archR - postW, 0, Math.PI, true);
+  cx.closePath();
+  cx.fill();
+  cx.strokeStyle = '#2a1608';
+  cx.lineWidth = 2.4;
+  cx.strokeRect(gx + 0.5, cyArch, postW - 1, gateH - (cyArch - gy));
+  cx.strokeRect(gx + gateW - postW + 0.5, cyArch, postW - 1, gateH - (cyArch - gy));
+  cx.beginPath();
+  cx.arc(cx0, cyArch, archR, Math.PI, 0);
+  cx.stroke();
+  // Inner scene clip (arch opening)
+  const innerPad = postW + 2;
+  cx.save();
+  cx.beginPath();
+  cx.moveTo(gx + innerPad, gy + gateH - 4);
+  cx.lineTo(gx + innerPad, cyArch);
+  cx.arc(cx0, cyArch, archR - innerPad, Math.PI, 0);
+  cx.lineTo(gx + gateW - innerPad, gy + gateH - 4);
+  cx.closePath();
+  cx.clip();
+  drawPlaceStoryScene(c.scene, gx + innerPad - 4, gy + 8, gateW - innerPad * 2 + 8, gateH - 16);
+  if (!c.open) {
+    cx.fillStyle = 'rgba(50,45,40,0.4)';
+    cx.fillRect(gx, gy, gateW, gateH);
+  }
+  cx.restore();
+  cx.restore();
+  if (!c.open) drawPadlock(cx0 + archR * 0.15, cyArch + gateH * 0.22, Math.min(26, gateW * 0.18));
+  // Name plank
+  const plank = drawWoodNameSign(c.label, cx0, y + cardH - labH + 2, Math.min(cardW - 8, wide ? 200 : 180));
+  drawUiText(c.sub, cx0, (plank ? plank.y + plank.h + 12 : y + cardH - 8), {
+    font: '700 ' + (wide ? 12 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 12
+  });
+}
+
 function drawAchievementsScene() {
-  // Ted 192: Worlds map — World 1 garden, World 2 Glasshouse, World 3 Moonlily
+  // Ted 192 / 225: Worlds map — painted garden gates (not pastel cards)
   ensureWorldProgress();
   drawMeadowBG('day');
   const wide = W >= 900;
@@ -11758,30 +11922,20 @@ function drawAchievementsScene() {
   const sheetTop = belowBanner(wide ? 4 : 8);
   const sheetBot = contentBottom() - 8;
   const sheetH = sheetBot - sheetTop;
-  drawUiChrome(14, sheetTop, W - 28, sheetH, 4, {
-    fill: '#FFF8E7', alpha: 0.94, line: 2.4
-  });
-  // Ted 194: painted wood title sign under the banner (same storybook style as stop signs)
-  const titleW = Math.min(W - 48, wide ? 420 : 300);
   const titleH = wide ? 64 : 56;
-  const titleX = (W - titleW) / 2;
   const titleY = sheetTop + 10;
-  drawUiChrome(titleX, titleY, titleW, titleH, 8, { fill: '#fdefd2', alpha: 1, line: 2.6 });
-  drawUiText('Worlds', W / 2, titleY + titleH * 0.42, {
-    font: '800 ' + (wide ? 26 : 20) + 'px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0
+  drawWoodNameSign('Worlds', W / 2, titleY, Math.min(W - 48, wide ? 280 : 220));
+  drawUiText('Haven\'s Garden · pick a world', W / 2, titleY + titleH * 0.72, {
+    font: '700 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#2f6e4c', halo: 0, fit: Math.min(W - 48, 320)
   });
-  drawUiText('Haven\'s Garden · pick a world', W / 2, titleY + titleH * 0.78, {
-    font: '700 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#2f6e4c', halo: 0, fit: titleW - 24
-  });
-  // Ted 193: no Badge Board button here — Badge Board already has its own Home tile.
 
   const w2ok = world2Unlocked();
   const w2solid = !!(window.HGWorld2);
   const w3ok = world3Unlocked() && !!(window.HGWorld3);
   const cards = [
-    { id: 'w1', label: 'Haven\'s Garden', sub: 'World 1 · open', open: 1, scene: 'run', fill: '#C8ECA0' },
-    { id: 'w2', label: 'Butterfly Glasshouse', sub: w2ok ? 'World 2 · Vine Run & more' : 'World 2 · find all bugs', open: w2ok && w2solid, scene: 'butter', fill: '#D8ECFF' },
-    { id: 'w3', label: 'Moonlily Pond', sub: w3ok ? 'World 3 · moths & lanterns' : 'World 3 · locked', open: w3ok, scene: 'night', fill: '#E8D8FF' }
+    { id: 'w1', label: 'Haven\'s Garden', sub: 'World 1 · open', open: 1, scene: 'run' },
+    { id: 'w2', label: 'Butterfly Glasshouse', sub: w2ok ? 'World 2 · Vine Run & more' : 'World 2 · find all bugs', open: w2ok && w2solid, scene: 'butter' },
+    { id: 'w3', label: 'Moonlily Pond', sub: w3ok ? 'World 3 · moths & lanterns' : 'World 3 · locked', open: w3ok, scene: 'night' }
   ];
   hit.achieveWorlds = [];
   hit.achieveRows = [];
@@ -11799,33 +11953,7 @@ function drawAchievementsScene() {
     const row = (i / cols) | 0;
     const x = padX + col * (cardW + gap);
     const y = viewTop + row * (cardH + gap);
-    cx.save();
-    cx.globalAlpha = c.open ? 1 : 0.82;
-    cx.fillStyle = c.fill;
-    cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2.4;
-    if (cx.roundRect) { cx.beginPath(); cx.roundRect(x, y, cardW, cardH, 12); cx.fill(); cx.stroke(); }
-    else { cx.fillRect(x, y, cardW, cardH); cx.strokeRect(x, y, cardW, cardH); }
-    const labH = Math.max(28, cardH * 0.28);
-    const art = Math.min(cardW - 20, cardH - labH - 10);
-    const cx0 = x + cardW / 2, cy0 = y + 8 + art / 2, rr = art * 0.42;
-    cx.beginPath(); cx.arc(cx0, cy0, rr, 0, 7);
-    cx.fillStyle = '#FFF8E7'; cx.fill();
-    cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
-    cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
-    drawPlaceStoryScene(c.scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-    if (!c.open) {
-      cx.fillStyle = 'rgba(60,55,50,0.35)';
-      cx.fillRect(cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-    }
-    cx.restore();
-    if (!c.open) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.45, 20);
-    drawUiText(c.label, x + cardW / 2, y + cardH - labH * 0.62, {
-      font: '800 ' + (wide ? 16 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0, fit: cardW - 12
-    });
-    drawUiText(c.sub, x + cardW / 2, y + cardH - labH * 0.22, {
-      font: '700 ' + (wide ? 12 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 12
-    });
+    drawWorldGateCard(c, x, y, cardW, cardH, wide);
     hit.achieveWorlds.push({ id: c.id, x, y, w: cardW, h: cardH, on: c.open ? 1 : 0 });
   });
 
@@ -14942,7 +15070,12 @@ function levelsPickerOpen() {
 /** Same slim rule as drawHomeStoryBanner — keep padT math in lockstep. */
 function bannerUsesSlimRow(landscape) {
   if (levelsPickerOpen()) return false;
-  return !!((landscape && H < 700) || isRunnerChrome());
+  // Ted 225: Flower Run uses full banner A on tablet / landscape (no squashed strip).
+  // Portrait phone runner keeps the slim overlay so upright gameplay stay locked.
+  if (isRunnerChrome()) {
+    return !(landscape || W >= 700);
+  }
+  return !!(landscape && H < 700);
 }
 
 /** Every page but Home starts its layout under the banner. (Titles and score signs used to hide behind it.) */
@@ -14957,7 +15090,7 @@ function fitUnderBanner() {
     padT = Math.max(12, Math.round(14 + bh + 6 - 56 + 22));
     return;
   }
-  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU || state === ST.GIFT
     || isRunnerChrome()
     || state === ST.BUTTERFLY || state === ST.HIVE || state === ST.FIREFLY
     || state === ST.DRYING
@@ -15280,7 +15413,7 @@ function fitAboveHome() {
     || state === ST.FIREFLY || state === ST.DRYING || state === ST.GREENHOUSE);
   const lowPhone = W > H * 1.1 && H < 520
     && (state === ST.MENU || state === ST.MARKET || state === ST.BUGBOOK);
-  const none = lowPhone || state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS
+  const none = lowPhone || state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.GIFT
     || field || (cards && W > H * 1.1 && H < 700);
   const home = floatingHomeRect();
   padB = none || !home ? base : Math.max(base, H - home.y + 6);
@@ -15292,7 +15425,7 @@ function fitAboveHome() {
  */
 function wantsFloatingHome() {
   // Home tile page / boot — already home
-  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU) return false;
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU || state === ST.GIFT) return false;
   // Drying flows straight into the Greenhouse
   if (state === ST.DRYING) return false;
   // Go-to-Market prompt: Go / Later — never a second Home
@@ -16405,9 +16538,67 @@ function beginFreshFlowerRun() {
   return true;
 }
 
+/** Ted 225: Franz gift reveal — first thing a brand-new save sees. */
+function saveLooksFreshForGift() {
+  try {
+    const ex = EX();
+    if (ex.giftSeen) return false;
+    if (ex.playerName) return false;
+    if (SAVE.taughtHow) return false;
+    if ((SAVE.bouquet || []).length) return false;
+    if ((SAVE.cycles | 0) > 0) return false;
+    if (SAVE.scene && SAVE.scene !== 'menu' && SAVE.scene !== 'title' && SAVE.scene !== '') return false;
+    return true;
+  } catch (e) { return false; }
+}
+function needsGiftReveal() {
+  try {
+    if (sessionStorage.getItem('hg.skipSplash') === '1'
+      && new URLSearchParams(location.search).get('gift') !== '1') {
+      // Tests skip splash; allow ?gift=1 to force
+      return false;
+    }
+  } catch (e) {}
+  return saveLooksFreshForGift();
+}
+function enterGiftReveal(opts) {
+  opts = opts || {};
+  if (!window.HGGiftReveal) {
+    if (opts.replay) { showToast('Gift art loading…'); return; }
+    if (askNameOnStart()) askKidName(false);
+    else beginFreshFlowerRun();
+    return;
+  }
+  const replay = !!opts.replay;
+  HGGiftReveal.ensure();
+  HGGiftReveal.reset({
+    replay,
+    onDone: (info) => {
+      if (!(info && info.replay)) {
+        try { EX().giftSeen = 1; persist('gift'); } catch (e) {}
+      }
+      if (info && info.replay) {
+        enterSettings();
+        return;
+      }
+      if (askNameOnStart()) askKidName(false);
+      else beginFreshFlowerRun();
+    }
+  });
+  state = ST.GIFT;
+  setCue('');
+  announce(replay ? 'Gift' : "A gift for you");
+  try { AudioFX.ensure(); } catch (e) {}
+}
+
 function leaveTitleToHome() {
   AudioFX.ui();
   notePlayGestureFullscreen();
+  // Ted 225: new players open the present first, then name, then Flower Run
+  if (needsGiftReveal()) {
+    enterGiftReveal({ replay: 0 });
+    return;
+  }
   // Ted 218: never land on Home/Greenhouse first — name, then straight into Flower Run
   if (askNameOnStart()) {
     goTitleHome();
@@ -17157,6 +17348,15 @@ function onDown(e) {
     }, 1200);
   }
   if (state === ST.BOOT) return;
+
+  if (state === ST.GIFT) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    if (window.HGGiftReveal) {
+      const r = HGGiftReveal.onPointerDown(p.x, p.y);
+      if (r) { try { AudioFX.ui(); } catch (e) {} }
+    }
+    return;
+  }
 
   if (state === ST.TITLE) {
     if (inRect(p, hit.titlePlay)) leaveTitleToHome();
@@ -18295,7 +18495,11 @@ addEventListener('keydown', (e) => {
   else if (k === 'ArrowDown' || k === 's' || k === 'S') { e.preventDefault(); HGRunner.tryDuck(); }
 }, { passive: false });
 
-addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+// Ted 225: only block default on the game canvas — page-wide preventDefault
+// logged "Unable to preventDefault inside passive event listener" on phone Chrome.
+addEventListener('touchstart', (e) => {
+  if (e.target === cv) e.preventDefault();
+}, { passive: false });
 
 /* ---------- Resume / visibility ---------- */
 /** Quiet greenhouse restore (look / outdoor boxes) — no door enter dissolve. */
@@ -18516,6 +18720,10 @@ function frame(now) {
   try {
     if (state === ST.BOOT) drawBoot();
     else if (sceneShimmer) drawPaintedSceneShimmer();
+    else if (state === ST.GIFT) {
+      if (window.HGGiftReveal) HGGiftReveal.draw(cx, W, H, 1 / 60);
+      else drawBoot();
+    }
     else if (state === ST.TITLE) drawTitlePresentation();
     else if (state === ST.MENU) drawMenu();
     else if (state === ST.BADGES) { if (window.HGBadgePlank) drawBadgeBoard(); else if (achieveView()) HGAchieveE.draw(); else drawBadgeBoard(); }
@@ -18592,7 +18800,7 @@ function frame(now) {
       if (hide) cx.restore();
     }
     // Color Book gets the same Back / Home chrome as How to play
-    if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS) drawChrome();
+    if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS && state !== ST.GIFT) drawChrome();
     if (state === ST.CBN || state === ST.CBNMAP) {
       drawCbnExitNav();
     }
@@ -18967,12 +19175,18 @@ async function boot() {
     const resumed = tryResumeFromSave();
     await runOpeningSplash();
     if (!resumed) {
-      // Opening title before Home / name — paint immediately; title pack warms in background
-      state = ST.TITLE;
-      titleT = 0;
-      titleEnterT = 0;
-      Assets.ensureScene('title').catch(() => {});
-      pushNav('title');
+      // Ted 225: brand-new save opens Franz's present before title/name
+      if (needsGiftReveal() && window.HGGiftReveal) {
+        try { await HGGiftReveal.ensure(); } catch (eG) {}
+        enterGiftReveal({ replay: 0 });
+      } else {
+        // Opening title before Home / name — paint immediately; title pack warms in background
+        state = ST.TITLE;
+        titleT = 0;
+        titleEnterT = 0;
+        Assets.ensureScene('title').catch(() => {});
+        pushNav('title');
+      }
     } else if (askNameOnStart()) {
       askKidName(false);
     }
