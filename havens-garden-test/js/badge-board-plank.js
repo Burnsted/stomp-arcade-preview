@@ -267,6 +267,26 @@ const HGBadgePlank = (() => {
     return host && host.view ? host.view() : { W: 390, H: 844, padT: 24, padB: 24 };
   }
 
+  /** Ted 232: scroll a mode row into view (for See my Badges). */
+  function scrollToMode(modeId) {
+    const v = view();
+    const W = v.W, H = v.H;
+    const phone = Math.min(W, H) < 700;
+    const top = (host && host.belowBanner ? host.belowBanner(6) : (v.padT + 56));
+    const bot = H - (v.padB || 18) - 8;
+    const titleH = Math.min(72, Math.max(48, (bot - top) * 0.09));
+    const listTop = top + titleH + 8;
+    const listH = bot - listTop;
+    const rowH = Math.min(104, Math.max(78, phone ? 88 : 92));
+    const gap = 8;
+    const data = rows(host.ex());
+    const contentH = data.length * (rowH + gap);
+    scrollMax = Math.max(0, contentH - listH);
+    const ix = Math.max(0, data.findIndex((r) => r.id === modeId || r.modeKey === modeId));
+    const y = ix * (rowH + gap);
+    scrollY = Math.max(0, Math.min(scrollMax, y - Math.max(0, (listH - rowH) * 0.25)));
+  }
+
   function draw() {
     if (!host) return;
     const cx = host.cx;
@@ -276,15 +296,33 @@ const HGBadgePlank = (() => {
     const top = (host.belowBanner ? host.belowBanner(6) : (v.padT + 56));
     const bot = H - (v.padB || 18) - 8;
     hits = [];
+    const ex = host.ex();
+    const focus = (window.HGCollectionNew && HGCollectionNew.focusFor)
+      ? HGCollectionNew.focusFor('badge') : null;
+    const focusModes = {};
+    if (focus && focus.keys) {
+      focus.keys.forEach((k) => { const m = String(k).split(':')[0]; if (m) focusModes[m] = 1; });
+    }
 
     const titleH = Math.min(72, Math.max(48, (bot - top) * 0.09));
     const titleW = Math.min(W - 28, 420);
     const titleX = (W - titleW) / 2;
     drawImg(cx, 'badge-01-title-plank', titleX, top, titleW, titleH);
     paintTitleGarland(cx, titleX, top, titleW, titleH);
-    creamText('Badge Board', W / 2, top + titleH * 0.62, {
-      font: '800 ' + Math.round(titleH * 0.42) + 'px Fredoka, system-ui, sans-serif',
+    creamText('Badge Board', W / 2, top + titleH * 0.42, {
+      font: '800 ' + Math.round(titleH * 0.36) + 'px Fredoka, system-ui, sans-serif',
       color: CREAM, halo: 3.5, fit: titleW * 0.8
+    });
+    // Ted 232: running collection count stays visible at the top
+    const have = (window.HGCollectionNew && HGCollectionNew.badgeHave)
+      ? HGCollectionNew.badgeHave(ex)
+      : 0;
+    const total = (window.HGCollectionNew && HGCollectionNew.badgeTotal)
+      ? HGCollectionNew.badgeTotal()
+      : 24;
+    creamText(have + ' of ' + total + ' badges', W / 2, top + titleH * 0.78, {
+      font: '800 ' + Math.round(titleH * 0.24) + 'px Fredoka, system-ui, sans-serif',
+      color: '#FFF4D8', halo: 2.5, fit: titleW * 0.85
     });
 
     const listTop = top + titleH + 8;
@@ -293,7 +331,7 @@ const HGBadgePlank = (() => {
     const gap = 8;
     const padX = W >= 900 ? 36 : 12;
     const rowW = W - padX * 2;
-    const data = rows(host.ex());
+    const data = rows(ex);
     const contentH = data.length * (rowH + gap);
     scrollMax = Math.max(0, contentH - listH);
     scrollY = Math.max(0, Math.min(scrollMax, scrollY));
@@ -309,6 +347,21 @@ const HGBadgePlank = (() => {
     data.forEach((row, i) => {
       const y = listTop - scrollY + i * (rowH + gap);
       if (y + rowH < listTop - 4 || y > listTop + listH + 4) return;
+      const isFocus = !!focusModes[row.id];
+      const hasNew = !!(window.HGCollectionNew && ['bronze', 'silver', 'gold'].some((tier) =>
+        HGCollectionNew.isBadgeNew(ex, row.id, tier)));
+      const bounce = (isFocus && focus && focus.bounce)
+        ? (1 + 0.05 * Math.sin(Math.min(1.2, focus.t) * Math.PI * 2))
+        : 1;
+      if (isFocus && window.HGCollectionNew && HGCollectionNew.drawSparkles) {
+        HGCollectionNew.drawSparkles(cx, padX + rowW / 2, y + rowH / 2, rowH * 0.7, (focus && focus.t) || 0);
+      }
+      cx.save();
+      if (bounce !== 1) {
+        cx.translate(padX + rowW / 2, y + rowH / 2);
+        cx.scale(bounce, bounce);
+        cx.translate(-(padX + rowW / 2), -(y + rowH / 2));
+      }
       drawPlank(cx, padX, y, rowW, rowH);
 
       // Go / check — large, clearly Franz go-arrow (right side first so layout reserves space)
@@ -404,6 +457,10 @@ const HGBadgePlank = (() => {
         font: '800 ' + progPx + 'px Fredoka, system-ui, sans-serif',
         align: 'left', fit: fracW + 8
       });
+      if (hasNew && window.HGCollectionNew && HGCollectionNew.drawNewRibbon) {
+        HGCollectionNew.drawNewRibbon(cx, padX + rowW - 28, y + 18, 44);
+      }
+      cx.restore();
     });
     cx.restore();
 
@@ -435,7 +492,7 @@ const HGBadgePlank = (() => {
   function setScroll(y) { scrollY = Math.max(0, Math.min(scrollMax, y | 0)); }
 
   return {
-    bind, open, draw, press, onScroll, getScroll, setScroll, warm, rows, REWARD
+    bind, open, draw, press, onScroll, getScroll, setScroll, scrollToMode, warm, rows, REWARD
   };
 })();
 

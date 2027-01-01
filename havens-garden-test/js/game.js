@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.231-howto';
+const VER = 'v0.1.232-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -481,6 +481,8 @@ function migrateSave(raw) {
       HGUnlocks.check(s.extras);
     }
     if (window.HGBugs1 && HGBugs1.sync) HGBugs1.sync(s.extras);
+    // Ted 232: mark already-owned badges/bugs as announced+seen so old saves don't flood prompts
+    if (window.HGCollectionNew && HGCollectionNew.migrate) HGCollectionNew.migrate(s.extras);
   }
   return s;
 }
@@ -1334,6 +1336,8 @@ function claimBadges(runtime) {
   if (newly.length) {
     EX().ghExpandStage = HGBadges.greenhouseExpandStage(EX());
     persist('badges');
+    // Ted 232: queue end-of-round "New for your collection!" (first-time only)
+    if (window.HGCollectionNew) HGCollectionNew.noteBadges(newly);
   }
   return newly;
 }
@@ -1406,7 +1410,60 @@ function dismissTrophyCelebration() {
   trophyCeleb = null;
   AudioFX.ui && AudioFX.ui();
   advanceTrophyCelebration();
+  // After Yay, a pending collection prompt may open once the round is quiet
+  if (window.HGCollectionNew) HGCollectionNew.tick();
   return true;
+}
+
+/** Ted 232: quiet enough to show the collection moment (never mid-play). */
+function collectionPromptQuiet() {
+  if (trophyCeleb) return false;
+  if (window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds()) return false;
+  if (state === ST.RUNNER) return false;
+  if (state === ST.BUTTERFLY && !bugWinOpen) return false;
+  if (state === ST.HIVE && !hiveWinOpen) return false;
+  if (state === ST.FIREFLY && !fireflyWinOpen) return false;
+  if (state === ST.RUN_RESULTS) {
+    const res = window.HGRunner && HGRunner.getState && HGRunner.getState().results;
+    if (!res || !res.won) return false;
+  }
+  if (state === ST.CBN && window.HGCbn && typeof HGCbn.getState === 'function') {
+    const st = HGCbn.getState();
+    if (st && (st.celebrateT > 0 || st.complete)) return false;
+  }
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.GIFT || state === ST.BACKUPS) return false;
+  if (resetConfirm) return false;
+  return true;
+}
+
+function ensureCollectionNewBound() {
+  if (!window.HGCollectionNew || HGCollectionNew.__bound) return;
+  HGCollectionNew.__bound = 1;
+  HGCollectionNew.bind({
+    ex: () => EX(),
+    persist: (reason) => persist(reason || 'collection'),
+    collectionQuiet: () => collectionPromptQuiet(),
+    drawText: (str, x, y, opt) => drawUiText(str, x, y, opt || {}),
+    drawBadgeMedal: (x, y, w, h, tier, a, b, c, icon, opt) => {
+      try { drawStorybookBadgeMedal(x, y, w, h, tier, a, b, c, icon, opt || {}); } catch (e) {}
+    },
+    openCollection: (kind, keys) => {
+      if (kind === 'bug') {
+        enterBugBook();
+        if (window.HGCollectionNew) HGCollectionNew.beginFocus('bug', keys || []);
+      } else {
+        enterBadgeBoard();
+        if (window.HGCollectionNew) HGCollectionNew.beginFocus('badge', keys || []);
+        if (window.HGBadgePlank && HGBadgePlank.scrollToMode && keys && keys[0]) {
+          const mode = String(keys[0]).split(':')[0];
+          try { HGBadgePlank.scrollToMode(mode); } catch (e) {}
+        }
+      }
+    },
+    onPromptOpen: () => {
+      try { clearToasts(); } catch (e) {}
+    }
+  });
 }
 
 function hasTrophyCelebration() { return !!trophyCeleb; }
@@ -6673,6 +6730,14 @@ function enterBadgeBoard() {
   if (window.HGBadgePlank) {
     ensureTedBadgeShopBound();
     HGBadgePlank.open();
+    // Ted 232: glow/bounce any not-yet-viewed badges when she opens the board
+    if (window.HGCollectionNew) {
+      const keys = HGCollectionNew.unseenBadgeKeys(EX());
+      if (keys.length) {
+        HGCollectionNew.beginFocus('badge', keys);
+        try { HGBadgePlank.scrollToMode(String(keys[0]).split(':')[0]); } catch (e) {}
+      }
+    }
     if (window.HGCoach && HGCoach.quiet) try { HGCoach.quiet(1); } catch (e) {}
     return;
   }
@@ -6687,6 +6752,7 @@ function shopCoinTapAllowed() {
   if (state === ST.SHOP) return false;
   if (marketSpendPromptReady && typeof marketSpendPromptReady === 'function' && marketSpendPromptReady()) return false;
   if (trophyCeleb || runIntroOpen || runGoMarketPrompt) return false;
+  if (window.HGCollectionNew && HGCollectionNew.active && HGCollectionNew.active()) return false;
   if (window.HGLevelsE) {
     try {
       if (HGLevelsE.active && HGLevelsE.active()) return false;
@@ -6794,10 +6860,11 @@ function beginMarketSpendPrompt(gained) {
   };
 }
 
-/** Shop prompt waits for sale FX, trophy Yay, and Market level finish card (no overlap). */
+/** Shop prompt waits for sale FX, trophy Yay, collection prompt, and Market level finish card (no overlap). */
 function marketSpendPromptReady() {
   if (!marketSpendPrompt || state !== ST.MARKET) return false;
   if (marketSaleFX || trophyCeleb) return false;
+  if (window.HGCollectionNew && HGCollectionNew.active && HGCollectionNew.active()) return false;
   if (window.HGLevelsE) {
     try {
       const p = HGLevelsE.peek && HGLevelsE.peek();
@@ -6909,6 +6976,11 @@ function enterBugBook() {
   announce('Bug Book');
   AudioFX.ui();
   snapshotRuntime();
+  // Ted 232: glow/bounce not-yet-viewed bugs when she opens the book
+  if (window.HGCollectionNew) {
+    const ids = HGCollectionNew.unseenBugIds(EX());
+    if (ids.length) HGCollectionNew.beginFocus('bug', ids);
+  }
 }
 
 /** Half-width of visible Haven content for a pose at height h (excludes transparent padding). */
@@ -17231,6 +17303,19 @@ function onDown(e) {
     }
     if (HGLevelsE.quickTap(p) || inRect(p, hit.coachHelp) && HGLevelsE.help()) { pointerId = p.id; lastPtr = p; dragging = 0; return; }
   }
+  // Ted 232: collection prompt blocks the scene (after trophies)
+  if (window.HGCollectionNew && HGCollectionNew.active()) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    const act = HGCollectionNew.press(p);
+    if (act === 'see') {
+      HGCollectionNew.dismiss(true);
+      AudioFX.ui && AudioFX.ui();
+    } else if (act === 'later') {
+      HGCollectionNew.dismiss(false);
+      AudioFX.ui && AudioFX.ui();
+    }
+    return;
+  }
   // Coach overlays (goal / how-to / ?) eat taps first — except trophy celebrations
   if (!trophyCeleb && window.HGCoach && (HGCoach.active() || (HGCoach.peek().help && inRect(p, HGCoach.peek().help)))) {
     pointerId = p.id; lastPtr = p; dragging = 0;
@@ -18790,6 +18875,11 @@ function frame(now) {
   try { if (!(window.HGLevelsE && HGLevelsE.update(dt))) update(dt); } catch (err) {
     try { console.warn('[Haven] update', err); } catch (e0) {}
   }
+  // Ted 232: collection prompt ticks after update (may open once the round is quiet)
+  try {
+    ensureCollectionNewBound();
+    if (window.HGCollectionNew) HGCollectionNew.tick();
+  } catch (eCol) {}
   fitUnderBanner();
   fitAboveHome();
   // Runner fills to the bottom; avoid sky-blue clear / page-bg flashing as a seam
@@ -18890,6 +18980,10 @@ function frame(now) {
     }
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
+    // Ted 232: collection moment after trophies — before Market Shop invite
+    if (window.HGCollectionNew && HGCollectionNew.active()) {
+      HGCollectionNew.draw(cx, W, H, padT, padB);
+    }
     // Ted 196: Shop prompt after Yay — never under the trophy card
     if (state === ST.MARKET) drawMarketSpendPrompt();
     // Ted 8:19 Start over confirm (Settings or ?reset=1) — above chrome
@@ -18901,12 +18995,18 @@ function frame(now) {
       bugSyncT -= dt;
       if (bugSyncT <= 0) {
         bugSyncT = 0.5;
-        if (HGBugs1.sync(EX()).length) persist('bugs1');
+        const freshBugs = HGBugs1.sync(EX());
+        if (freshBugs.length) {
+          persist('bugs1');
+          if (window.HGCollectionNew) HGCollectionNew.noteBugs(freshBugs);
+        }
         if (HGBugs1.count(EX()) >= HGBugs1.TOTAL) openWorld1BugGate();
       }
       // Hold "New bug!" while end/results cards or active play own the screen
       // (Ted: no stacked text banners over beds — toast on Home instead)
-      if (state === ST.MENU && !placesOpen && !coinHint && !trophyCeleb && !toastCurrent) { // one sign at a time
+      // Skip the small banner while the painted collection prompt owns the moment
+      const collectionBusy = window.HGCollectionNew && HGCollectionNew.active();
+      if (state === ST.MENU && !placesOpen && !coinHint && !trophyCeleb && !toastCurrent && !collectionBusy) { // one sign at a time
         HGBugs1.update(dt);
         HGBugs1.drawBanner(cx, W, H - 5, H < 520 ? 44 : W >= 700 ? 74 : 60); // under the tiles: up top it hid her name and Next
       }   // while she plays, the news waits; Home shows it
@@ -19182,6 +19282,7 @@ function askKidName(change) {
 
 async function boot() {
   announce("Haven's Garden " + VER);
+  try { ensureCollectionNewBound(); } catch (e) {}
   // Ted 205: nursery JSON in parallel with Home CORE art (do not block first paint on maps)
   const nurseryP = (async () => {
     try {
@@ -19660,6 +19761,15 @@ window.HavensGarden = {
   forceMarketSpendPrompt: (gained) => { beginMarketSpendPrompt(gained != null ? gained : 3); marketSaleFX = null; },
   clearMarketSpendPrompt: () => { marketSpendPrompt = null; },
   peekMarketSpendPrompt: () => (marketSpendPrompt ? Object.assign({}, marketSpendPrompt) : null),
+  /** Ted 232: collection "New for your collection!" helpers. */
+  peekCollectionPrompt: () => (window.HGCollectionNew ? HGCollectionNew.peek() : null),
+  forceCollectionPrompt: (items, focusKind) => {
+    ensureCollectionNewBound();
+    if (window.HGCollectionNew) HGCollectionNew.__forcePrompt(items, focusKind);
+  },
+  clearCollectionPrompt: () => { if (window.HGCollectionNew) HGCollectionNew.__clear(); },
+  enterBadgeBoard, enterBugBook,
+  collectionQuiet: () => collectionPromptQuiet(),
   /** Test helper: stock Market sell goods without leaving an active Market level. */
   stockMarketGoods: (flowers, jars) => {
     const kinds = ['daisy', 'tulip', 'sunflower', 'bluebell', 'daisy', 'tulip', 'sunflower', 'bluebell'];
