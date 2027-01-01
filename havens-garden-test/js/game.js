@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.200-howto';
+const VER = 'v0.1.201-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -49,12 +49,12 @@ function ghSipsToBloom() {
   const info = ghLevelInfo();
   return (info && info.level >= 3) ? 3 : 2;
 }
-/** True when a planted pot still needs watering sips (not yet bloomed). */
+/** True when a planted pot still needs watering (not yet bloomed). */
 function ghPlantThirsty(b) {
   if (!ghBedPlanted(b)) return false;
-  if ((b.grown | 0) >= 3 && (b.sips | 0) >= ghSipsToBloom()) return false;
-  if ((b.grown | 0) >= 3 && (b.watered | 0)) return false;
-  return (b.grown | 0) < 3 || (b.sips | 0) < ghSipsToBloom();
+  // A full bloom is never thirsty — butterflies (and other growth paths) can
+  // finish a flower with watered=0; those must stay pickable, including old saves.
+  return (b.grown | 0) < 3;
 }
 const SEED_CYCLE = ['daisy', 'tulip', 'sunflower', 'bluebell'];
 
