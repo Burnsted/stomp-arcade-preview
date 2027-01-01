@@ -1,6 +1,7 @@
 'use strict';
 /**
- * Ted 229: Franz IN-APP gift reveal (1080×1920 webp, plaques baked in).
+ * Ted 229/229b: Franz IN-APP gift reveal (1080×1920 webp, plaques baked in).
+ * 229b tablet/landscape: Haven-free left strip pads (x0–480) + mirror + 40px feather.
  * Phone (unchanged from 228): contain the WHOLE frame — no side crop of
  * pigtails / butterflies / plaque ribbons. Cream sky/bottom letterbox only.
  * Tablet / landscape: Franz clean background plate (bg-clean.webp) cover-fills
@@ -22,6 +23,8 @@ const HGGiftReveal = (() => {
   const PLAQUE_X1 = 0.92;
   /** Soft edge feather into the clean plate (tablet/landscape). */
   const EDGE_FEATHER = 40;
+  /** Haven-free left of Franz clean plate (sky/hills/meadow; no Haven/box). */
+  const SAFE_STRIP_W = 480;
   const imgs = { 1: null, 2: null, 3: null };
   let bgIm = null;
   let loadP = null;
@@ -127,12 +130,6 @@ const HGGiftReveal = (() => {
     return { x: (W - w) / 2, y: (H - h) / 2, w, h };
   }
 
-  function coverRect(W, H, iw, ih) {
-    const s = Math.max(W / iw, H / ih);
-    const w = iw * s, h = ih * s;
-    return { x: (W - w) / 2, y: (H - h) / 2, w, h };
-  }
-
   function pal() {
     return edgePal || {
       creamTop: 'rgb(254,234,200)',
@@ -156,27 +153,59 @@ const HGGiftReveal = (() => {
   }
 
   /**
-   * Tablet/landscape: Franz clean plate cover-fills the screen (crisp).
-   * Optional ≤2px soft pass is skipped — keep plate sharp.
+   * Tablet/landscape 229b: side pads ONLY from Haven-free left strip
+   * (x 0..480 of 1080 — sky/hills/meadow; small butterfly OK).
+   * Left + mirrored right. Vertical scale matches the contained center
+   * frame so horizons line up. Never shows Haven, the gift box, or a
+   * giant butterfly crop from cover-filling the full plate.
    */
-  function drawCleanPlateCover(cx, W, H) {
+  function drawHavenFreeSidePads(cx, W, H, fit) {
+    const p = pal();
+    cx.fillStyle = p.creamTop;
+    cx.fillRect(0, 0, W, H);
+
     const im = bgIm;
-    if (im && im.naturalWidth) {
-      const r = coverRect(W, H, im.naturalWidth, im.naturalHeight);
-      cx.imageSmoothingEnabled = true;
-      cx.imageSmoothingQuality = 'high';
-      cx.drawImage(im, r.x, r.y, r.w, r.h);
+    if (!im || !im.naturalWidth) {
+      const g = cx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, p.creamTop);
+      g.addColorStop(0.45, '#a8b86a');
+      g.addColorStop(0.78, '#7a9a48');
+      g.addColorStop(1, p.creamBot);
+      cx.fillStyle = g;
+      cx.fillRect(0, 0, W, H);
       return;
     }
-    // Fallback if plate missing: soft cream→meadow (never striped blur)
-    const p = pal();
-    const g = cx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, p.creamTop);
-    g.addColorStop(0.45, '#a8b86a');
-    g.addColorStop(0.78, '#7a9a48');
-    g.addColorStop(1, p.creamBot);
-    cx.fillStyle = g;
-    cx.fillRect(0, 0, W, H);
+
+    const srcW = Math.min(SAFE_STRIP_W, im.naturalWidth | 0);
+    const srcH = im.naturalHeight | 0;
+    cx.imageSmoothingEnabled = true;
+    cx.imageSmoothingQuality = 'high';
+
+    // Same vertical span as the contained Franz frame → horizons match.
+    const dy = fit.y;
+    const dh = fit.h;
+
+    if (fit.x > 0) {
+      cx.drawImage(im, 0, 0, srcW, srcH, 0, dy, fit.x, dh);
+    }
+    const rx = fit.x + fit.w;
+    const rw = W - rx;
+    if (rw > 0) {
+      cx.save();
+      cx.translate(rx + rw, dy);
+      cx.scale(-1, 1);
+      cx.drawImage(im, 0, 0, srcW, srcH, 0, 0, rw, dh);
+      cx.restore();
+    }
+
+    if (fit.y > 1) {
+      cx.fillStyle = p.creamTop;
+      cx.fillRect(0, 0, W, fit.y + 1);
+    }
+    if (fit.y + fit.h < H - 1) {
+      cx.fillStyle = p.creamBot;
+      cx.fillRect(0, fit.y + fit.h - 1, W, H - (fit.y + fit.h) + 1);
+    }
   }
 
   /** Soft 40px feather around the contained frame into the clean plate. */
@@ -282,7 +311,7 @@ const HGGiftReveal = (() => {
     if (!edgePal && im1) edgePal = sampleEdgePalette(im1);
 
     if (usePad) {
-      drawCleanPlateCover(cx, W, H);
+      drawHavenFreeSidePads(cx, W, H, fitted);
     } else {
       drawPhoneCreamPads(cx, W, H, fitted);
     }
