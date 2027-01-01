@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-217-market-layout';
+const ASSET_VER = 'ted-218-tablet-haven';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
