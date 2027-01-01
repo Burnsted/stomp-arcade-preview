@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#8EC8EF",
+    "name": "sky blue"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "white"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "leaf green"
+  },
+  {
+    "n": 6,
+    "hex": "#D9A066",
+    "name": "tabby gold"
+  },
+  {
+    "n": 7,
+    "hex": "#B8753A",
+    "name": "tabby stripe brown"
+  },
+  {
+    "n": 8,
+    "hex": "#C4A574",
+    "name": "flower bed soil"
+  },
+  {
+    "n": 9,
+    "hex": "#FF8FCB",
+    "name": "blossom / nose / ear pink"
+  },
+  {
+    "n": 10,
+    "hex": "#FFF0D6",
+    "name": "cream fur"
+  }
+]

@@ -14,6 +14,8 @@ const HGRunner = (() => {
   /** Short blink after a bump: long enough to recover, not long enough to coast. */
   const INVULN_DUR = 1.6;
   const STUMBLE_LOCK = SCRAPE_DUR;
+  /** Vine Gloves (Shop): bump recovery is half as long. */
+  const bumpScale = () => (typeof window.tedBumpShort === 'function' ? Math.max(0.35, Math.min(1, window.tedBumpShort() || 1)) : 1);
   /** Ted U: 5 skinned knees — each spider tickle / obstacle hit costs one. */
   const KNEES_MAX = 5;
   const OH_NO_SEC = 0.55;
@@ -85,6 +87,8 @@ const HGRunner = (() => {
   }
   /** Chance a pickup is a ladybug, bee or butterfly instead of a flower. */
   const BUG_CHANCE = 0.1;
+  let sinceBug = 0;
+  let bugsNeeded = null;            // () => the bug kinds not in her Bug Book yet
   /**
    * Run pace. Starts lively, holds for a short warm-up, then builds to full speed.
    * These four numbers are the easy dials if the run should be quicker or calmer.
@@ -636,6 +640,8 @@ const HGRunner = (() => {
     coinsWon = 0;
     landSafeT = 0;
     goalCard = opts.card || null;
+    sinceBug = 0;
+    bugsNeeded = typeof opts.bugsNeeded === 'function' ? opts.bugsNeeded : null;
     goalCardT = 0;
     logsCleared = 0;
     celeButterflies = [];
@@ -753,10 +759,11 @@ const HGRunner = (() => {
     kneesLeft = Math.max(0, kneesLeft - 1);
     kneePopT = KNEE_POP_SEC;
     ohNoT = OH_NO_SEC;
-    scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR);
-    invulnT = Math.max(invulnT, INVULN_DUR);
+    const bs = bumpScale();
+    scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR * bs);
+    invulnT = Math.max(invulnT, INVULN_DUR * bs);
     jumpT = 0; duckT = 0; jumpCoyoteT = 0;
-    stumbleT = Math.max(stumbleT, STUMBLE_LOCK);
+    stumbleT = Math.max(stumbleT, STUMBLE_LOCK * bs);
     // Oh no! is drawn under the world-name chip in drawKneesHud (not callout — avoids overlap)
     burstSparks(laneX, havenFootY() - H * 0.15, 8, '#ffb0c0');
     chaseEvent(reason === 'tickle' ? 'tickle' : 'knee');
@@ -1129,10 +1136,16 @@ const HGRunner = (() => {
       return;
     }
     const roll = rng();
+    // A bug still missing from her Bug Book comes first, and never more than five flowers apart,
+    // so a run sent from the book finds it. With nothing missing, bugs come by chance as before.
+    const need = !high && !isNight() && bugsNeeded ? bugsNeeded() : [];
+    if (!high) sinceBug++;
     if (!high && roll < 0.03 && patternStep > 6) {
       entities.push({ kind: 'power', type: 'magnet', lane: laneIdx, z: z, high: 0, taken: 0 });
-    } else if (!high && !isNight() && roll < 0.03 + BUG_CHANCE) {
-      const bk = BUG_KINDS[(salt + (rng() * BUG_KINDS.length) | 0) % BUG_KINDS.length];
+    } else if (!high && !isNight() && (roll < 0.03 + BUG_CHANCE || (need.length && sinceBug > 5))) {
+      sinceBug = 0;
+      const from = need.length ? need : BUG_KINDS;
+      const bk = from[(salt + (rng() * from.length) | 0) % from.length];
       entities.push({ kind: 'bug', type: bk, lane: laneIdx, z: z, high: 0, taken: 0 });
     } else {
       // Ted 186: high/air pickups are always the level target (×n reads on what counts).
@@ -1324,7 +1337,7 @@ const HGRunner = (() => {
     combo = 0;
     comboT = 0;
     shakeT = 0.28;
-    bumpEaseT = BUMP_EASE_SEC;
+    bumpEaseT = BUMP_EASE_SEC * bumpScale();
     jumpHintT = 7;
     chase.gap = Math.max(0, chase.gap - ease().bump);
     const dropped = dropFlowers(BUMP_DROP);
@@ -1352,7 +1365,8 @@ const HGRunner = (() => {
     active = false;
     const gameOver = !!(opts && opts.gameOver); // caught by the chaser
     const won = !gameOver && totalPicked >= winFlowers;
-    const prize = won ? winCoinsHere() : 0;
+    const prize = won ? (winCoinsHere()
+      + (typeof window.tedBasketBonus === 'function' ? (window.tedBasketBonus()|0) : 0)) : 0;
     coinsWon += prize;
     results = {
       banked: 0,
@@ -4613,7 +4627,11 @@ const HGRunner = (() => {
     cx.fillText(str, x, y);
   }
 
+  /** Ted 223: painted scroll / garden frame (not a cream rectangle). */
   function card(cx, x, y, w, h) {
+    if (window.HGPaintCards && HGPaintCards.drawScroll) {
+      return HGPaintCards.drawScroll(cx, x, y, w, h);
+    }
     cx.fillStyle = '#FFF8E7';
     cx.fillRect(x, y, w, h);
     cx.strokeStyle = '#5a4030';
@@ -4622,15 +4640,20 @@ const HGRunner = (() => {
     cx.strokeStyle = 'rgba(196,150,90,0.55)';
     cx.lineWidth = 1.5;
     cx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    return { roll: 16, contentTop: y + 20, contentBot: y + h - 20 };
   }
 
+  /** Ted 223: irregular painted objects — hang sign / palette / leaf (not wood rectangles). */
   function bigButton(cx, label, x, y, w, h, fill, size) {
-    cx.fillStyle = fill;
+    if (window.HGPaintCards) {
+      const warm = fill === '#ffe08a' || fill === '#ffd3a8' || fill === '#FFE08A';
+      if (warm) return HGPaintCards.drawSecondary(cx, x, y, w, h, label);
+      return HGPaintCards.drawPrimary(cx, x, y, w, h, label, fill);
+    }
+    // Fallback if paint-cards failed to load
+    cx.fillStyle = fill || '#5ecf7a';
     cx.fillRect(x, y, w, h);
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.8;
-    cx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    txt(cx, label, x + w / 2, y + h / 2 + size * 0.35, size);
+    txt(cx, label, x + w / 2, y + h / 2 + (size || 18) * 0.35, size || 18);
     return { x: x, y: y, w: w, h: h };
   }
 

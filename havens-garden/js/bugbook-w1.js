@@ -145,35 +145,48 @@ const HGBugs1 = (() => {
     finishHits = null;
     const w = Math.min(b.w - 12, 420), h = Math.min(b.h - 8, 340);
     const x = b.x + (b.w - w) / 2, y = b.y + (b.h - h) / 2;
-    const t = (host && host.t) || 0;
     cx.fillStyle = 'rgba(42,34,24,0.5)';
     cx.fillRect(b.x - 8, b.y - 8, b.w + 16, b.h + 16);
-    box(cx, x, y, w, h, 16, '#fff4d0', 3);
-    // Confetti-ish dots (celebration, not game confetti system)
-    for (let i = 0; i < 14; i++) {
-      const a = t * 1.4 + i * 0.9;
-      cx.fillStyle = ['#ffcf3d', '#7ad0ff', '#ff8ab8', '#8adf6a'][i % 4];
-      cx.beginPath();
-      cx.arc(x + w * (0.12 + (i % 7) * 0.12), y + 28 + Math.sin(a) * 10, 4, 0, 7);
-      cx.fill();
+    // Ted 223: painted scroll + petal confetti (not cream rectangle)
+    const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
+      ? HGPaintCards.drawScroll(cx, x, y, w, h)
+      : null;
+    if (!scroll) {
+      box(cx, x, y, w, h, 16, '#fff4d0', 3);
+      const t = (host && host.t) || 0;
+      for (let i = 0; i < 14; i++) {
+        const a = t * 1.4 + i * 0.9;
+        cx.fillStyle = ['#ffcf3d', '#7ad0ff', '#ff8ab8', '#8adf6a'][i % 4];
+        cx.beginPath();
+        cx.arc(x + w * (0.12 + (i % 7) * 0.12), y + 28 + Math.sin(a) * 10, 4, 0, 7);
+        cx.fill();
+      }
     }
-    say(cx, 'You found them all!', x + w / 2, y + 48, Math.max(18, h * 0.08), GREEN, w - 36);
-    say(cx, 'World 1 Bug Book complete', x + w / 2, y + 78, Math.max(13, h * 0.05), SOFT, w - 40);
+    const titleY = scroll ? scroll.contentTop + Math.max(18, h * 0.07) : y + 48;
+    say(cx, 'You found them all!', x + w / 2, titleY, Math.max(18, h * 0.08), GREEN, w - 36);
+    say(cx, 'World 1 Bug Book complete', x + w / 2, titleY + 30, Math.max(13, h * 0.05), SOFT, w - 40);
     drawBug(cx, 'monarch', x + w * 0.32, y + h * 0.38, h * 0.22, true);
     drawBug(cx, 'firefly', x + w * 0.68, y + h * 0.38, h * 0.2, true);
-    const bw = Math.min(150, (w - 48) / 3), bh = Math.max(44, h * 0.14);
-    const by = y + h - bh - 18;
+    const bw = Math.min(150, (w - 48) / 3), bh = Math.max(48, h * 0.15);
+    const by = scroll ? Math.min(scroll.contentBot - bh - 4, y + h - bh - 22) : y + h - bh - 18;
     const labels = [
-      { id: 'botanical', label: 'Botanical', fill: '#c8eca0' },
-      { id: 'worlds', label: 'Worlds', fill: '#d8ecff' },
-      { id: 'badges', label: 'Stars', fill: '#ffeab8' }
+      { id: 'botanical', label: 'World 2', kind: 'hang' },
+      { id: 'worlds', label: 'Worlds', kind: 'leaf' },
+      { id: 'badges', label: 'Stars', kind: 'palette' }
     ];
     finishHits = [];
     labels.forEach((L, i) => {
       const bx = x + 16 + i * (bw + 10);
-      box(cx, bx, by, bw, bh, 10, L.fill, 2.4);
-      say(cx, L.label, bx + bw / 2, by + bh / 2 + 1, Math.max(12, bh * 0.32), INK, bw - 8);
-      finishHits.push({ id: L.id, x: bx, y: by, w: bw, h: bh });
+      let hit = { x: bx, y: by, w: bw, h: bh };
+      if (window.HGPaintCards) {
+        if (L.kind === 'leaf') hit = HGPaintCards.drawLeaf(cx, bx, by, bw, bh, L.label);
+        else if (L.kind === 'palette') hit = HGPaintCards.drawPalette(cx, bx, by, bw, bh, L.label);
+        else hit = HGPaintCards.drawHangSign(cx, bx, by, bw, bh, L.label, { arrow: true });
+      } else {
+        box(cx, bx, by, bw, bh, 10, '#c8eca0', 2.4);
+        say(cx, L.label, bx + bw / 2, by + bh / 2 + 1, Math.max(12, bh * 0.32), INK, bw - 8);
+      }
+      finishHits.push({ id: L.id, x: hit.x, y: hit.y, w: hit.w, h: hit.h });
     });
     // Tap outside buttons closes
     finishHits.push({ id: 'close', x, y, w, h });
@@ -299,7 +312,10 @@ const HGBugs1 = (() => {
     goTarget: () => goStop,
     finishAction: () => finishChoice,
     openFinish, markFinishSeen,
-    peek: () => ({ open, cells, close: closeHit, sign: sign && sign.bug.id, waiting: news.length, goStop, showFinish })
+    peek: () => ({
+      open, cells, close: closeHit, sign: sign && sign.bug.id, waiting: news.length, goStop, showFinish,
+      finishHits: finishHits ? finishHits.map((h) => Object.assign({}, h)) : []
+    })
   };
 })();
 window.HGBugs1 = HGBugs1;

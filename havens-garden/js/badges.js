@@ -68,13 +68,23 @@
     },
     {
       id: 'bugbook',
-      title: 'Garden Explorer',
+      title: 'Bug Finder',
       icon: 'bug',
       modeKey: 'bugbook',
-      // Journey map v1: World 1 bugs N / 12 — gate opens when all found
-      bronze: { goal: 5, label: 'Find 5 World 1 bugs', unit: 'bugs' },
-      silver: { goal: 8, label: 'Find 8 World 1 bugs', unit: 'bugs' },
-      gold: { goal: 12, label: 'Find all 12 World 1 bugs', unit: 'bugs' }
+      // Claude P3 / journey map: World 1 bugs N / 12
+      bronze: { goal: 5, label: 'Find 5 bugs', unit: 'bugs' },
+      silver: { goal: 8, label: 'Find 8 bugs', unit: 'bugs' },
+      gold: { goal: 12, label: 'Find all 12 bugs', unit: 'bugs' }
+    },
+    {
+      id: 'firefly',
+      title: 'Night Light',
+      icon: 'firefly',
+      modeKey: 'night',
+      // Claude P3 badge-list: nights lit via worlds.wins.night
+      bronze: { goal: 1, label: 'Light 1 night', unit: 'nights' },
+      silver: { goal: 3, label: 'Light 3 nights', unit: 'nights' },
+      gold: { goal: 6, label: 'Light 6 nights', unit: 'nights' }
     }
   ];
 
@@ -113,7 +123,8 @@
         shelfFullOnce: 0,
         shelfFills: 0,
         jarsFilled: 0,
-        bugsFound: 0
+        bugsFound: 0,
+        nightsLit: 0
       },
       celebrated: {}
     };
@@ -228,6 +239,10 @@
     }
     c.bugsFound = Math.max(c.bugsFound | 0, found);
 
+    // Night Light — Firefly Night wins (Claude P3)
+    const nightWins = (((ex.worlds || {}).wins || {}).night) | 0;
+    c.nightsLit = Math.max(c.nightsLit | 0, nightWins, runtime.nightWin | 0);
+
     return b;
   }
 
@@ -251,6 +266,7 @@
       case 'sales': have = c.bouquetsSold | 0; break;
       case 'jars': have = c.jarsFilled | 0; break;
       case 'bugs': have = c.bugsFound | 0; break;
+      case 'nights': have = c.nightsLit | 0; break;
       default: have = 0;
     }
     return { have: Math.min(have, need), need, label: t.label, unit: t.unit };

@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#8EC8EF",
+    "name": "sky blue"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE28A",
+    "name": "sun yellow"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "white"
+  },
+  {
+    "n": 4,
+    "hex": "#5FAE4A",
+    "name": "grass green"
+  },
+  {
+    "n": 5,
+    "hex": "#7ED957",
+    "name": "leaf light"
+  },
+  {
+    "n": 6,
+    "hex": "#3E9A32",
+    "name": "leaf shade"
+  },
+  {
+    "n": 7,
+    "hex": "#E23A3A",
+    "name": "elytra red"
+  },
+  {
+    "n": 8,
+    "hex": "#FF6B5A",
+    "name": "shell highlight"
+  },
+  {
+    "n": 9,
+    "hex": "#1F1F1F",
+    "name": "charcoal"
+  },
+  {
+    "n": 10,
+    "hex": "#4A8F3A",
+    "name": "stem green"
+  }
+]

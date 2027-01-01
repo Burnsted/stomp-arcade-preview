@@ -208,13 +208,67 @@ const HGLevelsE = (() => {
     cx.fillStyle = LINE; cx.beginPath(); cx.arc(x, y + r * 0.45, r * 0.17, 0, 7); cx.fill(); cx.fillRect(x - r * 0.07, y + r * 0.45, r * 0.14, r * 0.38);
     cx.restore();
   }
+  /** Ted 212: irregular carved wood / crate silhouette — no perfect roundRect boxes. */
+  function woodPlank(cx, x, y, w, h, tint) {
+    const wob = Math.max(2.5, Math.min(7, h * 0.1));
+    const path = () => {
+      cx.beginPath();
+      cx.moveTo(x + wob * 0.6, y + 1);
+      cx.quadraticCurveTo(x + w * 0.22, y - wob * 0.65, x + w * 0.5, y + 0.5);
+      cx.quadraticCurveTo(x + w * 0.78, y + wob * 0.8, x + w - wob * 0.4, y + 1);
+      cx.quadraticCurveTo(x + w + wob * 0.3, y + h * 0.45, x + w - 1, y + h - wob * 0.3);
+      cx.quadraticCurveTo(x + w * 0.68, y + h + wob * 0.55, x + w * 0.35, y + h - 0.5);
+      cx.quadraticCurveTo(x + w * 0.12, y + h + wob * 0.3, x + wob * 0.4, y + h - 1);
+      cx.quadraticCurveTo(x - wob * 0.35, y + h * 0.55, x + wob * 0.6, y + 1);
+      cx.closePath();
+    };
+    const wood = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
+    wood.addColorStop(0, '#c08a50'); wood.addColorStop(0.45, '#a06a34'); wood.addColorStop(1, '#7a4a22');
+    cx.fillStyle = wood; path(); cx.fill();
+    cx.save(); path(); cx.clip();
+    cx.strokeStyle = 'rgba(40,18,6,0.35)'; cx.lineWidth = 1.4;
+    for (let i = 0; i < 5; i++) {
+      const gy = y + 4 + i * ((h - 6) / 4);
+      cx.beginPath(); cx.moveTo(x + 2, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2 : -2), x + w - 2, gy); cx.stroke();
+    }
+    // Vertical slats so level picks read as crates/boards
+    cx.strokeStyle = 'rgba(30,12,4,0.22)';
+    cx.beginPath();
+    cx.moveTo(x + w * 0.33, y + 3); cx.lineTo(x + w * 0.33, y + h - 3);
+    cx.moveTo(x + w * 0.66, y + 3); cx.lineTo(x + w * 0.66, y + h - 3);
+    cx.stroke();
+    if (tint) { cx.fillStyle = tint; cx.fillRect(x + 2, y + 2, w - 4, h - 4); }
+    cx.fillStyle = 'rgba(255,220,160,0.2)'; cx.fillRect(x + 3, y + 2, w - 6, Math.max(4, h * 0.22));
+    cx.restore();
+    cx.strokeStyle = LINE; cx.lineWidth = 2.8; path(); cx.stroke();
+  }
   function button(cx, id, label, x, y, w, h, fill, size, extra) {
     const b = 1 + (id !== 'levels' && id !== 'place' && id !== 'market' ? 0.012 * Math.sin(clock * 5) : 0);
     cx.save(); cx.translate(x + w / 2, y + h / 2); cx.scale(b, b); cx.translate(-x - w / 2, -y - h / 2);
-    box(cx, x, y, w, h, 12, fill, LINE, 3);
-    if (extra) extra(x, y, w, h); else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
+    // Ted 223: hanging sign / leaf / palette — irregular silhouettes (not wood rectangles)
+    let hitBox = { x, y, w, h };
+    if (window.HGPaintCards) {
+      if (extra) {
+        hitBox = HGPaintCards.drawHangSign(cx, x, y, w, h, ' ', { arrow: false });
+        extra(x, y, w, h);
+      } else if (id === 'levels' || /levels|later|home/i.test(label || '')) {
+        hitBox = HGPaintCards.drawLeaf(cx, x, y, w, h, label || 'Levels');
+      } else if (fill === '#ffe08a' || fill === '#ffd3a8' || fill === CREAM) {
+        hitBox = HGPaintCards.drawSecondary(cx, x, y, w, h, label || id);
+      } else {
+        hitBox = HGPaintCards.drawPrimary(cx, x, y, w, h, label || id, fill);
+      }
+    } else {
+      const tint = fill === GREEN ? 'rgba(70,160,70,0.28)'
+        : fill === '#ffe08a' ? 'rgba(255,200,80,0.22)'
+        : fill === '#ffd3a8' ? 'rgba(255,160,90,0.2)'
+        : 'rgba(255,240,210,0.12)';
+      woodPlank(cx, x, y, w, h, tint);
+      if (extra) extra(x, y, w, h);
+      else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
+    }
     cx.restore();
-    hits.push({ id, x, y, w, h });
+    hits.push({ id, x: hitBox.x, y: hitBox.y, w: hitBox.w, h: hitBox.h });
   }
   function drawTok(cx, tok, x, y, w, h) {
     if (tok.draw) tok.draw(cx, x, y, w, h, clock); else draw1(cx, tok.art, x, y, w, h);
@@ -239,7 +293,7 @@ const HGLevelsE = (() => {
   /** One to three large pictures that show how it goes, and one short line. */
   function drawDemo(cx, g, x, y, w, h) {
     const G = GAMES[g], lh = Math.min(38, h * 0.24);
-    box(cx, x, y, w, h, 14, CREAM, LINE, 3);
+    woodPlank(cx, x, y, w, h, 'rgba(255,248,230,0.3)');
     text(cx, typeof G.line === 'function' ? G.line(t) : G.line, x + w / 2, y + h - lh * 0.62, Math.min(26, lh * 0.72), INK, w - 20);
     G.demo(cx, x + 10, y + 8, w - 20, h - lh - 10, t, { pic: (n, a, b, c, d) => draw1(cx, n, a, b, c, d), finger: host.finger, tick: (a, b, r) => tick(cx, a, b, r), arrow: (a, b, r) => arrow(cx, a, b, r) });
   }
@@ -252,7 +306,8 @@ const HGLevelsE = (() => {
     // padT already clears the shared Home+menu banner A (Ted 3:01 — no play triangle)
     const G = GAMES[shown], top = v.padT + 8, bot = v.H - v.padB - 10, wide = v.W > v.H * 1.1, big = Math.min(v.W, v.H) >= 700;
     const m = big ? 28 : 14, th = wide && !big ? 34 : big ? 58 : 44;
-    host.pattern();
+    // Ted 221: painted scene behind the signs (blurred meadow / GH / market / …)
+    if (host.levelScene) host.levelScene(shown); else host.pattern();
     text(cx, G.title, v.W / 2, top + th / 2, big ? 40 : th * 0.7, INK, v.W - 130);
     const q = big ? 54 : 44, qx = v.W - q - 12, qy = top + (th - q) / 2 + 2;
     cx.beginPath(); cx.arc(qx + q / 2, qy + q / 2, q / 2, 0, 7); cx.fillStyle = demo ? '#ffe89a' : CREAM; cx.fill(); cx.strokeStyle = LINE; cx.lineWidth = 2.4; cx.stroke();
@@ -284,21 +339,94 @@ const HGLevelsE = (() => {
       drawLevel(cx, n, bx, by, bw, bh, wide, !allDone && n === now);
     }
   }
+  /** Round wooden medallion with a carved level number (Ted 219 — no flat square tiles). */
+  function woodMedallion(cx, cx0, cy0, r, label) {
+    cx.save();
+    cx.fillStyle = 'rgba(40,22,8,0.28)';
+    cx.beginPath(); cx.ellipse(cx0 + 1.5, cy0 + 2.5, r * 0.95, r * 0.55, 0, 0, 7); cx.fill();
+    const g = cx.createRadialGradient(cx0 - r * 0.25, cy0 - r * 0.3, r * 0.15, cx0, cy0, r);
+    g.addColorStop(0, '#e2b878'); g.addColorStop(0.55, '#b07840'); g.addColorStop(1, '#6a3e18');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(cx0, cy0, r, 0, 7); cx.fill();
+    cx.strokeStyle = '#4a2a12'; cx.lineWidth = Math.max(2, r * 0.12); cx.stroke();
+    // Inner carved ring
+    cx.strokeStyle = 'rgba(60,30,10,0.55)'; cx.lineWidth = Math.max(1.4, r * 0.08);
+    cx.beginPath(); cx.arc(cx0, cy0, r * 0.72, 0, 7); cx.stroke();
+    cx.strokeStyle = 'rgba(255,230,180,0.5)'; cx.lineWidth = Math.max(1.2, r * 0.06);
+    cx.beginPath(); cx.arc(cx0, cy0, r * 0.78, -2.4, -0.4); cx.stroke();
+    text(cx, '' + label, cx0, cy0 + r * 0.06, r * 1.15, '#2a1608');
+    cx.restore();
+  }
+  /** Hanging garden signpost plank — notched top for rope, bowed sides (Ted 219). */
+  function gardenSignPlank(cx, x, y, w, h, tint) {
+    const notch = Math.max(10, Math.min(18, w * 0.05));
+    const bow = Math.max(4, Math.min(10, h * 0.08));
+    const path = () => {
+      cx.beginPath();
+      cx.moveTo(x + notch, y + 3);
+      cx.quadraticCurveTo(x + w * 0.28, y - bow * 0.35, x + w * 0.5, y + 1);
+      cx.quadraticCurveTo(x + w * 0.72, y + bow * 0.4, x + w - notch, y + 3);
+      // right rope ear
+      cx.quadraticCurveTo(x + w - 1, y + 8, x + w - 2, y + notch + 2);
+      cx.quadraticCurveTo(x + w + bow * 0.45, y + h * 0.45, x + w - 3, y + h - bow);
+      cx.quadraticCurveTo(x + w * 0.7, y + h + bow * 0.55, x + w * 0.5, y + h - 1);
+      cx.quadraticCurveTo(x + w * 0.3, y + h + bow * 0.45, x + 3, y + h - bow);
+      cx.quadraticCurveTo(x - bow * 0.4, y + h * 0.5, x + 2, y + notch + 2);
+      cx.quadraticCurveTo(x + 1, y + 8, x + notch, y + 3);
+      cx.closePath();
+    };
+    const wood = cx.createLinearGradient(x, y, x + w * 0.18, y + h);
+    wood.addColorStop(0, '#d0a060'); wood.addColorStop(0.4, '#a87838'); wood.addColorStop(1, '#6e4218');
+    cx.fillStyle = wood; path(); cx.fill();
+    cx.save(); path(); cx.clip();
+    cx.strokeStyle = 'rgba(40,18,6,0.32)'; cx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const gy = y + 10 + i * ((h - 16) / 3.2);
+      cx.beginPath(); cx.moveTo(x + 6, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2.5 : -2.5), x + w - 6, gy); cx.stroke();
+    }
+    if (tint) { cx.fillStyle = tint; cx.fillRect(x + 3, y + 4, w - 6, h - 8); }
+    cx.fillStyle = 'rgba(255,225,170,0.22)'; cx.fillRect(x + 5, y + 4, w - 10, Math.max(5, h * 0.2));
+    cx.restore();
+    cx.strokeStyle = '#4a2a10'; cx.lineWidth = 2.8; path(); cx.stroke();
+  }
+  /** Rope loops that hang a garden sign plank from above. */
+  function ropeHang(cx, x, y, w, inset) {
+    const ix = inset == null ? Math.max(16, w * 0.13) : inset;
+    const ly = y + 5, r = Math.max(5, Math.min(9, w * 0.028));
+    [[x + ix, ly], [x + w - ix, ly]].forEach(([px, py]) => {
+      cx.strokeStyle = '#8a5a28'; cx.lineWidth = Math.max(2.4, r * 0.5); cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(px - 2, py - 14); cx.quadraticCurveTo(px + 5, py - 4, px, py + 8); cx.stroke();
+      cx.fillStyle = '#c08a48'; cx.strokeStyle = '#5a3410'; cx.lineWidth = 1.5;
+      cx.beginPath(); cx.arc(px, py + 3, r, 0, 7); cx.fill(); cx.stroke();
+      cx.fillStyle = '#6a4018'; cx.beginPath(); cx.arc(px, py + 3, r * 0.28, 0, 7); cx.fill();
+    });
+  }
   function drawLevel(cx, n, x, y, w, h, tall, glow) {
     const opened = isOpen(shown, n), fin = done(shown) >= n, tell = lockedT > 0 && lockedN === n, first = lockedT > 0 && n === done(shown) + 1;
     cx.save();
     const beat = first ? 1 + 0.03 * Math.abs(Math.sin(clock * 7)) : glow ? 1 + 0.008 * Math.sin(clock * 4) : 1;
     cx.translate(x + w / 2 + (tell ? Math.sin(lockedT * 40) * Math.max(0, lockedT - 2.2) * 14 : 0), y + h / 2); cx.scale(beat, beat); cx.translate(-x - w / 2, -y - h / 2);
+    // Soft ground shadow — no chrome box
+    cx.fillStyle = 'rgba(40, 24, 10, 0.22)';
+    cx.beginPath(); cx.ellipse(x + w * 0.5, y + h - 2, w * 0.42, Math.max(5, h * 0.06), 0, 0, 7); cx.fill();
+    const sx = x + 2, sy = y + 8, sw = w - 4, sh = h - 12;
     if (glow || first) {
-      const a = 0.5 + 0.5 * Math.sin(clock * 4);
-      cx.save(); cx.shadowColor = 'rgba(255,176,32,0.95)'; cx.shadowBlur = 16 + 14 * a; box(cx, x, y, w, h, 16, '#ffb020'); cx.restore();
+      const a = 0.45 + 0.45 * Math.sin(clock * 4);
+      cx.save();
+      cx.shadowColor = 'rgba(255, 190, 60, ' + (0.55 + 0.35 * a) + ')';
+      cx.shadowBlur = 18 + 10 * a;
+      gardenSignPlank(cx, sx, sy, sw, sh, opened ? 'rgba(255,240,200,0.12)' : 'rgba(80,60,40,0.16)');
+      cx.restore();
+    } else {
+      gardenSignPlank(cx, sx, sy, sw, sh, opened ? 'rgba(255,240,200,0.1)' : 'rgba(80,60,40,0.18)');
     }
-    box(cx, x, y, w, h, 16, opened ? TILE[n - 1] : '#e9e2d3', glow ? '#e08a10' : LINE, glow ? 5 : 3);
-    const s = tall ? Math.min(w * 0.42, h * 0.32) : Math.min(h * 0.72, w * 0.24), nx = tall ? x + 10 : x + 14, ny = tall ? y + 10 : y + (h - s) / 2;
-    box(cx, nx, ny, s, s, 12, CREAM, LINE, 3);
-    text(cx, '' + (tell ? done(shown) + 1 : n), nx + s / 2, ny + s / 2 + s * 0.04, s * 0.78, INK);
-    const mr = Math.max(13, s * 0.2), mw = tall ? 0 : mr * 2 + 16;
-    const ax = tall ? x + 10 : nx + s + 12, ay = tall ? ny + s + 8 : y + 12, aw = tall ? w - 20 : x + w - ax - 12 - mw, ah = tall ? y + h - ay - 12 : h - 24;
+    ropeHang(cx, sx, sy, sw);
+    const medR = tall ? Math.min(w * 0.16, h * 0.16, 36) : Math.min(h * 0.34, w * 0.11, 40);
+    const mx = tall ? x + w * 0.5 : x + 14 + medR;
+    const my = tall ? y + 20 + medR : y + h * 0.5;
+    woodMedallion(cx, mx, my, medR, tell ? done(shown) + 1 : n);
+    const mr = Math.max(13, medR * 0.42), mw = tall ? 0 : mr * 2 + 16;
+    const ax = tall ? x + 12 : mx + medR + 12, ay = tall ? my + medR + 8 : y + 14;
+    const aw = tall ? w - 24 : x + w - ax - 12 - mw, ah = tall ? y + h - ay - 14 : h - 28;
     const list = faces(shown, tell ? done(shown) + 1 : n);
     if (tell) {                                              // tapped too early: this one first
       const fh = Math.min(30, ah * 0.3);
@@ -307,14 +435,14 @@ const HGLevelsE = (() => {
       cx.restore(); hits.push({ level: n, x, y, w, h });
       return;
     }
-    cx.save(); if (!opened) cx.globalAlpha = 0.45;
+    cx.save(); if (!opened) cx.globalAlpha = 0.5;
     const run = store().runs[shown] && store().runs[shown][n], begun = opened && run && list.some((k) => haveOf(shown, run, k) > 0);
     if (tall && list.length > 2) { const c = 2, rw = aw / c, rh = ah / 2; list.forEach((k, i) => tokens(cx, [k], ax + (i % c) * rw, ay + (i / c | 0) * rh, rw, rh, begun ? [haveOf(shown, run, k)] : null)); }
     else if (tall && list.length === 2) list.forEach((k, i) => tokens(cx, [k], ax, ay + i * ah / 2, aw, ah / 2, begun ? [haveOf(shown, run, k)] : null));
     else if (!tall && list.length > 3) list.forEach((k, i) => tokens(cx, [k], ax + (i % 2) * aw / 2, ay + (i / 2 | 0) * ah / 2, aw / 2, ah / 2, begun ? [haveOf(shown, run, k)] : null));
     else tokens(cx, list, ax, ay + (tall ? Math.max(0, ah - 190) / 2 : 0), aw, Math.min(ah, tall ? 190 : 130), begun ? list.map((k) => haveOf(shown, run, k)) : null);
     cx.restore();
-    const cxm = tall ? x + w - mr - 14 : x + w - mr - 14, cym = tall ? ny + s / 2 : y + h / 2;
+    const cxm = x + w - mr - 16, cym = tall ? my : y + h / 2;
     if (fin) tick(cx, cxm, cym, mr); else if (!opened) lock(cx, cxm, cym - mr * 0.3, mr);
     cx.restore();
     hits.push({ level: n, x, y, w, h });
@@ -331,7 +459,8 @@ const HGLevelsE = (() => {
   }
   function drawBar(cx, v) {
     const b = barBox(v), g = cur.game, list = barList(g, cur.level);
-    box(cx, b.x, b.y, b.w, b.h, 10, CREAM, LINE, 2.6);
+    // Ted 211: goal strip is a wood plank sign, not a cream chip
+    woodPlank(cx, b.x, b.y, b.w, b.h, 'rgba(255,248,230,0.22)');
     tokens(cx, list, b.x + 8, b.y + 3, b.w - 16, b.h - 6, list.map((k) => stripOf(g, cur.run, k)), list.map((k) => haveOf(g, cur.run, k)));
   }
 
@@ -341,7 +470,9 @@ const HGLevelsE = (() => {
     const top = v.padT + 8, room = v.H - v.padB - top - 8, side = room < 430 && v.W > 640;
     const w = Math.min(v.W - 24, side ? 704 : 520), h = Math.min(room, side ? 320 : helping ? 420 : 560), x = (v.W - w) / 2, y = top + (room - h) / 2;
     const rise = Math.min(1, t / 0.25); cx.save(); cx.translate(0, (1 - rise) * 30); cx.globalAlpha = rise;
-    box(cx, x, y, w, h, 16, CREAM, LINE, 4);
+    // Ted 223: painted scroll / garden frame with petal confetti (not wood/cream rectangle)
+    if (window.HGPaintCards && HGPaintCards.drawScroll) HGPaintCards.drawScroll(cx, x, y, w, h);
+    else woodPlank(cx, x, y, w, h, 'rgba(255,248,230,0.35)');
     const bh = Math.min(72, h * 0.2), pad = 18;
     if (helping) {
       const L = faces(shown, cur.level);
@@ -522,27 +653,33 @@ const HGLevelsE = (() => {
       if (f > 1.2) { const r = s * 0.26; HGRunner.drawCoin(cx, x + c * 2.5, y + h / 2 - Math.sin(Math.min(1, (f - 1.2) / 0.5) * Math.PI) * h * 0.16, r); }
       d.arrow(x + c * 2, y + h / 2, Math.min(13, c * 0.1));
       const fs = s * (1 - 0.45 * go); if (go < 1) d.pic('flowers', x + c * (0.5 + go * 0.95) - fs / 2, y + (h - fs) / 2, fs, fs);
-      if (f < 0.7) d.finger(cx, x + c * 0.62, y + h * 0.78, 'tap', 1 + f, { scale: Math.max(0.8, Math.min(1.3, h / 150)) });
+      // Ted 199 / pre-show: arrows only — never a pointing hand on Market demo
+      if (f < 0.7) d.arrow(x + c * 0.55, y + h * 0.22, Math.min(14, c * 0.12));
     }
   };
   /** One kind on the selling table: how many she has, or the way to get some. True when drawn here. */
   function drawSlot(kind, x, y, w, h, n) {
     if (!cur || cur.game !== 'market') return false;
-    const cx = host.cx, want = wanted()[kind], a = 0.5 + 0.5 * Math.sin(clock * 4), k = Math.min(h - 8, 96);
-    cx.save();
-    box(cx, x, y, w, h, 10, want === 'sell' ? '#ffe89a' : want ? '#d6f0c4' : n ? '#fff3d2' : '#efe8da', want ? '#e08a10' : n ? LINE : '#b9ae9a', want ? 3 + 1.6 * a : 2.2);
-    if (want === 'fetch') {                                 // none left: a picture of where they come from
-      const pw = Math.min(k * 1.1, w * 0.46);
-      draw1(cx, kind === 'jar' ? 'hive' : 'greenhouse', x + 6, y + 4, pw, h - 8);
-      arrow(cx, x + 6 + pw + 12, y + h / 2, 9);
-      draw1(cx, KIND[kind], x + pw + 30, y + 6, w - pw - 36, h - 12);
-    } else {
-      if (!n) cx.globalAlpha = 0.45;
-      const pw = Math.min(k, w * 0.52), nw = Math.min(40, w * 0.36), l = x + (w - pw - nw - 4) / 2;
-      draw1(cx, KIND[kind], l, y + 4, pw, h - 8);
-      text(cx, '' + n, l + pw + 4 + nw / 2, y + h / 2 + 1, Math.min(34, h * 0.5), INK, nw);
+    const want = wanted()[kind];
+    // Ted 211: host paints Concept-1 crates (big picture + chalkboard count)
+    if (host.marketCrate) host.marketCrate(kind, x, y, w, h, n, want);
+    else {
+      const cx = host.cx, a = 0.5 + 0.5 * Math.sin(clock * 4), k = Math.min(h - 8, 96);
+      cx.save();
+      box(cx, x, y, w, h, 10, want === 'sell' ? '#ffe89a' : want ? '#d6f0c4' : n ? '#fff3d2' : '#efe8da', want ? '#e08a10' : n ? LINE : '#b9ae9a', want ? 3 + 1.6 * a : 2.2);
+      if (want === 'fetch') {
+        const pw = Math.min(k * 1.1, w * 0.46);
+        draw1(cx, kind === 'jar' ? 'hive' : 'greenhouse', x + 6, y + 4, pw, h - 8);
+        arrow(cx, x + 6 + pw + 12, y + h / 2, 9);
+        draw1(cx, KIND[kind], x + pw + 30, y + 6, w - pw - 36, h - 12);
+      } else {
+        if (!n) cx.globalAlpha = 0.45;
+        const pw = Math.min(k, w * 0.52), nw = Math.min(40, w * 0.36), l = x + (w - pw - nw - 4) / 2;
+        draw1(cx, KIND[kind], l, y + 4, pw, h - 8);
+        text(cx, '' + n, l + pw + 4 + nw / 2, y + h / 2 + 1, Math.min(34, h * 0.5), INK, nw);
+      }
+      cx.restore();
     }
-    cx.restore();
     slots = slots.filter((s) => s.kind !== kind); slots.push({ kind, x, y, w, h, n, want });
     return true;
   }
@@ -571,6 +708,7 @@ const HGLevelsE = (() => {
     seedPick: () => { const m = missingSeeds()[0]; return m ? m.key : null; },
     bind: (h) => { host = h; }, faces, tokens, lock, arrow, seen: (g) => !!(host && store().seen[g]), start: (g, n) => play(g, Math.min(n, done(g) + 1)), picOf: pic, get run() { return cur ? cur.run : null; }, get errand() { return errand; }, set errand(g) { errand = g; },
     get level() { return cur ? cur.level : 0; }, get card() { return card; },
+    drawPic: (cx, name, x, y, w, h) => draw1(cx, name, x, y, w, h),
     sync, finish, bar: () => { const b = barBox(host.view()); return { x: b.x + 6, y: b.y, w: b.w - 12, h: b.h }; }, barBottom: () => { const b = barBox(host.view()); return b.y + b.h; },
     peek: () => ({ phase, shown, demo, game: cur && cur.game, level: cur ? cur.level : 0, wait, errand,
       have: cur ? goals(cur.game, cur.level).map((k) => [k.key, haveOf(cur.game, cur.run, k), k.n]) : null,

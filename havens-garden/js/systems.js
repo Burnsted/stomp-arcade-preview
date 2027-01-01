@@ -4,7 +4,10 @@
 
 const HGSystems = (() => {
   /** Kid shop — prices reachable in ~2–4 Market trips (~16 coins per 8 flowers). */
-  const SHOP = [
+  // Legacy 6-item list kept for older callers; O6 catalog lives in js/shop-catalog-o6.js
+  const SHOP = (window.HGShopCatalog && HGShopCatalog.legacyShopList)
+    ? HGShopCatalog.legacyShopList()
+    : [
     { id: 'dressSky', label: 'Ladybug Dress', cost: 12, desc: 'Red with black spots', kind: 'dress', tint: '#6EB5FF' },
     { id: 'dressSunny', label: 'Caterpillar Dress', cost: 16, desc: 'Green stripes', kind: 'dress', tint: '#FFD45A' },
     { id: 'bigNet', label: 'Big Net', cost: 20, desc: 'Catch butterflies easier', kind: 'net' },
@@ -72,12 +75,16 @@ const HGSystems = (() => {
   function freshExtras() {
     return {
       flowerPoints: 0,
+      coinsEarnedTotal: 0,
       bees: 0,
       bugs: { ladybug: 0, grasshopper: 0, butterfly: 0 },
       honey: 0,
       jarsFull: 0,
       jarsEmpty: 8,
-      owned: { greenhouse: 0, shovel: 0, sparkle: 0 },
+      owned: { greenhouse: 0, shovel: 0, sparkle: 0, dressPink: 1 },
+      ownedDresses: {},
+      coinsEarned: 0,
+
       sparkleUntil: 0,
       cbnDone: [],
       cbnPage: 0,
@@ -122,6 +129,9 @@ const HGSystems = (() => {
       if (e.owned[k] == null) e.owned[k] = 0;
     });
     if (!e.wornDress) e.wornDress = '';
+    // Ted O6 boutique catalog migration (coins earned + dress/tool ladders)
+    if (window.HGShopCatalog && HGShopCatalog.migrate) HGShopCatalog.migrate(e);
+    if (e.coinsEarned == null) e.coinsEarned = Math.max(((e.stats||{}).coinsEarned)|0, e.flowerPoints|0);
     // Alias prior id names → current owned flags
     if (src.owned && src.owned.multiPick) e.owned.sparkle = src.owned.multiPick | e.owned.sparkle | 0;
     if (src.multiPickBasket) e.owned.sparkle = 1;
@@ -145,6 +155,10 @@ const HGSystems = (() => {
     Object.keys(artKeep).forEach((k) => { e.cbnArtStickers[k] = 1; });
     if (!Array.isArray(e.kidArtGallery)) e.kidArtGallery = [];
     e.kidArtGallery = e.kidArtGallery.filter((it) => it && it.id && it.thumb).slice(0, 12);
+    // Free Draw studio draft + My Drawings gallery (v0.1.202)
+    if (e.freeDrawDraft && typeof e.freeDrawDraft === 'object' && !e.freeDrawDraft.data) e.freeDrawDraft = null;
+    if (!Array.isArray(e.freeDrawGallery)) e.freeDrawGallery = [];
+    e.freeDrawGallery = e.freeDrawGallery.filter((it) => it && it.id && it.data).slice(0, 10);
     if (!Array.isArray(e.cbnGalleryWall)) e.cbnGalleryWall = e.cbnDone.slice();
     else {
       e.cbnGalleryWall = e.cbnGalleryWall.filter((id) => {
@@ -162,6 +176,13 @@ const HGSystems = (() => {
     if (!e.cbnDaily || typeof e.cbnDaily !== 'object') e.cbnDaily = {};
     // Preserve coins / jars / honey / bees — never floor to zero on bad NaN
     e.flowerPoints = Math.max(0, (e.flowerPoints | 0) || (src.points | 0) || (src.coins | 0) || 0);
+    // Ted 216: unlocks use lifetime coins earned (not current purse after spends)
+    if (e.coinsEarnedTotal == null) {
+      e.coinsEarnedTotal = Math.max(e.flowerPoints | 0, ((e.stats && e.stats.coinsEarned) | 0));
+    } else {
+      e.coinsEarnedTotal = Math.max(0, e.coinsEarnedTotal | 0);
+    }
+    if (!e.ownedDresses || typeof e.ownedDresses !== 'object') e.ownedDresses = {};
     e.bees = Math.max(0, e.bees | 0);
     e.honey = Math.max(0, e.honey | 0);
     e.jarsEmpty = Math.max(0, e.jarsEmpty | 0);
