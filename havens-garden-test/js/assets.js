@@ -61,6 +61,8 @@ const RUNNER_FILES = [
   'haven-run-04.png', 'haven-run-05.png', 'haven-run-06.png',
   'haven-boost-head.png',
   // Baked ONE-piece boost: wings meeting + rear head (no runtime composite)
+  // Ted 193: multi = every lobe a different color, none pink (preferred)
+  'haven-boost-multi.png',
   'haven-boost-blue.png', 'haven-boost-orange.png',
   'haven-boost-yellow.png', 'haven-boost-pink.png',
   'haven-jump.png', 'haven-duck.png',

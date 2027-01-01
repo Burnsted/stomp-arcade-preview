@@ -1,4 +1,4 @@
 boulder-dodge d7cc03d (rollback)
 terrain-park 259b6ce (faster pace, new rider)
 havens-garden 1602d320 (v0.1.91-water-tip)
-havens-garden-test d4cb4f14 (v0.1.177-howto)
+havens-garden-test d4c7293c (v0.1.193-howto)

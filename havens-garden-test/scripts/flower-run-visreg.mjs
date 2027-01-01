@@ -256,10 +256,10 @@ for (const vp of [
     { ok: !!(info.runBanner && info.runBanner.countersHaveIcons),
       name: vp.name + '.slimCountersHaveIcons',
       got: info.runBanner },
-    // Ted 191: boost wings ≈ shoulder/body width (~0.44× havenH), Haven size unchanged
-    { ok: info.boostWingSpan == null || (info.boostWingSpan <= wantHaven * 0.55
-      && info.boostWingSpan >= wantHaven * 0.32),
-      name: vp.name + '.boostWingShoulderSpan',
+    // Ted 193: boost wings ≈ body width (~0.62× havenH), not head-hat sized
+    { ok: info.boostWingSpan == null || (info.boostWingSpan <= wantHaven * 0.78
+      && info.boostWingSpan >= wantHaven * 0.48),
+      name: vp.name + '.boostWingBodySpan',
       got: { boostWingSpan: info.boostWingSpan, havenH: wantHaven } },
     { ok: Math.abs((info.boostHavenH || info.havenH) - wantHaven) <= TOL.havenH,
       name: vp.name + '.boostKeepsHavenSize',

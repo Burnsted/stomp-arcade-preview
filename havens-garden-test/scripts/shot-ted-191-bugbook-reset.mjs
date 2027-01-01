@@ -22,6 +22,7 @@ function contentType(p) {
   if (p.endsWith('.css')) return 'text/css';
   if (p.endsWith('.webp')) return 'image/webp';
   if (p.endsWith('.png')) return 'image/png';
+  if (p.endsWith('.svg')) return 'image/svg+xml';
   if (p.endsWith('.json') || p.endsWith('.webmanifest')) return 'application/json';
   return 'application/octet-stream';
 }
