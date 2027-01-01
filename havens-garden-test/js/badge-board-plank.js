@@ -28,6 +28,19 @@ const HGBadgePlank = (() => {
   const CREAM = '#FFF8E7';
   const INK = '#2a1a10';
 
+  /** Per-game medallion rim + progress fill colors (Ted color pass). */
+  const RIM = {
+    runner: '#F0C030',      // Flower Run yellow
+    greenhouse: '#5CB85A',  // Greenhouse green
+    butterfly: '#4A9FE0',   // Butterflies blue
+    cbn: '#9B6AD8',         // Rainbow Artist purple
+    market: '#F08A30',      // Market orange
+    hive: '#E0B020',        // Honey gold
+    bugbook: '#5A9A88',
+    firefly: '#6EC4D8',
+    night: '#6EC4D8'
+  };
+
   function bind(h) { host = h; return HGBadgePlank; }
 
   function load(name) {
@@ -119,10 +132,24 @@ const HGBadgePlank = (() => {
     cx.fillRect(x, y, w, h);
   }
 
-  /** Franz empty-star art is solid white — tint it dark so it reads empty on wood. */
+  /** Franz empty-star art is solid white — tint it dark so it reads empty on wood.
+   *  Earned stars get a shiny gold glow (Ted color pass). */
   function drawStar(cx, filled, x, y, s) {
     if (filled) {
+      cx.save();
+      cx.shadowColor = 'rgba(255, 210, 60, 0.9)';
+      cx.shadowBlur = Math.max(7, s * 0.5);
+      cx.filter = 'saturate(1.35) brightness(1.12)';
       drawImg(cx, 'badge-14-star-filled', x, y, s, s);
+      cx.filter = 'none';
+      cx.shadowBlur = 0;
+      // Soft highlight speck
+      cx.globalAlpha = 0.55;
+      cx.fillStyle = '#FFF6C0';
+      cx.beginPath();
+      cx.arc(x + s * 0.35, y + s * 0.32, Math.max(1.5, s * 0.12), 0, 7);
+      cx.fill();
+      cx.restore();
       return;
     }
     const im = load('badge-15-star-empty');
@@ -132,6 +159,79 @@ const HGBadgePlank = (() => {
     cx.filter = 'brightness(0.42) sepia(0.35) saturate(0.6)';
     cx.drawImage(im, x, y, s, s);
     cx.filter = 'none';
+    cx.restore();
+  }
+
+  function paintRim(cx, mx, my, med, color) {
+    // Soft painted ring under / over the Franz medallion frame
+    const r = med * 0.48;
+    const cx0 = mx + med / 2;
+    const cy0 = my + med / 2;
+    cx.save();
+    cx.strokeStyle = color;
+    cx.lineWidth = Math.max(4, med * 0.1);
+    cx.lineCap = 'round';
+    cx.globalAlpha = 0.92;
+    cx.beginPath();
+    cx.arc(cx0, cy0, r, 0, 7);
+    cx.stroke();
+    cx.globalAlpha = 0.35;
+    cx.lineWidth = Math.max(2, med * 0.05);
+    cx.strokeStyle = '#FFF8D0';
+    cx.beginPath();
+    cx.arc(cx0, cy0, r * 0.92, -0.8, 0.6);
+    cx.stroke();
+    cx.restore();
+  }
+
+  function paintTitleGarland(cx, x, y, w, h) {
+    const petals = ['#F07060', '#F0C040', '#6CB8E8', '#7BC86A', '#C890E8', '#FF9A60', '#FF86A8'];
+    // Vine along top + bottom of the title plank
+    cx.save();
+    cx.strokeStyle = '#4A9A48';
+    cx.lineWidth = Math.max(2, h * 0.06);
+    cx.lineCap = 'round';
+    cx.globalAlpha = 0.7;
+    cx.beginPath();
+    cx.moveTo(x + 8, y + h * 0.2);
+    cx.quadraticCurveTo(x + w * 0.5, y + h * 0.05, x + w - 8, y + h * 0.2);
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(x + 8, y + h * 0.82);
+    cx.quadraticCurveTo(x + w * 0.5, y + h * 0.95, x + w - 8, y + h * 0.82);
+    cx.stroke();
+    cx.restore();
+    const n = Math.max(12, Math.round(w / 26));
+    for (let row = 0; row < 2; row++) {
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const fx = x + t * w;
+        const fy = y + h * (row === 0 ? 0.16 : 0.84) + ((i % 2) ? 1.5 : -1.5);
+        const s = Math.max(4.5, h * 0.15);
+        cx.save();
+        cx.globalAlpha = 0.95;
+        cx.fillStyle = petals[(i + row * 3) % petals.length];
+        for (let p = 0; p < 5; p++) {
+          const a = p * Math.PI * 2 / 5;
+          cx.beginPath();
+          cx.ellipse(fx + Math.cos(a) * s * 0.55, fy + Math.sin(a) * s * 0.55, s * 0.42, s * 0.28, a, 0, 7);
+          cx.fill();
+        }
+        cx.fillStyle = '#F2D060';
+        cx.beginPath();
+        cx.arc(fx, fy, s * 0.28, 0, 7);
+        cx.fill();
+        cx.restore();
+      }
+    }
+    // Soft leaf sprigs at the plank ends
+    cx.save();
+    cx.fillStyle = '#5AAA58';
+    cx.globalAlpha = 0.8;
+    cx.beginPath();
+    cx.ellipse(x + 12, y + h * 0.5, h * 0.26, h * 0.14, -0.5, 0, 7);
+    cx.ellipse(x + w - 12, y + h * 0.5, h * 0.26, h * 0.14, 0.5, 0, 7);
+    cx.fill();
     cx.restore();
   }
 
@@ -179,7 +279,9 @@ const HGBadgePlank = (() => {
 
     const titleH = Math.min(72, Math.max(48, (bot - top) * 0.09));
     const titleW = Math.min(W - 28, 420);
-    drawImg(cx, 'badge-01-title-plank', (W - titleW) / 2, top, titleW, titleH);
+    const titleX = (W - titleW) / 2;
+    drawImg(cx, 'badge-01-title-plank', titleX, top, titleW, titleH);
+    paintTitleGarland(cx, titleX, top, titleW, titleH);
     creamText('Badge Board', W / 2, top + titleH * 0.62, {
       font: '800 ' + Math.round(titleH * 0.42) + 'px Fredoka, system-ui, sans-serif',
       color: CREAM, halo: 3.5, fit: titleW * 0.8
@@ -222,12 +324,19 @@ const HGBadgePlank = (() => {
         hits.push({ id: 'go', modeKey: row.modeKey, x: ax - 6, y: ay - 6, w: actS + 12, h: actS + 12 });
       }
 
-      // Medallion
+      // Medallion + colored rim per game
       const med = Math.min(rowH - 14, phone ? 56 : 64);
       const mx = padX + 10;
       const my = y + (rowH - med) / 2;
+      const rim = RIM[row.id] || RIM.runner;
+      paintRim(cx, mx, my, med, rim);
       drawImg(cx, row.center, mx + med * 0.12, my + med * 0.12, med * 0.76, med * 0.76);
       drawImg(cx, 'badge-03-medallion-frame', mx, my, med, med);
+      // Second soft rim pass so color peeks past the Franz wood frame
+      cx.save();
+      cx.globalAlpha = 0.55;
+      paintRim(cx, mx, my, med, rim);
+      cx.restore();
 
       // Stars + coin (mid-right, left of Go)
       const starS = Math.min(20, rowH * 0.24);
@@ -255,7 +364,7 @@ const HGBadgePlank = (() => {
         align: 'left', fit: textW, color: '#FFF4D8'
       });
 
-      // Progress trough + x/y BESIDE the bar (not inside)
+      // Progress trough + bright rim-matched fill
       const frac = row.have + '/' + row.need;
       cx.save();
       cx.font = '800 ' + progPx + 'px Fredoka, system-ui, sans-serif';
@@ -267,17 +376,29 @@ const HGBadgePlank = (() => {
       const by = y + rowH * 0.64;
       drawImg(cx, 'badge-12-progress-trough', bx, by, barW, barH);
       const pct = Math.max(0, Math.min(1, row.have / Math.max(1, row.need)));
+      // Soft colored bed in the trough so empty bars still read as the game color
+      cx.save();
+      cx.globalAlpha = 0.48;
+      cx.fillStyle = rim;
+      cx.fillRect(bx + 3, by + 3, barW - 6, barH - 6);
+      cx.restore();
       if (pct > 0.02) {
         const fill = load('badge-13-progress-fill');
-        if (fill) {
-          const fw = Math.max(8, barW * pct);
-          cx.save();
-          cx.beginPath();
-          cx.rect(bx, by, fw, barH);
-          cx.clip();
-          cx.drawImage(fill, bx, by, barW, barH);
-          cx.restore();
-        }
+        const fw = Math.max(8, barW * pct);
+        cx.save();
+        cx.beginPath();
+        cx.rect(bx + 1, by + 1, fw - 2, barH - 2);
+        cx.clip();
+        if (fill) cx.drawImage(fill, bx, by, barW, barH);
+        cx.globalCompositeOperation = 'multiply';
+        cx.globalAlpha = 0.8;
+        cx.fillStyle = rim;
+        cx.fillRect(bx, by, barW, barH);
+        cx.globalCompositeOperation = 'screen';
+        cx.globalAlpha = 0.28;
+        cx.fillStyle = '#FFF4B0';
+        cx.fillRect(bx, by, barW, barH * 0.4);
+        cx.restore();
       }
       creamText(frac, bx + barW + 8, by + barH * 0.78, {
         font: '800 ' + progPx + 'px Fredoka, system-ui, sans-serif',
