@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.189-howto';
+const VER = 'v0.1.190-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1734,7 +1734,8 @@ function plantKinds() {
   if (seedBasketCarry) {
     const id = seedBasketKind || 'daisy';
     const packs = seedPacks();
-    const n = Math.max(packs[id] | 0, EX().seeds | 0);
+    // Pack count only — never fold loose EX().seeds into the basket (older saves)
+    const n = packs[id] | 0;
     if (n > 0) return [{ id, n, seed: 1 }];
   }
   const out = [], at = {};
@@ -1764,16 +1765,11 @@ function takePlantSource(id) {
   const packs = seedPacks();
   // Basket-plant path: always spend a dried seed first (never a leftover bouquet flower)
   if (seedBasketCarry && (seedBasketKind || 'daisy') === id) {
+    // Spend the dried pack seed only — do not also burn a loose EX().seeds (Ted / Claude J)
     if ((packs[id] | 0) > 0) {
       packs[id] -= 1;
       if (!packs[id]) delete packs[id];
-      EX().seeds = Math.max(0, (EX().seeds | 0) - 1);
-      if (!(packs[id] | 0) && (EX().seeds | 0) <= 0) seedBasketCarry = 0;
-      return true;
-    }
-    if ((EX().seeds | 0) > 0) {
-      EX().seeds -= 1;
-      if ((EX().seeds | 0) <= 0) seedBasketCarry = 0;
+      if (!(packs[id] | 0)) seedBasketCarry = 0;
       return true;
     }
   }
@@ -3207,8 +3203,8 @@ function resolveWaterFocus() {
  */
 function resolvePlantFocus() {
   if (!(state === ST.GREENHOUSE && !gardenCam.outdoor && seedBasketCarry
-      && (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready')
-      && hasPlantableSource() && !bedsNeedWaterJob())) {
+      && (nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready' || plantAnim)
+      && (hasPlantableSource() || plantAnim) && !bedsNeedWaterJob())) {
     return null;
   }
   const spots = plantSpots();
@@ -3221,21 +3217,39 @@ function resolvePlantFocus() {
   const bedW = spot.hitW || 44;
   const bedMinX = spot.hitX != null ? spot.hitX : spot.x - bedW / 2;
   const bedMaxX = bedMinX + bedW;
-  const minMargin = h * 0.32;
-  let face = 1;
-  // Stand in the aisle BESIDE the pot (clear of the wood), hand reaches the rim
-  let standX = bedMinX - h * 0.22 - Math.max(8, bedW * 0.08);
-  if (standX < minMargin) {
-    face = -1;
-    standX = bedMaxX + h * 0.22 + Math.max(8, bedW * 0.08);
-    if (standX > W - minMargin) standX = W - minMargin;
-  }
-  // Feet on the dirt aisle in front of the planter lip — never inside the box
-  const standY = spot.y + Math.max(18, (spot.hitH || 44) * 0.42);
+  const minMargin = h * 0.30;
+  const wide = W > H * 1.05;
+  // Same-row pots on this side of the aisle — stand past the outer rim so no pot is covered
+  const left = spot.x < W * 0.5;
+  const face = left ? -1 : 1;
+  const half = (s) => (s.hitW || 44) / 2;
+  const row = spots.filter((s) => Math.abs(s.y - spot.y) < 14 && (s.x < W * 0.5) === left);
+  const edge = row.length
+    ? (left ? Math.max.apply(null, row.map((s) => s.x + half(s))) : Math.min.apply(null, row.map((s) => s.x - half(s))))
+    : (left ? bedMaxX : bedMinX);
+  // Beside the pot / row edge — close enough that a seed drops from her hand into the pot
+  // (Stay in the aisle between bed columns; do not snap back to the door mark.)
+  let standX = edge - face * Math.max(h * 0.22, bedW * 0.55 + 10);
+  // Keep her body off the pot AABB: left edge of sprite clear of pot center
+  if (left) standX = Math.max(standX, spot.x + bedW * 0.55 + h * 0.30);
+  else standX = Math.min(standX, spot.x - bedW * 0.55 - h * 0.30);
+  standX = Math.max(minMargin, Math.min(W - minMargin, standX));
+  // Feet on the aisle / in front of the box — never inside a planter
+  const standY = wide
+    ? Math.min(H - 8, Math.max(g.y, spot.y + (spot.hitH || 44) * 1.15))
+    : Math.max(g.y, spot.y + Math.max(28, (spot.hitH || 44) * 0.55));
+  const potX = spot.x;
+  // Pot mouth (soil opening), not the front wall lip
+  const potY = spot.y - Math.max(18, (spot.hitH || 44) * 0.52);
+  // Hand that drops the seed (toward the pot) — short arc into the mouth
+  const handX = standX + face * h * 0.12;
+  const handY = standY - h * 0.42;
+  // Walk-with-basket rim (guide arrow origin)
+  const basketX = standX + face * h * 0.18;
+  const basketY = standY - h * 0.34;
   return {
     x: standX, y: standY, h, face, idx, outdoor: 0,
-    potX: spot.x, potY: spot.y - Math.max(10, (spot.hitH || 44) * 0.22),
-    spot
+    potX, potY, basketX, basketY, handX, handY, spot
   };
 }
 
@@ -4406,14 +4420,19 @@ function doPlantAt(spotIdx, outdoor, preferredId) {
   }
   const ba = seedlingDrag
     ? { x: seedlingDrag.x, y: seedlingDrag.y }
-    : seedBasketCarry
-      ? { x: g.x + (girl.face || 1) * g.h * 0.18, y: g.y - g.h * 0.38 }
-      : basketPos(g.x, g.y, g.h);
+    : seedBasketCarry && focus
+      // Drop from her reaching hand into the pot mouth (short arc)
+      ? { x: focus.handX != null ? focus.handX : focus.basketX, y: focus.handY != null ? focus.handY : focus.basketY }
+      : seedBasketCarry
+        ? { x: g.x + (girl.face || 1) * g.h * 0.12, y: g.y - g.h * 0.42 }
+        : basketPos(g.x, g.y, g.h);
   // Prefer the live pot hit from focus / ghSpotByIndex — never fall back to aisle center
   const spot = (!outdoor && (focus && focus.spot)) || ghSpotByIndex(spotIdx, outdoor);
-  const dest = spot
-    ? { x: spot.x, y: spot.y - Math.max(12, (spot.hitH || 44) * 0.28) }
-    : spotXY(spotIdx, outdoor);
+  const dest = (!outdoor && focus && focus.potX != null)
+    ? { x: focus.potX, y: focus.potY }
+    : spot
+      ? { x: spot.x, y: spot.y - Math.max(16, (spot.hitH || 44) * 0.48) }
+      : spotXY(spotIdx, outdoor);
   const flowerId = resolvePlantFlowerId(preferredId);
   seedlingDrag = null;
   if (!flowerId) return;
@@ -9658,7 +9677,7 @@ function togglePauseGame() {
 
 /**
  * Ted 180/354: painted banner across the top (counters only — no hamburger).
- * Home floats bottom-right on every screen. Settings lives as a Home tile.
+ * Floating Home only where there is no other way back (Ted 190). Settings is a Home tile.
  */
 function drawChrome() {
   hit.mute = null;
@@ -9672,11 +9691,11 @@ function drawChrome() {
     return;
   }
 
-  // MENU draws the banner inside drawMenu — Home still floats BR
+  // MENU draws the banner inside drawMenu — no floating Home on the Home tile page
   if (state === ST.MENU) {
     homeMenuSpot = null;
     hit.verChip = { x: W - 170, y: padT + 58, w: 160, h: 18 };
-    drawFloatingHome();
+    hit.navHome = null;
     if (runIntroOpen) drawRunIntro();
     if (runGoMarketPrompt) drawRunGoMarketPrompt();
     return;
@@ -10887,7 +10906,8 @@ function drawSeedlingTray() {
   if (state !== ST.GREENHOUSE || plantAnim || gardenCam.outdoor) return;
   // Ted 189: after drying she plants from the carried basket — no packet picker / no tray
   if (seedBasketCarry) {
-    drawBasketSeedChip();
+    // Hide while watering so the chip doesn't sit on her hair (Claude J)
+    if (nurseryMode === 'plant' || plantAnim) drawBasketSeedChip();
     return;
   }
   if (nurseryMode !== 'plant' && nurseryMode !== 'look' && nurseryMode !== 'ready') return;
@@ -10916,13 +10936,17 @@ function drawSeedlingTray() {
 function drawBasketSeedChip() {
   const id = seedBasketKind || 'daisy';
   const packs = seedPacks();
-  const n = Math.max(packs[id] | 0, EX().seeds | 0);
+  const n = packs[id] | 0;
   if (n <= 0) return;
   const basket = Assets.get('seedStepBasketSome') || Assets.get('seedStepBasketFull') || Assets.get('seedStepBasketEmpty');
   const seed = Assets.get('seedStepSeed') || Assets.get('seed');
   const cw = 118, ch = 40;
   const x = (W - cw) / 2;
-  const y = Math.max(padT + 58, (chromeBannerBottom || padT + 56) + 8);
+  // Sit below the Greenhouse goal sign — never hide behind it (Claude J)
+  const goal = window.HGLevelsE && HGLevelsE.playing('greenhouse') && HGLevelsE.bar();
+  const y = goal
+    ? goal.y + goal.h + 8
+    : Math.max(padT + 58, (chromeBannerBottom || padT + 56) + 8);
   // Painted seed counter (same storybook chip as drying — never plain dots)
   drawUiChrome(x, y, cw, ch, 8, { fill: '#FFF8E7', alpha: 0.96, line: 2.4 });
   if (seed) cx.drawImage(seed, x + 12, y + 5, 26, 30);
@@ -11092,16 +11116,28 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
   // Gallery wall in screen space (above beds, on the glass) so pan/clip never hides it
   if (!outdoorFlag) drawCbnGalleryWall(lim);
 
-  // While watering, draw Haven after beds so she stands beside the bed (not under blooms)
-  const deferHaven = !!(nurseryMode === 'water' && wateringHeld);
-  if (!deferHaven) drawGardenHaven();
+  // Depth-sort Haven with beds by feet Y so pots never paint over her face, and she
+  // never covers pots in front of her (Ted / Claude J).
+  const waterHeld = !!(nurseryMode === 'water' && wateringHeld);
+  const plantFocus = !outdoorFlag ? resolvePlantFocus() : null;
+  const waterFocus = resolveWaterFocus();
+  const focus = waterFocus || plantFocus;
+  const havenFeetY = focus ? focus.y : gardenGirl().y;
+  const insertHaven = !!(waterHeld || plantFocus);
+  if (!insertHaven) drawGardenHaven();
   if (outdoorFlag) drawBouquetGaps();
   const spots = (outdoorFlag ? outdoorSpots() : plantSpots()).slice().sort((a, b) => a.y - b.y);
   const plantReady = hasPlantableSource() && (
     nurseryMode === 'plant' || nurseryMode === 'look' || nurseryMode === 'ready'
   );
   const guide = ghGuideSpot();
+  let havenDrawn = !insertHaven;
   spots.forEach((s) => {
+    // Draw Haven once beds behind her feet are done
+    if (insertHaven && !havenDrawn && s.y >= havenFeetY - 4) {
+      drawGardenHaven();
+      havenDrawn = true;
+    }
     const b = outdoorFlag ? outdoorAt(s.i) : bedAt(s.i);
     const slotLive = outdoorFlag || slotIsPlantable(s.i);
     const empty = !b || (!(b.grown | 0) && !bedMix(b).length);
@@ -11133,7 +11169,7 @@ function drawFranzComposite(sz, bedsArr, outdoorFlag) {
       i: s.i, outdoor: outdoorFlag ? 1 : 0, planter: s.planter, row: s.row
     });
   });
-  if (deferHaven) drawGardenHaven();
+  if (insertHaven && !havenDrawn) drawGardenHaven();
   return true;
 }
 
@@ -12532,7 +12568,8 @@ function drawGhArcWay(cx, x0, y0, x1, y1, t, color) {
 function drawGhWaterGuide() {
   hit.ghGuideArrow = null;
   if (nurseryView !== 'inside' || gardenCam.outdoor) return;
-  if (growAnim || plantAnim || upgradeAnim) return;
+  // Keep the basket→pot arrow + glow while a basket seed is in flight (Ted 190)
+  if (growAnim || upgradeAnim || (plantAnim && !seedBasketCarry)) return;
   const spots = plantSpots();
   const t = (typeof loopGuidePulse === 'number' ? loopGuidePulse : performance.now() / 1000);
   const pulse = 0.55 + 0.45 * Math.sin(t * 4.2);
@@ -12574,17 +12611,21 @@ function drawGhWaterGuide() {
   }
 
   // 0) Plant job first: seed packet → empty bed (never point at empty soil with nothing to plant)
-  if (hasPlantableSource() && freeIndoorSpot() >= 0 && !bedsNeedWaterJob()) {
+  const plantIdx = (plantAnim && plantSpot >= 0) ? plantSpot : freeIndoorSpot();
+  if ((hasPlantableSource() || (plantAnim && seedBasketCarry)) && plantIdx >= 0 && !bedsNeedWaterJob()) {
     const g0 = gardenGirl();
     const seed = (hit.seedlings || []).find((q) => q.id && !q.next && !q.cut);
-    const potI = freeIndoorSpot();
-    const pot = spots.find((q) => q.i === potI) || spots[potI];
-    // Ted 189: basket → next pot (no packet tray in the drying→plant flow)
+    const pot = spots.find((q) => q.i === plantIdx) || spots[plantIdx];
+    // Ted 190: short arrow from the white-lined basket to the glowing pot
     if (seedBasketCarry && pot) {
       const hw = pot.hitW || 44, hh = pot.hitH || 44;
       const pf = resolvePlantFocus() || g0;
       glowAt(pot, hw, hh, true);
-      pointArrow(pf.x + (pf.face || 1) * pf.h * 0.18, pf.y - pf.h * 0.35, pot.x, pot.y - Math.max(10, hh * 0.2), '#5ecf7a', {
+      const fromX = pf.basketX != null ? pf.basketX : (pf.x + (pf.face || 1) * pf.h * 0.20);
+      const fromY = pf.basketY != null ? pf.basketY : (pf.y - pf.h * 0.36);
+      const toX = pot.x;
+      const toY = pot.y - Math.max(16, hh * 0.48);
+      pointArrow(fromX, fromY, toX, toY, '#5ecf7a', {
         x: pot.hitX != null ? pot.hitX : pot.x - hw / 2,
         y: pot.hitY != null ? pot.hitY : pot.y - hh * 0.7,
         w: hw, h: hh, i: pot.i, kind: 'plant'
@@ -13249,7 +13290,10 @@ function drawHomeStoryBanner(opts) {
   // Ted 185: during Flower Run / results, always use the slim counters row so the
   // Goal HUD at playTop+4 stays fully visible under the banner (177 playfield lock).
   const slim = (landscape && H < 700) || isRunnerChrome();
-  const by = padT + 2;
+  // Banner stays pinned near the top; padT may grow under it on menu pages (Claude J).
+  // Play fields keep padT=12 so by === padT+2 — Flower Run / GH / Market geometry unchanged.
+  const by = 14;
+  cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
   homeMenuSpot = null;
   hit.navPlaces = null;
   ensureBannerG();
@@ -13399,26 +13443,46 @@ function fitAboveHome() {
   padB = none || !home ? base : Math.max(base, H - home.y + 6);
 }
 
-/** Ted 180/185: round painted Home — bottom-right by default; clear of card buttons/rows. */
+/**
+ * Floating Home only where there is no other way back (Ted 190).
+ * Hiding it also clears fitAboveHome's bottom reserve so content can use that space.
+ */
+function wantsFloatingHome() {
+  // Home tile page / boot — already home
+  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU) return false;
+  // Drying flows straight into the Greenhouse
+  if (state === ST.DRYING) return false;
+  // Go-to-Market prompt: Go / Later — never a second Home
+  if (runGoMarketPrompt) return false;
+  // Trophy / unlock Yay! cards
+  if (trophyCeleb) return false;
+  // End cards that already offer Home / Levels / Yay / Play again
+  if (bugWinOpen || fireflyWinOpen || hiveWinOpen) return false;
+  const peek = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
+  const phase = peek && peek.phase;
+  // Finish / help / again cards already have Levels / Try again / place buttons
+  if (phase === 'finish' || phase === 'help' || phase === 'again') return false;
+  // Levels 1/2/3 picker has no painted back — keep Home so she can leave
+  // Active play (Flower Run, Butterflies, Bees, Fireflies, Colors, GH, Market,
+  // Settings, Bug Book, Badges, …) — keep Home unless a card above hid it
+  return true;
+}
+
+/** Ted 180/185: round painted Home — bottom-right when wanted; clear of card buttons/rows. */
 let _floatingHomeDeep = 0;
 function floatingHomeRect() {
   const s = Math.max(52, Math.min(64, Math.round(Math.min(W, H) * 0.09)));
   // I3 levels peek() → host.view() → floatingHomeRect — never re-enter peek
   if (_floatingHomeDeep) {
+    if (!wantsFloatingHome()) return null;
     return { x: W - s - 12, y: H - s - Math.max(10, safeInsetBottom() + 4), w: s, h: s };
   }
   _floatingHomeDeep++;
   try {
-    const peek = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
-    const phase = peek && peek.phase;
-    // Finish / help / again / trophy cards already offer Levels / Yay! — hide Home so it
-    // never covers the card, Level rows, or CTAs (Ted 185).
-    if (trophyCeleb || phase === 'finish' || phase === 'help' || phase === 'again') return null;
-    // Ted 189 / Claude J: keep Home bottom-right on the levels picker.
-    // Parking it under the banner made fitAboveHome set padB ≈ H − banner, so Level
-    // 1/2/3 cards got negative height and could not be tapped (187/188 upright).
+    if (!wantsFloatingHome()) return null;
+    // Ted 189: keep Home bottom-right on the levels picker (not under the banner).
     const x = W - s - 12;
-    const y = H - s - Math.max(10, safeInsetBottom() + 4); // one spot on every screen; pages end above it (fitAboveHome)
+    const y = H - s - Math.max(10, safeInsetBottom() + 4);
     return { x, y, w: s, h: s };
   } finally {
     _floatingHomeDeep--;
@@ -13426,11 +13490,6 @@ function floatingHomeRect() {
 }
 
 function drawFloatingHome() {
-  // Ted 182: Home FAB does nothing on the Home page — hide it there only
-  if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU) {
-    hit.navHome = null;
-    return;
-  }
   const r = floatingHomeRect();
   if (!r) { hit.navHome = null; return; }
   cx.save();
@@ -14601,10 +14660,11 @@ function update(dt) {
       });
     }
     if (plantAnim) {
-      plantAnimT += dt;
+      // Tests may pin the seed mid-flight (freezePlantFlyMid) — don't advance past the pot
+      if (!(plantFly && plantFly.hold)) plantAnimT += dt;
       if (plantFly) {
-        plantFly.t += dt;
-        if (plantFly.t >= plantFly.life) finishPlant();
+        if (!plantFly.hold) plantFly.t += dt;
+        if (!plantFly.hold && plantFly.t >= plantFly.life) finishPlant();
       } else if (plantAnimT >= 0.55) {
         finishPlant();
       }
@@ -17001,13 +17061,29 @@ window.HavensGarden = {
   getCbnHits: () => (window.HGCbn ? HGCbn.getHits() : null),
   buyUpgrade, doPlantAt, doWaterAt, doPick,
   /** Test helper: freeze basket-plant mid-flight into the target pot for shots. */
+  releasePlantFlyHold: () => {
+    if (!plantFly || !plantAnim) return false;
+    plantFly.hold = 0;
+    plantFly.t = plantFly.life;
+    finishPlant();
+    return true;
+  },
   freezePlantFlyMid: () => {
     if (!plantFly || !plantAnim) return null;
-    plantFly.t = plantFly.life * 0.45;
+    // Near the pot mouth so the seed reads as landing inside (not mid-aisle)
+    plantFly.t = plantFly.life * 0.78;
+    plantFly.hold = 1;
+    const g = state === ST.GREENHOUSE ? gardenGirl() : { h: H * girlFrameFrac() };
+    const h = g.h || H * 0.32;
     return {
       x0: plantFly.x0, y0: plantFly.y0, x1: plantFly.x1, y1: plantFly.y1,
-      girl: { x: girl.x, y: girl.y, face: girl.face },
-      spot: plantSpot
+      girl: { x: girl.x, y: girl.y, face: girl.face, h },
+      haven: {
+        x: girl.x - h * 0.28, y: girl.y - h * 0.98, w: h * 0.56, h: h * 0.98,
+        feetX: girl.x, feetY: girl.y
+      },
+      spot: plantSpot,
+      arrow: hit.ghGuideArrow ? Object.assign({}, hit.ghGuideArrow) : null
     };
   },
   peekPlantFly: () => (plantFly ? Object.assign({}, plantFly) : null),
@@ -17089,6 +17165,8 @@ window.HavensGarden = {
   /** Ted 185 pre-publish: chrome + market cart / Home hits for visreg. */
   hitTestSnapshot: () => ({
     navHome: hit.navHome ? Object.assign({}, hit.navHome) : null,
+    sceneHaven: hit.sceneHaven ? Object.assign({}, hit.sceneHaven) : null,
+    ghGuideArrow: hit.ghGuideArrow ? Object.assign({}, hit.ghGuideArrow) : null,
     market: hit.market ? {
       toShop: hit.market.toShop ? Object.assign({}, hit.market.toShop) : null,
       spendCart: hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null
@@ -17140,7 +17218,10 @@ window.HavensGarden = {
   showToast, clearToasts, activeToastText,
   proofMeadowPlateSky, meadowHorizonY,
   proofNurseryEmptySpots, proofHavenFaceClear, girlFrameFrac,
-  getGirl: () => ({ x: girl.x, y: girl.y, face: girl.face, pose: girlPose, gait: girlGait }),
+  getGirl: () => ({
+    x: girl.x, y: girl.y, face: girl.face, pose: girlPose, gait: girlGait,
+    h: state === ST.GREENHOUSE ? gardenGirl().h : H * girlFrameFrac()
+  }),
   parentResetGarden, parentRestoreBackup, parentOpenBackups, armHarvestMode, undoHarvest,
   harvestBed, clipBed, plantInMeadow, clearHarvestMode,
   isHarvestArmed: () => !!harvestArmed,
