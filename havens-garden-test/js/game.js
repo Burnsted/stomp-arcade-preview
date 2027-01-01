@@ -8517,15 +8517,17 @@ function drawColorHubCbnButterfly(ax, ay, aw, ah) {
 /** Color chapter chooser + Free Draw / Trace screens (Ted concept polish). */
 function drawColorChapter() {
   if (!window.HGColorStudio) {
-    drawHomeCreamPattern();
+    drawMeadowBG('day');
     drawUiText('Colors', W / 2, H * 0.4, { font: '800 24px Fredoka, system-ui, sans-serif' });
     return;
   }
   // Titles / step strip clear of banner A (Claude J) — pad only, scene geometry unchanged
   HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
   const peek0 = HGColorStudio.peek();
-  // Soft home pattern behind every Color Studio surface
-  drawHomeCreamPattern();
+  // Ted 235 Woz: Colors hub uses painted meadow like Home (not cream leaf paper).
+  // Free Draw / Trace keep cream paper under the sheet so the page still reads as paper.
+  if (peek0 && peek0.mode === 'hub') drawMeadowBG('day');
+  else drawHomeCreamPattern();
   HGColorStudio.draw(cx, Assets, {
     bgDrawn: 1,
     drawCbnButterfly: drawColorHubCbnButterfly
@@ -8540,15 +8542,14 @@ function drawColorChapter() {
       ? Math.max(...tiles.map((t) => t.x + t.w))
       : W * 0.7;
     const gutter = Math.max(0, W - rightEdge - 10);
-    // Fit Haven into the right gutter; shrink before skipping
+    // Fit Haven into the right gutter; keep her approved size (do not shrink below frac floor)
     let frac = H < 520 ? 0.30 : 0.28;
     let hh = sceneHavenH({ feetY, topClear: padT + 100, frac });
     let half = havenPoseHalfW('havenFront', hh);
     let hx = W - 6 - half;
-    // Prefer standing fully in the gutter when there is one
     if (gutter > 36) {
-      while (half * 2 > gutter + 8 && frac > 0.16) {
-        frac -= 0.03;
+      while (half * 2 > gutter + 8 && frac > 0.22) {
+        frac -= 0.02;
         hh = sceneHavenH({ feetY, topClear: padT + 100, frac });
         half = havenPoseHalfW('havenFront', hh);
         hx = W - 6 - half;
@@ -8559,7 +8560,6 @@ function drawColorChapter() {
       hx + half > t.x + 8 && hx - half < t.x + t.w - 8
       && feetY - hh * 0.85 < t.y + t.h - 6 && feetY > t.y + 10
     );
-    // The picture list uses the whole page on a phone: never half of her at the edge
     if (peek.mode === 'trace-pick') {
       const last = tiles && tiles[tiles.length - 1];
       const over = tiles && tiles.some((t) => hx - half < t.x + t.w && feetY - hh < t.y + t.h + 4);
@@ -8567,11 +8567,9 @@ function drawColorChapter() {
       return;
     }
     if (covers && gutter < half) {
-      // Last resort: smaller peek from bottom-right, feet below last tile
       const last = tiles[tiles.length - 1];
-      const peekH = Math.min(hh * 0.72, feetY - (last.y + last.h) - 4);
-      if (peekH >= 70) {
-        hh = peekH;
+      const peekH = Math.min(hh, feetY - (last.y + last.h) - 4);
+      if (peekH >= hh * 0.9) {
         half = havenPoseHalfW('havenFront', hh);
         hx = W - 6 - half;
         drawHavenPose('havenFront', hx, feetY, hh);
@@ -8582,7 +8580,7 @@ function drawColorChapter() {
     return;
   }
 
-  // Studio: Haven on wide strip, or cheering after Done
+  // Studio: Haven on wide strip, or cheering after Done — never covering tray controls
   const cheer = peek.cheerT > 0 || peek.flyT > 0;
   const wide = W > H * 1.05 || W >= 700;
   if (!cheer && !wide) return;
@@ -8595,22 +8593,45 @@ function drawColorChapter() {
   });
   const pose = cheer ? 'havenColor' : 'havenFront';
   const half = havenPoseHalfW(pose, hh);
+  const h = peek.hits || {};
+  const tray = h.tray || null;
+  const acts = (h.actions || []).filter(Boolean);
   let hx;
   if (wide) {
     hx = Math.min(W - 10 - half, Math.max((peek.pageBox ? peek.pageBox.x + peek.pageBox.w + half + 8 : W * 0.82), W * 0.78));
   } else {
-    hx = Math.max(12 + half, W * 0.18);
+    // Portrait cheer: stand on the right above the tray so she never covers Paper / Done
+    hx = W - 10 - half;
+    if (tray) {
+      const aboveTray = tray.y - 8;
+      if (feetY - hh > aboveTray - 20) {
+        // Keep current size; shift further right / up-clear by standing at tray-right gutter
+        hx = Math.min(W - 8 - half, Math.max(half + 8, tray.x + tray.w - half - 4));
+      }
+    }
   }
   if (peek.pageBox && !cheer) {
     const overlapsPage = hx + half > peek.pageBox.x + 6 && hx - half < peek.pageBox.x + peek.pageBox.w - 6
       && feetY - hh < peek.pageBox.y + peek.pageBox.h - 4;
     if (overlapsPage) return;
   }
-  // Never on top of a crayon or a tool button (small sideways screens have no spare room)
-  if (!cheer) {
-    const h = peek.hits || {};
-    const busy = (h.crayons || []).concat([h.brush, h.bucket, h.eraser, h.undo, h.clear, h.done]).filter(Boolean);
-    if (busy.some((r) => hx + half > r.x - 4 && hx - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) return;
+  const busy = (h.crayons || []).concat(acts)
+    .concat([h.brush, h.bucket, h.eraser, h.undo, h.redo, h.clear, h.done, h.tuck]).filter(Boolean);
+  if (busy.some((r) => hx + half > r.x - 4 && hx - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) {
+    // Try the opposite side once before giving up
+    const alt = wide ? Math.max(12 + half, W * 0.18) : (W - 10 - half);
+    if (alt !== hx && !busy.some((r) => alt + half > r.x - 4 && alt - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) {
+      hx = alt;
+    } else if (!cheer) {
+      return;
+    } else {
+      // Cheer must show her — lift feet above the action row if needed
+      const actTop = acts.length ? Math.min(...acts.map((a) => a.y)) : (tray ? tray.y : feetY);
+      if (feetY - hh >= actTop - 2) {
+        // Stand clear to the right of the tray
+        hx = Math.min(W - 6 - half, Math.max(half + 6, (tray ? tray.x + tray.w + half + 6 : W - 6 - half)));
+      }
+    }
   }
   drawHavenPose(pose, hx, feetY, hh);
 }
@@ -11520,20 +11541,21 @@ function drawSettings() {
   const panelY = bannerBot + 8;
   const panelW = W - pad * 2;
   const panelBot = contentBottom() - 8;
-  // Ted 226: pre-size shed to packed Sound → options → Start over (no tall empty belly)
-  // Batch R4: on a sideways phone Sound joins the row, so Start over stays on the board and the screen
-  const shortRow = landscape && H < 480;
-  const startH = shortRow ? 44 : Math.min(big ? 56 : 48, 56);
-  const soundDrawH = shortRow ? 84 : (landscape ? 110 : (big ? 140 : 118));
-  const footH = shortRow ? 84 : (landscape ? 70 : (big ? 92 : 82));
-  const footCols = landscape ? 4 : 2;
-  const footRows = Math.ceil(4 / footCols);
-  const gap = 8;
-  const rowGap = 6;
-  const rowsGap = rowGap * (footRows - 1);
-  const headH = big ? 44 : 38;
-  const packedInner = headH + 4 + (shortRow ? 0 : soundDrawH + gap) + footH * footRows + rowsGap + gap + startH + 18;
-  const panelH = Math.max(210, Math.min(panelBot - panelY, packedInner + 36));
+  // Ted 235 Woz: player Settings = Sound + Gift replay + Start over only
+  // Removed from this board: Artist credits, Home Screen, Problems
+  // (still reachable via enterCredits / enterHomeGuide / enterProblems debug helpers)
+  const shortPhone = landscape && H < 480;
+  const startH = shortPhone ? 40 : Math.min(big ? 56 : 48, 56);
+  const gap = shortPhone ? 8 : 12;
+  const headH = big ? 40 : 34;
+  // Size Sound/Gift from remaining height so Start over always sits fully below them
+  const availH = Math.max(150, panelBot - panelY);
+  const wantTile = shortPhone ? 84 : (landscape ? 104 : (big ? 140 : 122));
+  const roofPad = 28; // shed roof + notice inset overhead
+  const footPad = 14;
+  const chrome = roofPad + headH + 6 + gap + startH + footPad;
+  const tileH = Math.max(56, Math.min(wantTile, availH - chrome));
+  const panelH = Math.min(availH, roofPad + headH + 6 + tileH + gap + startH + footPad);
   const board = drawSettingsShedBoard(panelX, panelY, panelW, panelH);
   drawWoodNameSign('Settings', W / 2, board.y + 6, Math.min(board.w - 24, 220));
 
@@ -11545,16 +11567,14 @@ function drawSettings() {
 
   const PC = window.HGPaintCards;
   const bodyY = board.y + headH;
-  const bodyH = board.y + board.h - bodyY - 8;
   const paintObj = (it, ix, iy, tw, th) => {
-    const labH = Math.max(16, th * 0.2);
+    const labH = Math.max(14, Math.min(22, th * 0.22));
     const artBox = Math.min(tw - 8, th - labH - 4);
     const ax = ix + (tw - artBox) / 2;
     const ay = iy + 2;
-    const rr = artBox * 0.46;
+    const rr = Math.max(16, artBox * 0.46);
     const cx0 = ax + artBox / 2;
     const cy0 = ay + artBox / 2;
-    // Wooden plaque behind the circular scene
     cx.save();
     const g = cx.createLinearGradient(ix, iy, ix + tw, iy + th);
     g.addColorStop(0, '#e2c090'); g.addColorStop(1, '#9a6834');
@@ -11577,7 +11597,6 @@ function drawSettings() {
     cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
     cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
     if (it.id === 'gift') {
-      // Ted 227: Franz in-app frame1 box crop in the same round medallion
       let drew = false;
       try {
         if (window.HGGiftReveal) {
@@ -11611,38 +11630,25 @@ function drawSettings() {
     hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tw, h: th });
   };
 
-  const footItems = [
-    { id: 'credits', label: 'Artist credits', scene: 'credits' },
-    { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', scene: 'homescreen' },
-    { id: 'problems', label: 'Problems', scene: 'howto' },
-    { id: 'gift', label: 'Gift', scene: 'run' }
-  ];
-  // Ted 226: pack Sound → options → Start over from the top (no dead air)
-  const rowW = (panelW - 28 - gap * 4) / 5;
-  const soundW = shortRow ? rowW : Math.min(panelW - 48, landscape ? 300 : 260);
-  const sx = shortRow ? panelX + 14 : panelX + (panelW - soundW) / 2;
+  const innerW = panelW - 28;
+  const tileW = Math.min(innerW * 0.46, landscape ? 200 : (big ? 240 : 170));
+  const pairW = tileW * 2 + gap;
+  const pairX = panelX + (panelW - pairW) / 2;
   const sy = bodyY + 4;
+  // Always place Start over fully under Sound/Gift — never pull it up into their labels
+  const soY = sy + tileH + gap;
   paintObj({
     id: 'sound',
     label: muted ? 'Sound: Off' : 'Sound: On',
     scene: 'sound'
-  }, sx, sy, soundW, soundDrawH);
+  }, pairX, sy, tileW, tileH);
+  paintObj({
+    id: 'gift',
+    label: 'Gift',
+    scene: 'run'
+  }, pairX + tileW + gap, sy, tileW, tileH);
 
-  const footY0 = shortRow ? sy : sy + soundDrawH + gap;
-  const tileW = shortRow ? rowW : (panelW - 28 - gap * (footCols - 1)) / footCols;
-  footItems.forEach((it, i) => {
-    const c = i % footCols;
-    const r = (i / footCols) | 0;
-    paintObj(it, panelX + 14 + (shortRow ? c + 1 : c) * (tileW + gap), footY0 + r * (footH + rowGap), tileW, footH);
-  });
-  // Start over sits just under the option boards (still inside the shed)
-  // Ted 235: clamp so sideways phone always keeps Start over fully on-screen + tappable
-  let soY = footY0 + footH * footRows + rowsGap + gap;
-  const soMax = Math.min(board.y + board.h - startH - 6, contentBottom() - startH - 4);
-  if (soY > soMax) soY = Math.max(bodyY + 4, soMax);
-
-  // Ted 8:19 / 225: weathered Start over plaque — hold ~3s
-  const soW = Math.min(panelW - 40, 280);
+  const soW = Math.min(panelW - 40, Math.max(pairW, shortPhone ? 220 : 260));
   const soX = panelX + (panelW - soW) / 2;
   const holdT = resetHold ? resetHold.t : 0;
   const holdFrac = Math.max(0, Math.min(1, holdT / 3));

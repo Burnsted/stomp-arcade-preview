@@ -1,7 +1,7 @@
 {
   "name": "Haven's Garden",
   "short_name": "Haven's Garden",
-  "description": "A garden game made just for Haven, from T-Pa",
+  "description": "A garden game made just for Haven, from Ted",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
