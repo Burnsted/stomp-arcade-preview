@@ -245,30 +245,30 @@ const HGLevelsE = (() => {
   function button(cx, id, label, x, y, w, h, fill, size, extra) {
     const b = 1 + (id !== 'levels' && id !== 'place' && id !== 'market' ? 0.012 * Math.sin(clock * 5) : 0);
     cx.save(); cx.translate(x + w / 2, y + h / 2); cx.scale(b, b); cx.translate(-x - w / 2, -y - h / 2);
-    // Market (and shared cards): wood plank; green tint for Play / next
-    const tint = fill === GREEN ? 'rgba(70,160,70,0.28)'
-      : fill === '#ffe08a' ? 'rgba(255,200,80,0.22)'
-      : fill === '#ffd3a8' ? 'rgba(255,160,90,0.2)'
-      : 'rgba(255,240,210,0.12)';
-    woodPlank(cx, x, y, w, h, tint);
-    // Ted 221: flower cue on Play / again primary buttons (painted object, not a box)
-    const flowerCue = !extra && label && /^(Play|Play again|Try again|Start over)/i.test(label);
-    if (flowerCue) {
-      const s = Math.min(h * 0.62, 36);
-      const ix = x + 10, iy = y + (h - s) / 2;
-      for (let i = 0; i < 6; i++) {
-        const a = i * Math.PI / 3;
-        cx.fillStyle = '#fff8e7'; cx.strokeStyle = LINE; cx.lineWidth = 1.2;
-        cx.beginPath();
-        cx.ellipse(ix + s / 2 + Math.cos(a) * s * 0.22, iy + s / 2 + Math.sin(a) * s * 0.22, s * 0.15, s * 0.09, a, 0, 7);
-        cx.fill(); cx.stroke();
+    // Ted 223: hanging sign / leaf / palette — irregular silhouettes (not wood rectangles)
+    let hitBox = { x, y, w, h };
+    if (window.HGPaintCards) {
+      if (extra) {
+        hitBox = HGPaintCards.drawHangSign(cx, x, y, w, h, ' ', { arrow: false });
+        extra(x, y, w, h);
+      } else if (id === 'levels' || /levels|later|home/i.test(label || '')) {
+        hitBox = HGPaintCards.drawLeaf(cx, x, y, w, h, label || 'Levels');
+      } else if (fill === '#ffe08a' || fill === '#ffd3a8' || fill === CREAM) {
+        hitBox = HGPaintCards.drawSecondary(cx, x, y, w, h, label || id);
+      } else {
+        hitBox = HGPaintCards.drawPrimary(cx, x, y, w, h, label || id, fill);
       }
-      cx.fillStyle = '#ffd63c'; cx.beginPath(); cx.arc(ix + s / 2, iy + s / 2, s * 0.14, 0, 7); cx.fill();
-      text(cx, label, x + 10 + s + (w - 10 - s) / 2, y + h / 2 + 1, size, INK, w - 20 - s);
-    } else if (extra) extra(x, y, w, h);
-    else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
+    } else {
+      const tint = fill === GREEN ? 'rgba(70,160,70,0.28)'
+        : fill === '#ffe08a' ? 'rgba(255,200,80,0.22)'
+        : fill === '#ffd3a8' ? 'rgba(255,160,90,0.2)'
+        : 'rgba(255,240,210,0.12)';
+      woodPlank(cx, x, y, w, h, tint);
+      if (extra) extra(x, y, w, h);
+      else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
+    }
     cx.restore();
-    hits.push({ id, x, y, w, h });
+    hits.push({ id, x: hitBox.x, y: hitBox.y, w: hitBox.w, h: hitBox.h });
   }
   function drawTok(cx, tok, x, y, w, h) {
     if (tok.draw) tok.draw(cx, x, y, w, h, clock); else draw1(cx, tok.art, x, y, w, h);
@@ -470,8 +470,9 @@ const HGLevelsE = (() => {
     const top = v.padT + 8, room = v.H - v.padB - top - 8, side = room < 430 && v.W > 640;
     const w = Math.min(v.W - 24, side ? 704 : 520), h = Math.min(room, side ? 320 : helping ? 420 : 560), x = (v.W - w) / 2, y = top + (room - h) / 2;
     const rise = Math.min(1, t / 0.25); cx.save(); cx.translate(0, (1 - rise) * 30); cx.globalAlpha = rise;
-    // Ted 211: finish/help card is a wood board (painted object), not a cream rectangle
-    woodPlank(cx, x, y, w, h, 'rgba(255,248,230,0.35)');
+    // Ted 223: painted scroll / garden frame with petal confetti (not wood/cream rectangle)
+    if (window.HGPaintCards && HGPaintCards.drawScroll) HGPaintCards.drawScroll(cx, x, y, w, h);
+    else woodPlank(cx, x, y, w, h, 'rgba(255,248,230,0.35)');
     const bh = Math.min(72, h * 0.2), pad = 18;
     if (helping) {
       const L = faces(shown, cur.level);

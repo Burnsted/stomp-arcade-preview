@@ -317,7 +317,7 @@ const HGCoach = (function () {
       }
       return;
     }
-    // Fallback cream card
+    // Ted 223: painted scroll help/goal card + hang-sign Go (not cream / green boxes)
     const W = view.W;
     const H = view.H;
     const top = view.top || 40;
@@ -330,49 +330,45 @@ const HGCoach = (function () {
     cx.save();
     cx.fillStyle = 'rgba(20,18,28,0.4)';
     cx.fillRect(0, 0, W, H);
-    cx.fillStyle = '#FFF8E7';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 3;
-    if (cx.roundRect) {
-      cx.beginPath();
-      cx.roundRect(x, y, w, h, 14);
-      cx.fill();
-      cx.stroke();
-    } else {
-      cx.fillRect(x, y, w, h);
-      cx.strokeRect(x, y, w, h);
+    const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
+      ? HGPaintCards.drawScroll(cx, x, y, w, h)
+      : null;
+    if (!scroll) {
+      cx.fillStyle = '#FFF8E7';
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 3;
+      if (cx.roundRect) { cx.beginPath(); cx.roundRect(x, y, w, h, 14); cx.fill(); cx.stroke(); }
+      else { cx.fillRect(x, y, w, h); cx.strokeRect(x, y, w, h); }
     }
+    const titleY = scroll ? scroll.contentTop + 28 * k : y + 42 * k;
     cx.fillStyle = '#1e1814';
     cx.font = '800 ' + Math.round(26 * k) + 'px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText(o.title || 'Play!', W / 2, y + 42 * k);
+    cx.fillText(o.title || 'Play!', W / 2, titleY);
     cx.font = '800 ' + Math.round(22 * k) + 'px Fredoka, system-ui, sans-serif';
     cx.fillStyle = '#2A6A38';
-    cx.fillText((o.verb || 'Get') + ' ' + (o.count != null ? o.count : ''), W / 2, y + 100 * k);
+    cx.fillText((o.verb || 'Get') + ' ' + (o.count != null ? o.count : ''), W / 2, titleY + 58 * k);
     cx.fillStyle = '#5a4030';
     cx.font = '700 ' + Math.round(18 * k) + 'px Fredoka, system-ui, sans-serif';
-    cx.fillText(o.tip || tipFor(mode).line, W / 2, y + 150 * k);
+    cx.fillText(o.tip || tipFor(mode).line, W / 2, titleY + 108 * k);
     if (o.have != null && o.need != null) {
-      cx.fillText(o.have + ' / ' + o.need, W / 2, y + 190 * k);
+      cx.fillText(o.have + ' / ' + o.need, W / 2, titleY + 148 * k);
     }
     const bw = 220 * k;
     const bh = 58 * k;
     const bx = W / 2 - bw / 2;
-    const by = y + h - 70 * k;
-    cx.fillStyle = '#5ecf7a';
-    if (cx.roundRect) {
-      cx.beginPath();
-      cx.roundRect(bx, by, bw, bh, 12);
-      cx.fill();
-      cx.stroke();
+    const by = scroll ? Math.min(scroll.contentBot - bh - 4, y + h - 70 * k) : y + h - 70 * k;
+    if (window.HGPaintCards) {
+      goalGoHit = HGPaintCards.drawHangSign(cx, bx, by, bw, bh, 'Go!', { arrow: true });
     } else {
-      cx.fillRect(bx, by, bw, bh);
-      cx.strokeRect(bx, by, bw, bh);
+      cx.fillStyle = '#5ecf7a';
+      if (cx.roundRect) { cx.beginPath(); cx.roundRect(bx, by, bw, bh, 12); cx.fill(); cx.stroke(); }
+      else { cx.fillRect(bx, by, bw, bh); cx.strokeRect(bx, by, bw, bh); }
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 ' + Math.round(28 * k) + 'px Fredoka, system-ui, sans-serif';
+      cx.fillText('Go!', W / 2, by + bh * 0.68);
+      goalGoHit = { x: bx, y: by, w: bw, h: bh };
     }
-    cx.fillStyle = '#1e1814';
-    cx.font = '800 ' + Math.round(28 * k) + 'px Fredoka, system-ui, sans-serif';
-    cx.fillText('Go!', W / 2, by + bh * 0.68);
-    goalGoHit = { x: bx, y: by, w: bw, h: bh };
     // Animated move demo on the card
     drawFinger(cx, W / 2, y + h * 0.58, tipFor(mode).gesture, t);
     cx.restore();

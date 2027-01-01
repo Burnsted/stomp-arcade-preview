@@ -4628,7 +4628,11 @@ const HGRunner = (() => {
     cx.fillText(str, x, y);
   }
 
+  /** Ted 223: painted scroll / garden frame (not a cream rectangle). */
   function card(cx, x, y, w, h) {
+    if (window.HGPaintCards && HGPaintCards.drawScroll) {
+      return HGPaintCards.drawScroll(cx, x, y, w, h);
+    }
     cx.fillStyle = '#FFF8E7';
     cx.fillRect(x, y, w, h);
     cx.strokeStyle = '#5a4030';
@@ -4637,58 +4641,20 @@ const HGRunner = (() => {
     cx.strokeStyle = 'rgba(196,150,90,0.55)';
     cx.lineWidth = 1.5;
     cx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+    return { roll: 16, contentTop: y + 20, contentBot: y + h - 20 };
   }
 
-  /** Ted 221: wood plank end-card button (no flat green/yellow rectangle). */
-  function woodBtn(cx, x, y, w, h, tint) {
-    const wob = Math.max(2.5, Math.min(7, h * 0.1));
-    const path = () => {
-      cx.beginPath();
-      cx.moveTo(x + wob * 0.6, y + 1);
-      cx.quadraticCurveTo(x + w * 0.22, y - wob * 0.65, x + w * 0.5, y + 0.5);
-      cx.quadraticCurveTo(x + w * 0.78, y + wob * 0.8, x + w - wob * 0.4, y + 1);
-      cx.quadraticCurveTo(x + w + wob * 0.3, y + h * 0.45, x + w - 1, y + h - wob * 0.3);
-      cx.quadraticCurveTo(x + w * 0.68, y + h + wob * 0.55, x + w * 0.35, y + h - 0.5);
-      cx.quadraticCurveTo(x + w * 0.12, y + h + wob * 0.3, x + wob * 0.4, y + h - 1);
-      cx.quadraticCurveTo(x - wob * 0.35, y + h * 0.55, x + wob * 0.6, y + 1);
-      cx.closePath();
-    };
-    const wood = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
-    wood.addColorStop(0, '#c08a50'); wood.addColorStop(0.45, '#a06a34'); wood.addColorStop(1, '#7a4a22');
-    cx.fillStyle = wood; path(); cx.fill();
-    cx.save(); path(); cx.clip();
-    cx.strokeStyle = 'rgba(40,18,6,0.35)'; cx.lineWidth = 1.4;
-    for (let i = 0; i < 5; i++) {
-      const gy = y + 4 + i * ((h - 6) / 4);
-      cx.beginPath(); cx.moveTo(x + 2, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2 : -2), x + w - 2, gy); cx.stroke();
-    }
-    if (tint) { cx.fillStyle = tint; cx.fillRect(x + 2, y + 2, w - 4, h - 4); }
-    cx.fillStyle = 'rgba(255,220,160,0.2)'; cx.fillRect(x + 3, y + 2, w - 6, Math.max(4, h * 0.22));
-    cx.restore();
-    cx.strokeStyle = '#5a4030'; cx.lineWidth = 2.8; path(); cx.stroke();
-  }
+  /** Ted 223: irregular painted objects — hang sign / palette / leaf (not wood rectangles). */
   function bigButton(cx, label, x, y, w, h, fill, size) {
-    const tint = fill === '#5ecf7a' ? 'rgba(70,160,70,0.28)'
-      : fill === '#ffe08a' ? 'rgba(255,200,80,0.22)'
-      : 'rgba(255,240,210,0.12)';
-    woodBtn(cx, x, y, w, h, tint);
-    // Flower cue on Play again / Try again / Level N primary actions
-    const flower = /again|play|level|greenhouse|home|sell|nursery/i.test(label);
-    let textX = x + w / 2;
-    if (flower) {
-      const s = Math.min(h * 0.62, 34);
-      const ix = x + 10, iy = y + (h - s) / 2, cx0 = ix + s / 2, cy0 = iy + s / 2;
-      for (let i = 0; i < 6; i++) {
-        const a = i * Math.PI / 3;
-        cx.fillStyle = '#fff8e7'; cx.strokeStyle = '#5a4030'; cx.lineWidth = 1.2;
-        cx.beginPath();
-        cx.ellipse(cx0 + Math.cos(a) * s * 0.22, cy0 + Math.sin(a) * s * 0.22, s * 0.15, s * 0.09, a, 0, 7);
-        cx.fill(); cx.stroke();
-      }
-      cx.fillStyle = '#ffd63c'; cx.beginPath(); cx.arc(cx0, cy0, s * 0.14, 0, 7); cx.fill();
-      textX = x + 10 + s + (w - 10 - s) / 2;
+    if (window.HGPaintCards) {
+      const warm = fill === '#ffe08a' || fill === '#ffd3a8' || fill === '#FFE08A';
+      if (warm) return HGPaintCards.drawSecondary(cx, x, y, w, h, label);
+      return HGPaintCards.drawPrimary(cx, x, y, w, h, label, fill);
     }
-    txt(cx, label, textX, y + h / 2 + size * 0.35, size);
+    // Fallback if paint-cards failed to load
+    cx.fillStyle = fill || '#5ecf7a';
+    cx.fillRect(x, y, w, h);
+    txt(cx, label, x + w / 2, y + h / 2 + (size || 18) * 0.35, size || 18);
     return { x: x, y: y, w: w, h: h };
   }
 
