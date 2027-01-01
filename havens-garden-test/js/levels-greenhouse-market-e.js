@@ -522,7 +522,8 @@ const HGLevelsE = (() => {
       if (f > 1.2) { const r = s * 0.26; HGRunner.drawCoin(cx, x + c * 2.5, y + h / 2 - Math.sin(Math.min(1, (f - 1.2) / 0.5) * Math.PI) * h * 0.16, r); }
       d.arrow(x + c * 2, y + h / 2, Math.min(13, c * 0.1));
       const fs = s * (1 - 0.45 * go); if (go < 1) d.pic('flowers', x + c * (0.5 + go * 0.95) - fs / 2, y + (h - fs) / 2, fs, fs);
-      if (f < 0.7) d.finger(cx, x + c * 0.62, y + h * 0.78, 'tap', 1 + f, { scale: Math.max(0.8, Math.min(1.3, h / 150)) });
+      // Ted 199 / pre-show: arrows only — never a pointing hand on Market demo
+      if (f < 0.7) d.arrow(x + c * 0.55, y + h * 0.22, Math.min(14, c * 0.12));
     }
   };
   /** One kind on the selling table: how many she has, or the way to get some. True when drawn here. */
