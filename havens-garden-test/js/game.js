@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.235-howto';
+const VER = 'v0.1.236-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -8580,11 +8580,37 @@ function drawColorChapter() {
     return;
   }
 
-  // Studio: Haven on wide strip, or cheering after Done — never covering tray controls
+  // Studio: Haven on wide strip / tablet tray pad, or cheering after Done — never covering tray controls
   const cheer = peek.cheerT > 0 || peek.flyT > 0;
   const wide = W > H * 1.05 || W >= 700;
+  const h = peek.hits || {};
+  const tray = h.tray || null;
+  const acts = (h.actions || []).filter(Boolean);
+  const havenPad = h.havenPad || null;
+  // Ted 236: tablet Free Draw — Haven stands in the toolbar strip (feet on tray, body may rise above)
+  if (!cheer && havenPad && havenPad.w >= 60 && havenPad.h >= 80) {
+    const feetY = havenPad.y + havenPad.h - 2;
+    const topClear = Math.max(padT + 90, havenPad.y - 90);
+    let frac = 0.30;
+    let hh = sceneHavenH({ feetY, topClear, frac, playH: Math.max(havenPad.h + 90, 280) });
+    let half = havenPoseHalfW('havenFront', hh);
+    while (half * 2 > havenPad.w - 2 && frac > 0.2) {
+      frac -= 0.02;
+      hh = sceneHavenH({ feetY, topClear, frac, playH: Math.max(havenPad.h + 90, 280) });
+      half = havenPoseHalfW('havenFront', hh);
+    }
+    const hx = Math.min(W - 4 - half, Math.max(havenPad.x + half, havenPad.x + havenPad.w / 2));
+    const covers = acts.concat(h.tools || []).some((a) => a &&
+      hx + half > a.x + 2 && hx - half < a.x + a.w - 2
+      && feetY - hh * 0.35 < a.y + a.h - 2 && feetY > a.y + 2
+    );
+    if (!covers) {
+      drawHavenPose('havenFront', hx, feetY, hh);
+      return;
+    }
+  }
   if (!cheer && !wide) return;
-  const feetY = contentBottom() - 8;
+  let feetY = contentBottom() - 8;
   const pageBottom = peek.pageBox ? (peek.pageBox.y + peek.pageBox.h) : (padT + 120);
   const hh = sceneHavenH({
     feetY,
@@ -8593,9 +8619,6 @@ function drawColorChapter() {
   });
   const pose = cheer ? 'havenColor' : 'havenFront';
   const half = havenPoseHalfW(pose, hh);
-  const h = peek.hits || {};
-  const tray = h.tray || null;
-  const acts = (h.actions || []).filter(Boolean);
   let hx;
   if (wide) {
     hx = Math.min(W - 10 - half, Math.max((peek.pageBox ? peek.pageBox.x + peek.pageBox.w + half + 8 : W * 0.82), W * 0.78));
@@ -8605,12 +8628,11 @@ function drawColorChapter() {
     if (tray) {
       const aboveTray = tray.y - 8;
       if (feetY - hh > aboveTray - 20) {
-        // Keep current size; shift further right / up-clear by standing at tray-right gutter
         hx = Math.min(W - 8 - half, Math.max(half + 8, tray.x + tray.w - half - 4));
       }
     }
   }
-  if (peek.pageBox && !cheer) {
+  if (peek.pageBox && !cheer && !havenPad) {
     const overlapsPage = hx + half > peek.pageBox.x + 6 && hx - half < peek.pageBox.x + peek.pageBox.w - 6
       && feetY - hh < peek.pageBox.y + peek.pageBox.h - 4;
     if (overlapsPage) return;
@@ -8618,17 +8640,14 @@ function drawColorChapter() {
   const busy = (h.crayons || []).concat(acts)
     .concat([h.brush, h.bucket, h.eraser, h.undo, h.redo, h.clear, h.done, h.tuck]).filter(Boolean);
   if (busy.some((r) => hx + half > r.x - 4 && hx - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) {
-    // Try the opposite side once before giving up
     const alt = wide ? Math.max(12 + half, W * 0.18) : (W - 10 - half);
     if (alt !== hx && !busy.some((r) => alt + half > r.x - 4 && alt - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) {
       hx = alt;
     } else if (!cheer) {
       return;
     } else {
-      // Cheer must show her — lift feet above the action row if needed
       const actTop = acts.length ? Math.min(...acts.map((a) => a.y)) : (tray ? tray.y : feetY);
       if (feetY - hh >= actTop - 2) {
-        // Stand clear to the right of the tray
         hx = Math.min(W - 6 - half, Math.max(half + 6, (tray ? tray.x + tray.w + half + 6 : W - 6 - half)));
       }
     }

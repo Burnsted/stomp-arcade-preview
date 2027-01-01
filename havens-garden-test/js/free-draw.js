@@ -172,11 +172,14 @@ const HGFreeDraw = (() => {
         tray: { side: 1, x: view.W - tw, y: r.y, w: tw, h: Math.max(160, r.h) }
       };
     }
-    // Portrait: tools · sizes/undo · 44px actions (~20% so nothing is crammed)
-    const trayH = trayOpen ? Math.min(188, Math.max(168, view.H * 0.205)) : 42;
+    // Portrait: tools · sizes/undo · painted actions (≥48px). Tablet gets a taller tray + Haven strip.
+    const big = view.W >= 700;
+    const trayH = trayOpen
+      ? (big ? Math.min(268, Math.max(236, view.H * 0.225)) : Math.min(200, Math.max(176, view.H * 0.215)))
+      : 42;
     return {
       x: base.x, y: base.y, w: base.w, h: base.h,
-      tray: { side: 0, x: 0, y: view.H - view.padB - trayH, w: view.W, h: trayH }
+      tray: { side: 0, big: big ? 1 : 0, x: 0, y: view.H - view.padB - trayH, w: view.W, h: trayH }
     };
   }
 
@@ -748,11 +751,22 @@ const HGFreeDraw = (() => {
     rbox(cx, x + 1, y + 1, w - 2, h - 2, r); cx.stroke();
   }
 
+  /** Soft glow under a selected painted tool — no square wood box. */
+  function drawToolGlow(cx, x, y, w, h, on) {
+    if (!on) return;
+    cx.save();
+    cx.fillStyle = 'rgba(255, 200, 80, 0.28)';
+    cx.beginPath();
+    cx.ellipse(x + w / 2, y + h * 0.78, w * 0.42, h * 0.18, 0, 0, 7);
+    cx.fill();
+    cx.restore();
+  }
+
   function drawPaintedArrow(cx, x, y, s, dir) {
     cx.save();
     cx.translate(x + s / 2, y + s / 2);
     if (dir < 0) cx.scale(-1, 1);
-    // Carved wood arrow with paint fill
+    // Carved wood arrow with paint fill (standalone object)
     const g = cx.createLinearGradient(-s * 0.35, -s * 0.2, s * 0.3, s * 0.2);
     g.addColorStop(0, '#c07838');
     g.addColorStop(1, '#7a4218');
@@ -1186,10 +1200,10 @@ const HGFreeDraw = (() => {
     cx.fillText(text, x, y);
   }
 
-  /** Ted 235: painted scene objects for tray actions (crayon box, paper pad, palette, frame, page, Done sign). */
+  /** Ted 235/236: painted scene objects for tray actions (crayon box, paper pad, palette, frame, page, Done sign). */
   function drawActionScene(cx, id, x, y, w, h, on) {
-    const cx0 = x + w / 2, cy0 = y + h * 0.36;
-    const s = Math.min(w * 0.78, h * 0.68);
+    const cx0 = x + w / 2, cy0 = y + h * 0.32;
+    const s = Math.min(w * 0.9, h * 0.82);
     cx.save();
     if (on) {
       cx.fillStyle = 'rgba(255, 200, 80, 0.22)';
@@ -1236,24 +1250,49 @@ const HGFreeDraw = (() => {
       cx.fillStyle = '#f0c040';
       cx.beginPath(); cx.arc(dx, dy, s * 0.06, 0, 7); cx.fill();
     } else if (id === 'paper') {
-      // Spiral paper pad (object)
-      const px = cx0 - s * 0.3, py = cy0 - s * 0.3, pw = s * 0.6, ph = s * 0.58;
-      [[0.06, 0.08], [0.03, 0.04], [0, 0]].forEach(([ox, oy], i) => {
-        cx.fillStyle = i === 2 ? '#fffdf6' : '#f0e4c8';
-        cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.4;
-        rbox(cx, px + s * ox, py + s * oy, pw, ph, 3); cx.fill(); cx.stroke();
+      // Storybook spiral sketch pad with wood cover + soft shadow (not flat clip-art)
+      cx.fillStyle = 'rgba(40,22,8,0.18)';
+      cx.beginPath();
+      cx.ellipse(cx0 + s * 0.04, cy0 + s * 0.34, s * 0.36, s * 0.08, 0, 0, 7);
+      cx.fill();
+      const px = cx0 - s * 0.32, py = cy0 - s * 0.32, pw = s * 0.64, ph = s * 0.6;
+      // Back pages
+      [[0.07, 0.08, '#e8d4a8'], [0.035, 0.04, '#f2e4c0']].forEach(([ox, oy, fill]) => {
+        cx.fillStyle = fill; cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.5;
+        rbox(cx, px + s * ox, py + s * oy, pw, ph, 4); cx.fill(); cx.stroke();
       });
-      // Spiral binding
-      for (let i = 0; i < 4; i++) {
-        const sy = py + ph * 0.18 + i * ph * 0.2;
-        cx.strokeStyle = '#5a3418'; cx.lineWidth = 1.5;
-        cx.beginPath(); cx.arc(px - 1, sy, 3.2, -0.4, Math.PI + 0.4); cx.stroke();
+      // Top sheet
+      cx.fillStyle = '#fffdf6';
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.6;
+      rbox(cx, px, py, pw, ph, 4); cx.fill(); cx.stroke();
+      // Wood spiral binder bar
+      const bg = cx.createLinearGradient(px - 4, py, px + 6, py + ph);
+      bg.addColorStop(0, '#d4a060'); bg.addColorStop(1, '#7a4218');
+      cx.fillStyle = bg;
+      rbox(cx, px - 5, py + 2, 10, ph - 4, 3); cx.fill();
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.3; cx.stroke();
+      for (let i = 0; i < 5; i++) {
+        const sy = py + ph * 0.14 + i * ph * 0.16;
+        cx.fillStyle = '#c0c8d0';
+        cx.beginPath(); cx.arc(px + 1, sy, 3.4, 0, 7); cx.fill();
+        cx.strokeStyle = '#2e1808'; cx.lineWidth = 1; cx.stroke();
       }
-      cx.strokeStyle = 'rgba(90,60,30,0.35)'; cx.lineWidth = 1;
+      cx.strokeStyle = 'rgba(90,60,30,0.32)'; cx.lineWidth = 1.2;
       for (let i = 0; i < 3; i++) {
-        const ly = py + ph * 0.35 + i * ph * 0.16;
-        cx.beginPath(); cx.moveTo(px + pw * 0.18, ly); cx.lineTo(px + pw * 0.88, ly); cx.stroke();
+        const ly = py + ph * 0.32 + i * ph * 0.16;
+        cx.beginPath(); cx.moveTo(px + pw * 0.22, ly); cx.lineTo(px + pw * 0.9, ly); cx.stroke();
       }
+      // Tiny daisy doodle on the pad
+      const dx = px + pw * 0.72, dy = py + ph * 0.28;
+      for (let i = 0; i < 5; i++) {
+        const a = i * Math.PI * 0.4;
+        cx.fillStyle = '#fff0c8';
+        cx.beginPath();
+        cx.ellipse(dx + Math.cos(a) * 5, dy + Math.sin(a) * 5, 3.2, 2, a, 0, 7);
+        cx.fill();
+      }
+      cx.fillStyle = '#f0c040';
+      cx.beginPath(); cx.arc(dx, dy, 2.2, 0, 7); cx.fill();
     } else if (id === 'colors') {
       // Kidney painter's palette + brush
       cx.fillStyle = '#e8c090';
@@ -1279,25 +1318,38 @@ const HGFreeDraw = (() => {
     } else if (id === 'gallery') {
       drawFrameGlyph(cx, cx0 - s * 0.34, cy0 - s * 0.34, s * 0.68);
     } else if (id === 'new') {
-      // Fresh blank page with folded corner + sparkle
-      const px = cx0 - s * 0.28, py = cy0 - s * 0.34, pw = s * 0.56, ph = s * 0.62;
-      cx.fillStyle = '#fffdf6';
-      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.6;
+      // Fresh blank page stack with folded corner + sparkle (dimensional, not flat clip-art)
+      cx.fillStyle = 'rgba(40,22,8,0.16)';
       cx.beginPath();
-      cx.moveTo(px, py); cx.lineTo(px + pw * 0.7, py); cx.lineTo(px + pw, py + ph * 0.28);
+      cx.ellipse(cx0 + s * 0.02, cy0 + s * 0.36, s * 0.3, s * 0.07, 0, 0, 7);
+      cx.fill();
+      const px = cx0 - s * 0.3, py = cy0 - s * 0.36, pw = s * 0.58, ph = s * 0.64;
+      // Under-sheets
+      cx.fillStyle = '#e8d4a8'; cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.4;
+      rbox(cx, px + 5, py + 5, pw, ph, 3); cx.fill(); cx.stroke();
+      cx.fillStyle = '#f4e6c4';
+      rbox(cx, px + 2.5, py + 2.5, pw, ph, 3); cx.fill(); cx.stroke();
+      // Top blank page with dog-ear
+      cx.fillStyle = '#fffdf6';
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.7;
+      cx.beginPath();
+      cx.moveTo(px, py); cx.lineTo(px + pw * 0.68, py); cx.lineTo(px + pw, py + ph * 0.3);
       cx.lineTo(px + pw, py + ph); cx.lineTo(px, py + ph); cx.closePath();
       cx.fill(); cx.stroke();
-      cx.fillStyle = '#f0e0c0';
+      const fold = cx.createLinearGradient(px + pw * 0.68, py, px + pw, py + ph * 0.3);
+      fold.addColorStop(0, '#fff8e8'); fold.addColorStop(1, '#e0c090');
+      cx.fillStyle = fold;
       cx.beginPath();
-      cx.moveTo(px + pw * 0.7, py); cx.lineTo(px + pw, py + ph * 0.28); cx.lineTo(px + pw * 0.7, py + ph * 0.28);
+      cx.moveTo(px + pw * 0.68, py); cx.lineTo(px + pw, py + ph * 0.3); cx.lineTo(px + pw * 0.68, py + ph * 0.3);
       cx.closePath(); cx.fill(); cx.stroke();
+      // Sparkle
       cx.fillStyle = '#f0c040';
       cx.beginPath();
-      cx.moveTo(cx0 + s * 0.22, cy0 - s * 0.3);
+      cx.moveTo(cx0 + s * 0.26, cy0 - s * 0.34);
       for (let i = 0; i < 5; i++) {
         const a = -Math.PI / 2 + i * Math.PI * 0.4;
-        const r = i % 2 ? s * 0.05 : s * 0.1;
-        cx.lineTo(cx0 + s * 0.22 + Math.cos(a) * r, cy0 - s * 0.3 + Math.sin(a) * r);
+        const r = i % 2 ? s * 0.055 : s * 0.12;
+        cx.lineTo(cx0 + s * 0.26 + Math.cos(a) * r, cy0 - s * 0.34 + Math.sin(a) * r);
       }
       cx.closePath(); cx.fill();
     } else if (id === 'done') {
@@ -1413,16 +1465,15 @@ const HGFreeDraw = (() => {
       if (!hasSpecialCrayons()) tool = 'crayon';
     }
     if (T.low) {
-      const c = 42, x0 = T.x + 8, gap = 3, at = (i) => ({ x: x0 + (i % 4) * (c + gap), y: T.y + 8 + ((i / 4) | 0) * (c + gap), w: c, h: c });
+      const c = 48, x0 = T.x + 8, gap = 3, at = (i) => ({ x: x0 + (i % 4) * (c + gap), y: T.y + 8 + ((i / 4) | 0) * (c + gap), w: c, h: c });
       TOOLS.forEach((id, i) => {
         const b = at(i), on = tool === id;
-        drawWoodPlate(cx, b.x, b.y, c, c, 7, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.12)');
+        drawToolGlow(cx, b.x, b.y, c, c, on);
         drawPaintedTool(cx, id, b.x, b.y, c, on);
         hits.tools.push(Object.assign({ id }, b));
       });
       ['undo', 'redo'].forEach((id, i) => {
         const b = i ? at(11) : at(7);
-        drawWoodPlate(cx, b.x, b.y, c, c, 6, null);
         cx.globalAlpha = (i ? redoStack : undoStack).length ? 1 : 0.4;
         drawPaintedArrow(cx, b.x, b.y, c, i ? 1 : -1);
         cx.globalAlpha = 1;
@@ -1430,96 +1481,105 @@ const HGFreeDraw = (() => {
       });
       SIZES.forEach((_, i) => {
         const b = at(8 + i), on = sizeI === i;
-        drawPaintBlob(cx, b.x + c / 2, b.y + c / 2, 6 + i * 3.6, on ? COLORS[colorI].hex : '#b8956a', on);
+        drawPaintBlob(cx, b.x + c / 2, b.y + c / 2, 7 + i * 3.6, on ? COLORS[colorI].hex : '#b8956a', on);
         hits.sizes.push(Object.assign({ i }, b));
       });
       ACTIONS.forEach((a, i) => {
-        const w = (T.w - 12 - gap * 2) / 3, top = 8 + 3 * (c + gap), h = Math.min(54, (T.h - top - 7 - gap) / 2);   // two rows of three, big enough for small fingers
+        const w = (T.w - 12 - gap * 2) / 3, top = 8 + 3 * (c + gap), h = Math.max(48, Math.min(56, (T.h - top - 7 - gap) / 2));
         drawActionChip(cx, a, T.x + 6 + (i % 3) * (w + gap), T.y + top + ((i / 3) | 0) * (h + gap), w, h);
       });
     } else if (T.side) {
       let y = T.y + 10;
-      const toolW = Math.max(40, Math.min(48, (T.w - 24) / 2, (T.h - 10 - 20 - 78 - 6 * 46) / Math.ceil(TOOLS.length / 2)));
+      const toolW = Math.max(48, Math.min(56, (T.w - 24) / 2));
       TOOLS.forEach((id, i) => {
         const bx = T.x + 8 + (i % 2) * (toolW + 6);
         const by = y + ((i / 2) | 0) * (toolW + 5);
         const on = tool === id;
-        drawWoodPlate(cx, bx, by, toolW, toolW, 7, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.12)');
+        drawToolGlow(cx, bx, by, toolW, toolW, on);
         drawPaintedTool(cx, id, bx, by, toolW, on);
         hits.tools.push({ id, x: bx, y: by, w: toolW, h: toolW });
       });
       y += Math.ceil(TOOLS.length / 2) * (toolW + 5) + 4;
       SIZES.forEach((_, i) => {
-        const bx = T.x + 10 + i * 34, by = y, on = sizeI === i;
-        drawPaintBlob(cx, bx + 14, by + 14, 6 + i * 3.2, on ? COLORS[colorI].hex : '#b8956a', on);
-        hits.sizes.push({ i, x: bx, y: by, w: 30, h: 30 });
+        const bx = T.x + 10 + i * 36, by = y, on = sizeI === i;
+        drawPaintBlob(cx, bx + 16, by + 16, 7 + i * 3.2, on ? COLORS[colorI].hex : '#b8956a', on);
+        hits.sizes.push({ i, x: bx, y: by, w: 32, h: 32 });
       });
-      y += 34;
+      y += 36;
       [['undo', -1], ['redo', 1]].forEach(([id, dir], i) => {
-        const bx = T.x + 10 + i * 46, by = y;
-        drawWoodPlate(cx, bx, by, 42, 34, 6, null);
+        const bx = T.x + 10 + i * 50, by = y;
         const disabled = id === 'undo' ? !undoStack.length : !redoStack.length;
         cx.globalAlpha = disabled ? 0.4 : 1;
-        drawPaintedArrow(cx, bx, by - 2, 42, dir);
+        drawPaintedArrow(cx, bx, by, 48, dir);
         cx.globalAlpha = 1;
-        hits[id] = { x: bx, y: by, w: 42, h: 34 };
+        hits[id] = { x: bx, y: by, w: 48, h: 48 };
       });
-      y += 40;
+      y += 52;
       ACTIONS.forEach((a, i) => {
-        const step = Math.min(50, (T.y + T.h - 6 - y) / ACTIONS.length);
+        const step = Math.max(48, Math.min(56, (T.y + T.h - 6 - y) / ACTIONS.length));
         drawActionChip(cx, a, T.x + 8, y + i * step, T.w - 16, step - 3);
       });
     } else {
-      // Portrait Ted 207 — three clean rows:
-      // 1) tools  2) size dots + undo/redo  3) SIX painted action objects ≥48px
-      const topPad = 26;
-      const actH = 52;
-      const midH = 34;
-      const bottomPad = 4;
+      // Portrait / tablet: painted tools + actions ≥48px; tablet reserves a Haven strip
+      const big = !!T.big || view.W >= 700;
+      const havenW = big ? Math.min(132, Math.max(110, T.w * 0.15)) : 0;
+      const usableW = T.w - havenW;
+      if (havenW > 0) {
+        hits.havenPad = {
+          x: T.x + usableW + 2,
+          y: T.y + 8,
+          w: havenW - 6,
+          h: T.h - 14
+        };
+      } else {
+        hits.havenPad = null;
+      }
+      const topPad = big ? 20 : 22;
+      const actH = big ? 76 : 58;
+      const midH = big ? 42 : 36;
+      const bottomPad = 6;
       const yAct = T.y + T.h - bottomPad - actH;
-      const yMid = yAct - 4 - midH;
-      const toolRowH = Math.max(40, Math.min(50, yMid - (T.y + topPad) - 4));
+      const yMid = yAct - 6 - midH;
+      const toolRowH = Math.max(48, Math.min(big ? 60 : 54, yMid - (T.y + topPad) - 4));
       const y1 = T.y + topPad;
       const pad = 8;
-      const toolGap = 4;
-      const toolW = Math.min(toolRowH, (T.w - pad * 2 - toolGap * (TOOLS.length - 1)) / TOOLS.length);
+      const toolGap = big ? 8 : 5;
+      const toolW = Math.max(48, Math.min(toolRowH, (usableW - pad * 2 - toolGap * (TOOLS.length - 1)) / TOOLS.length));
       const toolsW = TOOLS.length * toolW + toolGap * (TOOLS.length - 1);
-      let x0 = T.x + (T.w - toolsW) / 2;
+      let x0 = T.x + (usableW - toolsW) / 2;
 
       TOOLS.forEach((id, i) => {
         const bx = x0 + i * (toolW + toolGap);
         const on = tool === id;
-        drawWoodPlate(cx, bx, y1, toolW, toolRowH, 6, on ? 'rgba(255, 200, 80, 0.3)' : 'rgba(240, 220, 170, 0.1)');
+        drawToolGlow(cx, bx, y1, toolW, toolRowH, on);
         drawPaintedTool(cx, id, bx, y1 + (toolRowH - toolW) / 2, toolW, on);
         hits.tools.push({ id, x: bx, y: y1, w: toolW, h: toolRowH });
       });
 
-      // Clean mid row: sizes + undo/redo centered
-      const blobSlot = 30;
-      const arrowW = 34;
-      const midGap = 8;
+      // Mid row: sizes + undo/redo (painted arrows, no wood boxes)
+      const blobSlot = big ? 36 : 32;
+      const arrowW = 48;
+      const midGap = 10;
       const midW = SIZES.length * blobSlot + midGap + 2 * (arrowW + 4);
-      let mx0 = T.x + (T.w - midW) / 2;
+      let mx0 = T.x + Math.max(pad, (usableW - midW) / 2);
       SIZES.forEach((_, i) => {
         const bx = mx0 + i * blobSlot, on = sizeI === i;
-        drawPaintBlob(cx, bx + blobSlot / 2, yMid + midH / 2, 5 + i * 2.8, on ? COLORS[colorI].hex : '#b8956a', on);
+        drawPaintBlob(cx, bx + blobSlot / 2, yMid + midH / 2, 6 + i * 3.2, on ? COLORS[colorI].hex : '#b8956a', on);
         hits.sizes.push({ i, x: bx, y: yMid, w: blobSlot, h: midH });
       });
       mx0 += SIZES.length * blobSlot + midGap;
       [['undo', -1], ['redo', 1]].forEach(([id, dir], i) => {
         const bx = mx0 + i * (arrowW + 4);
-        drawWoodPlate(cx, bx, yMid, arrowW, midH, 5, null);
         const disabled = id === 'undo' ? !undoStack.length : !redoStack.length;
         cx.globalAlpha = disabled ? 0.4 : 1;
-        drawPaintedArrow(cx, bx - 1, yMid + (midH - arrowW) / 2 - 1, arrowW + 2, dir);
+        drawPaintedArrow(cx, bx, yMid + (midH - arrowW) / 2, arrowW, dir);
         cx.globalAlpha = 1;
-        hits[id] = { x: bx, y: yMid, w: arrowW, h: midH };
+        hits[id] = { x: bx, y: yMid, w: arrowW, h: Math.max(midH, arrowW) };
       });
 
-      // Slightly tighter gaps so 6 chips keep air around words like "Stickers"
-      const actGap = 3;
-      const actPad = 4;
-      const aw = (T.w - actPad * 2 - actGap * (ACTIONS.length - 1)) / ACTIONS.length;
+      const actGap = big ? 8 : 4;
+      const actPad = 6;
+      const aw = Math.max(48, (usableW - actPad * 2 - actGap * (ACTIONS.length - 1)) / ACTIONS.length);
       ACTIONS.forEach((a, i) => {
         const bx = T.x + actPad + i * (aw + actGap);
         drawActionChip(cx, a, bx, yAct, aw, actH);
