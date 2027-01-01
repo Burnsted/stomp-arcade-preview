@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.227-howto';
+const VER = 'v0.1.228-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1593,10 +1593,25 @@ function drawUnlockCard(n) {
     font: '800 ' + Math.round(size * k) + 'px Fredoka, system-ui, sans-serif', color: color, halo: 0
   });
   say('You opened', Math.max(scroll.contentTop + 18 * k, y + 38 * k), short ? 16 : 20, '#5a4030');
-  say(n.title, Math.max(scroll.contentTop + 52 * k, y + 72 * k), n.title.length > 14 ? (short ? 24 : 28) : (short ? 26 : 32), '#2A6A38');
-  const picMax = Math.max(72, (y + 294 * k) - (y + 88 * k) - 8);
-  const s = Math.min(190 * k * (1 + 0.012 * Math.sin(trophyCelebPulse * 4)), picMax);
-  const px = W / 2 - s / 2, py = y + Math.min(184 * k, 88 * k + picMax / 2) - s / 2;
+  const nameY = Math.max(scroll.contentTop + 52 * k, y + 72 * k);
+  say(n.title, nameY, n.title.length > 14 ? (short ? 24 : 28) : (short ? 26 : 32), '#2A6A38');
+  // Ted 228 / Claude Q1a: picture stays between the name and Play! (scroll roll safe).
+  // Guard: picTop/picBot must not cross — long titles / short landscape stay usable.
+  const playTop = Math.min(y + 294 * k, scroll.contentBot - 118 * k);
+  let picTop = nameY + (short ? 14 : 20) * k;
+  // Extra clearance above Play! on short landscape so the hang-sign never clips the pic
+  let picBot = playTop - (short ? 16 : 8) * k;
+  const minBand = Math.max(36 * k, short ? 40 : 48);
+  if (!(picBot > picTop + minBand * 0.35)) {
+    picTop = nameY + 6 * k;
+    picBot = Math.max(picTop + minBand, Math.min(playTop - (short ? 12 : 4) * k, picTop + minBand));
+  }
+  const band = Math.max(minBand * 0.75, picBot - picTop);
+  const s = Math.max(28 * k, Math.min(190 * k, band * (short ? 0.86 : 0.96)) * (1 + 0.01 * Math.sin(trophyCelebPulse * 4)));
+  const px = W / 2 - s / 2;
+  let py = (picTop + picBot) / 2 - s / 2;
+  if (py < picTop) py = picTop;
+  if (py + s > picBot) py = Math.max(picTop, picBot - s);
   drawUnlockPicture(n.unlock, px, py, s, s);
   cx.strokeStyle = '#5a4030';
   cx.lineWidth = 3;
