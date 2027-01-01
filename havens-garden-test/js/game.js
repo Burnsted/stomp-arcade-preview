@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.203-howto';
+const VER = 'v0.1.206-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -4059,7 +4059,7 @@ function enterDrying(opts) {
   setCue('');
   try { if (window.HGLevelsE && HGLevelsE.clear) HGLevelsE.clear(); } catch (e) {}
   try { clearTrophyCelebration && clearTrophyCelebration(); } catch (e) {}
-  try { Assets.ensureScene('drying'); } catch (e) {}
+  beginSceneLoad('drying');
   if (window.HGDrying) HGDrying.loadArt();
   // (levels already cleared above)
   const results = opts.results || null;
@@ -4147,7 +4147,7 @@ function startButterflyChase(opts) {
   dayNight = 0; dayNightT = 0; growAnim = 0; growT = 0;
   clearToasts();
   setCue('');
-  try { Assets.ensureScene('butterflies'); } catch (e) {}
+  beginSceneLoad('butterflies');
   state = ST.BUTTERFLY;
   HGField.setView(W, H, butterflyPlayTop(), playfieldBot());
   const level = netLevel();
@@ -4257,7 +4257,7 @@ function enterGreenhouse(mode, opts) {
   meadowCritters = [];
   butterflies = []; confetti = butterflies; // no idle celebration flaps on open
   particles = []; arcs = [];
-  try { Assets.ensureScene('greenhouse'); } catch (e) {}
+  beginSceneLoad('greenhouse');
   try {
     if (window.HGNursery && HGNursery.ready()) {
       const cur = HGNursery.sizeForGh(SAVE.ghSize | 0);
@@ -6181,7 +6181,7 @@ function hiveTiers() {
 function enterHive(opts) {
   placesOpen = 0; runIntroOpen = 0;
   meadowCritters = [];
-  try { Assets.ensureScene('hive'); } catch (e) {}
+  beginSceneLoad('hive');
   state = ST.HIVE;
   pushNav('hive');
   stockHiveShelf();
@@ -6429,7 +6429,7 @@ function enterBadgeBoard() {
 function enterShop() {
   placesOpen = 0;
   bankRunIfLeaving();
-  try { Assets.ensureScene('shop'); } catch (e) {}
+  beginSceneLoad('shop');
   state = ST.SHOP;
   pushNav('shop');
   shopFlash = '';
@@ -6488,7 +6488,7 @@ function marketSpendPromptReady() {
 function enterMarket() {
   placesOpen = 0;
   if (window.HGLoop) HGLoop.ensureExtras(EX());
-  try { Assets.ensureScene('shop'); } catch (e) {}
+  beginSceneLoad('shop');
   stockHiveShelf();
   state = ST.MARKET;
   pushNav('market');
@@ -8005,7 +8005,7 @@ function setFireflyView() {
 function enterFireflies(opts) {
   opts = opts || {};
   placesOpen = 0; runIntroOpen = 0;
-  try { Assets.ensureScene('firefly'); } catch (e) {}
+  beginSceneLoad('firefly');
   ensureWorldProgress();
   EX().achieve.worldsVisited.night = 1;
   state = ST.FIREFLY;
@@ -15264,6 +15264,58 @@ function drawBoot() {
   rr(W * 0.2, H * 0.51, W * 0.6 * loadProgress, 16, 9); cx.fill();
 }
 
+/** Ted 205: painted parchment shimmer while a scene pack loads — never a blank screen. */
+let sceneShimmer = null; // { scene, t0 }
+function drawPaintedSceneShimmer() {
+  if (!sceneShimmer) return;
+  if (!Assets.isSceneLoading || !Assets.isSceneLoading(sceneShimmer.scene)) {
+    if (Assets._sceneLoaded && Assets._sceneLoaded[sceneShimmer.scene]) sceneShimmer = null;
+  }
+  if (!sceneShimmer) return;
+  const t = ((performance.now() - (sceneShimmer.t0 || 0)) / 1000);
+  // Soft meadow underlay so the garden never goes blank
+  const plate = Assets.meadow && Assets.meadow('day');
+  if (plate) {
+    cx.save();
+    cx.globalAlpha = 0.55;
+    drawFullPlate(plate, 1);
+    cx.restore();
+  } else {
+    const g = cx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#a8d4f0');
+    g.addColorStop(0.55, '#8ecf6a');
+    g.addColorStop(1, '#6aaa48');
+    cx.fillStyle = g;
+    cx.fillRect(0, 0, W, H);
+  }
+  const bw = Math.min(320, W * 0.78), bh = 88;
+  const bx = (W - bw) / 2, by = H * 0.42;
+  if (typeof drawPaintedParchment === 'function') drawPaintedParchment(bx, by, bw, bh, 10);
+  else drawUiChrome(bx, by, bw, bh, 12, { fill: '#f0dcb6', alpha: 0.92 });
+  drawUiText('Opening the garden…', W / 2, by + 36, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: '#2a1808', halo: 0
+  });
+  // Soft shimmer sweep across the parchment
+  cx.save();
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(bx + 8, by + 8, bw - 16, bh - 16, 6);
+  else cx.rect(bx + 8, by + 8, bw - 16, bh - 16);
+  cx.clip();
+  const sx = bx + ((t * 120) % (bw + 80)) - 40;
+  const sg = cx.createLinearGradient(sx, by, sx + 70, by);
+  sg.addColorStop(0, 'rgba(255,245,210,0)');
+  sg.addColorStop(0.5, 'rgba(255,245,210,0.45)');
+  sg.addColorStop(1, 'rgba(255,245,210,0)');
+  cx.fillStyle = sg;
+  cx.fillRect(sx, by, 70, bh);
+  cx.restore();
+}
+function beginSceneLoad(scene) {
+  if (!scene || (Assets._sceneLoaded && Assets._sceneLoaded[scene])) return;
+  sceneShimmer = { scene, t0: performance.now() };
+  Assets.ensureScene(scene).catch(() => {});
+}
+
 /* ---------- Update ---------- */
 function update(dt) {
   // Ted 8:19 Start over — hold ~3s then yes/no card
@@ -16788,6 +16840,13 @@ function onMove(e) {
 function onUp(e) {
   e.preventDefault();
   const p = ptr(e);
+  // Free Draw / Color Studio: always forward every pointer up (pinch / two-finger pan)
+  if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
+    if (window.HGColorStudio) HGColorStudio.release(p.id);
+    if (pointerId === p.id) { pointerId = null; lastPtr = null; }
+    dragging = 0; wateringHeld = 0;
+    return;
+  }
   if (p.id !== pointerId) return;
   HGField.release();
   if (parentHoldT) { clearTimeout(parentHoldT); parentHoldT = null; }
@@ -16876,12 +16935,6 @@ function onUp(e) {
         choosePlace(placeId);
       }
     }
-    return;
-  }
-  if (state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) {
-    if (window.HGColorStudio) HGColorStudio.release(p.id);
-    if (pointerId === p.id) { pointerId = null; lastPtr = null; }
-    dragging = 0; wateringHeld = 0;
     return;
   }
   if (state === ST.CREDITS) {
@@ -17215,6 +17268,7 @@ function frame(now) {
   // One scene draw error must not skip chrome / kill taps next frame
   try {
     if (state === ST.BOOT) drawBoot();
+    else if (sceneShimmer) drawPaintedSceneShimmer();
     else if (state === ST.TITLE) drawTitlePresentation();
     else if (state === ST.MENU) drawMenu();
     else if (state === ST.BADGES) { if (achieveView()) HGAchieveE.draw(); else drawBadgeBoard(); }
@@ -17573,18 +17627,19 @@ function askKidName(change) {
 
 async function boot() {
   announce("Haven's Garden " + VER);
-  // greenhouse-v2 maps + growth before assets so migrate remeshes slots
-  try {
-    await HGNursery.load('assets/greenhouse-v2/');
-    // Layout remesh only when layoutVersion needs it (idempotent)
-    applyLayoutMigration(SAVE);
-    bouquet = Array.isArray(SAVE.bouquet) ? SAVE.bouquet.slice() : [];
-    ensureBadges();
-    syncGhExpandStage();
-    persist('boot-layout');
-  } catch (e) {
-    console.warn('greenhouse-v2 load', e);
-  }
+  // Ted 205: nursery JSON in parallel with Home CORE art (do not block first paint on maps)
+  const nurseryP = (async () => {
+    try {
+      await HGNursery.load('assets/greenhouse-v2/');
+      applyLayoutMigration(SAVE);
+      bouquet = Array.isArray(SAVE.bouquet) ? SAVE.bouquet.slice() : [];
+      ensureBadges();
+      syncGhExpandStage();
+      persist('boot-layout');
+    } catch (e) {
+      console.warn('greenhouse-v2 load', e);
+    }
+  })();
   await Assets.loadCore((p) => {
     loadProgress = Math.min(0.92, p * 0.92);
     if (bootBar) bootBar.style.width = Math.round(loadProgress * 100) + '%';
@@ -17620,18 +17675,21 @@ async function boot() {
           : (sc === 'color' || sc === 'colorpage') ? 'cbn'
             : (sc === 'meadow') ? 'meadow'
               : (sc === 'menu' || sc === 'badges' || sc === 'bugbook' || sc === 'achieve') ? null
-                : 'meadow';
+                : null; // fresh / menu — do not pull meadow pack before Home
     if (resumeScene) await Assets.ensureScene(resumeScene);
+    await nurseryP;
     if (resumeScene === 'greenhouse') {
       const cur = HGNursery.sizeForGh(SAVE.ghSize | 0);
       if (cur) HGNursery.warmImages(cur);
       if (HGNursery.outdoorDef) HGNursery.warmImages(HGNursery.outdoorDef());
     }
-  } catch (e) {}
+  } catch (e) {
+    try { await nurseryP; } catch (e2) {}
+  }
   loadProgress = 1;
   if (bootBar) bootBar.style.width = '100%';
-  // Fetch the run's art while the child looks at the menu
-  setTimeout(() => { Assets.ensureScene('runner').catch(() => {}); }, 1200);
+  // Fetch Flower Run start art after Home is interactive (not competing with CORE)
+  setTimeout(() => { Assets.ensureScene('runner').catch(() => {}); }, 1800);
 
   resize();
   girl.x = W * (SAVE.girlNX || 0.5);
@@ -17650,11 +17708,11 @@ async function boot() {
     const resumed = tryResumeFromSave();
     await runOpeningSplash();
     if (!resumed) {
-      // Opening title before Home / name (Ted-approved presentation)
+      // Opening title before Home / name — paint immediately; title pack warms in background
       state = ST.TITLE;
       titleT = 0;
       titleEnterT = 0;
-      try { await Assets.ensureScene('title'); } catch (eTitle) {}
+      Assets.ensureScene('title').catch(() => {});
       pushNav('title');
     } else if (askNameOnStart()) {
       askKidName(false);
@@ -17672,7 +17730,19 @@ async function boot() {
 
   try {
     if (navigator.serviceWorker && typeof navigator.serviceWorker.register === 'function') {
-      navigator.serviceWorker.register('./sw.js?v=' + String(VER).replace(/^v/, '')).catch(() => {});
+      navigator.serviceWorker.register('./sw.js?v=' + String(VER).replace(/^v/, '')).then((reg) => {
+        // Ted 205: fill offline cache in the background after Home is up
+        const ping = () => {
+          try {
+            const ctl = navigator.serviceWorker.controller || (reg && reg.active);
+            if (ctl) ctl.postMessage({ type: 'BACKGROUND_PRECACHE' });
+          } catch (eMsg) {}
+        };
+        setTimeout(ping, 2500);
+        if (typeof requestIdleCallback === 'function') {
+          requestIdleCallback(ping, { timeout: 6000 });
+        }
+      }).catch(() => {});
     }
   } catch (eSw) {}
   try {
