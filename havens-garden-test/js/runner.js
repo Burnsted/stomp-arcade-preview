@@ -21,8 +21,15 @@ const HGRunner = (() => {
   const KNEE_POP_SEC = 0.55;
   /** Bandage icon size — Ted: ≥28px, clear under the goal bar. */
   const KNEE_ICON = 30;
-  /** Slightly floaty jump — readable arc for little fingers. */
-  const JUMP_DUR = 0.62;
+  /**
+   * Jump arc tied to world scroll (Ted 7:58 PM / 191).
+   * A jump started at JUMP_REACT_Z clears the obstacle and lands just past it
+   * at base SCROLL0 — rocks/fences must not crawl under a finished float.
+   */
+  const JUMP_REACT_Z = 0.95;
+  const JUMP_LAND_PAST = 0.08;
+  // SCROLL0 is 125 — keep JUMP_DUR numeric here so pace dials stay readable.
+  const JUMP_DUR = (JUMP_REACT_Z + JUMP_LAND_PAST) / (125 * 0.01); // ≈ 0.824s
   const DUCK_DUR = 0.48;
   /** Late-jump grace after landing (coyote) — still clears jump obstacles. */
   const JUMP_COYOTE = 0.16;
@@ -46,7 +53,8 @@ const HGRunner = (() => {
    *   busy: chance a side lane is filled  restEvery: every so many rows is just flowers
    *   creep: chaser's gain per second     bump: chaser's gain for each bump
    */
-  const ROW_Z = 1.15;
+  /** Closest two rows get — slightly tighter so late levels can still densify (Ted 191). */
+  const ROW_Z = 1.0;
   /** Firefly Night — prior shared gentle table (unchanged). */
   const EASE_NIGHT = [
     { rowSec: 2.8, gate: 0, busy: 0.12, restEvery: 3, creep: 0.02, bump: 0.1 },
@@ -57,17 +65,16 @@ const HGRunner = (() => {
     { rowSec: 1.4, gate: 0.15, busy: 0.57, restEvery: 7, creep: 0.047, bump: 0.18 }
   ];
   /**
-   * Flower Run only — somewhat more obstacles; L1 still winnable for a 5yo
-   * (~70% for a clumsy pretend player). From L2 the ramp is a bit steeper.
+   * Flower Run only — Ted 7:58 PM denser path (~30–40% more rows) while keeping
+   * restEvery fair so 20/30/40 goals stay reachable. Creep/bump (spider) unchanged.
    */
-  // L1 retuned with 5 skinned-knees (Ted U): a bit busier chase so clumsy ~70% still holds
   const EASE_FLOWER = [
-    { rowSec: 2.4, gate: 0.04, busy: 0.28, restEvery: 3, creep: 0.028, bump: 0.12 },
-    { rowSec: 2.05, gate: 0.09, busy: 0.38, restEvery: 3, creep: 0.03, bump: 0.125 },
-    { rowSec: 1.7, gate: 0.13, busy: 0.5, restEvery: 4, creep: 0.036, bump: 0.145 },
-    { rowSec: 1.45, gate: 0.17, busy: 0.58, restEvery: 4, creep: 0.041, bump: 0.16 },
-    { rowSec: 1.25, gate: 0.21, busy: 0.66, restEvery: 5, creep: 0.045, bump: 0.17 },
-    { rowSec: 1.1, gate: 0.25, busy: 0.72, restEvery: 5, creep: 0.047, bump: 0.18 }
+    { rowSec: 1.7, gate: 0.05, busy: 0.34, restEvery: 3, creep: 0.028, bump: 0.12 },
+    { rowSec: 1.45, gate: 0.10, busy: 0.44, restEvery: 3, creep: 0.03, bump: 0.125 },
+    { rowSec: 1.2, gate: 0.14, busy: 0.56, restEvery: 4, creep: 0.036, bump: 0.145 },
+    { rowSec: 1.05, gate: 0.18, busy: 0.64, restEvery: 4, creep: 0.041, bump: 0.16 },
+    { rowSec: 0.9, gate: 0.22, busy: 0.72, restEvery: 5, creep: 0.045, bump: 0.17 },
+    { rowSec: 0.8, gate: 0.26, busy: 0.78, restEvery: 5, creep: 0.047, bump: 0.18 }
   ];
   /** Legacy export alias — Flower Run table (tests / debug). */
   const EASE = EASE_FLOWER;
@@ -1443,8 +1450,8 @@ const HGRunner = (() => {
 
     // Ted: while jetpack-flying, freeze the run cycle (no dangling run legs)
     if (flightT <= 0 && jumpT <= 0 && duckT <= 0 && stumbleT <= 0) {
-      // Her steps speed up with the ground, up to a cap so legs never blur
-      runPhase += (dt / RUN_FRAME_DT) * Math.min(1.6, 0.35 + scroll / 125);
+      // Feet track ground speed 1:1 with SCROLL0 (boost/chase scroll speeds the stride together)
+      runPhase += (dt / RUN_FRAME_DT) * Math.min(2.05, Math.max(0.55, scroll / SCROLL0));
     }
     updateChase(dt);
 
@@ -3039,15 +3046,21 @@ const HGRunner = (() => {
     const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
     const squashY = duckT > 0 ? 0.68 : 1 - squash * 0.28;
     const squashX = duckT > 0 ? 1.08 : 1 + squash * 0.18;
-    // Ted T: during jetpack, do NOT draw the body under the wings (dress peeks through
-    // transparent wing centers). One wing shield covers neck→feet; only head redrawn on top.
+    // Ted 7:58 PM: smaller shoulder-width wings — draw Haven body under them so
+    // most of her stays visible around/behind the wings; only rear head peeks on top.
     const showWings = flightT > 0 && !tickledNow();
     const wingShield = showWings; // no blink — always one solid wing piece while flying
     const hxDraw = gx + cryShake;
     if (laugh) {
       drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
     } else if (wingShield) {
-      // ONE baked PNG (wings meeting + rear head) — shadow only besides it.
+      // Body first (normal 177/186 size), then shoulder-scaled boost art on top.
+      if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+        cx.fillStyle = 'rgba(45,36,28,0.9)';
+        cx.beginPath();
+        cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+        cx.fill();
+      }
       drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
     } else if (leanTilt || squashY < 0.997) {
       cx.save();
@@ -3411,9 +3424,13 @@ const HGRunner = (() => {
     return Math.max(minX, Math.min(maxX, gx));
   }
 
+  /** Last boost draw metrics (visreg / shots) — wing span ≈ Haven shoulders. */
+  let lastBoostDraw = null;
+
   /**
    * Ted: ONE finished boost PNG offline (wings meeting + rear head).
-   * drawImage once; soft ground shadow only — nothing else over/under.
+   * Ted 7:58 PM: scale so total wing span ≈ Haven's body/shoulders — not full height.
+   * Haven body is drawn underneath; only the rear head peeks at the top of the wings.
    */
   function drawBakedBoost(cx, gx, gy, drawH, leanTilt) {
     const kitName = (COSTUMES[worldId] && COSTUMES[worldId].kit) || 'Blue';
@@ -3434,23 +3451,23 @@ const HGRunner = (() => {
       // Fallback only if bake missing — still one piece, no head overlay
       return drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt);
     }
-    // Scale so the baked figure (head→lower tips) covers Haven's body
-    const needH = drawH * 1.2;
-    const sc = needH / img.height;
+    // Wing span ≈ Haven shoulders/body width (not elbow-wide, not full-height)
+    const shoulderW = drawH * 0.44;
+    const sc = shoulderW / img.width;
     let dw = img.width * sc;
     let dh = img.height * sc;
-    if (dw > W * 0.98) {
-      const f = (W * 0.98) / dw;
+    if (dw > W * 0.72) {
+      const f = (W * 0.72) / dw;
       dw *= f; dh *= f;
     }
     const wx = clampWingCenterX(gx, dw * 0.48);
-    // Feet near gy; head sits well above (baked head is near top of PNG)
-    const top = gy - dh * 0.96;
+    // Align baked rear-head (top of PNG) with Haven's head; wings cover upper back only
+    const top = gy - drawH * 0.98;
     // Soft contact shadow under the figure (only extra draw)
     cx.save();
-    cx.fillStyle = 'rgba(40, 28, 12, 0.28)';
+    cx.fillStyle = 'rgba(40, 28, 12, 0.22)';
     cx.beginPath();
-    cx.ellipse(wx, gy + 2, dw * 0.2, Math.max(6, drawH * 0.032), 0, 0, 7);
+    cx.ellipse(wx, gy + 2, Math.max(18, dw * 0.28), Math.max(5, drawH * 0.028), 0, 0, 7);
     cx.fill();
     cx.restore();
     cx.save();
@@ -3462,6 +3479,7 @@ const HGRunner = (() => {
       cx.drawImage(img, wx - dw / 2, top, dw, dh);
     }
     cx.restore();
+    lastBoostDraw = { wx, top, dw, dh, drawH, shoulderW, wingSpan: dw, havenH: drawH };
     return wx;
   }
 
@@ -3563,20 +3581,21 @@ const HGRunner = (() => {
     const lowerPx = 160;
     const spanPx = upperPx + lowerPx;
     const neckY = gy - drawH * 0.90;
-    const needH = (gy + drawH * 0.06) - neckY;
-    let sc = Math.max(needH / spanPx, (drawH * 1.1) / 300) * 0.72;
+    // Fallback path matches baked shoulder span (Ted 7:58 PM)
+    const shoulderW = drawH * 0.44;
+    let sc = shoulderW / Math.max(1, wingHalfWidth(1) * 2);
     let scX = sc;
-    let scY = sc;
+    let scY = sc * (spanPx / 300);
     for (let guard = 0; guard < 8; guard++) {
       const halfTry = wingHalfWidth(scX);
-      if (halfTry * 2 + 16 <= W * 0.96) break;
-      const factor = Math.max(0.5, (W * 0.96 - 16) / (halfTry * 2));
+      if (halfTry * 2 + 16 <= Math.min(W * 0.72, shoulderW * 1.15)) break;
+      const factor = Math.max(0.5, Math.min(W * 0.72, shoulderW * 1.15) / (halfTry * 2));
       scX *= factor;
       scY *= factor;
     }
     const halfW = wingHalfWidth(scX);
     const wx = clampWingCenterX(gx, halfW);
-    const hingeY = neckY + upperPx * scY;
+    const hingeY = neckY + upperPx * scY * 0.55;
     cx.save();
     cx.translate(wx, hingeY);
     if (leanTilt) cx.rotate(leanTilt * 0.12);
@@ -3589,9 +3608,10 @@ const HGRunner = (() => {
     cx.restore();
     drawMonarchRunnerWings._last = {
       wx, neckY, hingeY, scY, halfW,
-      gapW: Math.max(26, 72 * scY),
-      notchY: neckY + 22 * scY
+      gapW: Math.max(18, 48 * scY),
+      notchY: neckY + 14 * scY
     };
+    lastBoostDraw = { wx, top: neckY, dw: halfW * 2, dh: spanPx * scY, drawH, shoulderW, wingSpan: halfW * 2, havenH: drawH };
     return wx;
   }
 
@@ -5169,6 +5189,7 @@ const HGRunner = (() => {
     const havenH = H * HAVEN_H_RATIO;
     const fy = havenFootY();
     const goalTop = Math.max(playTop, hudClearY || 0) + 4;
+    const boost = lastBoostDraw ? Object.assign({}, lastBoostDraw) : null;
     return {
       W: W, H: H, playTop: playTop, playBot: playBot,
       hudClearY: hudClearY || 0,
@@ -5176,7 +5197,13 @@ const HGRunner = (() => {
       goalHudBottom: goalHudBottom || (goalTop + 50),
       havenH: havenH, havenFootY: fy, horizonY: horizonY(), footY: footY(),
       fenceL: fenceOuterXAtY(fy, -1), fenceR: fenceOuterXAtY(fy, 1),
-      laneXs: laneCentersAt(fy).slice()
+      laneXs: laneCentersAt(fy).slice(),
+      // Ted 191: wing span should stay ~shoulder width (≈0.58× havenH), not full height
+      boostWingSpan: boost ? boost.wingSpan : null,
+      boostHavenH: boost ? boost.havenH : null,
+      jumpDur: JUMP_DUR,
+      jumpReactZ: JUMP_REACT_Z,
+      rowZ: ROW_Z
     };
   }
 

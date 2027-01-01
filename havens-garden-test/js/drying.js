@@ -114,31 +114,52 @@ const HGDrying = (() => {
       : Math.max(top + 8, 14 + Math.ceil((W - 20) * (112 / 370)) + 12);
     // Feet mid-path — clear of the dense bottom flower bank that covers shoes
     const feet = bot - Math.max(wide ? 16 : 56, H * (wide ? 0.04 : 0.115));
-    // Hive height upright; sideways uses a larger share of the short play band
-    let havenH = wide
-      ? Math.max(H * 0.42, Math.min(H * 0.55, playH * 0.72))
-      : Math.max(H * 0.33, Math.min(H * 0.35, playH * 0.50));
-    havenH = Math.min(havenH, feet - bannerClear - 4);
-    havenH = Math.max(wide ? H * 0.36 : H * 0.30, Math.min(havenH, feet - bannerClear - 4));
     const counterH = wide ? 34 : 44;
-    const rackMax = feet - havenH - 8 - (bannerClear + counterH);
-    const rackH = Math.max(wide ? 72 : 120, Math.min(Math.max(40, rackMax), wide ? playH * 0.62 : W * 0.55 * (RACK_H / RACK_W)));
-    const rackW = rackH * (RACK_W / RACK_H);
-    const rackX = wide ? Math.max(8, (W - rackW) * 0.38) : Math.max(8, (W - rackW) * 0.16);
-    const rackY = bannerClear + counterH + Math.max(0, (feet - havenH - 12 - bannerClear - counterH - rackH) * 0.35);
+    let havenH, rackH, rackW, rackX, rackY, bH, bW, bX, bY, havenX;
+    if (wide) {
+      // Ted 191: sideways — rack ≥ Haven, grounded on the path (not a tiny float in the meadow).
+      // Haven stands beside the basket so shaken seeds fall into it.
+      havenH = Math.max(H * 0.40, Math.min(H * 0.48, playH * 0.72));
+      havenH = Math.min(havenH, feet - bannerClear - 4);
+      const rackRoom = Math.max(40, feet - (bannerClear + counterH) - 2);
+      // Rack at least Haven-tall; prefer filling the play band so it never reads as a toy prop
+      rackH = Math.min(rackRoom, Math.max(havenH * 1.08, Math.min(W * 0.55, playH * 0.98)));
+      rackW = rackH * (RACK_W / RACK_H);
+      rackX = Math.max(8, Math.min((W - rackW) * 0.5, W - rackW - havenH * 0.55));
+      // Feet of the rack sit on the path — not hovering mid-meadow
+      rackY = feet - rackH * (RACK_FEET / RACK_H);
+      if (rackY < bannerClear + counterH) {
+        rackY = bannerClear + counterH;
+        rackH = Math.min(rackH, feet - rackY);
+        rackW = rackH * (RACK_W / RACK_H);
+      }
+      bH = Math.min(playH * 0.46, W * 0.17, havenH * 0.58);
+      bW = bH * (500 / 450);
+      // Basket under the rack hooks; Haven's pinch seed falls into the mouth (Ted 191)
+      bX = Math.min(W - bW - 8, Math.max(rackX + rackW * 0.28 - bW * 0.5, rackX + 8));
+      bY = feet - bH * (420 / 450);
+      const havenHalf = havenH * 0.30;
+      // seed-pinch drops slightly left of her center — stand so that seed lands in the basket
+      havenX = bX + bW * 0.72;
+      havenX = Math.max(havenHalf + 6, Math.min(havenX, W - havenHalf - 6));
+    } else {
+      // Upright: keep Ted 189/190 stack (rack above, Haven + basket on the path)
+      havenH = Math.max(H * 0.33, Math.min(H * 0.35, playH * 0.50));
+      havenH = Math.min(havenH, feet - bannerClear - 4);
+      havenH = Math.max(H * 0.30, Math.min(havenH, feet - bannerClear - 4));
+      const rackMax = feet - havenH - 8 - (bannerClear + counterH);
+      rackH = Math.max(120, Math.min(Math.max(40, rackMax), W * 0.55 * (RACK_H / RACK_W)));
+      rackW = rackH * (RACK_W / RACK_H);
+      rackX = Math.max(8, (W - rackW) * 0.16);
+      rackY = bannerClear + counterH + Math.max(0, (feet - havenH - 12 - bannerClear - counterH - rackH) * 0.35);
+      bH = Math.min(playH * 0.22, W * 0.32);
+      bW = bH * (500 / 450);
+      havenX = Math.min(W * 0.72, Math.max(rackX + rackW * 0.92, W * 0.56));
+      bX = Math.max(8, Math.min(rackX + rackW * 0.42 - bW * 0.5, havenX - bW - havenH * 0.22));
+      bY = feet - bH * (420 / 450);
+    }
     const scale = rackW / RACK_W;
-    const bH = wide ? Math.min(playH * 0.36, W * 0.14) : Math.min(playH * 0.22, W * 0.32);
-    const bW = bH * (500 / 450);
-    // Upright: path center-right. Sideways: left of rack so she stays fully on-screen
-    const havenX = wide
-      ? Math.max(havenH * 0.32, Math.min(rackX - havenH * 0.15, W * 0.22))
-      : Math.min(W * 0.72, Math.max(rackX + rackW * 0.92, W * 0.56));
     const havenFeetY = feet;
-    // One white-lined basket on the grass beside the rack (never under Haven's legs)
-    const bX = wide
-      ? Math.min(W - bW - 8, Math.max(rackX + rackW * 0.15, havenX + havenH * 0.2))
-      : Math.max(8, Math.min(rackX + rackW * 0.42 - bW * 0.5, havenX - bW - havenH * 0.22));
-    const bY = feet - bH * (420 / 450);
     return {
       playH, rackX, rackY, rackW, rackH, scale,
       bX, bY, bW, bH, havenH, havenX, havenFeetY, bannerClear
@@ -175,8 +196,17 @@ const HGDrying = (() => {
         if (h.shakeT > 0) h.shakeT = Math.max(0, h.shakeT - dt);
       });
       falling.forEach((f) => {
-        f.vy += 520 * dt;
-        f.y += f.vy * dt;
+        // Arc into the basket mouth (Ted 191) — never straight onto the grass
+        if (f.tx != null && f.ty != null && f.life0 > 0) {
+          f.u = Math.min(1, (f.u || 0) + dt / Math.max(0.18, f.life0));
+          const u = f.u;
+          const ease = u * u * (3 - 2 * u);
+          f.x = f.x0 + (f.tx - f.x0) * ease;
+          f.y = f.y0 + (f.ty - f.y0) * ease - Math.sin(Math.PI * u) * Math.max(18, Math.abs(f.ty - f.y0) * 0.35);
+        } else {
+          f.vy += 520 * dt;
+          f.y += f.vy * dt;
+        }
         f.life -= dt;
         f.frame = ((f.frame | 0) + dt * 10) % 3;
       });
@@ -391,7 +421,12 @@ const HGDrying = (() => {
       // Guide arrows — dry flower → basket (never a finger)
       if (phase === PHASE.hang && flowerHits[0]) {
         const t = flowerHits.find((f) => hung[f.i] && hung[f.i].stage !== 'dry') || flowerHits[0];
-        drawArrow(cx, W * 0.5, top + 36, t.cx, t.y + 8, '#ee7a1a');
+        // From her side up to the flower, never across the seed counter (Claude J 190)
+        const side = W > H * 1.05;
+        drawArrow(cx,
+          L.havenX + (side ? 0.2 : -0.05) * L.havenH,
+          L.havenFeetY - L.havenH - 14,
+          t.cx, t.y + t.h * 0.9, '#ee7a1a');
       } else if (phase === PHASE.shake) {
         const dry = flowerHits.find((f) => hung[f.i] && hung[f.i].stage === 'dry' && hung[f.i].seedsLeft > 0);
         if (dry && basketHit) {
@@ -410,8 +445,10 @@ const HGDrying = (() => {
 
     if (phase === PHASE.done) {
       // One finish card: clear picture of the next step (plant in Greenhouse)
-      const cardW = Math.min(W - 28, 340);
-      const cardH = Math.min(H * 0.62, 420);
+      // Sideways: picture left / buttons right (Claude J 190) — keep painted btn pics
+      const side = W > H * 1.05;
+      const cardW = Math.min(W - 28, side ? 560 : 340);
+      const cardH = side ? Math.min(H - top - 90, 300) : Math.min(H * 0.62, 420);
       const x = (W - cardW) / 2;
       const y = Math.max(top + 12, (H - cardH) / 2 - 10);
       cx.fillStyle = 'rgba(20,18,28,0.35)';
@@ -424,13 +461,17 @@ const HGDrying = (() => {
       cx.fill(); cx.stroke();
       const pic = img('seed-4-plant') || img('seed-3b-carry');
       if (pic) {
-        const pw = Math.min(cardW - 40, 220);
-        const ph = pw * (pic.naturalHeight / pic.naturalWidth);
-        cx.drawImage(pic, x + (cardW - pw) / 2, y + 18, pw, ph);
+        const ph = side ? cardH - 32 : Math.min(cardW - 40, 220) * (pic.naturalHeight / pic.naturalWidth);
+        const pw = ph * (pic.naturalWidth / pic.naturalHeight);
+        cx.drawImage(pic, side ? x + 20 : x + (cardW - pw) / 2, y + (side ? 16 : 18), pw, ph);
       }
-      const btnW = cardW - 40;
-      continueHit = drawPicButton(cx, img('seed-3b-carry'), 'Greenhouse', x + 20, y + cardH - 128, btnW, 54, '#5ecf7a');
-      marketHit = drawPicButton(cx, null, 'Market', x + 20, y + cardH - 64, btnW, 46, '#ffe08a');
+      const btnW = side ? cardW * 0.42 : cardW - 40;
+      const btnX = side ? x + cardW - btnW - 20 : x + 20;
+      const btnY = side ? y + cardH / 2 - 62 : y + cardH - 128;
+      // Keep painted pictures on BOTH buttons (Claude patch had removed them)
+      const marketPic = img('basket-full') || img('basket-some') || img('seed-3-basket');
+      continueHit = drawPicButton(cx, img('seed-3b-carry'), 'Greenhouse', btnX, btnY, btnW, 54, '#5ecf7a');
+      marketHit = drawPicButton(cx, marketPic, 'Market', btnX, btnY + 64, btnW, 46, '#ffe08a');
     }
   }
 
@@ -445,11 +486,16 @@ const HGDrying = (() => {
     h.seedsLeft -= 1;
     seedsInBasket = Math.min(seedsGoal, seedsInBasket + 1);
     const r = hangRect(L, i);
+    const x0 = r.cx + (Math.random() - 0.5) * 16;
+    const y0 = r.y + r.h * 0.55;
+    // Land in the white-lined basket (layout basket, or live hit from draw)
+    const bx = (basketHit ? basketHit.x + basketHit.w * 0.5 : L.bX + L.bW * 0.5);
+    const by = (basketHit ? basketHit.y + basketHit.h * 0.38 : L.bY + L.bH * 0.38);
+    const life = 0.55 + Math.random() * 0.15;
     falling.push({
-      x: r.cx + (Math.random() - 0.5) * 20,
-      y: r.y + r.h * 0.55,
+      x: x0, y: y0, x0, y0, tx: bx, ty: by, u: 0,
       vy: 40 + Math.random() * 40,
-      life: 0.7,
+      life, life0: life,
       frame: (Math.random() * 3) | 0
     });
   }
@@ -500,6 +546,7 @@ const HGDrying = (() => {
 
   function peek() {
     const L = layout();
+    const wide = W > H * 1.05;
     return {
       phase, kind, seedsInBasket, seedsGoal,
       hung: hung.map((h) => Object.assign({}, h)),
@@ -510,12 +557,18 @@ const HGDrying = (() => {
         headY: L.havenFeetY - L.havenH,
         bannerClear: L.bannerClear, top
       },
+      rack: { x: L.rackX, y: L.rackY, w: L.rackW, h: L.rackH },
+      basket: { x: L.bX, y: L.bY, w: L.bW, h: L.bH },
+      // Ted 191: sideways rack ≥ Haven; Haven beside basket
+      sideOk: !wide || (L.rackH + 1 >= L.havenH
+        && Math.abs(L.havenX - (L.bX + L.bW * 0.5)) < L.havenH * 0.85),
       counter: { seedsInBasket, seedsGoal }
     };
   }
 
   return {
     setView, start, update, draw, onPointerDown, onPointerUp, peek,
+    rects: () => flowerHits.map((f) => Object.assign({}, f)),
     PHASE, loadArt
   };
 })();
