@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.197-howto';
+const VER = 'v0.1.198-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -8247,6 +8247,8 @@ function drawSubmenuPlaceTitle(title, subtitle) {
 
 /** Shop PLACE: Batch H painted stall + Haven-in-dress / Home-tile props (no triangle placeholders). */
 function drawShopScene() {
+  // Ted 198: painted meadow behind the stall — same living field as Market (never flat blue)
+  drawMeadowBG('day');
   const topY = belowBanner(6);
   const botY = contentBottom();
   const homeR = floatingHomeRect();
@@ -8269,13 +8271,6 @@ function drawShopScene() {
     const rows = stall.width === 780 ? [640, 1060, 1555] : stall.width === 1000 ? [606, 968, 1340] : stall.width === 1480 ? [492, 872] : [676];
     shelfY = rows.map((y) => stallTop + y * scale);
     roofY = stallTop + stall.height * (stall.width > stall.height ? 0.155 : 0.112) * scale;
-  } else {
-    const sky = cx.createLinearGradient(0, topY, 0, H);
-    sky.addColorStop(0, '#9fd6f5');
-    sky.addColorStop(0.45, '#c8e8a8');
-    sky.addColorStop(1, '#6db84a');
-    cx.fillStyle = sky;
-    cx.fillRect(0, topY, W, H - topY);
   }
 
   if (shelfY) {
@@ -9618,7 +9613,6 @@ function drawPaintedParchment(x, y, w, h, rad) {
  */
 function drawPaintedStoryBtn(x, y, w, h, label, kind) {
   const r = Math.min(5, h * 0.14); // squared sign corners — not pills
-  const ink = { go: '#1f5a28', later: '#6a3e10', run: '#1e3f6a' }[kind] || '#1f5a28';
   const tint = {
     go: 'rgba(70, 140, 55, 0.22)',
     later: 'rgba(210, 150, 40, 0.22)',
@@ -9673,12 +9667,19 @@ function drawPaintedStoryBtn(x, y, w, h, label, kind) {
   cx.strokeStyle = 'rgba(255, 205, 130, 0.5)';
   cx.lineWidth = 1.4;
   rr(x + 4, y + 4, w - 8, h - 8, Math.max(2, r - 1)); cx.stroke();
-  // Painted lettering on the wood
-  cx.fillStyle = ink;
-  cx.font = 'bold ' + Math.floor(Math.min(22, h * 0.42)) + 'px Fredoka, sans-serif';
+  // Ted 198: big cream/white lettering + dark outline (readable on wood); Shop stays larger via taller btn
+  const fs = Math.floor(Math.min(kind === 'go' || kind === 'run' ? 26 : 20, h * (kind === 'later' ? 0.4 : 0.48)));
+  cx.font = '800 ' + fs + 'px Fredoka, sans-serif';
   cx.textAlign = 'center';
   cx.textBaseline = 'middle';
-  cx.fillText(label, x + w / 2, y + h / 2 + 1);
+  const lx = x + w / 2, ly = y + h / 2 + 1;
+  cx.lineJoin = 'round';
+  cx.miterLimit = 2;
+  cx.strokeStyle = '#2a1808';
+  cx.lineWidth = Math.max(3.5, fs * 0.18);
+  cx.strokeText(label, lx, ly);
+  cx.fillStyle = '#FFF8E7';
+  cx.fillText(label, lx, ly);
 }
 /** A tablet sits further from her eyes than a phone, so no words on it are smaller than this. */
 function tabletFont(font) {
