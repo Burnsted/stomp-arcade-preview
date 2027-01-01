@@ -633,7 +633,9 @@ const HGFreeDraw = (() => {
     const draft = ex && ex.freeDrawDraft;
     paper = null; stickers = []; pan = { x: 0, y: 0 }; draftId = null; loading = null;
     ensurePaper(1);
-    if (draft && draft.data) loadDrawing(draft);
+    // Done means done: a finished picture stays safe in My Art and she gets a clean page. One she left open comes back.
+    const finished = draft && galleryList().some((d) => d && d.id === draft.id && d.at === draft.at);
+    if (draft && draft.data && !finished) loadDrawing(draft);
     else {
       draftId = 'fd-' + Date.now();
       dirty = 0;
