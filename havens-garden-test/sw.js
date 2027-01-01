@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.193-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.194-howto';
 /**
  * Shell + Home-tile CORE art — always precached so first paint / Home work offline.
  * Full play art (greenhouse-tiers, haven-kit, runner, CBN, …) comes from
@@ -32,6 +32,7 @@ const PRECACHE = [
   './js/home-butterflies.js',
   './js/hive.js',
   './js/fireflies.js',
+  './js/drying.js',
   './js/howto-coach.js',
   './js/unlocks.js',
   './js/cbn-easy.js',
@@ -101,7 +102,18 @@ const PRECACHE = [
   './assets/brand/sunshine-toybox/sunshine-toybox-wordmark.svg',
   './assets/brand/sunshine-toybox/layers/layer-1-box-base.webp',
   './assets/brand/sunshine-toybox/layers/layer-2-sunburst-rays.webp',
-  './assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp'
+  './assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp',
+  // Ted 194 Batch K — boost flaps, Home Badge/Bug tiles, Sound, Worlds/Share pills
+  './assets/batch-k/boost/haven-boost-multi-1.webp',
+  './assets/batch-k/boost/haven-boost-multi-2.webp',
+  './assets/batch-k/boost/haven-boost-multi-3.webp',
+  './assets/batch-k/boost/haven-boost-multi-4.webp',
+  './assets/batch-k/home/tile-badges.png',
+  './assets/batch-k/home/tile-bugbook.png',
+  './assets/batch-k/home/tile-worlds.png',
+  './assets/batch-k/home/tile-share.png',
+  './assets/batch-k/sound/sound-on.png',
+  './assets/batch-k/sound/sound-off.png'
 ];
 
 const OWN = (k) => k.indexOf('havens-garden-') === 0;

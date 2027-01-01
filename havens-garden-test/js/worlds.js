@@ -641,6 +641,8 @@ const HGWorld = (world) => {
     const id = game.id, n = runs(id) + 1, list = BUG[id] || [], bug = list[n - 1];
     won = { id, name: STOPS[stop].name, level: game.level, coins: COINS[game.level], bug: bug && save.bugs.indexOf(bug[0]) < 0 ? bug : null };
     save.runs[id] = n; save.levels[id] = Math.max(won3(id), won.level); if (won.bug) save.bugs.push(bug[0]);
+    // Ted 194: all World 2 stops done → open Moonlily gate on this same visit (no re-enter needed)
+    if (TWO && runs('vines') && runs('canopy') && runs('orchids')) gate = 1;
     out.push({ type: 'finish', game: id, level: won.level, coins: won.coins, count: game.total });
     if (won.bug) out.push({ type: 'bug', id: bug[0], name: bug[1] });
     out.push({ type: 'change' }); mode = 'won'; t = 0;
@@ -686,12 +688,60 @@ const HGWorld = (world) => {
     const sway = Math.sin(clock * 0.7) * 0.012;
     drape(cx, sway);
   }
-  const backR = () => { const r = Math.max(24, 44 * u); return { x: 14 * Math.max(0.7, u), y: 14 * Math.max(0.7, u), w: r * 2, h: r * 2 }; };
+  const WORLD_NAME = TWO ? 'Butterfly Glasshouse' : 'Moonlily Pond';
+  const WORLD_N = TWO ? 2 : 3;
+  /** Sit under the host's painted banner so titles are never covered (Ted 194). */
+  function clearTop() {
+    try {
+      if (window.HavensGarden && typeof HavensGarden.bannerBottom === 'function') {
+        const b = HavensGarden.bannerBottom();
+        if (b > 20) return b + (phone ? 8 : 10);
+      }
+    } catch (e) {}
+    return phone ? 122 : (wide ? 108 : 118);
+  }
+  const backR = () => {
+    const r = Math.max(24, 44 * u), y = clearTop();
+    return { x: 14 * Math.max(0.7, u), y: y, w: r * 2, h: r * 2 };
+  };
   function backBtn(cx) { const r = hits.back = backR(); pic(cx, 'back', r.x + r.w / 2, r.y + r.h / 2, r.w / 92); }
   function label(cx, name, x, y, px) { cx.font = '700 ' + px + FONT; const w = cx.measureText(name).width + px * 2.1, h = px * 2.05; wood(cx, x - w / 2, y, w, h); say(cx, name, x, y + h / 2, px); return h; }
   const nameSize = (big) => (phone ? (big ? 18 : 15) : (big ? 30 : 23) * u);
+  /**
+   * Ted 194: wood title sign under the banner — world name + "World N".
+   * Same carved-wood style as Vine Run stop signs. Returns bottom Y.
+   */
+  function worldTitleSign(cx, title, sub) {
+    const y0 = clearTop();
+    const side = Math.max(24, 44 * u) * 2 + 10; // clear back + book chips
+    const px = phone ? 17 : 26 * u;
+    const subPx = phone ? 11 : 15 * u;
+    cx.font = '700 ' + Math.round(px) + FONT;
+    const tw = Math.min(W - side * 2, Math.max(cx.measureText(title).width + px * 2.2, phone ? 168 : 240 * u));
+    const h = px * 2.55;
+    const x = (W - tw) / 2;
+    wood(cx, x, y0, tw, h);
+    say(cx, title, x + tw / 2, y0 + h * 0.38, px, INK, tw * 0.9);
+    say(cx, sub || ('World ' + WORLD_N), x + tw / 2, y0 + h * 0.78, subPx, GREEN, tw * 0.9);
+    return y0 + h + 4;
+  }
+  /** Bug Book chip — right side under banner, never on the title sign. */
+  function bookChip(cx) {
+    const y0 = clearTop();
+    const px = phone ? 13 : 16 * u;
+    const label = save.bugs.length + ' / ' + BUGS;
+    cx.font = '700 ' + Math.round(px) + FONT;
+    const w = Math.min(W * 0.28, cx.measureText(label).width + px * 2.6);
+    const h = px * 2.05;
+    const x = W - w - 12 * Math.max(0.7, u);
+    wood(cx, x, y0, w, h);
+    pic(cx, TWO ? 'fly-green' : 'moth-1', x + h * 0.4, y0 + h / 2, h / (TWO && phone ? 180 : 140));
+    say(cx, label, x + w * 0.62, y0 + h / 2, px, GREEN, w * 0.55);
+    hits.book = { x, y: y0, w, h };
+  }
   function top(cx, name, rest) {
-    const px = phone ? 21 : 36 * u, h = px * 2.15, w = phone ? Math.min(W - 84, 288) : (TWO ? 570 : 500) * u, x = phone ? 72 + (W - 84 - w) / 2 : (W - w) / 2, y = 14 * Math.max(0.7, u);
+    const y = clearTop();
+    const px = phone ? 21 : 36 * u, h = px * 2.15, w = phone ? Math.min(W - 84, 288) : (TWO ? 570 : 500) * u, x = phone ? 72 + (W - 84 - w) / 2 : (W - w) / 2;
     wood(cx, x, y, w, h); rest(x, y, w, h, px, name);
   }
   function drawMap(cx) {
@@ -706,7 +756,11 @@ const HGWorld = (world) => {
       if (!open(i)) cx.globalAlpha = 0.62;
       pic(cx, 'stop-' + s.id, p.x, p.y, p.r / 100 * beat); cx.globalAlpha = 1;
       const px = nameSize(p.big), h = label(cx, s.game ? s.name : s.name, p.x, p.y + p.r * 0.8, px);
-      if (!open(i)) lock(cx, p.x + p.r * 0.72, p.y - p.r * 0.66, p.r * 0.3);
+      if (!open(i)) {
+        // Ted 194: painted lock + Coming soon — never a broken / empty stop
+        lock(cx, p.x + p.r * 0.72, p.y - p.r * 0.66, p.r * 0.3);
+        say(cx, 'Coming soon', p.x, p.y + p.r * 0.8 + h + px * 0.85, Math.max(11, px * 0.72), '#5a4030', p.r * 2.2);
+      }
       if (runs(s.id)) pic(cx, 'done', p.x + p.r * 0.72, p.y - p.r * 0.72, p.r / (p.big ? 125 : 88));
       hits.stops.push({ x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 1.8 + h });
       if (i) {                                                         // the way to go, between one picture and the next
@@ -724,7 +778,9 @@ const HGWorld = (world) => {
       const far = o.r * 1.12 + (d - o.r * 1.12 - 90 * k) * 0.55; pic(cx, 'arrow', o.x + (x - o.x) * far / d + (wide ? 0 : 14 * u), o.y + (y - 100 * k - o.y) * far / d + o.r * 0.34, (phone ? 0.72 : u) * (go ? 1.15 : 1), a);
       hits.gate = { x: x - 86 * k, y: y - 190 * k, w: 172 * k, h: 190 * k + h };
     }
-    top(cx, TWO ? 'Butterfly Glasshouse' : 'Moonlily Pond', (x, y, w, h, px, n) => { hits.book = { x, y, w, h }; say(cx, n, x + w * (TWO ? 0.345 : 0.36), y + h / 2, px * (TWO && phone ? 0.86 : 1), INK, w * (TWO ? 0.59 : 0.56)); pic(cx, TWO ? 'fly-green' : 'moth-1', x + w * (TWO ? 0.72 : 0.7), y + h * 0.5, h / (TWO && phone ? 200 : 150)); say(cx, save.bugs.length + ' / ' + BUGS, x + w * 0.85, y + h / 2, px * 0.94, GREEN, w * 0.24); });
+    // Title first (centered), then Bug Book chip + back — never over banner / Haven / stops
+    worldTitleSign(cx, WORLD_NAME, 'World ' + WORLD_N);
+    bookChip(cx);
     backBtn(cx);
   }
   function icon(cx, kind, x, y, h, on) {
@@ -734,18 +790,25 @@ const HGWorld = (world) => {
     else if (kind === 'bee') { const im = ART['bee-1']; if (im.naturalWidth) { cx.globalAlpha = on ? 1 : 0.28; cx.drawImage(im, x - h * 0.55, y - h * 0.5, h * 1.1, h * 1.1 * im.naturalHeight / im.naturalWidth); cx.globalAlpha = 1; } }
     else { cx.globalAlpha = on ? 1 : 0.28; pic(cx, 'moth-1', x, y, h / 118); cx.globalAlpha = 1; }
   }
-  /* ---------- the Bug Book: six bugs a page, a question mark for those still to find ---------- */
-  const BOOK = STOPS.reduce((all, q) => all.concat(BUG[q.id]), []);
+  /* ---------- the Bug Book: six bugs a page; missing ones say WHERE (Ted: no dead-end) ---------- */
+  const BOOK = STOPS.reduce((all, q) => all.concat(BUG[q.id].map((b) => b.concat([q.id, q.name]))), []);
   let page = 0;
   function drawBook(cx) {
     pond(cx); drape(cx, 0);
-    const cols = wide ? 3 : 2, rows = 6 / cols, tp = phone ? 84 : 112 * u, foot = phone ? 92 : 112 * u, w = Math.min(W * 0.92, wide ? 1000 * u : W), h = H - tp - foot, x = (W - w) / 2, cw = (w - 40 * u) / cols, ch = (h - 40 * u) / rows, px = phone ? 16 : 25 * u;
+    const cols = wide ? 3 : 2, rows = 6 / cols, tp = Math.max(phone ? 84 : 112 * u, clearTop() + 8), foot = phone ? 92 : 112 * u, w = Math.min(W * 0.92, wide ? 1000 * u : W), h = H - tp - foot, x = (W - w) / 2, cw = (w - 40 * u) / cols, ch = (h - 40 * u) / rows, px = phone ? 16 : 25 * u;
     wood(cx, x, tp, w, h);
+    hits.bugs = [];
     BOOK.slice(page * 6, page * 6 + 6).forEach((b, i) => {
       const mx = x + 20 * u + cw * (i % cols + 0.5), my = tp + 20 * u + ch * ((i / cols | 0) + 0.44), have = save.bugs.indexOf(b[0]) >= 0, s = Math.min(cw / 210, ch / 190);
+      const cell = { x: mx - cw * 0.45, y: my - ch * 0.4, w: cw * 0.9, h: ch * 0.82, stop: b[3], found: have };
+      hits.bugs.push(cell);
       glow(cx, mx, my, 100 * s, have ? '150,214,190' : '222,206,170', 0.75);
       if (have) { pic(cx, b[2], mx, my, s * (b[2] === 'glowworm' ? 0.78 : 1) * (1 + Math.sin(clock * 2 + i) * 0.015)); say(cx, b[1], mx, my + 92 * s, px, INK, cw * 0.94); }
-      else say(cx, '?', mx, my, 92 * s, '#c4a878');
+      else {
+        // Silhouette "?" + stop name so she always knows where to look
+        say(cx, '?', mx, my - 10 * s, 78 * s, '#c4a878');
+        say(cx, b[4] || 'Look here!', mx, my + 78 * s, Math.min(px, 18 * Math.max(0.8, u)), INK, cw * 0.9);
+      }
     });
     const r = Math.max(28, 42 * u), y = H - foot / 2; hits.pages = [];
     [0, 1].forEach((i) => { if (i === page) return; const q = { x: W / 2 + (i ? 1 : -1) * r * 2.6 - r, y: y - r, w: r * 2, h: r * 2, page: i }; hits.pages.push(q); pic(cx, 'arrow', q.x + r, y, r / 34, i ? 0 : Math.PI); });
@@ -755,7 +818,11 @@ const HGWorld = (world) => {
   }
   function drawCard(cx) {
     pond(cx); shore(cx, 1);
-    const s = STOPS[stop], x = wide ? W * 0.55 : W * 0.5, r = Math.min(wide ? 196 * u : W * 0.3, H * 0.24), y = wide ? H * 0.43 : H * 0.36, n = goalOf(s.id), lv = won3(s.id);
+    const s = STOPS[stop], x = wide ? W * 0.55 : W * 0.5, r = Math.min(wide ? 196 * u : W * 0.3, H * 0.24);
+    const n = goalOf(s.id), lv = won3(s.id);
+    // Ted 194: game name sign under banner + world line; stop art clears the title
+    const titleBot = worldTitleSign(cx, s.name, WORLD_NAME + ' · World ' + WORLD_N);
+    const y = Math.max(wide ? H * 0.43 : H * 0.36, titleBot + r * 0.55);
     if (!TWO) pic(cx, wide ? 'pad-1' : 'pad-2', x, y + r * 1.32, r / 88);
     glow(cx, x, y, r * 1.5, '255,207,106', 0.6); pic(cx, 'stop-' + s.id, x, y, r / 100);
     const w = Math.min(W * 0.84, 380 * u * (phone ? 1.7 : 1)), px = phone ? 19 : 28 * u, h = px * 2.4, gy = y + r * 0.86;
@@ -764,11 +831,10 @@ const HGWorld = (world) => {
     const mid = wide ? clamp(x, W - 12 * u - bw * 1.5 - gap - room * 0.5, W - 12 * u - bw * 1.5 - gap) : x;
     hits.levels = [];
     for (let i = 0; i < 3; i++) {
-      const r = { x: mid + (i - 1.5) * bw + (i - 1) * gap, y: by, w: bw, h: bh, level: i + 1, open: i <= lv };
-      hits.levels.push(r); levelBtn(cx, r, i < lv, i === Math.min(lv, 2));
+      const lr = { x: mid + (i - 1.5) * bw + (i - 1) * gap, y: by, w: bw, h: bh, level: i + 1, open: i <= lv };
+      hits.levels.push(lr); levelBtn(cx, lr, i < lv, i === Math.min(lv, 2));
     }
     hits.play = hits.levels[Math.min(lv, 2)];
-    top(cx, s.name, (tx, ty, tw, th, tp, nm) => say(cx, nm, tx + tw / 2, ty + th / 2, tp, INK, tw * 0.86));
     backBtn(cx);
   }
   function drawPlay(cx) {
@@ -815,7 +881,17 @@ const HGWorld = (world) => {
       if (i < 0 && on(hits.book, x, y)) { out.push({ type: 'tap' }); mode = 'book'; page = 0; t = 0; return true; }
       return i >= 0;
     }
-    if (mode === 'book') { const r = (hits.pages || []).find((q) => on(q, x, y, 12)); if (r) { out.push({ type: 'tap' }); page = r.page; } return true; }
+    if (mode === 'book') {
+      const r = (hits.pages || []).find((q) => on(q, x, y, 12));
+      if (r) { out.push({ type: 'tap' }); page = r.page; return true; }
+      // Missing bug → jump to that stop's start card (Ted: no dead-end)
+      const miss = (hits.bugs || []).find((q) => !q.found && on(q, x, y, 4));
+      if (miss) {
+        const i = STOPS.findIndex((s) => s.id === miss.stop);
+        if (i >= 0 && open(i)) { out.push({ type: 'tap' }); stop = i; mode = 'card'; t = 0; return true; }
+      }
+      return true;
+    }
     if (mode === 'card') { const r = (hits.levels || []).find((q) => q.open && on(q, x, y, 5)); if (r) { out.push({ type: 'tap' }); begin(STOPS[stop].id, r.level); } return true; }
     if (mode === 'won') { if (t > 0.8 && on(hits.play, x, y, 12)) { out.push({ type: 'tap' }); mode = 'map'; game = null; t = 0; } return true; }
     game.press(x, y); return true;
@@ -824,9 +900,9 @@ const HGWorld = (world) => {
   function release() { if (game) game.release(); }
 
   return {
-    BUGS, wake, ready, load, save: () => ({ runs: Object.assign({}, save.runs), levels: Object.assign({}, save.levels), bugs: save.bugs.slice() }),
+    BUGS, wake, ready, load, save: () => ({ runs: Object.assign({}, save.runs), levels: Object.assign({}, save.levels), bugs: save.bugs.slice(), gate: gate ? 1 : 0 }),
     enter, setView, update, draw, press, drag, release, book: () => BOOK.map((b) => ({ id: b[0], name: b[1] })),
-    peek: () => Object.assign({ mode, stop: STOPS[stop].id, count: game ? game.count : 0, total: game ? game.total : 0, stops: (hits.stops || []).map((r, i) => Object.assign({ id: STOPS[i].id, open: !!open(i) }, r)), back: hits.back, play: hits.play, book: hits.book, gate: hits.gate, pages: mode === 'book' ? hits.pages : null, page, levels: mode === 'card' ? hits.levels : null, next: STOPS[next()].id }, game ? game.peek() : null)
+    peek: () => Object.assign({ mode, stop: STOPS[stop].id, count: game ? game.count : 0, total: game ? game.total : 0, stops: (hits.stops || []).map((r, i) => Object.assign({ id: STOPS[i].id, open: !!open(i) }, r)), back: hits.back, play: hits.play, book: hits.book, gate: hits.gate, gateOpen: !!gate, pages: mode === 'book' ? hits.pages : null, page, levels: mode === 'card' ? hits.levels : null, next: STOPS[next()].id }, game ? game.peek() : null)
   };
 };
 if (typeof window !== 'undefined') { window.HGWorld2 = HGWorld(2); window.HGWorld3 = HGWorld(3); }

@@ -76,6 +76,16 @@ const HGCoach = (function () {
   /** Force the arrow how-to (from "?"). */
   function replayHowto(id) {
     mode = id || mode;
+    // Ted 194: Flower Run uses small L/R arrows beside Haven — never the cream text card
+    if (mode === 'run') {
+      markSeen('run');
+      forceHowto = 0;
+      phase = null;
+      t = 0;
+      idleT = 0;
+      if (host && host.pulseRunSwipe) host.pulseRunSwipe();
+      return true;
+    }
     forceHowto = 1;
     phase = 'howto';
     t = 0;
@@ -86,6 +96,16 @@ const HGCoach = (function () {
   /** Auto-show how-to on first visit when the mode has no separate goal card. */
   function maybeAutoHowto(id) {
     mode = id;
+    // Ted 194: runner owns the Level-1 swipe arrows; skip "Swipe to run!" card over Goal
+    if (id === 'run') {
+      markSeen('run');
+      forceHowto = 0;
+      phase = null;
+      t = 0;
+      idleT = 0;
+      if (host && host.pulseRunSwipe) host.pulseRunSwipe();
+      return false;
+    }
     if (forceHowto || !isSeen(id)) {
       phase = 'howto';
       t = 0;
@@ -241,6 +261,12 @@ const HGCoach = (function () {
   function drawHowtoOverlay(cx, view) {
     howtoHit = null;
     if (phase !== 'howto' || !host) return;
+    // Never paint the run text card / foot arrow (Ted 194)
+    if (mode === 'run') {
+      closeHowto();
+      if (host.pulseRunSwipe) host.pulseRunSwipe();
+      return;
+    }
     const W = view.W;
     const H = view.H;
     const tip = tipFor(mode);

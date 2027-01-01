@@ -106,6 +106,10 @@ function buildRunnerPaths() {
       ? 'assets/haven-v2/runner/' + file.replace('.png', '.webp')
       : 'assets/runner/' + file;
   });
+  // Ted 194 Batch K: clean multi-color boost flap frames (full figure, same feet as run)
+  for (let i = 1; i <= 4; i++) {
+    out['runner_haven_boost_multi_' + i] = 'assets/batch-k/boost/haven-boost-multi-' + i + '.webp';
+  }
   return out;
 }
 
@@ -212,6 +216,13 @@ const AssetPaths = Object.assign({
   // Light Home-tile vignettes (not the heavy kit plates)
   homeTileGh: 'assets/greenhouse-tiers/home-tile.webp',
   homeTileShop: 'assets/plates/shop-stand.webp',
+  // Ted 194 Batch K painted Home tiles + Sound / Worlds / Share chrome
+  homeTileBadges: 'assets/batch-k/home/tile-badges.png',
+  homeTileBugbook: 'assets/batch-k/home/tile-bugbook.png',
+  homeTileWorlds: 'assets/batch-k/home/tile-worlds.png',
+  homeTileShare: 'assets/batch-k/home/tile-share.png',
+  soundOn: 'assets/batch-k/sound/sound-on.png',
+  soundOff: 'assets/batch-k/sound/sound-off.png',
   // Licensed filled Color Book page for the Home Colors tile (never blank paper)
   homeTileColor: 'assets/cbn-franz/04-butterfly/colored.png',
   cbnButterflyColored: 'assets/cbn-franz/04-butterfly/colored.png',
@@ -453,6 +464,8 @@ const CORE_KEYS = [
   'plateMeadow',
   'plateHive', // Home Hive tile vignette (blossom-tree nook)
   'homeTileGh', 'homeTileShop', 'homeTileColor', // Home Greenhouse / Market / Colors vignettes
+  'homeTileBadges', 'homeTileBugbook', 'homeTileWorlds', 'homeTileShare',
+  'soundOn', 'soundOff',
   'havenSkip', 'havenThreeQuarter', 'havenWater',
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
@@ -529,7 +542,10 @@ const SCENE_KEYS = {
     'kitBflyYellowLeft', 'kitBflyYellowRight', 'kitBflyYellowBody', 'kitBflyYellowComposite',
     'kitBflyPinkLeft', 'kitBflyPinkRight', 'kitBflyPinkBody', 'kitBflyPinkComposite',
     // Jetpack head crop (face-forward, transparent bg — peeks above wing shield)
-    'havenHead', 'havenHeadJet'
+    'havenHead', 'havenHeadJet',
+    // Ted 194 Batch K flap frames
+    'runner_haven_boost_multi_1', 'runner_haven_boost_multi_2',
+    'runner_haven_boost_multi_3', 'runner_haven_boost_multi_4'
   ]),
   firefly: ['meadowNight', 'meadowDay', 'havenNight', 'havenFront'],
   drying: [
