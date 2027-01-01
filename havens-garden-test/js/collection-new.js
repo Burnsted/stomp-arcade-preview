@@ -26,7 +26,13 @@ const HGCollectionNew = (() => {
   const badgeKey = (mode, tier) => mode + ':' + tier;
   const bugKey = (id) => String(id || '');
 
-  function bind(h) { host = h; return HGCollectionNew; }
+  function bind(h) {
+    host = h;
+    // Batch R6 / Ted 235: after reload, re-queue finds that were never announced
+    // so the Home card still appears and nothing is lost mid-wait.
+    try { restoreUnannounced(); } catch (e) {}
+    return HGCollectionNew;
+  }
 
   function ensureBadgeMaps(ex) {
     if (!window.HGBadges) return null;
@@ -46,9 +52,15 @@ const HGCollectionNew = (() => {
     return ex;
   }
 
-  /** Old saves: everything already owned is announced + seen (no flood of prompts). */
+  /** Old saves: once, mark already-owned as announced + seen (no flood of prompts).
+   *  Ted 235: never re-run — a reload must keep unannounced finds so the Home card returns. */
   function migrate(ex) {
     if (!ex || typeof ex !== 'object') return;
+    if (ex.collectionMigrated) {
+      ensureBadgeMaps(ex);
+      ensureBugMaps(ex);
+      return;
+    }
     const b = ensureBadgeMaps(ex);
     if (b && window.HGBadges) {
       HGBadges.MODES.forEach((m) => {
@@ -69,6 +81,10 @@ const HGCollectionNew = (() => {
         ex.bugs1Seen[id] = 1;
       }
     });
+    ex.collectionMigrated = 1;
+    if (host && host.persist) {
+      try { host.persist('collection-migrated'); } catch (e) {}
+    }
   }
 
   function badgeAnnounced(ex, mode, tier) {
@@ -204,10 +220,50 @@ const HGCollectionNew = (() => {
     return !!host.collectionQuiet();
   }
 
+  /** Earned / found but never announced → pending again (survives reload). */
+  function restoreUnannounced() {
+    if (!host) return;
+    const ex = host.ex();
+    if (!ex) return;
+    const b = ensureBadgeMaps(ex);
+    if (b && window.HGBadges) {
+      HGBadges.MODES.forEach((m) => {
+        const e = (b.earned && b.earned[m.id]) || {};
+        ['bronze', 'silver', 'gold'].forEach((tier) => {
+          if (!e[tier] || badgeAnnounced(ex, m.id, tier)) return;
+          pushUnique({
+            kind: 'badge',
+            key: badgeKey(m.id, tier),
+            mode: m.id,
+            tier,
+            title: m.title || 'Badge',
+            tierLabel: tier,
+            label: '',
+            icon: m.icon || 'flower'
+          });
+        });
+      });
+    }
+    ensureBugMaps(ex);
+    const found = (ex.bugs1 && typeof ex.bugs1 === 'object') ? ex.bugs1 : {};
+    Object.keys(found).forEach((id) => {
+      if (!found[id] || bugAnnounced(ex, id)) return;
+      const row = (window.HGBugs1 && HGBugs1.list)
+        ? HGBugs1.list(ex).find((b) => b && b.id === id)
+        : null;
+      pushUnique({
+        kind: 'bug',
+        key: bugKey(id),
+        id,
+        name: (row && row.name) || id,
+        stop: (row && row.stop) || ''
+      });
+    });
+  }
+
   function openPrompt() {
     if (!pending.length) return;
     const items = pending.splice(0, pending.length);
-    markAnnounced(items);
     // Prefer a single kind when possible for the See button copy
     const bugs = items.filter((i) => i.kind === 'bug');
     const badges = items.filter((i) => i.kind === 'badge');
@@ -241,12 +297,15 @@ const HGCollectionNew = (() => {
     const keys = prompt.items.filter((i) => i.kind === kind).map((i) => i.key);
     const allKeys = prompt.items.map((i) => i.key);
     const items = prompt.items.slice();
+    // Announce only on See / Later so a reload mid-card still restores the prompt.
+    markAnnounced(items);
     prompt = null;
     hits = { see: null, later: null };
     if (goSee) {
       focus = { kind, keys: keys.length ? keys : allKeys, t: 0, viewed: 0, bounce: 1 };
       if (host.openCollection) host.openCollection(kind, focus.keys);
     }
+    // Trophy queue resumes on the next frame via game.js advanceTrophyCelebration().
     return { goSee: !!goSee, kind, items };
   }
 

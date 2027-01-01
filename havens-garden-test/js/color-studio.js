@@ -1172,6 +1172,11 @@ const HGColorStudio = (() => {
       hits.clearYes = yes; hits.clearNo = no;
     }
 
+    drawCheer(cx, W, H);
+  }
+
+  /** Done: sparkles, and the picture flies off to the gallery wall. */
+  function drawCheer(cx, W, H) {
     if (cheerT > 0 || flyT > 0) {
       const t = cheerT > 0 ? cheerT : flyT;
       cx.fillStyle = 'rgba(255, 220, 80, ' + Math.min(0.85, t) + ')';
@@ -1215,6 +1220,7 @@ const HGColorStudio = (() => {
       // Meadow/cream already painted by host; studio fills edge-to-edge under banner
       HGFreeDraw.setView(W, H, padT, padB);
       HGFreeDraw.draw(cx);
+      drawCheer(cx, W, H);
     } else drawStudio(cx, W, H, padT, padB, help);
   }
 
@@ -1223,7 +1229,15 @@ const HGColorStudio = (() => {
   }
 
   function press(x, y, ptrId) {
-    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.press(x, y, ptrId);
+    if (mode === 'free' && window.HGFreeDraw) {
+      if (flyT > 0) return { type: 'ui' };
+      const r = HGFreeDraw.press(x, y, ptrId);
+      if (r && r.type === 'done' && r.thumb) {   // the same happy ending as Trace: then the Greenhouse wall
+        cheerT = 1.4; flyT = 1.6; flyThumb = r.thumb; flyImg = null;
+        pageBox = { x: view.W * 0.1, y: view.padT + 90, w: view.W * 0.8, h: Math.max(160, view.H * 0.5) };
+      }
+      return r;
+    }
     const p = { x, y };
     if (clearAsk) {
       if (inHit(p, hits.clearYes)) { clearPage(); clearAsk = 0; return { type: 'cleared' }; }
@@ -1344,7 +1358,7 @@ const HGColorStudio = (() => {
   }
 
   function tick(dt) {
-    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.tick(dt);
+    if (mode === 'free' && window.HGFreeDraw && flyT <= 0) return HGFreeDraw.tick(dt);
     if (nudgeT > 0) nudgeT = Math.max(0, nudgeT - dt);
     if (cheerT > 0) cheerT = Math.max(0, cheerT - dt);
     if (flyT > 0) {
@@ -1368,7 +1382,8 @@ const HGColorStudio = (() => {
     if (mode === 'free' && window.HGFreeDraw) {
       const p = HGFreeDraw.peek();
       return Object.assign({
-        crayon: 0, brushI: 1, erasing: 0, bucket: 0, clearAsk: 0, cheerT: 0, flyT: 0,
+        crayon: 0, brushI: 1, erasing: 0, bucket: 0, clearAsk: 0,
+        cheerT, flyT, // Batch R1b: real cheer while the picture flies to My Art
         pageBox: { x: 0, y: 0, w: view.W, h: view.H },
         outlineId, outlineLevel, title, pickScroll, svgReady,
         tracePathI: 0, tracePathCount: 0, traceProg: [],

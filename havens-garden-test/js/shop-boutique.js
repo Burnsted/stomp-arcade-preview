@@ -31,7 +31,7 @@ const HGBoutique = (() => {
     im = imgs[key] = new Image();
     im.decoding = 'async';
     const base = root || ROOT;
-    const preferPng = /haven-kit\//.test(base);
+    const preferPng = false;   // Batch R5: the pots have light .webp twins
     im.onerror = function () {
       if (im.dataset && im.dataset.fb) return;
       try { im.dataset.fb = '1'; } catch (e) {}

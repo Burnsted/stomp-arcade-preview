@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.234-howto';
+const VER = 'v0.1.235-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1373,6 +1373,7 @@ function enqueueTrophyCelebration(n) {
 
 function advanceTrophyCelebration() {
   if (trophyCeleb || !trophyCelebQueue.length) return;
+  if (window.HGCollectionNew && HGCollectionNew.active()) return; // Batch R6: one card at a time
   if (window.HGLevelsE && HGLevelsE.holds()) return; // the level's finish card shows them
   if (state === ST.RUNNER || (state === ST.BUTTERFLY && !bugWinOpen) || (state === ST.HIVE && !hiveWinOpen) || (state === ST.FIREFLY && !fireflyWinOpen)) return; // never stop her mid-game; it shows when the game is over
   // Never cover a lost Flower Run's "Try again!" with Gold / trophy
@@ -1417,9 +1418,11 @@ function dismissTrophyCelebration() {
 
 /** Ted 232: quiet enough to show the collection moment (never mid-play). */
 function collectionPromptQuiet() {
-  if (trophyCeleb) return false;
+  if (trophyCeleb || trophyCelebQueue.length) return false;   // Batch R6: one card at a time
   if (window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds()) return false;
   if (state === ST.RUNNER) return false;
+  // Batch R6: not over the drying rack, the beds or a finished picture. It waits for Home, so a tap on See never leaves her seeds behind
+  if (state === ST.DRYING || state === ST.GREENHOUSE || state === ST.CBN) return false;
   if (state === ST.BUTTERFLY && !bugWinOpen) return false;
   if (state === ST.HIVE && !hiveWinOpen) return false;
   if (state === ST.FIREFLY && !fireflyWinOpen) return false;
@@ -8218,7 +8221,7 @@ function drawBugBookScene() {
     const tx = bookX + 16 + i * (tabW + 10);
     const on = bugBookTab === pair[0];
     drawWoodenTabSign(tx, tabY, tabW, tabH, pair[1], on);
-    hit.bugBookTabs.push({ id: pair[0], x: tx, y: tabY, w: tabW, h: tabH });
+    hit.bugBookTabs.push({ id: pair[0], x: tx - 4, y: tabY + tabH / 2 - 24, w: tabW + 8, h: 48 });   // Batch R4: a small finger can hit it
   });
   if (bugBookTab === 'art') {
     drawBugBookArtPage(bookX, tabY + 44, bookW, bookH - (tabY + 44 - bookY) - 12);
@@ -10028,17 +10031,14 @@ function drawCbnMap() {
   hit.cbnMine = drawCbnButton({ x: low ? 24 : 16, y: btnY, w: W >= 700 ? 190 : 130, h: 36 }, 'My pictures', '#ffd63c', W >= 700 ? 22 : 17);
   hit.cbnFlipL = hit.cbnFlipR = hit.cbnHowtoBtn = hit.cbnHowtoGot = null;
 
-  const howSmall = W >= 700 ? { x: W - (low ? 164 : 156), y: btnY, w: 140, h: 36 } : { x: W - 92, y: btnY + 3, w: 76, h: 28 };
-  drawUiChrome(howSmall.x, howSmall.y, howSmall.w, howSmall.h, 4, { fill: '#ffd4a8', alpha: 0.92, line: 2 });
+  const howSmall = W >= 700 ? { x: W - (low ? 164 : 156), y: btnY, w: 140, h: 36 } : { x: W - 124, y: btnY, w: 108, h: 36 };
+  drawPlankButton(howSmall, 'How to Play', W >= 700 ? 20 : 15);
   if (W >= 700 && !low) {
     drawUiChrome(216, btnY, 120, 36, 4, { fill: '#FFF8E7', alpha: 0.97, line: 2 });
     drawCoinCount('+5 each', 236, btnY + 18, 10);
     drawPrizeStrip(346, btnY - 7, Math.min(340, W - 346 - 168), 46);
   }
-  drawUiText('How to Play', howSmall.x + howSmall.w / 2, howSmall.y + (W >= 700 ? 25 : 18), {
-    font: '800 ' + (W >= 700 ? 20 : 10) + 'px Fredoka, system-ui, sans-serif', halo: 0
-  });
-  hit.cbnHowtoBtn = howSmall;
+  hit.cbnHowtoBtn = padHit(howSmall, 6);
 
   const showHowto = cbnHowtoOpen || !EX().cbnHowtoSeen;
   if (showHowto) {
@@ -10160,14 +10160,12 @@ function drawCbnMap() {
   const ay = tilesTop + (tileH * tileRows + tileGap * (tileRows - 1)) * 0.5 - 28;
   if (low && showHowto) { drawModeCoach(); return; }
   if (cbnFlipIdx > 0) {
-    drawUiChrome(4, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
-    drawUiText('‹', 26, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
+    drawPaintedPageArrow(4, ay + 14, 46, 28, -1);
     hit.cbnFlipL = { x: 4, y: ay, w: 44, h: 56 };
   }
   if (cbnFlipIdx + perView < pages.length) {
     const rx = W - 48;
-    drawUiChrome(rx, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
-    drawUiText('›', rx + 22, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
+    drawPaintedPageArrow(rx - 2, ay + 14, 46, 28, 1);
     hit.cbnFlipR = { x: rx, y: ay, w: 44, h: 56 };
   }
   if (pages.length > perView) drawUiText((cbnFlipIdx + 1) + '–' + Math.min(pages.length, cbnFlipIdx + perView) + ' / ' + pages.length,
@@ -10276,8 +10274,8 @@ function drawCbnPage() {
   const at = pages.indexOf(page);
   const arrow = (b, ch, show) => {
     if (!show) return null;
-    drawUiChrome(b.x, b.y, b.w, b.h, 8, { fill: '#7ec8ff', alpha: 0.95, line: 2.4 });
-    drawUiText(ch, b.x + b.w / 2, b.y + b.h / 2 + 13, { font: '800 40px Fredoka, system-ui, sans-serif', halo: 0 });
+    const aw = Math.min(b.w, 64), ah = aw * 0.56;
+    drawPaintedPageArrow(b.x + (b.w - aw) / 2, b.y + (b.h - ah) / 2, aw, ah, ch === '‹' ? -1 : 1);
     return b;
   };
   hit.cbnPrev = arrow(L.prev, '‹', at > 0);
@@ -10285,8 +10283,7 @@ function drawCbnPage() {
   hit.cbnPageTap = Object.assign({}, L.paper);
   hit.cbnHint = null;
   if (L.hint) {
-    drawUiChrome(L.hint.x, L.hint.y, L.hint.w, L.hint.h, 6, { fill: '#ffd4a8', alpha: 0.95, line: 2.2 });
-    drawUiText('Hint', L.hint.x + L.hint.w / 2, L.hint.y + L.hint.h / 2 + 7, { font: '800 20px Fredoka, system-ui, sans-serif', halo: 0 });
+    drawPlankButton(L.hint, 'Hint', 20);
     hit.cbnHint = L.hint;
   }
 
@@ -11524,16 +11521,18 @@ function drawSettings() {
   const panelW = W - pad * 2;
   const panelBot = contentBottom() - 8;
   // Ted 226: pre-size shed to packed Sound → options → Start over (no tall empty belly)
-  const startH = Math.min(big ? 56 : 48, 56);
-  const soundDrawH = landscape ? 110 : (big ? 140 : 118);
-  const footH = landscape ? 70 : (big ? 92 : 82);
+  // Batch R4: on a sideways phone Sound joins the row, so Start over stays on the board and the screen
+  const shortRow = landscape && H < 480;
+  const startH = shortRow ? 44 : Math.min(big ? 56 : 48, 56);
+  const soundDrawH = shortRow ? 84 : (landscape ? 110 : (big ? 140 : 118));
+  const footH = shortRow ? 84 : (landscape ? 70 : (big ? 92 : 82));
   const footCols = landscape ? 4 : 2;
   const footRows = Math.ceil(4 / footCols);
   const gap = 8;
   const rowGap = 6;
   const rowsGap = rowGap * (footRows - 1);
   const headH = big ? 44 : 38;
-  const packedInner = headH + 4 + soundDrawH + gap + footH * footRows + rowsGap + gap + startH + 18;
+  const packedInner = headH + 4 + (shortRow ? 0 : soundDrawH + gap) + footH * footRows + rowsGap + gap + startH + 18;
   const panelH = Math.max(210, Math.min(panelBot - panelY, packedInner + 36));
   const board = drawSettingsShedBoard(panelX, panelY, panelW, panelH);
   drawWoodNameSign('Settings', W / 2, board.y + 6, Math.min(board.w - 24, 220));
@@ -11619,8 +11618,9 @@ function drawSettings() {
     { id: 'gift', label: 'Gift', scene: 'run' }
   ];
   // Ted 226: pack Sound → options → Start over from the top (no dead air)
-  const soundW = Math.min(panelW - 48, landscape ? 300 : 260);
-  const sx = panelX + (panelW - soundW) / 2;
+  const rowW = (panelW - 28 - gap * 4) / 5;
+  const soundW = shortRow ? rowW : Math.min(panelW - 48, landscape ? 300 : 260);
+  const sx = shortRow ? panelX + 14 : panelX + (panelW - soundW) / 2;
   const sy = bodyY + 4;
   paintObj({
     id: 'sound',
@@ -11628,15 +11628,18 @@ function drawSettings() {
     scene: 'sound'
   }, sx, sy, soundW, soundDrawH);
 
-  const footY0 = sy + soundDrawH + gap;
-  const tileW = (panelW - 28 - gap * (footCols - 1)) / footCols;
+  const footY0 = shortRow ? sy : sy + soundDrawH + gap;
+  const tileW = shortRow ? rowW : (panelW - 28 - gap * (footCols - 1)) / footCols;
   footItems.forEach((it, i) => {
     const c = i % footCols;
     const r = (i / footCols) | 0;
-    paintObj(it, panelX + 14 + c * (tileW + gap), footY0 + r * (footH + rowGap), tileW, footH);
+    paintObj(it, panelX + 14 + (shortRow ? c + 1 : c) * (tileW + gap), footY0 + r * (footH + rowGap), tileW, footH);
   });
   // Start over sits just under the option boards (still inside the shed)
-  const soY = footY0 + footH * footRows + rowsGap + gap;
+  // Ted 235: clamp so sideways phone always keeps Start over fully on-screen + tappable
+  let soY = footY0 + footH * footRows + rowsGap + gap;
+  const soMax = Math.min(board.y + board.h - startH - 6, contentBottom() - startH - 4);
+  if (soY > soMax) soY = Math.max(bodyY + 4, soMax);
 
   // Ted 8:19 / 225: weathered Start over plaque — hold ~3s
   const soW = Math.min(panelW - 40, 280);
@@ -12058,7 +12061,7 @@ function drawWorldGateCard(c, x, y, cardW, cardH, wide) {
   // Name plank
   const plank = drawWoodNameSign(c.label, cx0, y + cardH - labH + 2, Math.min(cardW - 8, wide ? 200 : 180));
   drawUiText(c.sub, cx0, (plank ? plank.y + plank.h + 12 : y + cardH - 8), {
-    font: '700 ' + (wide ? 12 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 12
+    font: '800 ' + (wide ? 14 : 13) + 'px Fredoka, system-ui, sans-serif', color: '#3a2410', halo: 4, haloColor: '#FFF8E7', fit: cardW - 12
   });
 }
 
@@ -12073,9 +12076,10 @@ function drawAchievementsScene() {
   const sheetH = sheetBot - sheetTop;
   const titleH = wide ? 64 : 56;
   const titleY = sheetTop + 10;
-  drawWoodNameSign('Worlds', W / 2, titleY, Math.min(W - 48, wide ? 280 : 220));
-  drawUiText('Haven\'s Garden · pick a world', W / 2, titleY + titleH * 0.72, {
-    font: '700 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#2f6e4c', halo: 0, fit: Math.min(W - 48, 320)
+  const wSign = drawWoodNameSign('Worlds', W / 2, titleY, Math.min(W - 48, wide ? 280 : 220));
+  // Batch R4: below the sign (it sat behind it) and readable on the flowers
+  drawUiText('Pick a world', W / 2, wSign ? wSign.y + wSign.h + 13 : titleY + titleH * 0.72, {
+    font: '800 ' + (wide ? 16 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#3a2410', halo: 4, haloColor: '#FFF8E7', fit: Math.min(W - 48, 320)
   });
 
   const w2ok = world2Unlocked();
@@ -15823,6 +15827,24 @@ function drawMarketShopWoodSign(label, cx0, y, maxW, wantH) {
 }
 
 
+
+/** Batch R4: a button painted on Home's own wooden name sign, in place of a plain box. off: a resting tab. */
+function drawPlankButton(r, label, px, off) {
+  const img = Assets.get('homeSignBlank');
+  cx.save();
+  if (off) cx.globalAlpha = 0.66;
+  if (img && img.width) {
+    const e = img.width * 0.12, d = Math.min(r.w * 0.3, e * r.h / img.height);      // keep the carved ends, stretch the middle
+    cx.drawImage(img, 0, 0, e, img.height, r.x, r.y, d, r.h);
+    cx.drawImage(img, e, 0, img.width - e * 2, img.height, r.x + d - 0.5, r.y, r.w - d * 2 + 1, r.h);
+    cx.drawImage(img, img.width - e, 0, e, img.height, r.x + r.w - d, r.y, d, r.h);
+  } else drawUiChrome(r.x, r.y, r.w, r.h, 6, { fill: '#e8c48a', alpha: 1, line: 2.2 });
+  cx.globalAlpha = 1;
+  drawUiText(label, r.x + r.w / 2, r.y + r.h / 2 + px * 0.35, { font: '800 ' + px + 'px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0, fit: r.w - 18 });
+  cx.restore();
+  return r;
+}
+const padHit = (r, n) => ({ x: r.x - n, y: r.y - n, w: r.w + n * 2, h: r.h + n * 2 });
 
 function drawWoodNameSign(label, cx0, y, maxW) {
   const z = homeSignZ();

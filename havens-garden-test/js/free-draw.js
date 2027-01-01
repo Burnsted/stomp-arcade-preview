@@ -105,7 +105,7 @@ const HGFreeDraw = (() => {
   let panDrag = null, rainbowT = 0, scribbleT = 0;
   let clearAsk = 0, newAsk = 0, galleryOpen = 0;
   let hits = {};
-  let dirty = 0, draftId = null, loading = null, savedAt = 0;
+  let doneId = null, dirty = 0, draftId = null, loading = null, savedAt = 0;
   let grain = null; // cached noise tile for crayon
   let strokeCount = 0; // uncapped draw counter (undo stack caps by pixel budget)
   let didScroll = 0; // has she panned at least once
@@ -577,6 +577,7 @@ const HGFreeDraw = (() => {
   function persistDraft(force) {
     if (loading) return; // never save an empty sheet over a drawing still opening
     if (!dirty && !force) return;
+    if (!dirty && draftId && draftId === doneId) return; // finished and already in My Art
     const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
       || (typeof EX === 'function' ? EX() : null);
     if (!ex) return;
@@ -611,7 +612,7 @@ const HGFreeDraw = (() => {
     else ex.freeDrawGallery.unshift(packed);
     while (ex.freeDrawGallery.length > MAX_GALLERY) ex.freeDrawGallery.pop();
     // Bug Book art sticker + greenhouse wall is handled by game.js on type:'done'
-    ex.freeDrawDraft = packed;
+    ex.freeDrawDraft = packed; doneId = packed.id;
     try {
       if (typeof persist === 'function') persist('free-draw-gallery');
       else if (window.HavensGarden && HavensGarden.persist) HavensGarden.persist('free-draw-gallery');
@@ -1724,6 +1725,7 @@ const HGFreeDraw = (() => {
       else if (act.id === 'gallery') { galleryOpen = 1; drawer = null; persistDraft(1); }
       else if (act.id === 'new') { newAsk = 1; }
       else if (act.id === 'done') {
+        if (!inkBox() && !stickers.length) return { type: 'ui' }; // an empty page is not a picture yet
         const packed = saveToGallery();
         const thumb = packed && smallPicture();
         return { type: 'done', kind: 'free', thumb };
