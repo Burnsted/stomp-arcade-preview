@@ -1019,6 +1019,8 @@ let menuScrollMax = 0;
 let menuDragOrigin = null;
 /** Home layout pages: 1 = Play next + games, 2 = More to explore (Ted 200). */
 let homePage = 1;
+/** When Shop opens from Home page 2, Back restores More (Ted 208). */
+let shopReturnHomePage = 1;
 /** Achievements / Badge Board vertical scroll (tall tablet+phone layouts). */
 let boardScrollY = 0;
 let boardScrollMax = 0;
@@ -5230,7 +5232,10 @@ function goBackNav() {
     if (prev === 'color-studio') { enterColorHub(); return; }
     if (prev === 'badges') { enterBadgeBoard(); return; }
     if (prev === 'home' || prev === 'menu') {
+      const restoreMore = shopReturnHomePage === 2;
+      shopReturnHomePage = 1;
       goTitleHome();
+      if (restoreMore) homePage = 2;
       return;
     }
   }
@@ -5287,20 +5292,23 @@ function choosePlace(id) {
     togglePauseGame();
     return;
   }
-  // Places sheet follows the same Home path locks (not coin-open alone)
-  const journeyId = id === 'play' || id === 'meadow' ? 'run' : id === 'shop' ? 'market' : id;
-  const jIdx = JOURNEY_STOPS.findIndex((s) => s.id === journeyId);
-  if (jIdx >= 0 && journeyStopLocked(jIdx)) {
-    placesOpen = 0;
-    if (journeyCoinLocked(JOURNEY_STOPS[jIdx])) stillLocked(JOURNEY_STOPS[jIdx].unlockId);
-    else {
-      homeLockHint = { fromId: journeyId, t: 0, life: 2.4 };
-      goTitleHome();
-      AudioFX.rustle();
+  // Places sheet follows the same Home path locks (not coin-open alone).
+  // Shop is always open (Ted 208) — never inherit Market's journey lock.
+  if (id !== 'shop') {
+    const journeyId = id === 'play' || id === 'meadow' ? 'run' : id;
+    const jIdx = JOURNEY_STOPS.findIndex((s) => s.id === journeyId);
+    if (jIdx >= 0 && journeyStopLocked(jIdx)) {
+      placesOpen = 0;
+      if (journeyCoinLocked(JOURNEY_STOPS[jIdx])) stillLocked(JOURNEY_STOPS[jIdx].unlockId);
+      else {
+        homeLockHint = { fromId: journeyId, t: 0, life: 2.4 };
+        goTitleHome();
+        AudioFX.rustle();
+      }
+      return;
     }
-    return;
+    if (jIdx < 0 && LOCKED_PLACES.includes(id) && stillLocked(id)) { placesOpen = 0; return; }
   }
-  if (jIdx < 0 && LOCKED_PLACES.includes(id) && stillLocked(id)) { placesOpen = 0; return; }
   if (id === 'kidname') { askKidName(true); return; }
   bankRunIfLeaving();
   placesOpen = 0;
@@ -6432,7 +6440,74 @@ function enterBadgeBoard() {
 }
 
 /** Shop: spend coins on painted upgrades (Ted 196 post-sale prompt lands here). */
+/** Ted 208: permanent Shop from coin counter — only on calm places, never mid-game. */
+function shopCoinTapAllowed() {
+  if (state === ST.SHOP) return false;
+  if (marketSpendPromptReady && typeof marketSpendPromptReady === 'function' && marketSpendPromptReady()) return false;
+  if (trophyCeleb || runIntroOpen || runGoMarketPrompt) return false;
+  if (window.HGLevelsE) {
+    try {
+      if (HGLevelsE.active && HGLevelsE.active()) return false;
+      const pk = HGLevelsE.peek && HGLevelsE.peek();
+      if (pk && ((pk.wait > 0) || pk.phase === 'finish' || pk.phase === 'again' || pk.phase === 'help')) return false;
+    } catch (e) {}
+  }
+  return state === ST.MENU
+    || state === ST.MARKET
+    || state === ST.GREENHOUSE
+    || state === ST.BUGBOOK
+    || state === ST.BADGES;
+}
+
+/** Expand a banner pill to ≥48×48 for kid taps; keep visual rect for drawing. */
+function shopCoinHitFrom(r) {
+  if (!r) return null;
+  const min = 48;
+  const w = Math.max(min, r.w);
+  const h = Math.max(min, r.h);
+  return {
+    x: r.x + r.w / 2 - w / 2,
+    y: r.y + r.h / 2 - h / 2,
+    w, h
+  };
+}
+
+/** Soft gold sparkle so the coin counter reads as tappable (no pointing hand). */
+function drawShopCoinGlow(r, tappable) {
+  if (!r || !tappable) return;
+  const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2;
+  const pulse = 0.55 + 0.45 * Math.sin((performance.now() / 1000) * 3.2);
+  const rad = Math.max(r.w, r.h) * 0.72;
+  const g = cx.createRadialGradient(cx0, cy0, rad * 0.15, cx0, cy0, rad);
+  g.addColorStop(0, 'rgba(255, 220, 90, ' + (0.28 + 0.18 * pulse) + ')');
+  g.addColorStop(0.55, 'rgba(255, 190, 60, ' + (0.12 + 0.1 * pulse) + ')');
+  g.addColorStop(1, 'rgba(255, 190, 60, 0)');
+  cx.save();
+  cx.fillStyle = g;
+  cx.beginPath();
+  cx.ellipse(cx0, cy0, rad, rad * 0.78, 0, 0, 7);
+  cx.fill();
+  // Tiny painted sparkles around the pill
+  cx.fillStyle = 'rgba(255, 245, 180, ' + (0.55 + 0.35 * pulse) + ')';
+  for (let i = 0; i < 4; i++) {
+    const a = (performance.now() / 900) + i * 1.7;
+    const sx = cx0 + Math.cos(a) * (rad * 0.62);
+    const sy = cy0 + Math.sin(a) * (rad * 0.48);
+    const s = 1.6 + (i % 2) * 0.8;
+    cx.beginPath();
+    cx.moveTo(sx, sy - s * 1.6);
+    cx.lineTo(sx + s * 0.45, sy);
+    cx.lineTo(sx, sy + s * 1.6);
+    cx.lineTo(sx - s * 0.45, sy);
+    cx.closePath();
+    cx.fill();
+  }
+  cx.restore();
+}
+
 function enterShop() {
+  // Remember Home page so Back from Shop can restore More (page 2)
+  shopReturnHomePage = (state === ST.MENU) ? (homePage | 0) || 1 : 1;
   placesOpen = 0;
   bankRunIfLeaving();
   beginSceneLoad('shop');
@@ -7088,8 +7163,27 @@ function drawMarketScene() {
       if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, hx + hw - 28, hy + hh / 2, 12);
       else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(hx + hw - 28, hy + hh / 2, 12, 0, 7); cx.fill(); }
     }
-    // Ted 185: no floating Market/Shop cart chip (bhShopHome / toShop) — Shop via Home tile / Places
-    hit.market.toShop = null;
+    // Ted 208: painted wood "Shop" sign on the stall — permanent Market → Shop entry
+    {
+      const homeR = floatingHomeRect();
+      const signMax = lowMarket ? 96 : (wideMarket ? 120 : 108);
+      let sx = standX + standW - signMax - 10;
+      let sy = Math.max(top + 6, standY + Math.max(8, standH * 0.06));
+      // Keep clear of Haven's head / ladybug (left) and floating Home (bottom-right)
+      if (homeR) {
+        sx = Math.min(sx, homeR.x - signMax - 10);
+        if (sy + 44 > homeR.y - 6) sy = Math.max(top + 4, homeR.y - 50);
+      }
+      // Keep clear of the sell band and goal card
+      if (sy + 40 > sellBandTop - 8) sy = Math.max(top + 4, sellBandTop - 48);
+      const sign = drawWoodNameSign('Shop', sx + signMax / 2, sy, signMax);
+      hit.market.toShop = {
+        x: sign.x - 6,
+        y: sign.y - 6,
+        w: Math.max(48, sign.w + 12),
+        h: Math.max(48, sign.h + 12)
+      };
+    }
 
     if (mLevel) {
       // The table shows what the goal needs: tap one to sell it, or its picture leads to where they grow
@@ -8416,6 +8510,29 @@ function drawShopScene() {
     });
     cx.restore();
   }
+
+}
+
+/** Ted 208: Shop Back chrome — painted after floating Home so hit.navBack survives drawChrome. */
+function drawShopBackChrome() {
+  const landscape = W > H * 1.05;
+  const z = homeSignZ();
+  const arrowW = (landscape ? 52 : 64) * z;
+  const arrowH = (landscape ? 28 : 34) * z;
+  const signW = (landscape ? 88 : 104) * z;
+  const backH = Math.max(48, arrowH + 12);
+  const totalW = arrowW + 8 + signW;
+  const homeR = floatingHomeRect();
+  let backX = 12;
+  let backY = Math.min(contentBottom() - backH, H - backH - 10);
+  if (homeR) {
+    backX = Math.max(8, Math.min(backX, homeR.x - totalW - 10));
+    if (backY + backH > homeR.y - 4) backY = Math.max(belowBanner(8), homeR.y - backH - 8);
+  }
+  drawPaintedPageArrow(backX, backY + (backH - arrowH) / 2, arrowW, arrowH, -1);
+  drawWoodNameSign('Back', backX + arrowW + 8 + signW / 2, backY + (backH - signW * 0.24) / 2, signW);
+  hit.navBack = { x: backX - 6, y: backY - 4, w: totalW + 12, h: backH + 8 };
+  hit.shopBack = hit.navBack;
 }
 
 /** Big-number data (js/cbn-easy.js): picture box, number spots, tiny spaces that follow a bigger one. */
@@ -10232,6 +10349,7 @@ function drawChrome() {
   const bannerBot = drawHomeStoryBanner({ wide, landscape, pad });
   hit.verChip = { x: W - 170, y: Math.max(padT + 58, bannerBot - 8), w: 160, h: 18 };
   drawFloatingHome();
+  if (state === ST.SHOP) drawShopBackChrome();
 
   if (state !== ST.HOWTO
       && state !== ST.SHOP && state !== ST.BUGBOOK && state !== ST.ACHIEVE
@@ -13676,6 +13794,21 @@ function drawPlaceStoryScene(kind, x, y, w, h, opts) {
       // Ladybug on the right — never covers a price on the shop plate
       blit(Assets.get('bugLadybug') || Assets.get('sbMarketLadybug'), x + w * 0.78, y + h * 0.72, h * 0.26);
     }
+  } else if (kind === 'shop') {
+    // Ted 208: More-page Shop tile — painted stall / market cart (never flat / emoji)
+    try {
+      Assets.loadKeys && Assets.loadKeys([
+        'plateMeadow', 'sbMarketCart', 'bhShopStallPhone', 'bhShopStallTablet', 'basket', 'bugLadybug'
+      ]);
+    } catch (e0) {}
+    plateCover(Assets.get('plateMeadow'), homeRing ? 0.05 : 0.12, homeRing ? 0.55 : 0.92);
+    const stall = Assets.get('bhShopStallPhone') || Assets.get('bhShopStallTablet') || Assets.get('bhShopStallTabletWide');
+    if (stall && stall.width) {
+      blit(stall, x + w * 0.5, y + h * (homeRing ? 0.54 : 0.58), h * (homeRing ? 0.82 : 0.78));
+    } else {
+      blit(Assets.get('sbMarketCart') || Assets.get('basket') || Assets.get('bouquet3'), x + w * 0.48, y + h * 0.55, h * (homeRing ? 0.78 : 0.62));
+      blit(Assets.get('bugLadybug') || Assets.get('sbMarketLadybug'), x + w * 0.78, y + h * 0.7, h * 0.26);
+    }
   } else if (kind === 'hive') {
     if (homeRing) {
       plateCover(Assets.get('plateMeadow'), 0.04, 0.56);
@@ -14019,6 +14152,7 @@ function drawHomeStoryBanner(opts) {
   homeMenuSpot = null;
   hit.navPlaces = null;
   hit.worldsChip = null;
+  hit.coinsChip = null;
   // Share is Home-only — clear unless drawHomeShareButton sets it
   if (state !== ST.MENU) hit.shareChip = null;
   ensureBannerG();
@@ -14114,7 +14248,10 @@ function drawHomeStoryBanner(opts) {
     hit.bugsChip = bug;
     x += countW + gap;
     const coin = { x: x, y: cy, w: countW, h: countW * (40 / 116) };
+    const coinTap = shopCoinTapAllowed();
+    drawShopCoinGlow(coin, coinTap);
     drawCount('pocket-coin', coin, String(flowerPoints()));
+    hit.coinsChip = coinTap ? shopCoinHitFrom(coin) : null;
     x += countW + gap;
     const worldArtY = by + Math.max(0, (rowH - worldW) / 2);
     const world = bannerActionHit(x, worldArtY, worldW);
@@ -14188,8 +14325,11 @@ function drawHomeStoryBanner(opts) {
     if (coin.x + coin.w > countRight) coin.x = Math.max(bug.x + bug.w + 4, countRight - coin.w);
   }
   drawCount('pocket-bug', bug, bugsHave + '/' + WORLD1_BUG_GOAL);
+  const coinTap = shopCoinTapAllowed();
+  drawShopCoinGlow(coin, coinTap);
   drawCount('pocket-coin', coin, String(flowerPoints()));
   hit.bugsChip = bug;
+  hit.coinsChip = coinTap ? shopCoinHitFrom(coin) : null;
   drawBannerActionPill(worldHit, 'worlds');
   hit.worldsChip = worldHit;
   if (shareHit) {
@@ -14543,6 +14683,7 @@ function homePlaceMeta(id) {
   if (id === 'badges') return { id: 'badges', label: 'Badge Board', scene: 'badges' };
   if (id === 'bugbook') return { id: 'bugbook', label: 'Bug Book', scene: 'bugs' };
   if (id === 'settings') return { id: 'settings', label: 'Settings', scene: 'settings' };
+  if (id === 'shop') return { id: 'shop', label: 'Shop', scene: 'shop' };
   const stop = JOURNEY_STOPS.find((s) => s.id === id);
   if (!stop) return { id, label: id, scene: 'run' };
   return { id: stop.id, label: stop.label, scene: stop.icon, journey: 1, stop };
@@ -14550,7 +14691,7 @@ function homePlaceMeta(id) {
 
 function homePlaceLocked(meta, bugsDone) {
   if (!meta) return false;
-  if (meta.id === 'settings' || meta.id === 'badges' || meta.id === 'bugbook') return false;
+  if (meta.id === 'settings' || meta.id === 'badges' || meta.id === 'bugbook' || meta.id === 'shop') return false;
   if (meta.gate) return !((EX().world1BugGate) || bugsDone);
   if (meta.stop) return journeyStopLocked(JOURNEY_STOPS.indexOf(meta.stop));
   return false;
@@ -14663,7 +14804,8 @@ function drawMenu() {
     if (meta.id === 'gate') hit.journeyGate = Object.assign({}, rect, { open: homePlaceLocked(meta, bugsDone) ? 0 : 1 });
   };
 
-  const page2Ids = ['color', 'badges', 'bugbook', 'settings'];
+  // Ted 208: More page includes Shop (5 gold-ring tiles)
+  const page2Ids = ['color', 'badges', 'bugbook', 'shop', 'settings'];
   const hero = homePlayNextMeta();
   const availTop = mapTop + (landscape ? 4 : 8);
   const availBot = Math.min(pathBot, H - 10);
@@ -14675,21 +14817,35 @@ function drawMenu() {
     const z = homeSignZ(), backH = (landscape ? 36 : 48) * z;
     const gridBot = availBot - backH - 10;
     const gridH = Math.max(120, gridBot - gridTop);
-    const cols = landscape ? 4 : 2, rows = landscape ? 1 : 2; // sideways: one row so names clear rings
-    const cellW = (W - pad * 2) / cols;
+    // 3 on top + 2 centered below (phone portrait / sideways / tablet); wide tablet may use one row of 5
+    const useOneRow = landscape && wide && W >= 980;
+    const rowPlan = useOneRow ? [[0, 1, 2, 3, 4]] : [[0, 1, 2], [3, 4]];
+    const rows = rowPlan.length;
     const cellH = gridH / rows;
-    const rr = Math.max(36, Math.min(cellW * 0.36, cellH * 0.36, landscape ? 108 : (W >= 700 ? 108 : 82)));
-    page2Ids.forEach((id, i) => {
-      const meta = homePlaceMeta(id);
-      const c = i % cols, r = (i / cols) | 0;
-      const cx0 = pad + cellW * (c + 0.5);
-      const cy0 = gridTop + cellH * r + rr + (landscape ? Math.max(6, (cellH - rr * 2 - 40 * z) / 2) : 10);
-      const locked = homePlaceLocked(meta, bugsDone);
-      const done = !!(meta.stop && !locked && journeyStopDone(meta.id));
-      const rect = drawHomeGoldPlace(meta, cx0, cy0, rr, {
-        locked, done, signMax: cellW * 0.86
+    const maxCols = rowPlan.reduce((n, row) => Math.max(n, row.length), 1);
+    const cellW = (W - pad * 2) / maxCols;
+    const rr = Math.max(32, Math.min(
+      cellW * 0.34,
+      cellH * (useOneRow ? 0.34 : 0.32),
+      landscape ? (wide ? 100 : 78) : (W >= 700 ? 100 : 74)
+    ));
+    rowPlan.forEach((row, r) => {
+      const n = row.length;
+      const span = Math.min(W - pad * 2, cellW * n);
+      const startX = (W - span) / 2;
+      const slotW = span / n;
+      row.forEach((idx, c) => {
+        const id = page2Ids[idx];
+        const meta = homePlaceMeta(id);
+        const cx0 = startX + slotW * (c + 0.5);
+        const cy0 = gridTop + cellH * r + rr + Math.max(4, (cellH - rr * 2 - 36 * z) / 2);
+        const locked = homePlaceLocked(meta, bugsDone);
+        const done = !!(meta.stop && !locked && journeyStopDone(meta.id));
+        const rect = drawHomeGoldPlace(meta, cx0, cy0, rr, {
+          locked, done, signMax: Math.min(slotW * 0.9, 160 * z)
+        });
+        pushPlace(rect, meta, bugsDone);
       });
-      pushPlace(rect, meta, bugsDone);
     });
     const backY = Math.min(availBot - backH, H - backH - 8);
     const arrowW = (landscape ? 52 : 64) * z, arrowH = (landscape ? 28 : 34) * z;
@@ -15743,6 +15899,19 @@ function handleNavTap(p) {
   }
   if (inRect(p, hit.navHome)) { goTitleHome(); return true; }
   if (inRect(p, hit.navBack)) { goBackNav(); return true; }
+  // Ted 208: Market Shop sign — works even while a Market level card is active
+  if (state === ST.MARKET && hit.market && hit.market.toShop && inRect(p, hit.market.toShop)) {
+    if (!(marketSpendPromptReady && marketSpendPromptReady())) {
+      enterShop();
+      return true;
+    }
+  }
+  // Ted 208: coin counter opens Shop from calm banner screens
+  if (hit.coinsChip && inRect(p, hit.coinsChip) && shopCoinTapAllowed()) {
+    AudioFX.ui();
+    enterShop();
+    return true;
+  }
   // Ted 194: Worlds globe pill on every banner; Share chip on Home only
   if (inRect(p, hit.worldsChip)) { AudioFX.ui(); enterWorldsMap(); return true; }
   if (inRect(p, hit.shareChip)) { AudioFX.ui(); enterShareFriend(); return true; }
@@ -16128,6 +16297,12 @@ function onDown(e) {
       enterBugBook();
       return;
     }
+    // Ted 208: coin counter → Shop
+    if (hit.coinsChip && inRect(p, hit.coinsChip) && shopCoinTapAllowed()) {
+      AudioFX.ui();
+      enterShop();
+      return;
+    }
     if (hit.worldsChip && inRect(p, hit.worldsChip)) {
       AudioFX.ui();
       enterWorldsMap();
@@ -16293,6 +16468,8 @@ function onDown(e) {
     return;
   }
   if (state === ST.SHOP) {
+    if (hit.shopBack && inRect(p, hit.shopBack)) { goBackNav(); return; }
+    if (hit.navBack && inRect(p, hit.navBack)) { goBackNav(); return; }
     for (const it of (hit.shopItems || [])) {
       if (inRect(p, it)) { buyUpgrade(it.id); AudioFX.ui(); return; }
     }
@@ -16729,6 +16906,7 @@ function activateHomePlace(id, opts) {
   if (id === 'howto') { Assets.ensureScene('howto'); state = ST.HOWTO; howtoPage = 0; AudioFX.ui(); return; }
   if (id === 'achieve' || id === 'worlds') { enterAchievements(); return; }
   if (id === 'market') { enterMarket(); return; }
+  if (id === 'shop') { enterShop(); return; }
   if (id === 'bugbook') { enterBugBook(); return; }
   if (id === 'hive') { enterHive({ card: 1 }); return; }
   if (id === 'butterflies') { if (!stillLocked(id)) startButterflyChase({ card: 1 }); return; }
@@ -18208,6 +18386,7 @@ window.HavensGarden = {
     back: hit.homeBack ? Object.assign({}, hit.homeBack) : null,
     worlds: hit.worldsChip ? Object.assign({}, hit.worldsChip) : null,
     share: hit.shareChip ? Object.assign({}, hit.shareChip) : null,
+    coins: hit.coinsChip ? Object.assign({}, hit.coinsChip) : null,
     play: hit.play ? Object.assign({}, hit.play) : null,
     settings: hit.settingsTile ? Object.assign({}, hit.settingsTile) : null,
     gate: hit.journeyGate ? Object.assign({}, hit.journeyGate) : null
