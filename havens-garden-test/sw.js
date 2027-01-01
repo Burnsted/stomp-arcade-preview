@@ -1,9 +1,10 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.203-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.205-howto';
 /**
- * Shell + Home-tile CORE art — always precached so first paint / Home work offline.
- * Full play art (greenhouse-tiers, haven-kit, runner, CBN, …) comes from
- * assets/offline-manifest.json during install so one online visit fills the cache.
+ * Ted 205 FAST LOAD:
+ * Install precaches only the shell + Home / banner / Flower Run start art.
+ * Full offline-manifest fills in the background after Home is interactive
+ * (postMessage BACKGROUND_PRECACHE) so SW install never blocks first paint.
  */
 const PRECACHE = [
   './',
@@ -13,9 +14,6 @@ const PRECACHE = [
   './sw.js',
   './js/assets.js',
   './js/dresses-h.js',
-  './assets/batch-g/how/hint-win-coins.svg',
-  './assets/batch-g/how/hint-find-bugs.svg',
-  './assets/batch-g/how/hint-finish-path.svg',
   './js/audio.js',
   './js/systems.js',
   './js/nursery.js',
@@ -26,6 +24,7 @@ const PRECACHE = [
   './js/cbn.js',
   './js/coloring-catalog.js',
   './js/color-studio.js',
+  './js/free-draw.js',
   './js/loop.js',
   './js/badges.js',
   './js/butterfly-field.js',
@@ -50,40 +49,16 @@ const PRECACHE = [
   './js/game.js',
   './assets/offline-manifest.json',
   './assets/asset-layout.json',
-  './assets/cbn-vec/library.json',
-  './assets/cbn-vec/index.json',
-  './assets/greenhouse-tiers/beds.json',
-  './assets/greenhouse-tiers/home-tile.webp',
-  './assets/greenhouse-tiers/tiers-1.webp',
-  './assets/greenhouse-tiers/tiers-2.webp',
-  './assets/greenhouse-tiers/tiers-3.webp',
-  './assets/greenhouse-v2/maps/small.json',
-  './assets/greenhouse-v2/maps/medium.json',
-  './assets/greenhouse-v2/maps/large.json',
-  './assets/greenhouse-v2/maps/outdoor.json',
-  './assets/greenhouse-v2/maps/growth.json',
-  './assets/haven-kit/greenhouse/beds.json',
-  './assets/haven-kit/greenhouse/greenhouse-bg.png',
-  './assets/haven-kit/greenhouse/greenhouse-bg@2x.png',
-  './assets/haven-kit/pots/pot-empty.png',
-  './assets/haven-kit/pots/pot-seed.png',
-  './assets/haven-kit/pots/pot-sprout.png',
-  './assets/haven-kit/pots/pot-leafy.png',
-  './assets/haven-kit/pots/pot-bloom.png',
   './assets/icon/app-icon.png',
   './assets/icon/app-icon-192.png',
-  './assets/icon/app-icon-512.png',
   './assets/share/havens-garden-qr.png',
   './assets/fonts/fredoka-latin-500-normal.woff2',
   './assets/fonts/fredoka-latin-700-normal.woff2',
-  // Home tile plates / vignettes
+  // Home meadow + rings (page 1)
   './assets/plates/meadow-day.webp',
   './assets/plates/hive-blossom-tree-nook.webp',
-  './assets/plates/greenhouse-color-rows.webp',
   './assets/plates/shop-stand.webp',
-  // Home tile character / props / bugs / flowers
-  './assets/character/haven-skip.png',
-  './assets/character/haven-three-quarter.png',
+  './assets/greenhouse-tiers/home-tile.webp',
   './assets/bouquet/bouquet-2.png',
   './assets/bouquet/bouquet-3.png',
   './assets/flowers/flower-daisy.png',
@@ -96,35 +71,39 @@ const PRECACHE = [
   './assets/bugs/ladybug.png',
   './assets/bugs/bee.png',
   './assets/hive/jar-full.png',
-  './assets/cbn-franz/04-butterfly/colored.png', // Colors tile on Home; the rest of cbn-franz is import source
+  './assets/cbn-franz/04-butterfly/colored.png',
   './assets/storybook/market-cart-clean.png',
   './assets/storybook/market-ladybug-keeper.png',
   './assets/brand/sunshine-toybox/sunshine-toybox-wordmark.svg',
   './assets/brand/sunshine-toybox/layers/layer-1-box-base.webp',
   './assets/brand/sunshine-toybox/layers/layer-2-sunburst-rays.webp',
   './assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp',
-  // Ted 194 Batch K — boost flaps, Home Badge/Bug tiles, Sound, Worlds/Share pills
+  // Banner A Worlds / Share (@2x only — runtime prefers these)
+  './assets/batch-l/buttons/button-worlds@2x.png',
+  './assets/batch-l/buttons/button-worlds-pressed@2x.png',
+  './assets/batch-l/buttons/button-share@2x.png',
+  './assets/batch-l/buttons/button-share-pressed@2x.png',
+  './assets/batch-l/signs/blank-game@2x.png',
+  // Flower Run start art (day ground + Haven run poses + boost flaps)
+  './assets/runner/sky-day.png',
+  './assets/runner/tex-dirt.png',
+  './assets/runner/tex-grass.png',
+  './assets/runner/tex-hedgerow.png',
+  './assets/runner/flower-daisy.png',
+  './assets/runner/flower-tulip.png',
+  './assets/runner/obs-hay.png',
+  './assets/runner/obs-puddle.png',
+  './assets/haven-v2/runner/haven-run-01.webp',
+  './assets/haven-v2/runner/haven-run-02.webp',
+  './assets/haven-v2/runner/haven-run-03.webp',
+  './assets/haven-v2/runner/haven-run-04.webp',
+  './assets/haven-v2/runner/haven-run-05.webp',
+  './assets/haven-v2/runner/haven-run-06.webp',
+  './assets/haven-v2/runner/haven-jump.webp',
   './assets/batch-k/boost/haven-boost-multi-1.webp',
   './assets/batch-k/boost/haven-boost-multi-2.webp',
   './assets/batch-k/boost/haven-boost-multi-3.webp',
-  './assets/batch-k/boost/haven-boost-multi-4.webp',
-  './assets/batch-k/home/tile-badges.png',
-  './assets/batch-k/home/tile-bugbook.png',
-  './assets/batch-k/home/tile-worlds.png',
-  './assets/batch-k/home/tile-share.png',
-  './assets/batch-k/sound/sound-on.png',
-  './assets/batch-k/sound/sound-off.png',
-  // Ted 200 Batch L — banner Worlds/Share + blank wood name signs
-  './assets/batch-l/buttons/button-worlds.png',
-  './assets/batch-l/buttons/button-worlds@2x.png',
-  './assets/batch-l/buttons/button-worlds-pressed.png',
-  './assets/batch-l/buttons/button-worlds-pressed@2x.png',
-  './assets/batch-l/buttons/button-share.png',
-  './assets/batch-l/buttons/button-share@2x.png',
-  './assets/batch-l/buttons/button-share-pressed.png',
-  './assets/batch-l/buttons/button-share-pressed@2x.png',
-  './assets/batch-l/signs/blank-game.png',
-  './assets/batch-l/signs/blank-game@2x.png'
+  './assets/batch-k/boost/haven-boost-multi-4.webp'
 ];
 
 const OWN = (k) => k.indexOf('havens-garden-') === 0;
@@ -139,18 +118,19 @@ async function precacheShell(cache) {
   await Promise.all(PRECACHE.map((url) => putUrl(cache, url)));
 }
 
-/** Precache every runtime asset listed in offline-manifest.json (bare paths; ?v= matched at fetch). */
+/** Background fill of offline-manifest — never awaited during install. */
 async function precacheManifest(cache) {
   try {
     const res = await fetch('./assets/offline-manifest.json', { cache: 'no-cache' });
     if (!res.ok) throw new Error('manifest HTTP ' + res.status);
     const data = await res.json();
     const files = (data && data.files) || [];
-    // Chunk to avoid hammering the network / storage in one giant Promise.all
-    const CHUNK = 40;
+    const CHUNK = 24;
     for (let i = 0; i < files.length; i += CHUNK) {
       const slice = files.slice(i, i + CHUNK);
       await Promise.all(slice.map((url) => putUrl(cache, url)));
+      // Yield so foreground fetches stay snappy on 4G
+      await new Promise((r) => setTimeout(r, 0));
     }
     console.log('[sw] offline-manifest precached', files.length);
   } catch (err) {
@@ -158,13 +138,12 @@ async function precacheManifest(cache) {
   }
 }
 
+let bgPrecacheRunning = 0;
+
 self.addEventListener('install', (e) => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(async (c) => {
-        await precacheShell(c);
-        await precacheManifest(c);
-      })
+      .then((c) => precacheShell(c))
       .then(() => self.skipWaiting())
   );
 });
@@ -175,6 +154,17 @@ self.addEventListener('activate', (e) => {
       Promise.all(ks.filter((k) => OWN(k) && k !== CACHE).map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
+});
+
+self.addEventListener('message', (e) => {
+  const data = e && e.data;
+  if (!data || data.type !== 'BACKGROUND_PRECACHE') return;
+  if (bgPrecacheRunning) return;
+  bgPrecacheRunning = 1;
+  caches.open(CACHE)
+    .then((c) => precacheManifest(c))
+    .catch(() => {})
+    .then(() => { bgPrecacheRunning = 0; });
 });
 
 self.addEventListener('fetch', (e) => {
