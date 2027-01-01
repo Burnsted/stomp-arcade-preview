@@ -1,0 +1,52 @@
+[
+  {
+    "n": 1,
+    "hex": "#A8DCF5",
+    "name": "sky"
+  },
+  {
+    "n": 2,
+    "hex": "#FFE27A",
+    "name": "sun / flower center"
+  },
+  {
+    "n": 3,
+    "hex": "#FFFFFF",
+    "name": "cloud / smoke / pane"
+  },
+  {
+    "n": 4,
+    "hex": "#6FBF63",
+    "name": "lawn"
+  },
+  {
+    "n": 5,
+    "hex": "#4E9A45",
+    "name": "leaf / stem"
+  },
+  {
+    "n": 6,
+    "hex": "#E8C9A0",
+    "name": "cottage walls"
+  },
+  {
+    "n": 7,
+    "hex": "#C4784A",
+    "name": "thatch / door / box"
+  },
+  {
+    "n": 8,
+    "hex": "#8B6B4A",
+    "name": "chimney / stones / knob"
+  },
+  {
+    "n": 9,
+    "hex": "#E87AB0",
+    "name": "flower petals"
+  },
+  {
+    "n": 10,
+    "hex": "#5BB8E8",
+    "name": "window"
+  }
+]

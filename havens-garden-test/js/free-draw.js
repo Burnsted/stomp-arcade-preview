@@ -96,7 +96,7 @@ const HGFreeDraw = (() => {
   let pan = { x: 0, y: 0 }; // top-left of viewport on paper (CSS)
   let colorI = 0, sizeI = 1, tool = 'crayon';
   let lastDrawTool = 'crayon'; // restore after Move-tool scroll so one finger draws again
-  let paperI = 1; // cream default
+  let paperI = 0; // white paper first (Ted: drawing paper is white)
   let trayOpen = 1, drawer = null; // null | 'stickers' | 'paper' | 'colors' | 'gallery'
   let stickers = []; // {id,key,x,y,s,rot} in paper CSS space
   let activeSticker = -1, stickerDrag = null, pinch = null;

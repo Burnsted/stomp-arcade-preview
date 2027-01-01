@@ -396,7 +396,9 @@ const HGBoutique = (() => {
       const left = layouts[gi].left;
       const right = layouts[gj - 1].right;
       const mid = (left + right) / 2;
-      if (mid > trackX - 20 && mid < trackX + trackW + 20) {
+      // One locked dress between two others: its lock is enough, a sign would cover the neighbors
+      const tight = right - left < 60 && layouts[gi - 1] && layouts[gj];
+      if (!tight && mid > trackX - 20 && mid < trackX + trackW + 20) {
         const groupSpan = right - left;
         const maxW = Math.min(phone ? 110 : 150, Math.max(96, groupSpan + 24));
         worldTag(cx, worldId, mid, tagY, maxW);
@@ -587,21 +589,22 @@ const HGBoutique = (() => {
     cx.fillRect(0, top, W, areaH);
   }
 
-  function drawShelfEndPots(cx, padX, contentW, shelfYs, phone) {
+  /** Pots stand on the board BEHIND the goods, so a price is never covered. */
+  function drawShelfPots(cx, padX, contentW, sy, i, cols, phone) {
+    if (i > 1) return;
     const potNames = ['pot-bloom', 'pot-leafy', 'pot-sprout'];
     const potRoot = 'assets/haven-kit/pots/';
     const s = phone ? 36 : 48;
-    shelfYs.forEach((sy, i) => {
-      const left = load(potNames[i % potNames.length], potRoot);
-      const right = load(potNames[(i + 1) % potNames.length], potRoot);
-      if (left) cx.drawImage(left, padX - 2, sy - s + 6, s, s);
-      if (right) cx.drawImage(right, padX + contentW - s + 2, sy - s + 6, s, s);
-    });
-    const orchid = load('shop-orchid-pots');
-    if (orchid && shelfYs[0] != null) {
+    const left = load(potNames[i % potNames.length], potRoot);
+    const right = load(potNames[(i + 1) % potNames.length], potRoot);
+    if (left) cx.drawImage(left, padX - 2, sy - s + 6, s, s);
+    if (right) cx.drawImage(right, padX + contentW - s + 2, sy - s + 6, s, s);
+    const orchid = !i && load('shop-orchid-pots');
+    if (orchid) {
+      // In the gap between two goods: the middle of 4, one third across 3
       const ow = phone ? 42 : 56;
       const oh = ow * 0.9;
-      cx.drawImage(orchid, padX + contentW * 0.5 - ow / 2, shelfYs[0] - oh - 2, ow, oh);
+      cx.drawImage(orchid, padX + contentW * (cols % 2 ? 1 / 3 : 0.5) - ow / 2, sy - oh - 2, ow, oh);
     }
   }
 
@@ -626,7 +629,9 @@ const HGBoutique = (() => {
     const leafH = Math.max(phone ? 44 : 52, Math.min(landscape ? 48 : 56, 58));
     const leafY = top + 6;
     const contentTop = leafY + leafH + 10;
-    const padX = wide ? 24 : 12;
+    // Sideways phone: shelves start right of the Back sign, so they can reach lower
+    const low = phone && landscape;
+    const padX = wide ? 24 : (low ? 66 : 12);
 
     // Phone: Haven below the first shelf. Tablet: Haven to the side.
     const sideHaven = !phone || landscape;
@@ -645,7 +650,7 @@ const HGBoutique = (() => {
       havenHeadY = havenFeetY - havenH;
       havenX = W * (landscape ? 0.88 : 0.84);
       shelfRight = Math.max(W * 0.58, havenX - havenH * 0.42);
-      uiBot = bot - chromeReserve;
+      uiBot = low ? Math.max(bot - chromeReserve, contentTop + 172) : bot - chromeReserve;
     } else {
       // Phone portrait: prices fully above her head; she stands under the shelf
       havenHeadY = Math.min(havenFeetY - H * 0.22, firstShelfBot + 6);
@@ -674,7 +679,6 @@ const HGBoutique = (() => {
     const contentH = Math.max(80, uiBot - contentTop);
     const contentW = Math.max(200, shelfRight - padX);
     const nextBuyId = nextBuyableDress(ex);
-    const shelfEnds = [];
     shelf = { y: contentTop, h: contentH };
 
     cx.save();
@@ -687,9 +691,11 @@ const HGBoutique = (() => {
 
     if (cat === 'dresses') {
       const boardY = y + pathH - 4;
-      drawDressPath(cx, padX + 4, y + 4, contentW - 8, pathH - 10, ex, phone);
-      drawShelfBoard(cx, padX, boardY, contentW - 4);
-      shelfEnds.push(boardY);
+      // The top shelf ends above the Back sign, so it keeps the whole width
+      const pathX = low ? 12 : padX, pathW = contentW + padX - pathX;
+      drawShelfPots(cx, pathX, pathW, boardY, 0, 4, phone);
+      drawDressPath(cx, pathX + 4, y + 4, pathW - 8, pathH - 10, ex, phone);
+      drawShelfBoard(cx, pathX, boardY, pathW - 4);
       y += pathH + shelfGap;
 
       const dresses = HGShopCatalog.dressPath();
@@ -701,13 +707,13 @@ const HGBoutique = (() => {
       const rows = Math.ceil(dresses.length / cols);
       for (let r = 0; r < rows; r++) {
         const rowTop = y;
+        drawShelfPots(cx, padX, contentW, rowTop + cellH - 10, r + 1, cols, phone);
         for (let c = 0; c < cols; c++) {
           const it = dresses[r * cols + c];
           if (!it) break;
           drawItem(cx, it, padX + c * (cellW + 10), rowTop, cellW, cellH - 12, ex, { nextBuyId });
         }
         const boardH = drawShelfBoard(cx, padX, rowTop + cellH - 10, contentW - 4);
-        shelfEnds.push(rowTop + cellH - 10);
         y += cellH + boardH + shelfGap;
       }
     } else {
@@ -718,19 +724,16 @@ const HGBoutique = (() => {
       const rows = Math.ceil(list.length / cols) || 1;
       for (let r = 0; r < rows; r++) {
         const rowTop = y;
+        drawShelfPots(cx, padX, contentW, rowTop + cellH - 10, r, cols, phone);
         for (let c = 0; c < cols; c++) {
           const it = list[r * cols + c];
           if (!it) break;
           drawItem(cx, it, padX + c * (cellW + 10), rowTop, cellW, cellH - 12, ex, { nextBuyId });
         }
         const boardH = drawShelfBoard(cx, padX, rowTop + cellH - 10, contentW - 4);
-        shelfEnds.push(rowTop + cellH - 10);
         y += cellH + boardH + shelfGap;
       }
     }
-    // Potted flowers on shelf ends (color only — same shelf positions)
-    drawShelfEndPots(cx, padX, contentW, shelfEnds.slice(0, 2), phone);
-
     const moreW = Math.min(120, contentW * 0.28);
     const moreH = moreW * 0.7;
     drawImg(cx, 'shop-more-to-come-leaf', padX + contentW - moreW - 4, y, moreW, moreH);

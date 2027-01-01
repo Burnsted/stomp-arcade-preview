@@ -42,6 +42,9 @@ background-size:cover,cover;background-position:center,center;background-repeat:
 #nameAsk .go[disabled]{opacity:.6;filter:saturate(.55) brightness(.96);color:#fff8e0;pointer-events:none}
 #nameRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:2px 0 4px}
 @media (max-height:560px){#nameAsk{--nameBannerH:88px}#nameKeys button,#nameAsk .big{height:44px}#nameAsk .go{min-height:48px}#nameAsk h1{font-size:24px}#nameBox{font-size:32px;padding:6px 16px}#nameHead{padding:8px 18px 10px;min-height:44px}#nameSub{padding:6px 16px 8px;min-height:30px}#nameAsk p{font-size:14px}}
+/* Sideways phone: letters, Erase, Space and Done! must all fit, or she can never leave this page */
+@media (max-height:460px){#nameAsk{gap:5px;padding-bottom:max(6px,env(safe-area-inset-bottom))}#nameSub{display:none}#nameHead{min-height:38px;padding:4px 18px 6px}#nameAsk h1{font-size:22px}#nameBox{font-size:26px;min-height:0;padding:3px 16px 4px}#nameKeys div{margin-bottom:4px}#nameKeys button{height:42px}#nameRow{margin:0}#nameAsk .big,#nameAsk .go{height:46px;min-height:46px}}
+@media (max-height:384px){#nameHead{min-height:32px;padding:2px 16px 4px}#nameAsk h1{font-size:19px}#nameBox{font-size:22px}#nameKeys button{height:38px}#nameAsk .big,#nameAsk .go{height:42px;min-height:42px}}
 @media (max-width:420px){#nameKeys button{max-width:42px}}`;
 
   function pretty(s) { return s.toLowerCase().replace(/(^|[ ])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
