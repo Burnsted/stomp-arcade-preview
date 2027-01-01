@@ -49,6 +49,9 @@ const HGFreeDraw = (() => {
     { id: 'pRose', hex: '#FFC9C9' }, { id: 'pPeach', hex: '#FFD8B8' }, { id: 'pButter', hex: '#FFF0B5' },
     { id: 'pMint', hex: '#C4EBC8' }, { id: 'pSky', hex: '#C3E4FA' }, { id: 'pLilac', hex: '#DECBF7' }
   ];
+  /** Rainbow Crayons (Shop step 2): ten bright crayons. */
+  const BRIGHT = ['#FF1744', '#FF6D00', '#FFAB00', '#FFEA00', '#AEEA00', '#00E676', '#00E5FF', '#2979FF', '#651FFF', '#F500E0']
+    .map((hex, i) => ({ id: 'bright' + i, hex }));
   const BASE_STICKERS = [
     { id: 'bee', key: 'bee01' },
     { id: 'bfly', key: 'kitBflyOrangeComposite', alt: 'kitBflyYellowComposite' },
@@ -82,7 +85,8 @@ const HGFreeDraw = (() => {
     return out;
   }
   function colorsNow() {
-    return crayonStep() >= 3 ? COLORS.concat(PASTEL) : COLORS;
+    const n = crayonStep();
+    return n >= 3 ? COLORS.concat(BRIGHT, PASTEL) : n >= 2 ? COLORS.concat(BRIGHT) : COLORS;
   }
   const STICKERS = BASE_STICKERS; // legacy export; UI uses stickersNow()
 
@@ -1386,8 +1390,8 @@ const HGFreeDraw = (() => {
   function drawDrawer(cx, vp) {
     if (!drawer && !galleryOpen) return;
     const kind = galleryOpen ? 'gallery' : drawer;
-    const bw = Math.min(view.W - 24, kind === 'colors' ? 360 : kind === 'stickers' && view.H < 600 ? 404 : 340);
-    const bh = Math.min(view.H * 0.52, kind === 'gallery' ? 320 : kind === 'colors' ? 260 : kind === 'stickers' && bw < 380 && view.H > 600 ? 284 : 220);
+    const bw = Math.min(view.W - 24, kind === 'colors' ? (view.H < 600 && colorsNow().length > 20 ? 660 : 360) : kind === 'stickers' && view.H < 600 ? (stickersNow().length > 10 ? 690 : 404) : 340);
+    const bh = Math.min(view.H * 0.52, kind === 'gallery' ? 320 : kind === 'colors' ? Math.max(260, 84 + Math.ceil(colorsNow().length / 10) * 54) : kind === 'stickers' ? Math.max(bw < 380 && view.H > 600 ? 284 : 220, 56 + Math.ceil(stickersNow().length / Math.floor((bw - 24) / 74)) * 74) : 220);
     const bx = (view.W - bw) / 2, by = Math.max(vp.y + 16, (view.H - bh) / 2 - 24);
     cx.fillStyle = 'rgba(30,24,18,0.38)';
     cx.fillRect(0, 0, view.W, view.H);
@@ -1449,7 +1453,7 @@ const HGFreeDraw = (() => {
       // Painted crayon box — keep colors, wax texture (+ pastel row from Shop Pastel Crayons)
       hits.crayons = [];
       const palette = colorsNow();
-      const cols = 10;
+      const cols = bw > 400 ? 20 : 10;
       const cw = Math.min(28, (bw - 36) / cols - 2);
       const ch = 48;
       const boxX = bx + 14, boxY = by + 52;
