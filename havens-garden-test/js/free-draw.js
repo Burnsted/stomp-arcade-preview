@@ -82,6 +82,16 @@ const HGFreeDraw = (() => {
     view = { W: W | 0, H: H | 0, padT: padT | 0, padB: padB | 0 };
   }
 
+  /** Where a side tray may stand: under the banner as painted (and Worlds, if it is above the tray), over the Home button. Asked every frame, so turning the screen moves it. */
+  function trayRoom(x, w) {
+    const G = window.HavensGarden, c = (G && G.chromeRects && G.chromeRects()) || null;
+    const over = (r) => !!(r && r.w && r.x < x + w + 4 && r.x + r.w > x - 4);
+    let top = c && c.banner ? c.banner : view.padT + 64, bot = view.H - view.padB;
+    if (c && over(c.worlds)) top = Math.max(top, c.worlds.y + c.worlds.h);
+    if (c && over(c.home)) bot = Math.min(bot, c.home.y - 2);
+    return { y: top + 8, h: Math.max(60, bot - 6 - top - 8) };
+  }
+
   /** Full content area (tray overlays; paper size must not change when tray opens). */
   function paperBase() {
     const top = contentTop();
@@ -118,14 +128,14 @@ const HGFreeDraw = (() => {
     if (sideTray) {
       const low = base.h < 420; // a phone held sideways: a wide, short tray that stays below the banner
       const tw = trayOpen ? (low ? 192 : Math.min(118, Math.max(96, view.W * 0.20))) : 44;
-      // padT+64 matches ColorStudio contentTop — keeps tools clear of the painted banner
       if (low) {
-        const trayY = Math.max(base.y + 4, view.padT + 68);
-        return { x: base.x, y: base.y, w: base.w, h: base.h, tray: { side: 1, low: 1, x: view.W - tw, y: trayY, w: tw, h: trayOpen ? Math.min(244, view.H - view.padB - trayY - 4) : 60 } };
+        const r = trayRoom(view.W - tw, tw);
+        return { x: base.x, y: base.y, w: base.w, h: base.h, tray: { side: 1, low: 1, x: view.W - tw, y: r.y, w: tw, h: trayOpen ? Math.min(262, r.h) : 60 } };
       }
+      const r = trayRoom(view.W - tw, tw);
       return {
         x: base.x, y: base.y, w: base.w, h: base.h,
-        tray: { side: 1, x: view.W - tw, y: base.y + 6, w: tw, h: Math.max(160, base.h - 12) }
+        tray: { side: 1, x: view.W - tw, y: r.y, w: tw, h: Math.max(160, r.h) }
       };
     }
     // Portrait: tools · sizes/undo · 44px actions (~20% so nothing is crammed)
@@ -1247,12 +1257,12 @@ const HGFreeDraw = (() => {
         hits.sizes.push(Object.assign({ i }, b));
       });
       ACTIONS.forEach((a, i) => {
-        const w = (T.w - 16 - gap) / 2;
-        drawActionChip(cx, a, x0 + (i % 2) * (w + gap), T.y + 8 + 3 * (c + gap) + ((i / 2) | 0) * 33, w, 31);
+        const w = (T.w - 12 - gap * 2) / 3, top = 8 + 3 * (c + gap), h = Math.min(54, (T.h - top - 7 - gap) / 2);   // two rows of three, big enough for small fingers
+        drawActionChip(cx, a, T.x + 6 + (i % 3) * (w + gap), T.y + top + ((i / 3) | 0) * (h + gap), w, h);
       });
     } else if (T.side) {
       let y = T.y + 10;
-      const toolW = Math.min(48, (T.w - 24) / 2);
+      const toolW = Math.max(40, Math.min(48, (T.w - 24) / 2, (T.h - 10 - 20 - 78 - 6 * 46) / Math.ceil(TOOLS.length / 2)));
       TOOLS.forEach((id, i) => {
         const bx = T.x + 8 + (i % 2) * (toolW + 6);
         const by = y + ((i / 2) | 0) * (toolW + 5);
@@ -1279,8 +1289,8 @@ const HGFreeDraw = (() => {
       });
       y += 40;
       ACTIONS.forEach((a, i) => {
-        const bx = T.x + 8, by = Math.min(y + i * 48, T.y + T.h - 48 - (ACTIONS.length - 1 - i) * 46);
-        drawActionChip(cx, a, bx, by, T.w - 16, 44);
+        const step = Math.min(50, (T.y + T.h - 6 - y) / ACTIONS.length);
+        drawActionChip(cx, a, T.x + 8, y + i * step, T.w - 16, step - 3);
       });
     } else {
       // Portrait Ted 207 — three clean rows:
