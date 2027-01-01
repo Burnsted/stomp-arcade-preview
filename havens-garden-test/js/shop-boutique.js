@@ -31,13 +31,44 @@ const HGBoutique = (() => {
     im = imgs[key] = new Image();
     im.decoding = 'async';
     const base = root || ROOT;
+    const preferPng = /haven-kit\//.test(base);
     im.onerror = function () {
       if (im.dataset && im.dataset.fb) return;
       try { im.dataset.fb = '1'; } catch (e) {}
-      im.src = base + name + '.png';
+      im.src = base + name + (preferPng ? '.webp' : '.png');
     };
-    im.src = base + name + '.webp';
+    im.src = base + name + (preferPng ? '.png' : '.webp');
     return null;
+  }
+
+  /** Soft leaf-tab tints — keep green leaf shape, per-category warmth (Ted color pass). */
+  const LEAF_TINT = {
+    dresses: '#FFB09A',
+    shoes: '#7EB8FF',
+    tools: '#FFD45A',
+    pets: '#C69EF0',
+    decor: '#8CDC9E'
+  };
+  const leafTintCache = Object.create(null);
+
+  function tintedLeaf(catId) {
+    const tint = LEAF_TINT[catId] || '#9CCC7A';
+    const im = load('shop-category-leaf');
+    if (!im) return null;
+    let c = leafTintCache[catId];
+    if (c && c._w === im.naturalWidth) return c;
+    c = document.createElement('canvas');
+    c.width = im.naturalWidth || 128;
+    c.height = im.naturalHeight || 96;
+    c._w = im.naturalWidth;
+    const ox = c.getContext('2d');
+    ox.drawImage(im, 0, 0, c.width, c.height);
+    ox.globalCompositeOperation = 'source-atop';
+    ox.globalAlpha = 0.62;
+    ox.fillStyle = tint;
+    ox.fillRect(0, 0, c.width, c.height);
+    leafTintCache[catId] = c;
+    return c;
   }
 
   function warm() {
@@ -45,9 +76,12 @@ const HGBoutique = (() => {
       'shop-interior-background', 'shop-shelf-plank', 'shop-dress-path-tag',
       'shop-path-arrow', 'shop-lock', 'shop-price-tag', 'shop-category-leaf',
       'shop-more-to-come-leaf', 'shop-world-havens-garden',
-      'shop-world-butterfly-glasshouse', 'shop-world-moonlily-pond'
+      'shop-world-butterfly-glasshouse', 'shop-world-moonlily-pond',
+      'shop-flower-wreath', 'shop-orchid-pots'
     ].forEach((n) => load(n));
     load('badge-18-check-rosette', BADGE_ROOT);
+    // Haven-kit pots for shelf-end color (Franz painted)
+    ['pot-bloom', 'pot-leafy', 'pot-sprout'].forEach((n) => load(n, 'assets/haven-kit/pots/'));
     if (window.HGShopCatalog) {
       HGShopCatalog.all().forEach((it) => { if (it.art) load(it.art); });
     }
@@ -113,11 +147,13 @@ const HGBoutique = (() => {
     return host && host.view ? host.view() : { W: 390, H: 844, padT: 24, padB: 24 };
   }
 
-  function leafTag(cx, label, x, y, w, h, on, phone) {
+  function leafTag(cx, label, x, y, w, h, on, phone, catId) {
     const s = on ? 1.16 : 1;
     const dw = w * s, dh = h * s;
     const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2 - (on ? 4 : 0);
-    drawImg(cx, 'shop-category-leaf', dx, dy, dw, dh);
+    const tinted = tintedLeaf(catId);
+    if (tinted) cx.drawImage(tinted, dx, dy, dw, dh);
+    else drawImg(cx, 'shop-category-leaf', dx, dy, dw, dh);
     // Cream leaf labels ≥13 phone / ≥16 tablet — thin green outline, not a dark mush
     const px = Math.max(phone ? 13 : 16, Math.round(on ? (phone ? 15 : 19) : (phone ? 13 : 16)));
     creamText(label, x + w * 0.52, y + h * 0.58 - (on ? 4 : 0), {
@@ -380,9 +416,85 @@ const HGBoutique = (() => {
     return HGShopCatalog.byCat(cat).filter((it) => HGShopCatalog.isVisibleUpgrade(ex, it));
   }
 
+  /** Tiny painted flower for wallpaper / garland (Franz storybook, no clip-art). */
+  function paintTinyFlower(cx, x, y, s, petal, center) {
+    cx.save();
+    cx.fillStyle = petal;
+    for (let p = 0; p < 5; p++) {
+      const a = p * Math.PI * 2 / 5;
+      cx.beginPath();
+      cx.ellipse(x + Math.cos(a) * s * 0.55, y + Math.sin(a) * s * 0.55, s * 0.42, s * 0.28, a, 0, 7);
+      cx.fill();
+    }
+    cx.fillStyle = center || '#F0D060';
+    cx.beginPath();
+    cx.arc(x, y, s * 0.28, 0, 7);
+    cx.fill();
+    cx.restore();
+  }
+
+  /** Soft rag rug under Haven — painted oval wash, not a flat rectangle. */
+  function drawRagRug(cx, cx0, feetY, havenH) {
+    const rw = Math.max(90, havenH * 0.72);
+    const rh = Math.max(28, havenH * 0.16);
+    const ry = feetY - rh * 0.35;
+    cx.save();
+    cx.translate(cx0, ry);
+    cx.scale(1, 0.55);
+    const bands = ['#E07060', '#F0C050', '#5AA8D8', '#7BC46A', '#C888E0'];
+    for (let i = bands.length - 1; i >= 0; i--) {
+      cx.beginPath();
+      cx.ellipse(0, 0, rw * (0.55 + i * 0.09), rh * (1.1 + i * 0.08), 0, 0, 7);
+      cx.fillStyle = bands[i];
+      cx.globalAlpha = 0.42 + i * 0.04;
+      cx.fill();
+    }
+    cx.globalAlpha = 0.55;
+    cx.strokeStyle = 'rgba(80,40,20,0.35)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.ellipse(0, 0, rw * 0.92, rh * 1.35, 0, 0, 7);
+    cx.stroke();
+    cx.restore();
+  }
+
+  /** Colorful bunting pennants under the awning. */
+  function drawBunting(cx, top, W, areaH) {
+    const y0 = top + areaH * 0.125;
+    const y1 = top + areaH * 0.20;
+    const cols = ['#F07060', '#F0C040', '#6CB8E8', '#7BC86A', '#C890E8', '#FF9A60'];
+    const n = Math.max(8, Math.round(W / 58));
+    cx.save();
+    cx.strokeStyle = 'rgba(90,50,30,0.6)';
+    cx.lineWidth = 2.5;
+    cx.beginPath();
+    cx.moveTo(8, y0);
+    cx.quadraticCurveTo(W / 2, y1 + 8, W - 8, y0);
+    cx.stroke();
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n;
+      const x = 12 + t * (W - 24);
+      const y = y0 + Math.sin(t * Math.PI) * (y1 - y0 + 6);
+      const pw = Math.max(16, W * 0.034);
+      const ph = Math.max(22, areaH * 0.055);
+      cx.beginPath();
+      cx.moveTo(x - pw / 2, y);
+      cx.lineTo(x + pw / 2, y);
+      cx.lineTo(x, y + ph);
+      cx.closePath();
+      cx.fillStyle = cols[i % cols.length];
+      cx.globalAlpha = 0.88;
+      cx.fill();
+      cx.strokeStyle = 'rgba(60,30,15,0.35)';
+      cx.lineWidth = 1;
+      cx.stroke();
+    }
+    cx.restore();
+  }
+
   /**
-   * Full-bleed Franz interior: stretch to the shop rect so the awning and wood
-   * span edge-to-edge (no flat brown pillarbox).
+   * Full-bleed Franz interior + Ted color pass: soft pastel wall, tiny flowers,
+   * bunting under the awning, warm golden light. Layout/positions unchanged.
    */
   function drawInterior(cx, top, W, H) {
     const bg = load('shop-interior-background');
@@ -390,9 +502,94 @@ const HGBoutique = (() => {
     if (!bg) {
       cx.fillStyle = '#5a3a28';
       cx.fillRect(0, top, W, areaH);
-      return;
+    } else {
+      cx.drawImage(bg, 0, top, W, areaH);
     }
-    cx.drawImage(bg, 0, top, W, areaH);
+
+    // Soft mint/butter wall wash over the brown plank band (keep awning + floor readable)
+    const wallTop = top + areaH * 0.16;
+    const wallBot = top + areaH * 0.72;
+    cx.save();
+    cx.beginPath();
+    cx.rect(0, wallTop, W, wallBot - wallTop);
+    cx.clip();
+    // Soften brown wood first, then pastel storybook wash (Ted: not all brown)
+    cx.globalCompositeOperation = 'source-over';
+    cx.fillStyle = 'rgba(255, 250, 235, 0.58)';
+    cx.fillRect(0, wallTop, W, wallBot - wallTop);
+    const wash = cx.createLinearGradient(0, wallTop, W * 0.15, wallBot);
+    wash.addColorStop(0, 'rgba(155, 220, 190, 0.82)'); // mint
+    wash.addColorStop(0.45, 'rgba(255, 228, 145, 0.78)'); // butter
+    wash.addColorStop(1, 'rgba(155, 210, 235, 0.74)'); // soft sky
+    cx.fillStyle = wash;
+    cx.fillRect(0, wallTop, W, wallBot - wallTop);
+    // Keep a whisper of Franz wood grain without returning to brown
+    if (bg) {
+      cx.save();
+      cx.globalAlpha = 0.18;
+      cx.globalCompositeOperation = 'multiply';
+      cx.drawImage(bg, 0, top, W, areaH);
+      cx.restore();
+    }
+
+    // Subtle painted wallpaper: tiny flowers / leaves
+    const petals = ['#F08070', '#F0C050', '#6AAADE', '#7BBB68', '#B888D8', '#E8A050'];
+    const n = Math.max(64, Math.round((W * (wallBot - wallTop)) / 7000));
+    for (let i = 0; i < n; i++) {
+      const u = ((i * 67 + 11) % 97) / 97;
+      const v = ((i * 43 + 5) % 89) / 89;
+      const x = 10 + u * (W - 20);
+      const y = wallTop + 8 + v * (wallBot - wallTop - 16);
+      cx.globalAlpha = 0.34 + (i % 3) * 0.05;
+      if (i % 4 === 0) {
+        cx.fillStyle = '#6AAA68';
+        cx.beginPath();
+        cx.ellipse(x, y, 7, 3.2, (i % 2 ? 0.6 : -0.5), 0, 7);
+        cx.fill();
+      } else {
+        paintTinyFlower(cx, x, y, 5 + (i % 3), petals[i % petals.length], '#F2D060');
+      }
+    }
+    cx.restore();
+
+    drawBunting(cx, top, W, areaH);
+
+    // Small hanging plant under awning (reuse Franz wreath)
+    const wreath = load('shop-flower-wreath');
+    if (wreath) {
+      const ws = Math.min(64, Math.max(40, W * 0.06));
+      cx.save();
+      cx.globalAlpha = 0.95;
+      cx.drawImage(wreath, W * 0.06, top + areaH * 0.17, ws, ws);
+      cx.drawImage(wreath, W * 0.88 - ws * 0.2, top + areaH * 0.175, ws * 0.9, ws * 0.9);
+      cx.restore();
+    }
+
+    // Warm golden light
+    const glow = cx.createRadialGradient(W * 0.5, top + areaH * 0.18, 8, W * 0.5, top + areaH * 0.5, Math.max(W, areaH) * 0.75);
+    glow.addColorStop(0, 'rgba(255, 220, 110, 0.34)');
+    glow.addColorStop(0.4, 'rgba(255, 200, 90, 0.14)');
+    glow.addColorStop(1, 'rgba(255, 180, 80, 0)');
+    cx.fillStyle = glow;
+    cx.fillRect(0, top, W, areaH);
+  }
+
+  function drawShelfEndPots(cx, padX, contentW, shelfYs, phone) {
+    const potNames = ['pot-bloom', 'pot-leafy', 'pot-sprout'];
+    const potRoot = 'assets/haven-kit/pots/';
+    const s = phone ? 36 : 48;
+    shelfYs.forEach((sy, i) => {
+      const left = load(potNames[i % potNames.length], potRoot);
+      const right = load(potNames[(i + 1) % potNames.length], potRoot);
+      if (left) cx.drawImage(left, padX - 2, sy - s + 6, s, s);
+      if (right) cx.drawImage(right, padX + contentW - s + 2, sy - s + 6, s, s);
+    });
+    const orchid = load('shop-orchid-pots');
+    if (orchid && shelfYs[0] != null) {
+      const ow = phone ? 42 : 56;
+      const oh = ow * 0.9;
+      cx.drawImage(orchid, padX + contentW * 0.5 - ow / 2, shelfYs[0] - oh - 2, ow, oh);
+    }
   }
 
   function draw() {
@@ -451,18 +648,19 @@ const HGBoutique = (() => {
       uiBot = havenHeadY - 8;
     }
 
-    // Category leaf tags — cream labels, active raised
+    // Category leaf tags — cream labels, active raised, soft per-category tint
     const cats = HGShopCatalog.CATS;
     const leafW = Math.min(sideHaven ? 118 : 108, (Math.min(shelfRight, W) - 20) / cats.length - 4);
     cats.forEach((c, i) => {
       const lx = 10 + i * (leafW + 4);
-      leafTag(cx, c.label, lx, leafY, leafW, leafH, cat === c.id, phone);
+      leafTag(cx, c.label, lx, leafY, leafW, leafH, cat === c.id, phone, c.id);
       hits.push({ id: 'cat', cat: c.id, x: lx, y: leafY - (cat === c.id ? 4 : 0), w: leafW, h: leafH + 6 });
     });
 
     const contentH = Math.max(80, uiBot - contentTop);
     const contentW = Math.max(200, shelfRight - padX);
     const nextBuyId = nextBuyableDress(ex);
+    const shelfEnds = [];
 
     cx.save();
     cx.beginPath();
@@ -476,6 +674,7 @@ const HGBoutique = (() => {
       const boardY = y + pathH - 4;
       drawDressPath(cx, padX + 4, y + 4, contentW - 8, pathH - 10, ex, phone);
       drawShelfBoard(cx, padX, boardY, contentW - 4);
+      shelfEnds.push(boardY);
       y += pathH + shelfGap;
 
       const dresses = HGShopCatalog.dressPath();
@@ -493,6 +692,7 @@ const HGBoutique = (() => {
           drawItem(cx, it, padX + c * (cellW + 10), rowTop, cellW, cellH - 12, ex, { nextBuyId });
         }
         const boardH = drawShelfBoard(cx, padX, rowTop + cellH - 10, contentW - 4);
+        shelfEnds.push(rowTop + cellH - 10);
         y += cellH + boardH + shelfGap;
       }
     } else {
@@ -509,9 +709,12 @@ const HGBoutique = (() => {
           drawItem(cx, it, padX + c * (cellW + 10), rowTop, cellW, cellH - 12, ex, { nextBuyId });
         }
         const boardH = drawShelfBoard(cx, padX, rowTop + cellH - 10, contentW - 4);
+        shelfEnds.push(rowTop + cellH - 10);
         y += cellH + boardH + shelfGap;
       }
     }
+    // Potted flowers on shelf ends (color only — same shelf positions)
+    drawShelfEndPots(cx, padX, contentW, shelfEnds.slice(0, 2), phone);
 
     const moreW = Math.min(120, contentW * 0.28);
     const moreH = moreW * 0.7;
@@ -536,6 +739,8 @@ const HGBoutique = (() => {
     scrollY = Math.max(0, Math.min(scrollMax, scrollY));
     cx.restore();
 
+    // Colorful rag rug under Haven, then Haven (same feet position)
+    drawRagRug(cx, havenX, havenFeetY, havenH);
     if (host.drawHaven) host.drawHaven(havenX, havenFeetY, havenH);
 
     if (flash && flashT > 0) {
