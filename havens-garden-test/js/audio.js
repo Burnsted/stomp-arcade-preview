@@ -229,6 +229,21 @@ const AudioFX = (() => {
       setTimeout(() => tone(1568, 0.05, 'sine', 0.03), 70);
       noiseBurst(0.04, 0.015, 2400);
     },
+    /** Soft gift / reveal chime — gentle ascending tones; respects mute. */
+    chime() {
+      if (muted) return;
+      tone(659, 0.16, 'sine', 0.07);
+      setTimeout(() => { if (!muted) tone(784, 0.18, 'sine', 0.065); }, 95);
+      setTimeout(() => { if (!muted) tone(988, 0.22, 'sine', 0.06); }, 200);
+      setTimeout(() => { if (!muted) tone(1319, 0.28, 'triangle', 0.04); }, 320);
+    },
+    /** Soft present-open chime (gift reveal). */
+    chime() {
+      tone(523, 0.12, 'sine', 0.07);
+      setTimeout(() => tone(659, 0.14, 'triangle', 0.06), 90);
+      setTimeout(() => tone(784, 0.18, 'sine', 0.055), 180);
+      setTimeout(() => tone(1047, 0.16, 'sine', 0.04), 280);
+    },
     suspend() { try { ac && ac.suspend(); } catch (e) {} },
     resume() { try { ac && ac.resume(); } catch (e) {} }
   };
