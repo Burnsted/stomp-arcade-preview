@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.199-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.200-howto';
 /**
  * Shell + Home-tile CORE art — always precached so first paint / Home work offline.
  * Full play art (greenhouse-tiers, haven-kit, runner, CBN, …) comes from
@@ -113,7 +113,18 @@ const PRECACHE = [
   './assets/batch-k/home/tile-worlds.png',
   './assets/batch-k/home/tile-share.png',
   './assets/batch-k/sound/sound-on.png',
-  './assets/batch-k/sound/sound-off.png'
+  './assets/batch-k/sound/sound-off.png',
+  // Ted 200 Batch L — banner Worlds/Share + blank wood name signs
+  './assets/batch-l/buttons/button-worlds.png',
+  './assets/batch-l/buttons/button-worlds@2x.png',
+  './assets/batch-l/buttons/button-worlds-pressed.png',
+  './assets/batch-l/buttons/button-worlds-pressed@2x.png',
+  './assets/batch-l/buttons/button-share.png',
+  './assets/batch-l/buttons/button-share@2x.png',
+  './assets/batch-l/buttons/button-share-pressed.png',
+  './assets/batch-l/buttons/button-share-pressed@2x.png',
+  './assets/batch-l/signs/blank-game.png',
+  './assets/batch-l/signs/blank-game@2x.png'
 ];
 
 const OWN = (k) => k.indexOf('havens-garden-') === 0;

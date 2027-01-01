@@ -221,6 +221,12 @@ const AssetPaths = Object.assign({
   homeTileBugbook: 'assets/batch-k/home/tile-bugbook.png',
   homeTileWorlds: 'assets/batch-k/home/tile-worlds.png',
   homeTileShare: 'assets/batch-k/home/tile-share.png',
+  // Ted 200 Batch L3 painted banner Worlds / Share (prefer @2x)
+  bannerBtnWorlds: 'assets/batch-l/buttons/button-worlds@2x.png',
+  bannerBtnWorldsPressed: 'assets/batch-l/buttons/button-worlds-pressed@2x.png',
+  bannerBtnShare: 'assets/batch-l/buttons/button-share@2x.png',
+  bannerBtnSharePressed: 'assets/batch-l/buttons/button-share-pressed@2x.png',
+  homeSignBlank: 'assets/batch-l/signs/blank-game@2x.png',
   soundOn: 'assets/batch-k/sound/sound-on.png',
   soundOff: 'assets/batch-k/sound/sound-off.png',
   // Licensed filled Color Book page for the Home Colors tile (never blank paper)
@@ -465,6 +471,8 @@ const CORE_KEYS = [
   'plateHive', // Home Hive tile vignette (blossom-tree nook)
   'homeTileGh', 'homeTileShop', 'homeTileColor', // Home Greenhouse / Market / Colors vignettes
   'homeTileBadges', 'homeTileBugbook', 'homeTileWorlds', 'homeTileShare',
+  'bannerBtnWorlds', 'bannerBtnWorldsPressed', 'bannerBtnShare', 'bannerBtnSharePressed',
+  'homeSignBlank',
   'soundOn', 'soundOff',
   'havenSkip', 'havenThreeQuarter', 'havenWater',
   'bouquet2', 'bouquet3',
@@ -473,6 +481,8 @@ const CORE_KEYS = [
   'sbCottage', 'lfCottage', // Botanical House on a hill (Ted 183)
   'basket',
   // Home tile icons — Butterfly / Bug Book / Hive (never pink oval / red circle / outline bee)
+  // Ted 200: eager non-pink Home Butterflies picture (kit orange — not props butterfly-01/02)
+  'kitBflyOrangeComposite', 'kitBflyYellowComposite', 'kitBflyBlueComposite',
   'bugButterfly', 'bugLadybug', 'bugBee', 'bee01', 'jarFull',
   'appIcon',
   'shareQr',

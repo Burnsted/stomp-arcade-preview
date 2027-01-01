@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.199-howto';
+const VER = 'v0.1.200-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1017,6 +1017,8 @@ let cbnHintPulse = 0;
 let menuScrollY = 0;
 let menuScrollMax = 0;
 let menuDragOrigin = null;
+/** Home layout pages: 1 = Play next + games, 2 = More to explore (Ted 200). */
+let homePage = 1;
 /** Achievements / Badge Board vertical scroll (tall tablet+phone layouts). */
 let boardScrollY = 0;
 let boardScrollMax = 0;
@@ -5145,6 +5147,7 @@ function goTitleHome() {
   placesOpen = 0;
   menuScrollY = 0;
   menuDragOrigin = null;
+  homePage = 1;
   wateringHeld = 0; waterPtr = null;
   growAnim = 0; plantAnim = 0; pendingPick = null;
   dayNight = 0; dayNightT = 0;
@@ -13432,7 +13435,9 @@ function colorTilePale(img) {
   return c;
 }
 
-function drawPlaceStoryScene(kind, x, y, w, h) {
+function drawPlaceStoryScene(kind, x, y, w, h, opts) {
+  opts = opts || {};
+  const homeRing = !!opts.homeRing;
   cx.save();
   cx.beginPath();
   cx.rect(x, y, w, h);
@@ -13459,6 +13464,12 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
   }
   function plateCover(img, cropY0, cropY1) {
     if (!img || !img.width) return false;
+    // Home gold rings: keep the grassy mid-band only — dirt paths read as brown crescents
+    if (homeRing) {
+      cropY0 = Math.max(0, Math.min(cropY0 == null ? 0.08 : cropY0, 0.16));
+      cropY1 = Math.min(cropY1 == null ? 0.62 : cropY1, 0.64);
+      if (cropY1 - cropY0 < 0.35) cropY1 = cropY0 + 0.45;
+    }
     const sy0 = (cropY0 || 0) * img.height;
     const sy1 = (cropY1 != null ? cropY1 : 1) * img.height;
     const sh = Math.max(1, sy1 - sy0);
@@ -13477,24 +13488,47 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
   }
 
   if (kind === 'night') {
-    drawAchieveWorldThumb('night', x, y, w, h, true);
+    if (homeRing) {
+      // Solid night wash + smaller fireflies centered (no meadow path / brown fuzz crescent)
+      const night = cx.createLinearGradient(x, y, x, y + h);
+      night.addColorStop(0, '#1a2460');
+      night.addColorStop(0.55, '#243878');
+      night.addColorStop(1, '#152048');
+      cx.fillStyle = night;
+      cx.fillRect(x, y, w, h);
+      cx.fillStyle = '#fff3c4';
+      cx.beginPath(); cx.arc(x + w * 0.78, y + h * 0.22, h * 0.09, 0, 7); cx.fill();
+      [[0.5, 0.48, 0.38], [0.72, 0.62, 0.22], [0.28, 0.36, 0.2]].forEach((f) => {
+        try { HGRunner.drawFirefly(cx, x + w * f[0], y + h * f[1], Math.min(w, h) * f[2]); } catch (e0) {}
+      });
+    } else {
+      drawAchieveWorldThumb('night', x, y, w, h, true);
+    }
   } else if (kind === 'run') {
-    plateCover(Assets.get('plateMeadow'), 0.15, 0.85);
-    blit(Assets.get('flowerSunflower'), x + w * 0.32, y + h * 0.62, h * 0.55);
-    blit(Assets.get('flowerDaisy'), x + w * 0.68, y + h * 0.7, h * 0.38);
+    // Home rings: grassy mid-band + centered flowers filling the disc
+    plateCover(Assets.get('plateMeadow'), homeRing ? 0.04 : 0.15, homeRing ? 0.56 : 0.85);
+    blit(Assets.get('flowerSunflower'), x + w * 0.34, y + h * (homeRing ? 0.56 : 0.62), h * (homeRing ? 0.72 : 0.55));
+    blit(Assets.get('flowerDaisy'), x + w * 0.7, y + h * (homeRing ? 0.6 : 0.7), h * (homeRing ? 0.5 : 0.38));
   } else if (kind === 'nursery') {
-    plateCover(Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('plateMeadow'), 0.05, 0.95);
-    blit(Assets.get('flowerTulip'), x + w * 0.5, y + h * 0.72, h * 0.42);
+    if (homeRing) {
+      // Meadow + centered tulip (avoid wood-table plate reading as a brown crescent)
+      plateCover(Assets.get('plateMeadow'), 0.05, 0.55);
+      blit(Assets.get('flowerTulip'), x + w * 0.5, y + h * 0.55, h * 0.62);
+      blit(Assets.get('flowerDaisy'), x + w * 0.22, y + h * 0.72, h * 0.26);
+    } else {
+      plateCover(Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('plateMeadow'), 0.05, 0.95);
+      blit(Assets.get('flowerTulip'), x + w * 0.5, y + h * 0.72, h * 0.42);
+    }
   } else if (kind === 'butter') {
-    plateCover(Assets.get('plateMeadow'), 0.2, 0.9);
-    // Ted: no dress-pink butterflies on Home tiles
-    const fly = Assets.get('kitBflyOrangeComposite') || Assets.get('kitBflyYellowComposite')
-      || Assets.get('butterfly02') || Assets.get('butterfly01');
-    blit(fly, x + w * 0.5, y + h * 0.48, h * 0.62);
-    blit(Assets.get('flowerDaisy'), x + w * 0.22, y + h * 0.78, h * 0.28);
+    plateCover(Assets.get('plateMeadow'), homeRing ? 0.05 : 0.2, homeRing ? 0.55 : 0.9);
+    // Ted: never dress-pink — Franz kit orange/yellow/blue only (props butterfly-01/02 are pink)
+    const fly = Assets.get('kitBflyOrangeComposite')
+      || Assets.get('kitBflyYellowComposite') || Assets.get('kitBflyBlueComposite');
+    blit(fly, x + w * 0.5, y + h * (homeRing ? 0.46 : 0.52), h * (homeRing ? 0.82 : 0.7));
+    blit(Assets.get('flowerDaisy'), x + w * 0.22, y + h * (homeRing ? 0.7 : 0.78), h * 0.28);
   } else if (kind === 'color') {
     // Licensed filled coloring page + crayons (never a blank white sheet)
-    plateCover(Assets.get('plateMeadow'), 0.35, 0.95);
+    plateCover(Assets.get('plateMeadow'), homeRing ? 0.08 : 0.35, homeRing ? 0.6 : 0.95);
     const page = Assets.get('homeTileColor') || Assets.get('cbnButterflyColored')
       || Assets.get('butterfly02') || Assets.get('butterfly01');
     const pw = w * 0.62, ph = h * 0.72;
@@ -13533,11 +13567,11 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
     // Ted 183: greenhouse / garden-house on a hill — meadow plate + painted cottage
     // (never flat wireframe, never a duplicate of the Greenhouse interior tile)
     try { Assets.loadKeys && Assets.loadKeys(['plateMeadow', 'sbCottage', 'lfCottage']); } catch (e0) {}
-    plateCover(Assets.get('plateMeadow'), 0.12, 0.92);
-    blit(Assets.get('flowerSunflower'), x + w * 0.16, y + h * 0.78, h * 0.28);
-    blit(Assets.get('flowerDaisy'), x + w * 0.84, y + h * 0.8, h * 0.24);
+    plateCover(Assets.get('plateMeadow'), homeRing ? 0.08 : 0.12, homeRing ? 0.58 : 0.92);
+    blit(Assets.get('flowerSunflower'), x + w * 0.16, y + h * (homeRing ? 0.72 : 0.78), h * 0.28);
+    blit(Assets.get('flowerDaisy'), x + w * 0.84, y + h * (homeRing ? 0.74 : 0.8), h * 0.24);
     const house = Assets.get('sbCottage') || Assets.get('lfCottage');
-    if (!blit(house, x + w * 0.5, y + h * 0.58, h * 0.78)) {
+    if (!blit(house, x + w * 0.5, y + h * (homeRing ? 0.52 : 0.58), h * (homeRing ? 0.82 : 0.78))) {
       // Soft painted gable house fallback
       cx.fillStyle = '#E8D8B8';
       cx.strokeStyle = '#5a4030';
@@ -13555,7 +13589,7 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
       cx.fill();
       cx.stroke();
     }
-    blit(Assets.get('kitBflyOrangeComposite') || Assets.get('butterfly02'), x + w * 0.78, y + h * 0.22, h * 0.18);
+    blit(Assets.get('kitBflyOrangeComposite') || Assets.get('kitBflyBlueComposite'), x + w * 0.78, y + h * 0.22, h * 0.18);
   } else if (kind === 'settings') {
     // Ted 182: painted watering can + sun hat on meadow (no flat gear / sun line-art)
     try { Assets.loadKeys && Assets.loadKeys(['wateringCan', 'havenWater', 'plateMeadow']); } catch (e0) {}
@@ -13620,15 +13654,28 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
     blit(Assets.get('havenThreeQuarter') || Assets.get('havenFront'), x + w * 0.32, y + h * 0.58, h * 0.78);
     blit(Assets.get('flowerTulip'), x + w * 0.72, y + h * 0.62, h * 0.4);
   } else if (kind === 'market') {
-    plateCover(Assets.get('homeTileShop') || Assets.get('plateShop') || Assets.get('plateMeadow'), 0.1, 0.95);
-    // Cart / basket on the left so any painted price stays readable
-    blit(Assets.get('sbMarketCart') || Assets.get('basket') || Assets.get('bouquet3'), x + w * 0.38, y + h * 0.62, h * 0.55);
-    // Ladybug on the right — never covers a price on the shop plate
-    blit(Assets.get('bugLadybug') || Assets.get('sbMarketLadybug'), x + w * 0.78, y + h * 0.72, h * 0.26);
+    if (homeRing) {
+      plateCover(Assets.get('plateMeadow'), 0.05, 0.55);
+      blit(Assets.get('sbMarketCart') || Assets.get('basket') || Assets.get('bouquet3'), x + w * 0.45, y + h * 0.55, h * 0.7);
+      blit(Assets.get('bugLadybug') || Assets.get('sbMarketLadybug'), x + w * 0.78, y + h * 0.68, h * 0.28);
+    } else {
+      plateCover(Assets.get('homeTileShop') || Assets.get('plateShop') || Assets.get('plateMeadow'), 0.1, 0.95);
+      // Cart / basket on the left so any painted price stays readable
+      blit(Assets.get('sbMarketCart') || Assets.get('basket') || Assets.get('bouquet3'), x + w * 0.38, y + h * 0.62, h * 0.55);
+      // Ladybug on the right — never covers a price on the shop plate
+      blit(Assets.get('bugLadybug') || Assets.get('sbMarketLadybug'), x + w * 0.78, y + h * 0.72, h * 0.26);
+    }
   } else if (kind === 'hive') {
-    plateCover(Assets.get('plateHive') || Assets.get('plateMeadow'), 0.05, 0.9);
-    blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.42, y + h * 0.42, h * 0.48);
-    blit(Assets.get('jarFull'), x + w * 0.7, y + h * 0.7, h * 0.32);
+    if (homeRing) {
+      plateCover(Assets.get('plateMeadow'), 0.04, 0.56);
+      blit(Assets.get('sbBeehive') || Assets.get('hive'), x + w * 0.32, y + h * 0.58, h * 0.55);
+      blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.68, y + h * 0.4, h * 0.5);
+      blit(Assets.get('jarFull'), x + w * 0.72, y + h * 0.72, h * 0.28);
+    } else {
+      plateCover(Assets.get('plateHive') || Assets.get('plateMeadow'), 0.05, 0.9);
+      blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.42, y + h * 0.42, h * 0.48);
+      blit(Assets.get('jarFull'), x + w * 0.7, y + h * 0.7, h * 0.32);
+    }
   } else if (kind === 'bugs') {
     // Ted 194 Batch K painted Bug Book tile (circle art fills the tile)
     const bugTile = Assets.get('homeTileBugbook');
@@ -13855,7 +13902,8 @@ function fitUnderBanner() {
   const bh = slim
     ? Math.min(44, Math.max(38, Math.round(H * 0.11)))
     : bw * (wide || W >= 700 ? 132 / 1000 : 112 / 370);
-  padT = Math.max(12, Math.round(14 + bh + 6 - 56));
+  const actionExtra = slim ? 18 : 22;
+  padT = Math.max(12, Math.round(14 + bh + 6 - 56 + actionExtra));
 }
 /** The little painted house: go Home. */
 function drawBannerHouse(x, y, s) {
@@ -13869,55 +13917,70 @@ function drawBannerHouse(x, y, s) {
   cx.restore();
 }
 
-/** Cream counter-style pill (Ted 194 Worlds / Share chrome) — Batch K pictures only. */
+/** Painted Batch L Worlds / Share button — no cream pill clip (art is already framed). */
 function drawBannerActionPill(r, kind) {
   if (!r) return;
-  const rr = Math.min(r.h * 0.45, 12);
+  const pressed = !!(lastPtr && pointerId != null && inRect(lastPtr, r));
+  const artH = r.artH || Math.min(r.w, r.h);
+  const artW = r.artW || artH;
+  const ax = r.x + (r.w - artW) / 2;
+  const img = Assets.get(kind === 'share'
+    ? (pressed ? 'bannerBtnSharePressed' : 'bannerBtnShare')
+    : (pressed ? 'bannerBtnWorldsPressed' : 'bannerBtnWorlds'))
+    || Assets.get(kind === 'share' ? 'bannerBtnShare' : 'bannerBtnWorlds');
   cx.save();
-  cx.fillStyle = '#FFF8E7';
-  cx.strokeStyle = '#3a2415';
-  cx.lineWidth = 2;
-  cx.beginPath();
-  if (cx.roundRect) cx.roundRect(r.x, r.y, r.w, r.h, rr); else cx.rect(r.x, r.y, r.w, r.h);
-  cx.fill(); cx.stroke();
-  const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2, s = Math.min(r.w, r.h);
-  const img = Assets.get(kind === 'share' ? 'homeTileShare' : 'homeTileWorlds');
   if (img && img.width) {
-    const pad = s * 0.08;
+    cx.drawImage(img, ax, r.y + (pressed ? 1.5 : 0), artW, artH);
+  } else {
+    const rr = Math.min(artH * 0.22, 10);
+    cx.fillStyle = '#c48a3a';
+    cx.strokeStyle = '#3a2415';
+    cx.lineWidth = 2.2;
     cx.beginPath();
-    cx.arc(cx0, cy0, s * 0.42, 0, 7);
-    cx.clip();
-    cx.drawImage(img, cx0 - s * 0.42 + pad * 0.2, cy0 - s * 0.42 + pad * 0.2, s * 0.84 - pad * 0.4, s * 0.84 - pad * 0.4);
-  } else if (kind === 'worlds') {
-    cx.fillStyle = '#6eb8e8';
-    cx.beginPath(); cx.arc(cx0, cy0, s * 0.32, 0, 7); cx.fill();
-    cx.strokeStyle = '#2A6A38'; cx.lineWidth = Math.max(1.2, s * 0.05);
-    cx.beginPath(); cx.arc(cx0, cy0, s * 0.32, 0, 7); cx.stroke();
-    cx.beginPath(); cx.ellipse(cx0, cy0, s * 0.14, s * 0.32, 0, 0, 7); cx.stroke();
-    cx.beginPath(); cx.moveTo(cx0 - s * 0.32, cy0); cx.lineTo(cx0 + s * 0.32, cy0); cx.stroke();
-  } else if (kind === 'share') {
-    const nodes = [[-0.18, -0.18], [0.22, 0], [-0.18, 0.18]];
-    cx.strokeStyle = '#c45a2a'; cx.lineWidth = Math.max(1.6, s * 0.07); cx.lineCap = 'round';
+    if (cx.roundRect) cx.roundRect(ax, r.y, artW, artH, rr); else cx.rect(ax, r.y, artW, artH);
+    cx.fill(); cx.stroke();
+    cx.fillStyle = '#fff6dc';
     cx.beginPath();
-    cx.moveTo(cx0 + nodes[0][0] * s, cy0 + nodes[0][1] * s);
-    cx.lineTo(cx0 + nodes[1][0] * s, cy0 + nodes[1][1] * s);
-    cx.moveTo(cx0 + nodes[2][0] * s, cy0 + nodes[2][1] * s);
-    cx.lineTo(cx0 + nodes[1][0] * s, cy0 + nodes[1][1] * s);
-    cx.stroke();
-    cx.fillStyle = '#e07030';
-    nodes.forEach(([dx, dy]) => {
-      cx.beginPath(); cx.arc(cx0 + dx * s, cy0 + dy * s, s * 0.09, 0, 7); cx.fill();
+    if (cx.roundRect) cx.roundRect(ax + 4, r.y + 4, artW - 8, artH - 10, rr * 0.7);
+    else cx.rect(ax + 4, r.y + 4, artW - 8, artH - 10);
+    cx.fill();
+  }
+  if (r.showLabel !== 0) {
+    const lab = kind === 'share' ? 'Share' : 'Worlds';
+    drawUiText(lab, r.x + r.w / 2, r.y + artH + Math.max(11, Math.round(artH * 0.22)), {
+      font: '800 ' + Math.max(10, Math.min(13, Math.round(artH * 0.22))) + 'px Fredoka, system-ui, sans-serif',
+      color: '#3b2417', halo: 4, haloColor: 'rgba(255,248,230,0.92)'
     });
   }
   cx.restore();
 }
 
-/** Home-only Share pill — drawn in the banner row next to Worlds (Ted 194). */
+function bannerActionSize(slim) {
+  if (slim) return Math.max(44, Math.min(52, Math.round(Math.min(W, H) * 0.13)));
+  return Math.max(56, Math.min(68, Math.round(Math.min(W, 820) * 0.148)));
+}
+
+function bannerActionHit(x, y, art) {
+  const labelH = Math.max(13, Math.round(art * 0.24));
+  const tap = Math.max(56, art);
+  const extra = Math.max(0, tap - art);
+  return {
+    x: x - extra / 2,
+    y: y - extra / 2,
+    w: art + extra,
+    h: art + labelH + extra / 2,
+    artH: art,
+    artW: art,
+    showLabel: 1
+  };
+}
+
+/** Home-only Share button — drawn in the banner row next to Worlds (Ted 194/200). */
 function drawHomeShareInBanner(nextX, y, size) {
   hit.shareChip = null;
   if (state !== ST.MENU) return nextX;
-  const share = { x: nextX + 5, y: y, w: size, h: size };
-  if (share.x + share.w > W - 8) share.x = W - share.w - 8;
+  const share = bannerActionHit(nextX + 6, y, size);
+  if (share.x + share.w > W - 6) share.x = W - share.w - 6;
   drawBannerActionPill(share, 'share');
   hit.shareChip = share;
   return share.x + share.w;
@@ -13991,8 +14054,9 @@ function drawHomeStoryBanner(opts) {
     let x = pad;
     // Ted 194: bug + coin + Worlds globe in the same slim row
     const countW = Math.min(64, Math.max(48, W * 0.075));
-    const worldW = Math.min(rowH - 4, countW * 0.85);
-    const rightNeed = countW * 2 + worldW + gap * 2 + pad;
+    const worldW = bannerActionSize(true);
+    const shareNeed = state === ST.MENU ? worldW + gap : 0;
+    const rightNeed = countW * 2 + worldW + shareNeed + gap * 3 + pad;
     const wordMaxW = Math.max(120, W - x - rightNeed - gap);
     const wordH = Math.min(40, rowH - 2);
     const bw = W - pad * 2;
@@ -14041,12 +14105,13 @@ function drawHomeStoryBanner(opts) {
     const coin = { x: x, y: cy, w: countW, h: countW * (40 / 116) };
     drawCount('pocket-coin', coin, String(flowerPoints()));
     x += countW + gap;
-    const world = { x: x, y: by + (rowH - worldW) / 2, w: worldW, h: worldW };
+    const worldArtY = by + Math.max(0, (rowH - worldW) / 2);
+    const world = bannerActionHit(x, worldArtY, worldW);
     drawBannerActionPill(world, 'worlds');
     hit.worldsChip = world;
-    drawHomeShareInBanner(world.x + world.w, world.y, worldW);
+    drawHomeShareInBanner(world.x + world.w, worldArtY, worldW);
 
-    chromeBannerBottom = by + rowH + 4;
+    chromeBannerBottom = Math.max(by + rowH + 4, world.y + world.h + 2);
     _bannerPaint.bottom = chromeBannerBottom;
     return chromeBannerBottom;
   }
@@ -14077,39 +14142,46 @@ function drawHomeStoryBanner(opts) {
     });
   }
   const bug = at(G.bug, 40 / 128), coin = at(G.coin, 40 / 116);
+  const btnS = bannerActionSize(false);
+  const labelPad = Math.max(13, Math.round(btnS * 0.24));
+  const btnY = Math.min(by + bh - btnS + 2, Math.max(bug.y - 6, coin.y - 8));
+  const rightEdge = bx + bw - 4;
+  let shareHit = null;
+  let worldHit;
+  if (state === ST.MENU) {
+    shareHit = bannerActionHit(rightEdge - btnS, btnY, btnS);
+    worldHit = bannerActionHit(shareHit.x - 6 - btnS, btnY, btnS);
+  } else {
+    worldHit = bannerActionHit(rightEdge - btnS, btnY, btnS);
+  }
+  // Keep counters readable and left of the painted buttons
+  const countRight = worldHit.x - 8;
+  if (big) {
+    if (bug.x + bug.w > countRight) bug.x = Math.max(bx + 8, countRight - bug.w);
+    if (coin.x + coin.w > countRight) coin.x = Math.max(bx + 8, countRight - coin.w);
+  } else {
+    const gapC = 6;
+    const need = bug.w + gapC + coin.w;
+    let start = bx + 8;
+    if (start + need > countRight) {
+      const scale = Math.max(0.78, (countRight - start) / need);
+      bug.w *= scale; coin.w *= scale;
+    }
+    bug.x = start;
+    coin.x = bug.x + bug.w + gapC;
+    if (coin.x + coin.w > countRight) coin.x = Math.max(bug.x + bug.w + 4, countRight - coin.w);
+  }
   drawCount('pocket-bug', bug, bugsHave + '/' + WORLD1_BUG_GOAL);
   drawCount('pocket-coin', coin, String(flowerPoints()));
   hit.bugsChip = bug;
-  // Ted 194: Worlds globe pill in the counter row (same cream pill style)
-  let world;
-  if (big) {
-    // Tablet: stacked bug/coin on the right — Worlds sits beside them
-    const wh = Math.min(coin.h, bug.h) * 1.05;
-    world = { x: Math.min(bx + bw - wh - 6, coin.x + coin.w + 8), y: (bug.y + coin.y + coin.h) / 2 - wh / 2, w: wh, h: wh };
-  } else {
-    // Phone: bug + coin along the bottom — Worlds to their right
-    const wh = Math.min(bug.h, coin.h) * 1.05;
-    world = { x: Math.min(bx + bw - wh - 4, coin.x + coin.w + 6), y: coin.y + (coin.h - wh) / 2, w: wh, h: wh };
-  }
-  drawBannerActionPill(world, 'worlds');
-  hit.worldsChip = world;
-  // Home only: Share pill sits in the same counter row
-  if (state === ST.MENU) {
-    const share = {
-      x: Math.min(bx + bw - world.w - 4, world.x + world.w + 6),
-      y: world.y,
-      w: world.w,
-      h: world.h
-    };
-    // If Worlds already at the right edge, tuck Share just left of Worlds
-    if (share.x + share.w > bx + bw - 2 || Math.abs(share.x - world.x) < 2) {
-      share.x = Math.max(bx + 4, world.x - world.w - 6);
-    }
-    drawBannerActionPill(share, 'share');
-    hit.shareChip = share;
+  drawBannerActionPill(worldHit, 'worlds');
+  hit.worldsChip = worldHit;
+  if (shareHit) {
+    drawBannerActionPill(shareHit, 'share');
+    hit.shareChip = shareHit;
   }
 
-  chromeBannerBottom = by + bh + 8;
+  chromeBannerBottom = Math.max(by + bh + 8, btnY + btnS + labelPad + 4);
   _bannerPaint.bottom = chromeBannerBottom;
   return chromeBannerBottom;
 }
@@ -14283,40 +14355,258 @@ function drawRunGoMarketPrompt() {
   hit.runGoMarketLater = { x: x + 18 + btnW + 12, y: by, w: btnW, h: btnH };
 }
 
+/** Soft drop shadow + cream glow + thick painted gold ring (Ted 200 storybook). */
+/** Ted 200 fix: thin even gold ring (Franz B2-2) — no thick brown bottom crescent. */
+function drawPaintedGoldRing(cx0, cy0, rr) {
+  // Ted 200: thin even gold rings (B2-2) — never a heavy frame eating the picture
+  const ringW = Math.max(2.8, Math.min(5.5, rr * 0.042));
+  cx.save();
+  // Soft drop shadow under the disc
+  cx.fillStyle = 'rgba(42, 26, 12, 0.16)';
+  cx.beginPath();
+  cx.ellipse(cx0 + rr * 0.02, cy0 + rr * 0.96, rr * 0.68, rr * 0.11, 0, 0, 7);
+  cx.fill();
+  // Soft cream outer lip — keep it outside the gold so it never reads as an inner tan crescent
+  cx.strokeStyle = 'rgba(255, 248, 226, 0.75)';
+  cx.lineWidth = Math.max(1.2, ringW * 0.45);
+  cx.lineCap = 'round';
+  cx.beginPath();
+  cx.arc(cx0, cy0, rr + ringW * 0.55, 0, 7);
+  cx.stroke();
+  // Painted gold ring — even width all around
+  const gold = cx.createLinearGradient(cx0 - rr, cy0 - rr, cx0 + rr, cy0 + rr);
+  gold.addColorStop(0, '#ffe9a8');
+  gold.addColorStop(0.5, '#ebc24e');
+  gold.addColorStop(1, '#dbac38');
+  cx.strokeStyle = gold;
+  cx.lineWidth = ringW;
+  cx.beginPath();
+  cx.arc(cx0, cy0, rr, 0, 7);
+  cx.stroke();
+  // Bright inner highlight only (no brown lip / crescent)
+  cx.strokeStyle = 'rgba(255, 248, 210, 0.5)';
+  cx.lineWidth = Math.max(0.7, ringW * 0.2);
+  cx.beginPath();
+  cx.arc(cx0, cy0, rr - ringW * 0.5, 0, 7);
+  cx.stroke();
+  cx.restore();
+}
+
+function drawWoodNameSign(label, cx0, y, maxW) {
+  const img = Assets.get('homeSignBlank');
+  const h = Math.max(22, Math.min(34, maxW * 0.24));
+  const w = Math.min(maxW, Math.max(78, Math.min(maxW, label.length * 8.4 + 30)));
+  const x = cx0 - w / 2;
+  cx.save();
+  cx.fillStyle = 'rgba(42, 26, 12, 0.22)';
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x + 1.5, y + 2.5, w, h, 5); else cx.rect(x + 1.5, y + 2.5, w, h);
+  cx.fill();
+  if (img && img.width) {
+    cx.drawImage(img, x, y, w, h);
+  } else {
+    const plank = cx.createLinearGradient(x, y, x, y + h);
+    plank.addColorStop(0, '#e8c48a');
+    plank.addColorStop(0.45, '#d4a45c');
+    plank.addColorStop(1, '#b07a38');
+    cx.fillStyle = plank;
+    cx.strokeStyle = '#5a3418';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, y, w, h, 5); else cx.rect(x, y, w, h);
+    cx.fill();
+    cx.stroke();
+    cx.strokeStyle = 'rgba(255, 236, 196, 0.45)';
+    cx.lineWidth = 1.2;
+    cx.beginPath();
+    cx.moveTo(x + 8, y + h * 0.32);
+    cx.lineTo(x + w - 8, y + h * 0.28);
+    cx.stroke();
+  }
+  drawUiText(label, cx0, y + h * 0.68, {
+    font: '800 ' + Math.max(11, Math.min(16, Math.round(h * 0.48))) + 'px Fredoka, system-ui, sans-serif',
+    color: '#3b2417', halo: 0, fit: w - 16
+  });
+  cx.restore();
+  return { x, y, w, h };
+}
+
+function drawPlayNextRibbon(cx0, top, rw) {
+  const rh = Math.max(22, Math.min(32, rw * 0.16));
+  const x = cx0 - rw / 2;
+  const y = top;
+  cx.save();
+  cx.fillStyle = 'rgba(80, 24, 48, 0.22)';
+  cx.beginPath();
+  cx.moveTo(x + 3, y + 4);
+  cx.lineTo(x + rw + 3, y + 4);
+  cx.lineTo(x + rw - 10, y + rh / 2 + 4);
+  cx.lineTo(x + rw + 3, y + rh + 4);
+  cx.lineTo(x + 3, y + rh + 4);
+  cx.lineTo(x + 13, y + rh / 2 + 4);
+  cx.closePath();
+  cx.fill();
+  const ribbon = cx.createLinearGradient(x, y, x, y + rh);
+  ribbon.addColorStop(0, '#ff8ab8');
+  ribbon.addColorStop(0.5, '#ee5a9b');
+  ribbon.addColorStop(1, '#d43d82');
+  cx.fillStyle = ribbon;
+  cx.strokeStyle = '#8a2458';
+  cx.lineWidth = 2;
+  cx.beginPath();
+  cx.moveTo(x, y);
+  cx.lineTo(x + rw, y);
+  cx.lineTo(x + rw - 12, y + rh / 2);
+  cx.lineTo(x + rw, y + rh);
+  cx.lineTo(x, y + rh);
+  cx.lineTo(x + 12, y + rh / 2);
+  cx.closePath();
+  cx.fill();
+  cx.stroke();
+  drawUiText('Play next', cx0, y + rh * 0.7, {
+    font: '800 ' + Math.max(13, Math.round(rh * 0.52)) + 'px Fredoka, system-ui, sans-serif',
+    color: '#fffaf4', halo: 0, fit: rw - 28
+  });
+  cx.restore();
+}
+
+function drawPaintedPageArrow(x, y, w, h, dir) {
+  cx.save();
+  const g = cx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, '#ffb24a');
+  g.addColorStop(1, '#e07820');
+  cx.fillStyle = g;
+  cx.strokeStyle = '#6a3410';
+  cx.lineWidth = 2.2;
+  cx.lineJoin = 'round';
+  cx.beginPath();
+  if (dir > 0) {
+    cx.moveTo(x, y + h * 0.28);
+    cx.lineTo(x + w * 0.58, y + h * 0.28);
+    cx.lineTo(x + w * 0.58, y);
+    cx.lineTo(x + w, y + h / 2);
+    cx.lineTo(x + w * 0.58, y + h);
+    cx.lineTo(x + w * 0.58, y + h * 0.72);
+    cx.lineTo(x, y + h * 0.72);
+  } else {
+    cx.moveTo(x + w, y + h * 0.28);
+    cx.lineTo(x + w * 0.42, y + h * 0.28);
+    cx.lineTo(x + w * 0.42, y);
+    cx.lineTo(x, y + h / 2);
+    cx.lineTo(x + w * 0.42, y + h);
+    cx.lineTo(x + w * 0.42, y + h * 0.72);
+    cx.lineTo(x + w, y + h * 0.72);
+  }
+  cx.closePath();
+  cx.fill();
+  cx.stroke();
+  cx.restore();
+}
+
+function drawPageCurl(x, y, s) {
+  cx.save();
+  cx.fillStyle = 'rgba(255, 248, 230, 0.88)';
+  cx.strokeStyle = '#8a6a40';
+  cx.lineWidth = 1.4;
+  cx.beginPath();
+  cx.moveTo(x, y + s);
+  cx.quadraticCurveTo(x + s * 0.15, y + s * 0.2, x + s, y);
+  cx.lineTo(x + s, y + s);
+  cx.closePath();
+  cx.fill();
+  cx.stroke();
+  cx.restore();
+}
+
+function homePlaceMeta(id) {
+  if (id === 'gate') return { id: 'gate', label: 'Botanical House', scene: 'botanical', gate: 1 };
+  if (id === 'badges') return { id: 'badges', label: 'Badge Board', scene: 'badges' };
+  if (id === 'bugbook') return { id: 'bugbook', label: 'Bug Book', scene: 'bugs' };
+  if (id === 'settings') return { id: 'settings', label: 'Settings', scene: 'settings' };
+  const stop = JOURNEY_STOPS.find((s) => s.id === id);
+  if (!stop) return { id, label: id, scene: 'run' };
+  return { id: stop.id, label: stop.label, scene: stop.icon, journey: 1, stop };
+}
+
+function homePlaceLocked(meta, bugsDone) {
+  if (!meta) return false;
+  if (meta.id === 'settings' || meta.id === 'badges' || meta.id === 'bugbook') return false;
+  if (meta.gate) return !((EX().world1BugGate) || bugsDone);
+  if (meta.stop) return journeyStopLocked(JOURNEY_STOPS.indexOf(meta.stop));
+  return false;
+}
+
+function homePlayNextMeta() {
+  const n = journeyNextIndex();
+  const stop = n >= 0 ? JOURNEY_STOPS[n] : JOURNEY_STOPS[0];
+  return homePlaceMeta(stop.id);
+}
+
+function drawHomeGoldPlace(meta, cx0, cy0, rr, opts) {
+  opts = opts || {};
+  const locked = !!opts.locked;
+  const signMax = opts.signMax || rr * 2.15;
+  const ringW = Math.max(2.8, Math.min(5.5, rr * 0.042));
+  // Picture must paint UNDER the gold stroke so meadow path never peeks as a crescent
+  const fillR = Math.max(8, rr - 0.6);
+  cx.save();
+  if (locked) cx.globalAlpha = 0.78;
+  cx.beginPath();
+  cx.arc(cx0, cy0, fillR, 0, 7);
+  cx.fillStyle = '#b8dc78';
+  cx.fill();
+  cx.save();
+  cx.beginPath();
+  cx.arc(cx0, cy0, fillR, 0, 7);
+  cx.clip();
+  // Centered overscan — homeRing scenes crop dirt paths out of the plate
+  const side = fillR * 2.12;
+  drawPlaceStoryScene(meta.scene, cx0 - side / 2, cy0 - side / 2, side, side, { homeRing: 1 });
+  if (locked) {
+    cx.fillStyle = 'rgba(60, 58, 50, 0.22)';
+    cx.fillRect(cx0 - fillR, cy0 - fillR, fillR * 2, fillR * 2);
+  }
+  cx.restore();
+  cx.restore();
+  // Gold ring on top of the filled disc (thin, even)
+  drawPaintedGoldRing(cx0, cy0, rr);
+  const inner = Math.max(8, rr - ringW * 0.5);
+  if (locked) drawPadlock(cx0 + inner * 0.55, cy0 + inner * 0.55, Math.min(26, rr * 0.42));
+  else if (opts.done) drawCbnCheck(cx0 + inner * 0.42, cy0 - inner * 0.92, Math.min(18, rr * 0.28));
+  if (meta.id === 'color' && !locked && cbnDailyPending()) {
+    drawCbnDailyChip(cx0 + inner * 0.72, cy0 - inner * 0.72);
+  }
+  if (opts.playNext) drawPlayNextRibbon(cx0, cy0 - rr - Math.max(10, rr * 0.12), Math.min(rr * 1.7, 148));
+  const sign = drawWoodNameSign(meta.label, cx0, cy0 + rr + Math.max(4, rr * 0.08), signMax);
+  const top = opts.playNext ? cy0 - rr - Math.max(18, rr * 0.22) : cy0 - rr - 6;
+  const bot = sign.y + sign.h + 2;
+  return {
+    id: meta.id,
+    x: Math.min(cx0 - rr - 8, sign.x),
+    y: top,
+    w: Math.max(rr * 2 + 16, sign.w),
+    h: bot - top,
+    journey: meta.journey ? 1 : 0,
+    locked: locked ? 1 : 0,
+    next: opts.playNext ? 1 : 0
+  };
+}
+
 function drawMenu() {
-  // Ted 6:39: soft decorative cream pattern — lively, calm, no meadow scene
-  drawHomeCreamPattern();
+  // Ted 200: living meadow behind Banner A — no cream panel / pastel tile sheet
+  drawMeadowBG('day');
 
   const wide = W >= 900;
   const landscape = W > H * 1.05;
   const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10);
-  // Leave clear room for the coach "?" (44px) so tiles never cover it
-  const pathBot = contentBottom() - (landscape ? 52 : 56);
+  // Home has no floating Home; keep a small bottom margin for More / Back
+  const pathBot = contentBottom() - (landscape ? 10 : 12);
 
   const bugsHave = Math.min(WORLD1_BUG_GOAL, world1BugsFound());
   const bugsDone = bugsHave >= WORLD1_BUG_GOAL;
   if (bugsDone) openWorld1BugGate();
 
   const mapTop = drawHomeStoryBanner({ wide, landscape, pad });
-
-  // Ted 194: 11 Home tiles — journey + Botanical + Badges/Bug Book + Settings
-  // (Worlds + Share moved to banner / Home chrome — no scroll on phone or tablet)
-  const tiles = JOURNEY_STOPS.map((s) => ({ kind: 'stop', stop: s }))
-    .concat([
-      { kind: 'gate', stop: null },
-      { kind: 'extra', id: 'badges', label: 'Badge Board', scene: 'badges' },
-      { kind: 'extra', id: 'bugbook', label: 'Bug Book', scene: 'bugs' },
-      { kind: 'settings', stop: null }
-    ]);
-  const cols = landscape ? 4 : 3;
-  const rows = Math.ceil(tiles.length / cols);
-  const mapBot = pathBot;
-  const mapH = Math.max(120, mapBot - mapTop);
-  const mapX = pad;
-  const mapW = W - pad * 2;
-  const gap = landscape ? (wide ? 6 : 4) : (wide ? 6 : 4);
-  const cellW = (mapW - gap * (cols - 1)) / cols;
-  const cellH = (mapH - gap * (rows - 1)) / rows;
 
   const nextIdx = journeyNextIndex();
   if (!journeyFocusId || (nextIdx >= 0 && journeyStopDone(journeyFocusId))) {
@@ -14330,203 +14620,108 @@ function drawMenu() {
   hit.howtoBtn = null;
   hit.journeyLevels = [];
   hit.journeyGate = null;
-
   hit.settingsTile = null;
-  tiles.forEach((tile, i) => {
-    const c = i % cols;
-    const r = (i / cols) | 0;
-    const x = mapX + c * (cellW + gap);
-    const y = mapTop + r * (cellH + gap);
-    const isGate = tile.kind === 'gate';
-    const isSettings = tile.kind === 'settings';
-    const isExtra = tile.kind === 'extra';
-    const stop = tile.stop;
-    const locked = (isSettings || isExtra)
-      ? false
-      : isGate
-        ? !((EX().world1BugGate) || bugsDone)
-        : journeyStopLocked(JOURNEY_STOPS.indexOf(stop));
-    const done = !isGate && !isSettings && !isExtra && !locked && journeyStopDone(stop.id);
-    const isNext = !isGate && !isSettings && !isExtra && JOURNEY_STOPS.indexOf(stop) === nextIdx;
-    const openGate = isGate && !locked;
+  hit.homeMore = null;
+  hit.homeBack = null;
+  menuScrollMax = 0;
+  menuScrollY = 0;
 
-    // Soft pastel fill per tile — locked stays colored, slightly dimmed
-    const pastel = HOME_TILE_PASTELS[i % HOME_TILE_PASTELS.length];
-    cx.save();
-    cx.globalAlpha = locked ? 0.78 : 1;
-    cx.fillStyle = pastel;
-    cx.strokeStyle = isNext ? '#E8B923' : '#2A2218';
-    cx.lineWidth = isNext ? 3.2 : 2.2;
-    if (cx.roundRect) {
-      cx.beginPath();
-      cx.roundRect(x, y, cellW, cellH, landscape ? 8 : 10);
-      cx.fill();
-      cx.stroke();
-    } else {
-      cx.fillRect(x, y, cellW, cellH);
-      cx.strokeRect(x + 0.5, y + 0.5, cellW - 1, cellH - 1);
-    }
-    cx.restore();
+  const pushPlace = (rect, meta, bugsDone) => {
+    hit.menuPlaces.push(rect);
+    if (meta.id === 'run') hit.play = rect;
+    if (meta.id === 'greenhouse') hit.nursery = rect;
+    if (meta.id === 'settings') hit.settingsTile = rect;
+    if (meta.id === 'gate') hit.journeyGate = Object.assign({}, rect, { open: homePlaceLocked(meta, bugsDone) ? 0 : 1 });
+  };
 
-    // Picture circle fills most of the tile; label tucked at the bottom
-    const labH = landscape ? Math.max(13, cellH * 0.14) : Math.max(16, cellH * 0.12);
-    const artPad = 2;
-    const artBox = Math.min(cellW - artPad * 2, cellH - labH);
-    const artX = x + (cellW - artBox) / 2;
-    const artY = y + 1;
-    const rr = artBox * 0.5;
-    const cx0 = artX + artBox / 2;
-    const cy0 = artY + artBox / 2;
+  const page2Ids = ['color', 'badges', 'bugbook', 'settings'];
+  const hero = homePlayNextMeta();
+  const availTop = mapTop + (landscape ? 4 : 8);
+  const availBot = Math.min(pathBot, H - 10);
+  const availH = Math.max(160, availBot - availTop);
 
-    if (isNext) {
-      const t = performance.now() / 500;
-      for (let k = 3; k >= 1; k--) {
-        cx.beginPath();
-        cx.arc(cx0, cy0, rr + k * (landscape ? 3 : 4) + Math.sin(t + k) * 1.5, 0, 7);
-        cx.strokeStyle = 'rgba(255, 210, 60, ' + (0.5 - k * 0.1) + ')';
-        cx.lineWidth = 3;
-        cx.stroke();
-      }
-    }
-
-    const paintCircleScene = (scene) => {
-      cx.save();
-      cx.beginPath();
-      cx.arc(cx0, cy0, rr, 0, 7);
-      cx.fillStyle = '#FFF8E7';
-      cx.fill();
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 2;
-      cx.stroke();
-      cx.save();
-      cx.beginPath();
-      cx.arc(cx0, cy0, rr - 1, 0, 7);
-      cx.clip();
-      drawPlaceStoryScene(scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-      cx.restore();
-      cx.restore();
-    };
-
-    if (isSettings) {
-      paintCircleScene('settings');
-    } else if (isExtra) {
-      paintCircleScene(tile.scene || 'run');
-    } else if (isGate) {
-      // Painted Botanical House vignette (Ted 182) — soft dim when locked, never flat wireframe
-      cx.save();
-      cx.beginPath();
-      cx.arc(cx0, cy0, rr, 0, 7);
-      cx.fillStyle = '#FFF8E7';
-      cx.fill();
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 2;
-      cx.stroke();
-      cx.save();
-      cx.beginPath();
-      cx.arc(cx0, cy0, rr - 1, 0, 7);
-      cx.clip();
-      drawPlaceStoryScene('botanical', cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-      if (locked) {
-        cx.fillStyle = 'rgba(60, 58, 50, 0.22)';
-        cx.fillRect(cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-      }
-      cx.restore();
-      if (openGate) drawAchieveStar(cx0, cy0 - rr * 0.72, 11, true);
-      cx.restore();
-      if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(22, rr * 0.5));
-    } else {
-      cx.save();
-      if (locked) cx.globalAlpha = 0.78;
-      cx.beginPath();
-      cx.arc(cx0, cy0, rr, 0, 7);
-      cx.fillStyle = '#FFF8E7';
-      cx.fill();
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 2;
-      cx.stroke();
-      cx.save();
-      cx.beginPath();
-      cx.arc(cx0, cy0, rr - 1, 0, 7);
-      cx.clip();
-      drawPlaceStoryScene(stop.icon, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
-      cx.restore();
-      cx.restore();
-      if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(22, rr * 0.5));
-      else if (done) drawCbnCheck(cx0 + rr * 0.4, cy0 - rr - 2, landscape ? 14 : 18);
-      if (stop.id === 'color' && !locked && cbnDailyPending()) {
-        drawCbnDailyChip(cx0 + rr * 0.75, cy0 - rr * 0.75);
-      }
-    }
-
-    // Name label along the bottom of the tile
-    const label = isSettings ? 'Settings'
-      : (isGate ? 'Botanical House'
-        : (isExtra ? tile.label : stop.label));
-    const labPx = landscape
-      ? Math.max(10, Math.min(12, Math.floor(cellH * 0.16)))
-      : Math.max(11, Math.min(13, Math.floor(cellH * 0.12)));
-    const labFont = '800 ' + labPx + 'px Fredoka, system-ui, sans-serif';
-    drawUiText(label, x + cellW / 2, y + cellH - labH * 0.28, {
-      font: labFont, color: locked ? '#5a4a3a' : '#1e1814', halo: 0
-    });
-
-    // Readable "Next" badge ON TOP of the art (top-left inside tile) — never under the circle
-    if (isNext) {
-      const bw = landscape ? 42 : 52;
-      const bh = landscape ? 16 : 22;
-      const bx = x + 6;
-      const by = y + 6;
-      cx.save();
-      cx.fillStyle = '#FF9A2A';
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 2;
-      if (cx.roundRect) {
-        cx.beginPath();
-        cx.roundRect(bx, by, bw, bh, 6);
-        cx.fill();
-        cx.stroke();
-      } else {
-        cx.fillRect(bx, by, bw, bh);
-        cx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-      }
-      cx.fillStyle = '#1e1814';
-      cx.beginPath();
-      cx.moveTo(bx + bw - 5, by + bh / 2);
-      cx.lineTo(bx + bw - 12, by + 4);
-      cx.lineTo(bx + bw - 12, by + bh - 4);
-      cx.closePath();
-      cx.fill();
-      drawUiText('Next', bx + bw * 0.40, by + bh * 0.72, {
-        font: '800 ' + (landscape ? 11 : 13) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  if (homePage === 2) {
+    const title = drawWoodNameSign('More to explore', W / 2, availTop, Math.min(240, W * 0.62));
+    const gridTop = title.y + title.h + (landscape ? 8 : 16);
+    const backH = landscape ? 36 : 48;
+    const gridBot = availBot - backH - 10;
+    const gridH = Math.max(120, gridBot - gridTop);
+    const cols = 2, rows = 2;
+    const cellW = (W - pad * 2) / cols;
+    const cellH = gridH / rows;
+    const rr = Math.max(36, Math.min(cellW * 0.36, cellH * 0.36, landscape ? 58 : (W >= 700 ? 108 : 82)));
+    page2Ids.forEach((id, i) => {
+      const meta = homePlaceMeta(id);
+      const c = i % cols, r = (i / cols) | 0;
+      const cx0 = pad + cellW * (c + 0.5);
+      const cy0 = gridTop + cellH * r + rr + (landscape ? 6 : 10);
+      const locked = homePlaceLocked(meta, bugsDone);
+      const done = !!(meta.stop && !locked && journeyStopDone(meta.id));
+      const rect = drawHomeGoldPlace(meta, cx0, cy0, rr, {
+        locked, done, signMax: cellW * 0.86
       });
-      cx.restore();
-    }
+      pushPlace(rect, meta, bugsDone);
+    });
+    const backY = Math.min(availBot - backH, H - backH - 8);
+    const arrowW = landscape ? 52 : 64, arrowH = landscape ? 28 : 34;
+    const signW = landscape ? 88 : 104;
+    const totalW = arrowW + 8 + signW;
+    const backX = (W - totalW) / 2;
+    drawPaintedPageArrow(backX, backY + (backH - arrowH) / 2, arrowW, arrowH, -1);
+    drawWoodNameSign('Back', backX + arrowW + 8 + signW / 2, backY + (backH - 28) / 2, signW);
+    hit.homeBack = { x: backX - 6, y: backY - 4, w: totalW + 12, h: backH + 8 };
+  } else {
+    const moreH = landscape ? 36 : 50;
+    const heroBudget = landscape ? availH * 0.42 : availH * 0.40;
+    const heroR = Math.max(52, Math.min(heroBudget * 0.40, W * (landscape ? 0.16 : 0.30), landscape ? 78 : (W >= 700 ? 148 : 122)));
+    const heroCx = W / 2;
+    const heroCy = availTop + heroR + (landscape ? 16 : 22);
+    const heroLocked = homePlaceLocked(hero, bugsDone);
+    const heroDone = !!(hero.stop && !heroLocked && journeyStopDone(hero.id));
+    const heroRect = drawHomeGoldPlace(hero, heroCx, heroCy, heroR, {
+      locked: heroLocked, done: heroDone, playNext: 1, signMax: Math.min(200, W * 0.5)
+    });
+    pushPlace(heroRect, hero, bugsDone);
 
-    const rect = {
-      id: isSettings ? 'settings' : (isGate ? 'gate' : (isExtra ? tile.id : stop.id)),
-      x, y, w: cellW, h: cellH,
-      journey: (isGate || isSettings || isExtra) ? 0 : 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
-    };
-    if (isSettings) {
-      hit.settingsTile = rect;
-      hit.menuPlaces.push(rect);
-    } else if (isGate) {
-      hit.journeyGate = Object.assign({}, rect, { open: openGate ? 1 : 0 });
-      hit.menuPlaces.push(rect);
-    } else if (isExtra) {
-      hit.menuPlaces.push(rect);
-    } else {
-      hit.menuPlaces.push(rect);
-      if (stop.id === 'run') hit.play = rect;
-      if (stop.id === 'greenhouse') hit.nursery = rect;
-    }
-  });
+    const gridTop = heroRect.y + heroRect.h + (landscape ? 4 : 8);
+    const gridBot = availBot - moreH - 6;
+    const gridH = Math.max(110, gridBot - gridTop);
+    const page1All = ['run', 'greenhouse', 'butterflies', 'hive', 'market', 'night', 'gate'];
+    const gridIds = page1All.filter((id) => id !== hero.id);
+    const cols = 3;
+    const rows = Math.max(2, Math.ceil(gridIds.length / cols));
+    const cellW = (W - pad * 2) / cols;
+    const cellH = gridH / rows;
+    const rrCap = landscape ? 42 : (W >= 700 ? 86 : (rows > 2 ? 46 : 58));
+    const rr = Math.max(26, Math.min(cellW * 0.36, cellH * 0.32, rrCap));
+    gridIds.forEach((id, i) => {
+      const meta = homePlaceMeta(id);
+      const c = i % cols, r = (i / cols) | 0;
+      const rowCount = Math.min(cols, gridIds.length - r * cols);
+      const rowPad = pad + ((cols - rowCount) * cellW) / 2;
+      const cx0 = rowPad + cellW * (c + 0.5);
+      const cy0 = gridTop + cellH * r + rr + (landscape ? 2 : 6);
+      const locked = homePlaceLocked(meta, bugsDone);
+      const done = !!(meta.stop && !locked && journeyStopDone(meta.id));
+      const rect = drawHomeGoldPlace(meta, cx0, cy0, rr, {
+        locked, done, signMax: cellW * 0.92
+      });
+      pushPlace(rect, meta, bugsDone);
+    });
+    const moreY = Math.min(availBot - moreH, H - moreH - 8);
+    const signW = landscape ? 88 : 104;
+    const arrowW = landscape ? 52 : 64, arrowH = landscape ? 28 : 34;
+    const totalW = signW + 8 + arrowW;
+    const moreX = W - pad - totalW;
+    drawWoodNameSign('More', moreX + signW / 2, moreY + (moreH - 28) / 2, signW);
+    drawPaintedPageArrow(moreX + signW + 8, moreY + (moreH - arrowH) / 2, arrowW, arrowH, 1);
+    drawPageCurl(W - 22, H - 22, 16);
+    hit.homeMore = { x: moreX - 6, y: moreY - 4, w: totalW + 18, h: moreH + 8 };
+  }
 
   syncJourneyLevelPick(journeyFocusStop().id);
   hit.journeyLevels = [];
   hit.navBack = hit.navHome = null;
-  // Ted 195: locked-tile tap may still pulse, but never draw a second thumbnail
-  // or dashed arrow over the painted Next badge / tile label
   if (homeLockHint) {
     homeLockHint.t = (homeLockHint.t || 0) + 1 / 60;
     if (homeLockHint.t >= homeLockHint.life) homeLockHint = null;
@@ -15854,7 +16049,9 @@ function onDown(e) {
     // Defer place entry to pointer-up (journey path + Level 1/2/3)
     // BATCH-E SEAM: journeyLevels Level 1/2/3 wiring lands in Claude batch E — leave hooks only
     pointerId = p.id; lastPtr = p; dragging = 0;
-    menuDragOrigin = { y: p.y, scroll: menuScrollY | 0, placeId: null, moved: 0, levelN: 0, gate: 0 };
+    menuDragOrigin = { x: p.x, y: p.y, scroll: menuScrollY | 0, placeId: null, moved: 0, levelN: 0, gate: 0 };
+    if (hit.homeMore && inRect(p, hit.homeMore)) menuDragOrigin.placeId = 'homeMore';
+    if (!menuDragOrigin.placeId && hit.homeBack && inRect(p, hit.homeBack)) menuDragOrigin.placeId = 'homeBack';
     if (hit.kidName && inRect(p, hit.kidName)) menuDragOrigin.placeId = 'kidname';
     for (const lv of (hit.journeyLevels || [])) {
       if (inRect(p, lv)) {
@@ -16498,7 +16695,8 @@ function onMove(e) {
 
   if ((state === ST.MENU || state === ST.ACHIEVE || state === ST.BADGES) && menuDragOrigin) {
     const dy = p.y - menuDragOrigin.y;
-    if (Math.abs(dy) > 8) menuDragOrigin.moved = 1;
+    const dx = p.x - (menuDragOrigin.x != null ? menuDragOrigin.x : p.x);
+    if (Math.abs(dy) > 8 || Math.abs(dx) > 8) menuDragOrigin.moved = 1;
     if (menuDragOrigin.board) {
       if (boardScrollMax > 0) {
         boardScrollY = Math.max(0, Math.min(boardScrollMax, menuDragOrigin.scroll - dy));
@@ -16581,14 +16779,22 @@ function onUp(e) {
     return;
   }
   if (state === ST.MENU && menuDragOrigin) {
-    const dragged = menuDragOrigin.moved || Math.abs(p.y - menuDragOrigin.y) > 14;
+    const dx = p.x - (menuDragOrigin.x != null ? menuDragOrigin.x : p.x);
+    const dy = p.y - menuDragOrigin.y;
+    const dragged = menuDragOrigin.moved || Math.abs(dy) > 14;
     const placeId = menuDragOrigin.placeId;
     const levelN = menuDragOrigin.levelN | 0;
     const levelUnlocked = menuDragOrigin.levelUnlocked;
     const gate = menuDragOrigin.gate;
     menuDragOrigin = null;
     pointerId = null; lastPtr = null; dragging = 0;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      if (dx < 0 && homePage === 1) { homePage = 2; AudioFX.ui(); return; }
+      if (dx > 0 && homePage === 2) { homePage = 1; AudioFX.ui(); return; }
+    }
     if (dragged || !placeId) return;
+    if (placeId === 'homeMore') { homePage = 2; AudioFX.ui(); return; }
+    if (placeId === 'homeBack') { homePage = 1; AudioFX.ui(); return; }
     if (gate) { activateHomePlace('gate'); return; }
     if (levelN) {
       if (!levelUnlocked) {
@@ -17878,6 +18084,18 @@ window.HavensGarden = {
   },
   activateHomePlace,
   getMenuPlaces: () => (hit.menuPlaces || []).map((p) => Object.assign({}, p)),
+  getHomePage: () => homePage | 0,
+  setHomePage: (n) => { homePage = (n | 0) === 2 ? 2 : 1; },
+  getHomeChrome: () => ({
+    page: homePage | 0,
+    more: hit.homeMore ? Object.assign({}, hit.homeMore) : null,
+    back: hit.homeBack ? Object.assign({}, hit.homeBack) : null,
+    worlds: hit.worldsChip ? Object.assign({}, hit.worldsChip) : null,
+    share: hit.shareChip ? Object.assign({}, hit.shareChip) : null,
+    play: hit.play ? Object.assign({}, hit.play) : null,
+    settings: hit.settingsTile ? Object.assign({}, hit.settingsTile) : null,
+    gate: hit.journeyGate ? Object.assign({}, hit.journeyGate) : null
+  }),
   getMenuScroll: () => ({ y: menuScrollY | 0, max: menuScrollMax | 0 }),
   setMenuScrollY: (y) => {
     menuScrollY = Math.max(0, Math.min(menuScrollMax | 0, y | 0));
