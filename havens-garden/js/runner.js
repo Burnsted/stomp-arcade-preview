@@ -340,7 +340,7 @@ const HGRunner = (() => {
   const CHASERS = {
     spider: {
       id: 'tickle-spider', draw: drawTickleSpider, air: 0,
-      lines: { start: 'Tickle spider! Run!', close: 'Get flowers! Go!', caught: 'Tickle tickle!' }
+      lines: { start: 'Eek the Spider! Run!', close: 'Get flowers! Go!', caught: 'Tickle tickle!' }
     },
     mosquito: {
       id: 'tickle-mosquito', draw: drawTickleMosquito, air: 0.42,

@@ -20,6 +20,7 @@ background-size:cover,cover;background-position:center,center;background-repeat:
 #nameAsk>*{position:relative;z-index:1}
 #nameBannerHole{flex:0 0 auto;width:100%;height:var(--nameBannerH,132px);pointer-events:none;margin:0;padding:0}
 #nameHeadWrap{display:flex;flex-direction:column;align-items:center;gap:6px;width:min(94vw,520px)}
+#nameMark{display:none;height:28px;width:auto;max-width:min(42vw,240px);flex:0 0 auto;object-fit:contain;filter:drop-shadow(0 2px 0 rgba(40,22,8,0.28))}
 #nameHead{display:flex;align-items:center;justify-content:center;width:100%;min-height:clamp(52px,8.5vh,78px);padding:14px 28px 16px;box-sizing:border-box;background:url(assets/batch-l/signs/blank-game.png) center/100% 100% no-repeat;filter:drop-shadow(0 4px 0 rgba(40,22,8,0.22))}
 #nameSub{display:flex;align-items:center;justify-content:center;width:min(92%,420px);min-height:clamp(40px,6.2vh,56px);padding:12px 24px 14px;box-sizing:border-box;background:url(assets/batch-l/signs/blank-game.png) center/100% 100% no-repeat;filter:drop-shadow(0 3px 0 rgba(40,22,8,0.18))}
 #nameAsk h1{margin:0;font-size:clamp(26px,6.4vw,46px);font-weight:700;line-height:1.15;overflow-wrap:anywhere;color:#3b2416;text-shadow:0 1px 0 rgba(255,244,210,0.7)}
@@ -42,9 +43,10 @@ background-size:cover,cover;background-position:center,center;background-repeat:
 #nameAsk .go[disabled]{opacity:.6;filter:saturate(.55) brightness(.96);color:#fff8e0;pointer-events:none}
 #nameRow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:2px 0 4px}
 @media (max-height:560px){#nameAsk{--nameBannerH:88px}#nameKeys button,#nameAsk .big{height:44px}#nameAsk .go{min-height:48px}#nameAsk h1{font-size:24px}#nameBox{font-size:32px;padding:6px 16px}#nameHead{padding:8px 18px 10px;min-height:44px}#nameSub{padding:6px 16px 8px;min-height:30px}#nameAsk p{font-size:14px}}
-/* Sideways phone: letters, Erase, Space and Done! must all fit, or she can never leave this page */
-@media (max-height:460px){#nameAsk{gap:5px;padding-bottom:max(6px,env(safe-area-inset-bottom))}#nameSub{display:none}#nameHead{min-height:38px;padding:4px 18px 6px}#nameAsk h1{font-size:22px}#nameBox{font-size:26px;min-height:0;padding:3px 16px 4px}#nameKeys div{margin-bottom:4px}#nameKeys button{height:42px}#nameRow{margin:0}#nameAsk .big,#nameAsk .go{height:46px;min-height:46px}}
-@media (max-height:384px){#nameHead{min-height:32px;padding:2px 16px 4px}#nameAsk h1{font-size:19px}#nameBox{font-size:22px}#nameKeys button{height:38px}#nameAsk .big,#nameAsk .go{height:42px;min-height:42px}}
+/* Sideways phone: letters, Erase, Space and Done! must all fit, or she can never leave this page.
+   Ted 231: hide truncated Banner A (≤460px tall) and show a compact painted wordmark in the plank row. */
+@media (max-height:460px){#nameAsk{--nameBannerH:0px;gap:4px;padding-bottom:max(6px,env(safe-area-inset-bottom))}#nameAsk::before{top:0}#nameBannerHole{display:none;height:0;margin:0;padding:0}#nameMark{display:block;height:22px;max-width:min(46vw,240px);margin:4px 0 0}#nameHeadWrap{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:6px;width:min(94vw,520px)}#nameSub{display:none}#nameHead{width:min(86vw,460px);min-height:34px;padding:3px 16px 5px}#nameAsk h1{font-size:20px}#nameBox{font-size:26px;min-height:0;padding:3px 16px 4px}#nameKeys div{margin-bottom:4px}#nameKeys button{height:42px}#nameRow{margin:0}#nameAsk .big,#nameAsk .go{height:46px;min-height:46px}}
+@media (max-height:384px){#nameMark{height:18px;max-width:min(40vw,190px);margin:2px 0 0}#nameHeadWrap{gap:4px}#nameHead{min-height:30px;padding:2px 14px 3px}#nameAsk h1{font-size:18px}#nameBox{font-size:22px}#nameKeys button{height:38px}#nameAsk .big,#nameAsk .go{height:42px;min-height:42px}}
 @media (max-width:420px){#nameKeys button{max-width:42px}}`;
 
   function pretty(s) { return s.toLowerCase().replace(/(^|[ ])([a-z])/g, (m, a, b) => a + b.toUpperCase()); }
@@ -294,11 +296,18 @@ background-size:cover,cover;background-position:center,center;background-repeat:
   }
   function head(h, p) {
     const wrap = document.createElement('div'); wrap.id = 'nameHeadWrap';
+    // Ted 231: painted wordmark for short landscape (CSS shows only at max-height ≤460)
+    const mark = document.createElement('img');
+    mark.id = 'nameMark';
+    mark.src = 'assets/batch-g/banner/wordmark.svg';
+    mark.alt = "Haven's Garden";
+    mark.setAttribute('aria-hidden', 'true');
+    mark.draggable = false;
     const title = document.createElement('div'); title.id = 'nameHead';
     const a = document.createElement('h1'); a.textContent = h; title.append(a);
     const sub = document.createElement('div'); sub.id = 'nameSub';
     const c = document.createElement('p'); c.textContent = p; sub.append(c);
-    wrap.append(title, sub);
+    wrap.append(mark, title, sub);
     return wrap;
   }
   /** Reserve the canvas Banner A strip; pointer-events none so Worlds/coins stay tappable. */
@@ -312,7 +321,9 @@ background-size:cover,cover;background-position:center,center;background-repeat:
     if (!el) return;
     let h = 132;
     try {
-      if (typeof chromeBannerBottom === 'number' && chromeBannerBottom > 40) h = Math.ceil(chromeBannerBottom + 4);
+      // Ted 231: short landscape hides Banner A; meadow covers the top (wordmark in plank row)
+      if (window.innerHeight <= 460 && window.innerWidth > window.innerHeight * 1.05) h = 0;
+      else if (typeof chromeBannerBottom === 'number' && chromeBannerBottom > 40) h = Math.ceil(chromeBannerBottom + 4);
       else if (window.innerWidth >= 700) h = 148;
       else if (window.innerWidth > window.innerHeight * 1.05) h = 72;
       else h = Math.round(Math.min(148, Math.max(112, window.innerWidth * 0.3)));
