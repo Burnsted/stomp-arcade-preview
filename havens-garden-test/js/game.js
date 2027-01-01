@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.226-howto';
+const VER = 'v0.1.227-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -11434,7 +11434,7 @@ function drawSettings() {
     cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
     cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
     if (it.id === 'gift') {
-      // Ted 226: Franz frame1 wrapped-present crop in the same round medallion
+      // Ted 227: Franz in-app frame1 box crop in the same round medallion
       let drew = false;
       try {
         if (window.HGGiftReveal) {
