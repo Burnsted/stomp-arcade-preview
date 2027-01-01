@@ -1,11 +1,14 @@
 {
   "name": "Haven's Garden",
   "short_name": "Haven's Garden",
-  "description": "A cozy garden game — pick flowers, plant, water, and watch bees visit. Progress stays on this device.",
+  "description": "A garden game made just for Haven, from T-Pa",
   "start_url": "./index.html",
   "scope": "./",
   "display": "fullscreen",
-  "display_override": ["fullscreen", "standalone"],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
   "orientation": "any",
   "background_color": "#FEF9E9",
   "theme_color": "#FEF9E9",

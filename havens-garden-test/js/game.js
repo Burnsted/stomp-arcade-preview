@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.233-howto';
+const VER = 'v0.1.234-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -16853,18 +16853,17 @@ function enterGiftReveal(opts) {
 function leaveTitleToHome() {
   AudioFX.ui();
   notePlayGestureFullscreen();
-  // Ted 225: new players open the present first, then name, then Flower Run
+  // Ted 225 / 234: brand-new save — present after Play, then name
   if (needsGiftReveal()) {
     enterGiftReveal({ replay: 0 });
     return;
   }
-  // Ted 218: never land on Home/Greenhouse first — name, then straight into Flower Run
+  // Returning save (Ted 234): Play goes straight to her garden Home
   if (askNameOnStart()) {
     goTitleHome();
     askKidName(false);
     return;
   }
-  if (beginFreshFlowerRun()) return;
   goTitleHome();
 }
 
@@ -19464,24 +19463,18 @@ async function boot() {
       bootEl.style.display = 'none';
     }
   } else {
-    const resumed = tryResumeFromSave();
+    // Sync bouquet / nurseryMode from SAVE without jumping into a place.
+    // Ted 234: title every launch; Play decides gift vs Home (progress stays in SAVE).
+    try {
+      bouquet = Array.isArray(SAVE.bouquet) ? SAVE.bouquet.slice() : [];
+      nurseryMode = SAVE.nurseryMode || resolveNurseryMode();
+    } catch (eSync) {}
     await runOpeningSplash();
-    if (!resumed) {
-      // Ted 225: brand-new save opens Franz's present before title/name
-      if (needsGiftReveal() && window.HGGiftReveal) {
-        try { await HGGiftReveal.ensure(); } catch (eG) {}
-        enterGiftReveal({ replay: 0 });
-      } else {
-        // Opening title before Home / name — paint immediately; title pack warms in background
-        state = ST.TITLE;
-        titleT = 0;
-        titleEnterT = 0;
-        Assets.ensureScene('title').catch(() => {});
-        pushNav('title');
-      }
-    } else if (askNameOnStart()) {
-      askKidName(false);
-    }
+    state = ST.TITLE;
+    titleT = 0;
+    titleEnterT = 0;
+    Assets.ensureScene('title').catch(() => {});
+    pushNav('title');
   }
   // Ted 8:19: ?reset=1 asks the same painted yes/no (does not wipe until Yes)
   if (wantReset && !shot) {
