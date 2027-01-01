@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.195-howto';
+const VER = 'v0.1.196-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -742,8 +742,8 @@ let cbnSelected = 1;
 /** Per-page CBN paint cache: idBuf (Uint16), fill canvas, filled set signature. */
 const cbnPaintCache = Object.create(null);
 let shopFlash = '';
-/** After Market sell: coin-pile + shop-cart CTA (picture-led). */
-let marketSpendPrompt = null; // { t, life, gained }
+/** After Market sell: storybook Shop prompt (banner-A card, every sale). */
+let marketSpendPrompt = null; // { t, gained, coins, itemId, canBuy, needMore }
 /** Ted 180: after a won Flower Run — painted Go to Market (basket + arrow), Go / Later. */
 let runGoMarketPrompt = null; // { t } or null
 /** Shop buy celebration: confetti + Yours! */
@@ -5207,7 +5207,7 @@ function goBackNav() {
     }
     if (prev === 'hive') { enterHive({ card: 1 }); return; }
     if (prev === 'night') { enterFireflies({ card: 1 }); return; }
-    if (prev === 'shop') { goTitleHome(); return; } // shop removed (v0.1.73)
+    if (prev === 'shop') { enterShop(); return; }
     if (prev === 'achieve') { enterWorldsMap(); return; }
     if (prev === 'world2' || prev === 'world3') { enterWorldsMap(); return; }
     if (prev === 'market') { enterMarket(); return; }
@@ -6416,7 +6416,7 @@ function enterBadgeBoard() {
   beginModeCoach('badges', { howtoOnly: 1 });
 }
 
-/** Shop screen removed (Ted v0.1.73). Old nav / saves that ask for shop go Home. */
+/** Shop: spend coins on painted upgrades (Ted 196 post-sale prompt lands here). */
 function enterShop() {
   placesOpen = 0;
   bankRunIfLeaving();
@@ -6426,12 +6426,44 @@ function enterShop() {
   shopFlash = '';
   shopBuyFX = null;
   marketSpendPrompt = null;
-  if (HavensGarden && HavensGarden.setCoachQuiet) {/* noop */}
   if (window.HGCoach && HGCoach.quiet) try { HGCoach.quiet(1); } catch (e) {}
   cue = '';
   announce('Shop');
   AudioFX.ui();
   snapshotRuntime();
+}
+
+/** Cheapest unowned shop good she can buy now, else cheapest still locked. */
+function pickShopSpendTarget() {
+  const items = (HGSystems.SHOP || []).slice();
+  const have = flowerPoints() | 0;
+  const owned = (EX().owned) || {};
+  const open = items.filter((it) => it && !owned[it.id]).sort((a, b) => (a.cost | 0) - (b.cost | 0));
+  if (!open.length) return { item: null, canBuy: false, needMore: 0, coins: have };
+  const afford = open.find((it) => have >= (it.cost | 0));
+  if (afford) return { item: afford, canBuy: true, needMore: 0, coins: have };
+  const cheap = open[0];
+  return { item: cheap, canBuy: false, needMore: Math.max(0, (cheap.cost | 0) - have), coins: have };
+}
+
+function beginMarketSpendPrompt(gained) {
+  // Close any Market level card so the storybook spend prompt is the clear next step
+  try {
+    if (window.HGLevelsE) {
+      if (typeof HGLevelsE.leave === 'function') HGLevelsE.leave();
+      else if (typeof HGLevelsE.clear === 'function') HGLevelsE.clear();
+    }
+  } catch (e) {}
+  const pick = pickShopSpendTarget();
+  marketSpendPrompt = {
+    t: 0,
+    gained: gained | 0,
+    coins: pick.coins | 0,
+    itemId: pick.item ? pick.item.id : null,
+    canBuy: !!pick.canBuy,
+    needMore: pick.needMore | 0,
+    label: pick.item ? (pick.item.label || 'item') : ''
+  };
 }
 
 function enterMarket() {
@@ -6998,6 +7030,8 @@ function drawMarketScene() {
   hit.market.sellBar = null;
   hit.market.sellAll = null;
   hit.market.spendCart = null;
+  hit.market.spendLater = null;
+  hit.market.spendRun = null;
   {
     const sellRowY = sellBandTop;
     const bandH = lowMarket ? sellRowH - 4 : sellRowH + sellBarH + 10;
@@ -7085,7 +7119,7 @@ function drawMarketScene() {
     }
   }
 
-  drawMarketSpendPrompt();
+  // Spend prompt draws after level cards (frame loop) so it is never buried
   drawCoinFly();
   drawMarketSaleFX();
   drawButterflies();
@@ -7093,62 +7127,87 @@ function drawMarketScene() {
   drawModeCoach();
 }
 
-/** After sell: coin-pile pop + shop-cart button + bouncing arrow (≤3 words). */
+/** Ted 196: after every Market sale — banner-A storybook card → Shop / Later / Flower Run. */
 function drawMarketSpendPrompt() {
   hit.market.spendCart = null;
+  hit.market.spendLater = null;
+  hit.market.spendRun = null;
   if (!marketSpendPrompt || state !== ST.MARKET) return;
   const fx = marketSpendPrompt;
   fx.t = (fx.t || 0);
-  const u = Math.min(1, fx.t / Math.max(0.01, fx.life || 4));
-  if (u >= 1) { marketSpendPrompt = null; return; }
-  if (marketSaleFX || window.HGLevelsE && HGLevelsE.holds()) return; // after the coins are counted; the level's finish card has its own Shop button
-  const bounce = Math.sin(loopGuidePulse * 6) * 6;
-  const cw = Math.min(280, W - 40), ch = 120;
-  const cx0 = (W - cw) / 2, cy0 = Math.min(H * 0.38, padT + 124) + bounce * 0.3; // in the sky, never over her face
-  drawUiChrome(cx0, cy0, cw, ch, 6, { fill: '#FFF8E7', alpha: 0.97, line: 2.6 });
-  // Coin pile
-  for (let i = 0; i < 5; i++) {
-    const ox = cx0 + 36 + (i % 3) * 16;
-    const oy = cy0 + 48 + Math.floor(i / 3) * 12;
-    if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, ox, oy, 14);
-    else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(ox, oy, 14, 0, 7); cx.fill(); }
-  }
-  drawUiText('Shop!', cx0 + cw * 0.32, cy0 + 22, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  // Wait for coin shower + trophy Yay — then always show (every sale, Ted 196)
+  if (marketSaleFX || trophyCeleb) return;
+
+  const items = HGSystems.SHOP || [];
+  const item = items.find((it) => it && it.id === fx.itemId) || null;
+  const coins = (fx.coins != null ? fx.coins : flowerPoints()) | 0;
+  const canBuy = !!fx.canBuy && !!item;
+  const needMore = fx.needMore | 0;
+  const short = H < 520;
+  const k = Math.max(short ? 0.72 : 0.86, Math.min(1.25, Math.min((W - 28) / 340, (H - padT - 16) / 420)));
+  const w = 340 * k;
+  const h = Math.min(canBuy ? 400 * k : 380 * k, H - padT - (short ? 12 : 20));
+  const x = (W - w) / 2;
+  const y = Math.max(padT + (short ? 4 : 8), (H - h) / 2);
+  const pulse = 1 + 0.012 * Math.sin((fx.t || 0) * 4);
+
+  cx.fillStyle = 'rgba(24, 18, 12, 0.52)';
+  cx.fillRect(0, 0, W, H);
+  drawUiChrome(x, y, w, h, 4, { fill: '#FFF8E7', alpha: 1, line: 3 });
+
+  const say = (str, ty, size, color) => drawUiText(str, W / 2, ty, {
+    font: '800 ' + Math.round(size * k) + 'px Fredoka, system-ui, sans-serif', color: color, halo: 0
   });
-  // Big shop-cart button
-  const btnW = 100, btnH = 72;
-  const bx = cx0 + cw - btnW - 16, by = cy0 + (ch - btnH) / 2;
-  cx.fillStyle = '#FFE27A';
-  cx.fillRect(bx, by, btnW, btnH);
-  cx.strokeStyle = '#2A2218'; cx.lineWidth = 3;
-  cx.strokeRect(bx + 0.5, by + 0.5, btnW - 1, btnH - 1);
-  const cart = Assets.get && Assets.get('sbMarketCart');
-  if (cart && cart.width) {
-    const ih = 48, iw = ih * (cart.width / cart.height);
-    cx.drawImage(cart, bx + (btnW - iw) / 2, by + (btnH - ih) / 2, iw, ih);
+
+  if (canBuy) {
+    say('You have ' + coins + ' coins!', y + 36 * k, short ? 16 : 18, '#5a4030');
+    say('Buy something new?', y + 66 * k, short ? 22 : 26, '#2A6A38');
+  } else if (item) {
+    say('You have ' + coins + ' coins', y + 36 * k, short ? 16 : 18, '#5a4030');
+    say(needMore + ' more for ' + (item.label || 'a treat'), y + 66 * k, short ? 18 : 22, '#2A6A38');
+  } else {
+    say('You have ' + coins + ' coins!', y + 36 * k, short ? 16 : 18, '#5a4030');
+    say('Nice selling!', y + 66 * k, short ? 22 : 26, '#2A6A38');
   }
-  hit.market.spendCart = { x: bx, y: by, w: btnW, h: btnH };
-  // Bouncing arrow to cart
-  const ax0 = cx0 + cw * 0.42, ay0 = cy0 + ch * 0.55;
-  const ax1 = bx + 8, ay1 = by + btnH / 2 + bounce;
-  cx.save();
-  cx.strokeStyle = '#E8A020';
-  cx.lineWidth = 5;
-  cx.setLineDash([10, 6]);
-  cx.beginPath();
-  cx.moveTo(ax0, ay0);
-  cx.quadraticCurveTo((ax0 + ax1) / 2, Math.min(ay0, ay1) - 20, ax1, ay1);
-  cx.stroke();
-  cx.setLineDash([]);
-  cx.fillStyle = '#E8A020';
-  cx.beginPath();
-  cx.moveTo(ax1 + 6, ay1);
-  cx.lineTo(ax1 - 10, ay1 - 10);
-  cx.lineTo(ax1 - 10, ay1 + 10);
-  cx.closePath();
-  cx.fill();
-  cx.restore();
+
+  // Painted item picture (no flat icons / pointing hands)
+  const picMax = Math.max(72, (y + (canBuy ? 250 : 240) * k) - (y + 84 * k) - 8);
+  const s = Math.min(170 * k * pulse, picMax);
+  const px = W / 2 - s / 2;
+  const py = y + Math.min(170 * k, 84 * k + picMax / 2) - s / 2;
+  drawUiChrome(px - 6, py - 6, s + 12, s + 12, 4, { fill: '#efe3cc', alpha: 1, line: 2.2 });
+  if (item) {
+    drawShopItemArt(item, px, py, s, !canBuy);
+  } else if (window.HGRunner && HGRunner.drawCoin) {
+    HGRunner.drawCoin(cx, W / 2, py + s / 2, Math.max(18, s * 0.22));
+  }
+  cx.strokeStyle = '#5a4030';
+  cx.lineWidth = 3;
+  cx.strokeRect(px - 6, py - 6, s + 12, s + 12);
+
+  const bw = w - 56 * k, bx = x + 28 * k;
+  if (canBuy) {
+    const shopY = Math.min(y + 278 * k, y + h - 118 * k);
+    const laterY = Math.min(y + 350 * k, y + h - 50 * k);
+    drawUiChrome(bx, shopY, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
+    say('Shop', shopY + 40 * k, short ? 24 : 28, '#1e1814');
+    hit.market.spendCart = { x: bx, y: shopY, w: bw, h: 62 * k };
+    drawUiChrome(bx, laterY, bw, 42 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.4 });
+    say('Later', laterY + 28 * k, short ? 16 : 18, '#1e1814');
+    hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 42 * k };
+  } else {
+    // Can't buy yet — send her back to Flower Run (never a dead end)
+    const runY = Math.min(y + 278 * k, y + h - 70 * k);
+    drawUiChrome(bx, runY, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
+    say('Flower Run', runY + 40 * k, short ? 22 : 26, '#1e1814');
+    hit.market.spendRun = { x: bx, y: runY, w: bw, h: 62 * k };
+    const laterY = Math.min(runY + 72 * k, y + h - 48 * k);
+    if (laterY + 40 * k <= y + h - 8) {
+      drawUiChrome(bx, laterY, bw, 40 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.2 });
+      say('Later', laterY + 27 * k, short ? 15 : 17, '#1e1814');
+      hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 40 * k };
+    }
+  }
 }
 
 /** Solid number box for market sell buttons (square edges, fully opaque). */
@@ -8243,15 +8302,25 @@ function drawShopScene() {
     const x = 14 + c * (cellW + gap);
     const cellH = cellHOf(r), big = shelfY && H > 520 ? (W >= 700 ? 1.6 : 1.25) : 1, foot = 40 * big;
     const cardH = shelfY ? Math.min(cellH, cellW * 1.12 + foot) : cellH;   // no empty middle; it still stands on its shelf
-    const y = cellY(r) + cellH - cardH + (i % 2 ? bob * 0.4 : -bob * 0.3);
     const owned = !!(EX().owned && EX().owned[it.id]);
     const worn = EX().wornDress === it.id;
     const canAfford = flowerPoints() >= it.cost;
+    const affordPulse = !owned && canAfford; // Ted 196: glow + bounce what she can buy now
+    const bounceY = affordPulse
+      ? Math.sin(performance.now() / 380 + i * 0.9) * 5.5
+      : (i % 2 ? bob * 0.4 : -bob * 0.3);
+    const y = cellY(r) + cellH - cardH + bounceY;
     const grey = !owned && !canAfford;
     const need = grey;
     // A cream card per good, standing on its shelf: the words are never on bare wood
     const cardW = shelfY ? Math.min(cellW - 8, ...shelfY.map((q, k) => cellHOf(k) * 1.05)) : 0, cardX = x + (cellW - cardW) / 2;
-    if (shelfY) drawUiChrome(cardX, y, cardW, cardH - 2, 8, { fill: worn ? '#ffe89a' : owned ? '#dff3cf' : '#FFF8E7', alpha: 0.97, line: worn ? 4 : 2.4 });
+    if (shelfY) {
+      drawUiChrome(cardX, y, cardW, cardH - 2, 8, {
+        fill: worn ? '#ffe89a' : owned ? '#dff3cf' : (affordPulse ? '#fff4c8' : '#FFF8E7'),
+        alpha: 0.97,
+        line: worn ? 4 : (affordPulse ? 3.4 : 2.4)
+      });
+    }
     cx.save();
     cx.globalAlpha = grey ? 0.72 : 1;
     // Soft shelf oval under the good (stall wood shows through)
@@ -8259,6 +8328,24 @@ function drawShopScene() {
     cx.beginPath();
     cx.ellipse(x + cellW / 2, y + cellH * 0.78, cellW * 0.4, cellH * 0.1, 0, 0, 7);
     if (!shelfY) cx.fill();
+    if (affordPulse) {
+      // Soft gold glow around affordable goods (no flat icons)
+      const gx = x + cellW / 2, gy = y + (cardH - foot) * 0.48;
+      const gr = Math.min(cellW, cardH) * 0.42;
+      const glow = cx.createRadialGradient(gx, gy, gr * 0.2, gx, gy, gr);
+      const ga = 0.28 + 0.14 * Math.sin(performance.now() / 420 + i);
+      glow.addColorStop(0, 'rgba(255, 214, 90, ' + ga + ')');
+      glow.addColorStop(1, 'rgba(255, 214, 90, 0)');
+      cx.fillStyle = glow;
+      cx.beginPath();
+      cx.ellipse(gx, gy, gr, gr * 0.92, 0, 0, 7);
+      cx.fill();
+      cx.strokeStyle = 'rgba(232, 160, 32, ' + (0.45 + 0.25 * Math.sin(performance.now() / 380 + i)) + ')';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.ellipse(gx, gy, gr * 0.78, gr * 0.72, 0, 0, 7);
+      cx.stroke();
+    }
     if (worn && !shelfY) {
       cx.strokeStyle = '#E8B923'; cx.lineWidth = 3;
       cx.beginPath();
@@ -14907,8 +14994,8 @@ function update(dt) {
   if (cascadeFx) updateCascadeWow(dt);
   if (coinFly.length) updateCoinFly(dt);
   if (marketSpendPrompt) {
+    // Persist until she taps Shop / Later / Flower Run (no auto-dismiss dead end)
     marketSpendPrompt.t = (marketSpendPrompt.t || 0) + dt;
-    if (marketSpendPrompt.t >= (marketSpendPrompt.life || 5)) marketSpendPrompt = null;
   }
   if (shopBuyFX) {
     shopBuyFX.t = (shopBuyFX.t || 0) + dt;
@@ -15775,6 +15862,19 @@ function onDown(e) {
   }
   if (state === ST.MARKET) {
     const m = hit.market || {};
+    // Ted 196 post-sale storybook card — above level cards; eat taps while up
+    if (marketSpendPrompt && !marketSaleFX && !trophyCeleb) {
+      if (m.spendCart && inRect(p, m.spendCart)) { marketSpendPrompt = null; enterShop(); return; }
+      if (m.spendRun && inRect(p, m.spendRun)) {
+        marketSpendPrompt = null;
+        AudioFX.ui();
+        startRunner(false, { skipIntro: 1 });
+        return;
+      }
+      if (m.spendLater && inRect(p, m.spendLater)) { marketSpendPrompt = null; AudioFX.ui(); return; }
+      if (inRect(p, hit.navHome)) { marketSpendPrompt = null; goTitleHome(); return; }
+      return;
+    }
     if (window.HGLevelsE && HGLevelsE.marketTap(p)) return;
     if (m.spendCart && inRect(p, m.spendCart)) { marketSpendPrompt = null; enterShop(); return; }
     if (m.toShop && inRect(p, m.toShop)) { enterShop(); return; }
@@ -15794,7 +15894,7 @@ function onDown(e) {
         burstCoinFly(cx0, cy0, shower);
         burstButterflies(10, cx0, cy0);
         beginMarketSaleFX(r.gained);
-        marketSpendPrompt = { t: 0, life: 5.5, gained: r.gained | 0 };
+        beginMarketSpendPrompt(r.gained);
         showToast('+' + r.gained + '!');
         AudioFX.ui();
         persist('market');
@@ -16804,6 +16904,8 @@ function frame(now) {
     }
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
+    // Ted 196: Shop prompt after Yay — never under the trophy card
+    if (state === ST.MARKET) drawMarketSpendPrompt();
     // Ted 8:19 Start over confirm (Settings or ?reset=1) — above chrome
     if (resetConfirm && state !== ST.SETTINGS) drawResetConfirmCard();
     drawCoinHint(dt);
@@ -17389,6 +17491,8 @@ function sellOne(kind, r) {
   if (!res || !res.ok) return;
   SAVE.bouquet = bouquet.slice();
   burstCoinFly(r.x + r.w / 2, r.y, Math.min(12, 3 + res.gained));
+  beginMarketSaleFX(res.gained);
+  beginMarketSpendPrompt(res.gained);
   showToast('+' + res.gained + (res.gained === 1 ? ' coin!' : ' coins!'));
   AudioFX.pick(3);
   persist('market');
@@ -17481,6 +17585,10 @@ window.HavensGarden = {
   forceRunGoMarketPrompt: () => { runGoMarketPrompt = { t: 0 }; },
   clearRunGoMarketPrompt: () => { runGoMarketPrompt = null; },
   peekRunGoMarketPrompt: () => (runGoMarketPrompt ? Object.assign({}, runGoMarketPrompt) : null),
+  /** Test helper: Ted 196 post-sale Shop prompt. */
+  forceMarketSpendPrompt: (gained) => { beginMarketSpendPrompt(gained != null ? gained : 3); marketSaleFX = null; },
+  clearMarketSpendPrompt: () => { marketSpendPrompt = null; },
+  peekMarketSpendPrompt: () => (marketSpendPrompt ? Object.assign({}, marketSpendPrompt) : null),
   enterGreenhouse, forceGreenhouseInside: () => {
     state = ST.GREENHOUSE;
     doorOpen = 1;
@@ -17767,8 +17875,11 @@ window.HavensGarden = {
     sellBar: hit.market && hit.market.sellAll ? Object.assign({}, hit.market.sellAll) : null,
     // Ted 185: must stay null — no floating Market/Shop cart chip
     toShop: hit.market && hit.market.toShop ? Object.assign({}, hit.market.toShop) : null,
-    spendCart: hit.market && hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null
+    spendCart: hit.market && hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null,
+    spendLater: hit.market && hit.market.spendLater ? Object.assign({}, hit.market.spendLater) : null,
+    spendRun: hit.market && hit.market.spendRun ? Object.assign({}, hit.market.spendRun) : null
   }),
+  getShopHits: () => ((hit.shopItems || []).map((it) => Object.assign({}, it))),
   /** Ted 185 pre-publish: chrome + market cart / Home hits for visreg. */
   hitTestSnapshot: () => ({
     navHome: hit.navHome ? Object.assign({}, hit.navHome) : null,
@@ -17779,8 +17890,10 @@ window.HavensGarden = {
     settingsItems: (hit.settingsItems || []).map((t) => Object.assign({}, t)),
     market: hit.market ? {
       toShop: hit.market.toShop ? Object.assign({}, hit.market.toShop) : null,
-      spendCart: hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null
-    } : { toShop: null, spendCart: null }
+      spendCart: hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null,
+      spendLater: hit.market.spendLater ? Object.assign({}, hit.market.spendLater) : null,
+      spendRun: hit.market.spendRun ? Object.assign({}, hit.market.spendRun) : null
+    } : { toShop: null, spendCart: null, spendLater: null, spendRun: null }
   }),
   getCbnMapUi: () => ({
     mine: hit.cbnMine ? Object.assign({}, hit.cbnMine) : null,
