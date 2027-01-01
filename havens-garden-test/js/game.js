@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.198-howto';
+const VER = 'v0.1.199-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -6447,13 +6447,7 @@ function pickShopSpendTarget() {
 }
 
 function beginMarketSpendPrompt(gained) {
-  // Close any Market level card so the storybook spend prompt is the clear next step
-  try {
-    if (window.HGLevelsE) {
-      if (typeof HGLevelsE.leave === 'function') HGLevelsE.leave();
-      else if (typeof HGLevelsE.clear === 'function') HGLevelsE.clear();
-    }
-  } catch (e) {}
+  // Ted 199: never leave/end an active Market level just to show the Shop invite
   const pick = pickShopSpendTarget();
   marketSpendPrompt = {
     t: 0,
@@ -6464,6 +6458,22 @@ function beginMarketSpendPrompt(gained) {
     needMore: pick.needMore | 0,
     label: pick.item ? (pick.item.label || 'item') : ''
   };
+}
+
+/** Shop prompt waits for sale FX, trophy Yay, and Market level finish card (no overlap). */
+function marketSpendPromptReady() {
+  if (!marketSpendPrompt || state !== ST.MARKET) return false;
+  if (marketSaleFX || trophyCeleb) return false;
+  if (window.HGLevelsE) {
+    try {
+      const p = HGLevelsE.peek && HGLevelsE.peek();
+      // wait is fractional — do not truncate with |0 (0.9 would wrongly look "ready")
+      if (p && ((p.wait > 0) || p.phase === 'finish' || p.phase === 'again')) return false;
+      // Levels / help cards own taps via active() — don't stack the Shop invite on them
+      if (HGLevelsE.active && HGLevelsE.active()) return false;
+    } catch (e) {}
+  }
+  return true;
 }
 
 function enterMarket() {
@@ -6477,6 +6487,10 @@ function enterMarket() {
   announce('Market');
   AudioFX.ui();
   snapshotRuntime();
+  // Ted 199: resume in-progress Market level (Shop → back keeps progress via store().at / runs)
+  if (window.HGLevelsE && typeof HGLevelsE.resume === 'function' && HGLevelsE.resume('market')) {
+    return;
+  }
   {
     const steps = cardStepsFor('market') || {};
     beginModeCoach('market', {
@@ -7132,11 +7146,9 @@ function drawMarketSpendPrompt() {
   hit.market.spendCart = null;
   hit.market.spendLater = null;
   hit.market.spendRun = null;
-  if (!marketSpendPrompt || state !== ST.MARKET) return;
+  if (!marketSpendPromptReady()) return;
   const fx = marketSpendPrompt;
   fx.t = (fx.t || 0);
-  // Wait for coin shower + trophy Yay — then always show (every sale, Ted 196)
-  if (marketSaleFX || trophyCeleb) return;
 
   const items = HGSystems.SHOP || [];
   const item = items.find((it) => it && it.id === fx.itemId) || null;
@@ -16000,7 +16012,8 @@ function onDown(e) {
   if (state === ST.MARKET) {
     const m = hit.market || {};
     // Ted 196 post-sale storybook card — above level cards; eat taps while up
-    if (marketSpendPrompt && !marketSaleFX && !trophyCeleb) {
+    // Ted 199: Shop invite only when ready (not over finish/Yay); Later keeps Market level progress
+    if (marketSpendPromptReady()) {
       if (m.spendCart && inRect(p, m.spendCart)) { marketSpendPrompt = null; enterShop(); return; }
       if (m.spendRun && inRect(p, m.spendRun)) {
         marketSpendPrompt = null;
@@ -16013,6 +16026,13 @@ function onDown(e) {
       return;
     }
     if (window.HGLevelsE && HGLevelsE.marketTap(p)) return;
+    // Ted 199: while a Market level is celebrating / finishing, don't start another sale
+    if (window.HGLevelsE) {
+      try {
+        const pk = HGLevelsE.peek && HGLevelsE.peek();
+        if (pk && pk.game === 'market' && ((pk.wait | 0) > 0 || pk.phase === 'finish' || pk.phase === 'again')) return;
+      } catch (e) {}
+    }
     if (m.spendCart && inRect(p, m.spendCart)) { marketSpendPrompt = null; enterShop(); return; }
     if (m.toShop && inRect(p, m.toShop)) { enterShop(); return; }
     if (m.toGreenhouse && inRect(p, m.toGreenhouse)) { enterGreenhouse('look'); return; }
@@ -16031,6 +16051,8 @@ function onDown(e) {
         burstCoinFly(cx0, cy0, shower);
         burstButterflies(10, cx0, cy0);
         beginMarketSaleFX(r.gained);
+        // Ted 199: count the sale for Market levels BEFORE the Shop invite
+        if (window.HGLevelsE) HGLevelsE.sold({ flowers: r.flowers, jars: r.jars, bouquets: r.bouquets, inBouquets: inBq });
         beginMarketSpendPrompt(r.gained);
         showToast('+' + r.gained + '!');
         AudioFX.ui();
@@ -16039,7 +16061,6 @@ function onDown(e) {
         noteStars('sell', 1);
         const sold = (r.bouquets | 0) + bunchesSold(r.flowers | 0);
         if (hadBq || sold) claimBadges({ bouquetSold: Math.max(1, sold) });
-        if (window.HGLevelsE) HGLevelsE.sold({ flowers: r.flowers, jars: r.jars, bouquets: r.bouquets, inBouquets: inBq });
       }
       return;
     }
@@ -17629,6 +17650,15 @@ function sellOne(kind, r) {
   SAVE.bouquet = bouquet.slice();
   burstCoinFly(r.x + r.w / 2, r.y, Math.min(12, 3 + res.gained));
   beginMarketSaleFX(res.gained);
+  // Ted 199: count the sale for Market levels BEFORE the Shop invite (never leave the level)
+  if (window.HGLevelsE) {
+    HGLevelsE.sold({
+      flowers: kind === 'flower' ? 1 : 0,
+      jars: kind === 'jar' ? 1 : 0,
+      bouquets: kind === 'bouquet' ? 1 : 0,
+      inBouquets: kind === 'bouquet' ? n : 0
+    });
+  }
   beginMarketSpendPrompt(res.gained);
   showToast('+' + res.gained + (res.gained === 1 ? ' coin!' : ' coins!'));
   AudioFX.pick(3);
@@ -17637,7 +17667,6 @@ function sellOne(kind, r) {
   noteStars('sell', 1);
   if (kind === 'bouquet') claimBadges({ bouquetSold: 1 });
   else if (kind === 'flower' && bunchesSold(1)) claimBadges({ bouquetSold: bunchesSold(1) });
-  HGLevelsE.sold({ flowers: kind === 'flower' ? 1 : 0, jars: kind === 'jar' ? 1 : 0, bouquets: kind === 'bouquet' ? 1 : 0, inBouquets: kind === 'bouquet' ? n : 0 });
 }
 if (window.HGLevelsE) {
   HGLevelsE.bind({
@@ -17649,8 +17678,13 @@ if (window.HGLevelsE) {
         homeR: W > H * 1.1 && H < 700 ? homeS + 14 : 0
       };
     }, ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
-    scene: () => ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : prevState === ST.RUNNER ? 'run' : '', [ST.RUNNER]: 'run', [ST.FIREFLY]: 'night', [ST.MENU]: 'menu' })[state] || '',
-    busy: () => !!(trophyCeleb || plantAnim || growAnim || placesOpen || cascadeFx),
+    scene: () => {
+      // Ted 199: visiting Shop mid-Market must not wipe the active Market level
+      if (state === ST.SHOP && window.HGLevelsE && HGLevelsE.playing && HGLevelsE.playing('market')) return 'market';
+      return ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : prevState === ST.RUNNER ? 'run' : '', [ST.RUNNER]: 'run', [ST.FIREFLY]: 'night', [ST.MENU]: 'menu' })[state] || '';
+    },
+    // Ted 199: Market sale toast finishes before the level Yay card (no stacked modals)
+    busy: () => !!(trophyCeleb || plantAnim || growAnim || placesOpen || cascadeFx || marketSaleFX),
     go: (id) => { if (id === 'hive') enterHive({ card: 1 }); else if (id === 'greenhouse') { if (carriedButterflies().length) finishBugNetRelease(); else goPlantHome(); } else if (id === 'market') enterMarket(); else if (id === 'shop') { marketSpendPrompt = null; enterShop(); } else if (id === 'plant') finishRunnerToNursery(); else goTitleHome(); },
     tap: () => AudioFX.ui(), no: () => AudioFX.rustle(), win: () => { clearToasts(); setCue(''); AudioFX.grow(); burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 }); },
     trophies: () => { const got = trophyCelebQueue.filter((q) => q && !q.unlock); trophyCelebQueue = trophyCelebQueue.filter((q) => q && q.unlock); return got; },
@@ -17729,6 +17763,15 @@ window.HavensGarden = {
   forceMarketSpendPrompt: (gained) => { beginMarketSpendPrompt(gained != null ? gained : 3); marketSaleFX = null; },
   clearMarketSpendPrompt: () => { marketSpendPrompt = null; },
   peekMarketSpendPrompt: () => (marketSpendPrompt ? Object.assign({}, marketSpendPrompt) : null),
+  /** Test helper: stock Market sell goods without leaving an active Market level. */
+  stockMarketGoods: (flowers, jars) => {
+    const kinds = ['daisy', 'tulip', 'sunflower', 'bluebell', 'daisy', 'tulip', 'sunflower', 'bluebell'];
+    const n = Math.max(0, flowers | 0);
+    bouquet = kinds.slice(0, n);
+    SAVE.bouquet = bouquet.slice();
+    EX().jarsFull = Math.max(0, jars | 0);
+    stockHiveShelf();
+  },
   enterGreenhouse, forceGreenhouseInside: () => {
     state = ST.GREENHOUSE;
     doorOpen = 1;

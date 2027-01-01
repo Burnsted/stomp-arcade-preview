@@ -1,0 +1,269 @@
+diff --git a/arcade/havens-garden/index.html b/arcade/havens-garden/index.html
+index 85dc3f1..58e8691 100644
+--- a/arcade/havens-garden/index.html
++++ b/arcade/havens-garden/index.html
+@@ -263,6 +263,7 @@
+   <script src="js/bugbook-w1.js"></script>
+   <script src="js/levels-greenhouse-market-e.js"></script>
+ <script src="js/levels-butterflies-bees-e.js"></script>
++<script src="js/levels-run-fireflies-f.js"></script>
+ <script src="js/achievements-e.js"></script>
+   <script src="js/game.js"></script>
+ </body>
+diff --git a/arcade/havens-garden/js/fireflies.js b/arcade/havens-garden/js/fireflies.js
+index b9a7860..5afb3eb 100644
+--- a/arcade/havens-garden/js/fireflies.js
++++ b/arcade/havens-garden/js/fireflies.js
+@@ -17,7 +17,7 @@ const HGFireflies = (() => {
+   const PARTY = 9, BANNER = 3.4;
+   let W = 390, H = 844, k = 1, ox = 0, oy = 0, top = 170, bottom = 800, safeBot = 0;
+   let flies = [], lit = 0, inJar = 0, perLamp = 3, pace = 1, shy = 0, clock = 0, rested = 9, doneT = 0, done = 0, hop = 0;
+-  let jar = { x: 0, y: 0, tx: 0, ty: 0 }, holding = 0, guided = null, glow = [], nights = 0, awake = [], hello = 0, dancers = [], pools = [], poolKey = '';
++  let jar = { x: 0, y: 0, tx: 0, ty: 0 }, holding = 0, guided = null, glow = [], nights = 0, kept = 0, awake = [], hello = 0, dancers = [], pools = [], poolKey = '';
+ 
+   const ART = {};
+   ['jar-back', 'jar-front', 'jar-glow', 'jar-back-s', 'jar-front-s', 'lantern-off', 'lantern-on'].forEach((n) => { ART[n] = new Image(); ART[n].src = './assets/firefly/' + n + '.webp'; });
+@@ -48,7 +48,9 @@ const HGFireflies = (() => {
+   const flame = (i) => { const p = post(i); return { x: p.x, y: p.y - 41 * p.s }; };
+ 
+   /** headTop: the first line below the signs. footTop: the lantern strip, which flies and jar stay above. */
+-  function setView(w, h, headTop, footTop, botPad) {
++  let countY = null;
++  function setView(w, h, headTop, footTop, botPad, countTop) {
++    countY = countTop == null ? null : countTop;
+     if (w !== W || h !== H) {
+       const fx = w / W, fy = h / H;             // the screen was turned: everything keeps its place
+       flies.forEach((f) => { f.x *= fx; f.y *= fy; f.gx *= fx; f.gy *= fy; });
+@@ -61,7 +63,8 @@ const HGFireflies = (() => {
+     oy = clamp(H * 0.16 - HORIZON * k, H - PH * k, 0);
+   }
+ 
+-  function start(level, already) {
++  /** friends: how many are awake already, when she plays an earlier night again. */
++  function start(level, already, friends) {
+     const lv = Math.max(1, level | 0);
+     perLamp = lv >= 6 ? 6 : lv >= 3 ? 5 : 4;            // Ted, Dec 30: it was almost too easy
+     pace = Math.min(2.6, 1.25 + (lv - 1) * 0.2);
+@@ -69,7 +72,8 @@ const HGFireflies = (() => {
+     lit = clamp(already | 0, 0, LANTERNS - 1); inJar = 0; clock = 0; rested = 9; doneT = 0; done = 0; hop = 0; holding = 0; guided = null;
+     glow = POSTS.map((p, i) => (i < lit ? 1 : 0));
+     nights = Math.min(FRIENDS.length, lv - 1); hello = BANNER; dancers = []; wakePals();
+-    awake = FRIENDS.map((f, i) => (i < nights ? 1 : 0));
++    kept = Math.max(nights, friends | 0);
++    awake = FRIENDS.map((f, i) => (i < kept ? 1 : 0));
+     jar = { x: W * 0.58, y: H * 0.72 }; jar.tx = jar.x; jar.ty = jar.y;
+     flies = [];
+     for (let i = 0; i < FLIES; i++) flies.push(newFly(0));
+@@ -107,7 +111,7 @@ const HGFireflies = (() => {
+     const ev = [];
+     dt = Math.min(dt, 0.05); clock += dt; rested += dt; hop = Math.max(0, hop - dt); hello = Math.max(0, hello - dt);
+     FRIENDS.forEach((f, i) => {
+-      const want = i < nights ? 1 : i === nights ? (lit >= LANTERNS ? 1 : lit / LANTERNS * 0.5) : 0;
++      const want = i < kept ? 1 : i === nights ? (lit >= LANTERNS ? 1 : lit / LANTERNS * 0.5) : 0;
+       awake[i] += (want - awake[i]) * Math.min(1, dt * 1.6);
+     });
+     if (doneT > 0 && partyNight() && hop <= 0) hop = 0.6;                // she dances all through the party
+@@ -239,7 +243,7 @@ const HGFireflies = (() => {
+     const full = partyNight() && over, name = t >= 0 ? FRIENDS[t][1] : '';
+     const big = full ? 'The Firefly Party!' : over ? 'The ' + name + ' is glowing!' : t >= 0 ? (FRIENDS[t][5] ? 'Wake up the ' : 'Light up the ') + name + '!' : 'Light up the party!';
+     const small = full ? 'The whole garden is glowing!' : over ? (t + 1) + ' of ' + FRIENDS.length + ' are glowing' : 'Night ' + (Math.min(nights, FRIENDS.length) + 1);
+-    const q = clamp(W / 700, 0.62, 1.1), w = Math.min(W - 24, 470 * q), h = 100 * q, x = W / 2, y = top + (full ? 74 * unit() : 14);
++    const q = clamp(Math.min(W / 700, H / 600), 0.62, 1.1), w = Math.min(W - 24, 470 * q), h = 100 * q, x = W / 2, y = top + (full ? 74 * unit() : 14);
+     const pal = t >= 0 && !full ? PALS[FRIENDS[t][0]] : null, ph = h * 0.86, pw = pal && pal.naturalWidth ? ph * pal.naturalWidth / pal.naturalHeight : 0;
+     const tx = x + (pw ? pw / 2 + 4 : 0), room = w - pw - (pw ? 34 : 20);
+     const left = over ? doneT : hello, was = cx.globalAlpha;
+@@ -328,7 +332,7 @@ const HGFireflies = (() => {
+     const w = h * 0.82 * LANTERNS + h * 0.5;
+     const x = W / 2;
+     // Just below the goal/tip band (setView headTop)
+-    const y = Math.max((top || 150) - 4, 96);
++    const y = countY != null ? countY : Math.max((top || 150) - 4, 96);
+     return { x, y, w, h, left: x - w / 2, top: y };
+   }
+   function drawHaven(cx, A) {
+diff --git a/arcade/havens-garden/js/game.js b/arcade/havens-garden/js/game.js
+index af38417..3e3c780 100644
+--- a/arcade/havens-garden/js/game.js
++++ b/arcade/havens-garden/js/game.js
+@@ -3580,7 +3580,8 @@ function currentRunWorldId() {
+   return RUN_WORLDS.some((w) => w.id === id) && isWorldUnlocked(id) ? id : 'market';
+ }
+ 
+-function isWorldUnlocked(id) { return HGUnlocks.isOpen(EX(), id); }
++/** Home's Flower Run is in Butterfly Meadow from the first day, not only from 30 coins on. */
++function isWorldUnlocked(id) { return id === 'meadow' || HGUnlocks.isOpen(EX(), id); }
+ 
+ function selectRunWorld(id) {
+   ensureWorldProgress();
+@@ -3696,6 +3697,7 @@ function startRunner(resetBouquet, opts) {
+   announce(wName);
+   AudioFX.ui();
+   snapshotRuntime();
++  if (worldId === 'meadow' && opts.seed == null && openLevels('run', { card: !opts.skipIntro })) { coachModeId = 'run'; return; }
+   // Milestone 1: no 3-step dim intro blocking the start — brief tip toast only
+   runIntroOpen = 0;
+   runIntroPage = 0;
+@@ -7057,7 +7059,9 @@ let fireflyWinOpen = 0;
+ 
+ function setFireflyView() {
+   const big = Math.min(W, H) >= 700;
+-  HGFireflies.setView(W, H, padT + (big ? 160 : 140), H - (big ? 78 : 62), padB);
++  // In a level the pictures say it all: only the lanterns, at the very top
++  const lv = window.HGLevelsE && HGLevelsE.holds();
++  HGFireflies.setView(W, H, lv ? padT + (big ? 122 : 106) : padT + (big ? 160 : 140), H - (big ? 78 : 62), padB, lv ? padT + 54 : null);
+ }
+ 
+ function enterFireflies(opts) {
+@@ -7101,12 +7105,14 @@ function enterFireflies(opts) {
+   clearToasts();
+   announce(partyNight ? 'Firefly Party' : 'Firefly Night');
+   AudioFX.night();
++  if (openLevels('night', opts)) { gameCard = null; coachModeId = 'night'; snapshotRuntime(); return; }
+   snapshotRuntime();
+ }
+ 
+ function updateFireflies(dt) {
+   setFireflyView();
+   if (gameCard) { gameCard.t += dt; return; }
++  const nightLevel = window.HGLevelsE && HGLevelsE.playing('night') ? HGLevelsE.GAMES.night : null, again = !!(nightLevel && nightLevel.replay());
+   HGFireflies.update(fireflyWinOpen ? Math.min(dt, 0.02) : dt).forEach((ev) => {
+     if (ev.type === 'catch') {
+       EX().fireflies = (EX().fireflies | 0) + 1;
+@@ -7115,6 +7121,10 @@ function updateFireflies(dt) {
+       const all = ev.lit >= HGFireflies.LANTERNS;
+       ensureWorldProgress();
+       EX().worlds.best.night = Math.max(EX().worlds.best.night | 0, ev.lit);
++      if (again) {                           // a night she has won before: just for fun, no coins twice
++        if (all) { EX().worlds.runs.night = (EX().worlds.runs.night | 0) + 1; AudioFX.sunrise(); persist('lantern'); } else AudioFX.grow();
++        return;
++      }
+       EX().lanternsLit = all ? 0 : ev.lit;   // lit lanterns stay lit if she goes away and comes back
+       if (all) {
+         EX().worlds.runs.night = (EX().worlds.runs.night | 0) + 1;
+@@ -7127,6 +7137,7 @@ function updateFireflies(dt) {
+       persist('lantern');
+       snapshotRuntime('lantern');
+     } else if (ev.type === 'done') {
++      if (nightLevel) { claimBadges({}); nightLevel.won(); return; }
+       fireflyWinOpen = 1;
+       clearToasts();
+       AudioFX.bouquetFull();
+@@ -7142,7 +7153,7 @@ function drawFirefliesScene() {
+   hit.fireflyJar = null;
+   if (gameCard) { drawGameCard(); return; }
+   if (!fireflyWinOpen) {
+-    drawGoalSigns('Goal: Light up the garden', KID_HINT.FIREFLY);
++    if (!(window.HGLevelsE && HGLevelsE.holds())) drawGoalSigns('Goal: Light up the garden', KID_HINT.FIREFLY);
+     // Lantern count — same box Haven cleared (bottom-center or above "?")
+     const box = HGFireflies.countBox ? HGFireflies.countBox() : null;
+     if (box) {
+@@ -10747,7 +10758,7 @@ function drawRunnerScene() {
+   }
+   HGRunner.setViewport(W, H, playfieldTop(), playfieldBot());
+   // Layer: world → dim → butterflies (edges) → opaque results card (counts stay readable)
+-  HGRunner.draw(cx, Assets, { skipResults: state === ST.RUN_RESULTS });
++  HGRunner.draw(cx, Assets, { skipResults: state === ST.RUN_RESULTS || !!(window.HGLevelsE && HGLevelsE.playing('run')), level: !!(window.HGLevelsE && HGLevelsE.holds()) });
+   if (state === ST.RUN_RESULTS) {
+     cx.fillStyle = 'rgba(20,18,28,0.45)';
+     cx.fillRect(0, 0, W, H);
+@@ -13251,6 +13262,16 @@ function update(dt) {
+         const rs = HGRunner.getPace();
+         try { AudioFX.runMusic(rs.pace, rs.close); } catch (e) {}
+       }
++      if (done && state === ST.RUNNER && window.HGLevelsE && HGLevelsE.playing('run')) {
++        // A level: her coins, flowers and trophies as always, then the level's own card
++        if (done.banked) return;
++        if (done.winCoins) addFlowerPoints(done.winCoins);
++        claimBadges({ bestRunFlowers: done.total | 0, fullBasket: done.won ? 1 : 0 });
++        bankFinishedRun(done);
++        if (!done.won || !HGLevelsE.finish('run')) HGLevelsE.failed('run');
++        snapshotRuntime('runner-dusk');
++        return;
++      }
+       if (done && state === ST.RUNNER) {
+         state = ST.RUN_RESULTS;
+         // Butterfly celebration around the results card (never confetti)
+@@ -15394,14 +15415,20 @@ function sellOne(kind, r) {
+ if (window.HGLevelsE) {
+   HGLevelsE.bind({
+     cx, view: () => ({ W, H, padT, padB }), ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
+-    scene: () => ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : '', [ST.MENU]: 'menu' })[state] || '',
++    scene: () => ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : prevState === ST.RUNNER ? 'run' : '', [ST.RUNNER]: 'run', [ST.FIREFLY]: 'night', [ST.MENU]: 'menu' })[state] || '',
+     busy: () => !!(trophyCeleb || plantAnim || growAnim || placesOpen || cascadeFx),
+-    go: (id) => { if (id === 'hive') enterHive({ card: 1 }); else if (id === 'greenhouse') { if (carriedButterflies().length) finishBugNetRelease(); else goPlantHome(); } else if (id === 'market') enterMarket(); else goTitleHome(); },
++    go: (id) => { if (id === 'hive') enterHive({ card: 1 }); else if (id === 'greenhouse') { if (carriedButterflies().length) finishBugNetRelease(); else goPlantHome(); } else if (id === 'market') enterMarket(); else if (id === 'plant') finishRunnerToNursery(); else goTitleHome(); },
+     tap: () => AudioFX.ui(), no: () => AudioFX.rustle(), win: () => { clearToasts(); setCue(''); AudioFX.grow(); burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 }); },
+     trophies: () => { const got = trophyCelebQueue.filter((q) => q && !q.unlock); trophyCelebQueue = trophyCelebQueue.filter((q) => q && q.unlock); return got; },
+     medal: (m, x, y, w, h) => drawStorybookBadgeMedal(x, y, w, h, m.tier, 1, 1, 1, ({ flower: 'run', seed: 'nursery', butterfly: 'butter', color: 'color', bouquet: 'market', honey: 'hive', bug: 'bugs' })[m.icon] || 'run', { hideCount: 1 }),
+     finger: (...a) => HGCoach.drawFinger(...a),
+-    begun: (id) => { if (id === 'butterflies') { netPaid = HGField.caught.length; netSwings = 0; netOverT = 0; newButterfly = null; } coinsBefore = flowerPoints(); },
++    begun: (id, n) => {
++      if (id === 'run') { clearToasts(); setCue(''); HGRunner.reset({ wins: n - 1, worldId: 'meadow', card: null }); }
++      if (id === 'night') { // n: the night. Friends she woke stay awake; a night she is still lighting goes on where it was
++        const w = ((EX().worlds.wins || {}).night) | 0;
++        HGFireflies.start(n, n > w ? EX().lanternsLit | 0 : 0, w); fireflyWinOpen = 0; AudioFX.night();
++      }
++      if (id === 'butterflies') { netPaid = HGField.caught.length; netSwings = 0; netOverT = 0; newButterfly = null; } coinsBefore = flowerPoints(); },
+     outside: () => !!gardenCam.outdoor,
+     inside: () => { if (!gardenCam.outdoor) return; resetGardenCam(0); nurseryMode = canStartPlant() ? 'plant' : 'look'; },
+     // Every pot watered: the seeds come back, so the next flower can be planted
+diff --git a/arcade/havens-garden/js/runner.js b/arcade/havens-garden/js/runner.js
+index 7369158..13a4e94 100644
+--- a/arcade/havens-garden/js/runner.js
++++ b/arcade/havens-garden/js/runner.js
+@@ -2753,6 +2753,7 @@ const HGRunner = (() => {
+ 
+   function draw(cx, Assets, opts) {
+     opts = opts || {};
++    inLevel = opts.level ? 1 : 0;
+     const xs = laneXs();
+     const shaking = shakeT > 0 && !ended;
+     cx.save();
+@@ -3112,7 +3113,7 @@ const HGRunner = (() => {
+     drawKneesHud(cx);
+     drawPowerHud(cx);
+     drawChickHud(cx);
+-    if (goalCelebrateT > 0) drawGoalCelebrate(cx);
++    if (goalCelebrateT > 0 && !inLevel) drawGoalCelebrate(cx);
+     if (goalCard) drawGoalCard(cx, Assets);
+ 
+     // Results panel can be deferred so host can paint butterflies behind the card
+@@ -4156,6 +4157,7 @@ const HGRunner = (() => {
+    * Large square-edged flower goal HUD (NO pills).
+    * Kid-clear: "Goal: 8 / 20 Flowers" + chunky fill bar + start prompt.
+    */
++  let inLevel = 0;   // Level 1/2/3 is on: the goal is a picture, and the level's own card ends the run
+   function drawFlowerGoalHud(cx) {
+     const panelW = Math.min(W - 28, 340);
+     const px = (W - panelW) / 2;
+@@ -4163,7 +4165,7 @@ const HGRunner = (() => {
+     // Journey map v1: Goal + next Flower Runner badge on the same HUD
+     let nextLine = '';
+     try {
+-      if (window.HGBadges && window.HavensGarden && HavensGarden.SAVE) {
++      if (!inLevel && window.HGBadges && window.HavensGarden && HavensGarden.SAVE) {
+         const ex = HavensGarden.SAVE.extras || {};
+         const nb = HGBadges.nextBadge('runner', ex);
+         if (nb && nb.complete) nextLine = 'Flower Run complete!';
+@@ -4187,12 +4189,18 @@ const HGRunner = (() => {
+     cx.fillStyle = '#1e1814';
+     cx.font = '800 18px Fredoka, system-ui, sans-serif';
+     cx.textAlign = 'center';
+-    cx.fillText('Goal: ' + have + ' / ' + winFlowers + (isNight() ? ' Fireflies' : ' Flowers'), W / 2, py + 18);
++    const flower = inLevel && window.Assets && Assets.get('flowerSunflower');
++    const pw = flower && flower.width ? 40 : 0;
++    if (pw) {
++      const k = Math.min(36 / flower.width, 42 / flower.height);
++      cx.drawImage(flower, px + 28 - flower.width * k / 2, py + 25 - flower.height * k / 2, flower.width * k, flower.height * k);
++      cx.fillText(have + ' / ' + winFlowers, W / 2 + pw / 2, py + 19);
++    } else cx.fillText('Goal: ' + have + ' / ' + winFlowers + (isNight() ? ' Fireflies' : ' Flowers'), W / 2, py + 18);
+ 
+     // Chunky progress bar
+-    const barX = px + 14;
++    const barX = px + 14 + pw;
+     const barY = py + 26;
+-    const barW = panelW - 28;
++    const barW = panelW - 28 - pw;
+     const barH = 10;
+     cx.fillStyle = 'rgba(90, 64, 48, 0.22)';
+     cx.fillRect(barX, barY, barW, barH);
