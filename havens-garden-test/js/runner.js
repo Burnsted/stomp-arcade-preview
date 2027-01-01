@@ -85,6 +85,8 @@ const HGRunner = (() => {
   }
   /** Chance a pickup is a ladybug, bee or butterfly instead of a flower. */
   const BUG_CHANCE = 0.1;
+  let sinceBug = 0;
+  let bugsNeeded = null;            // () => the bug kinds not in her Bug Book yet
   /**
    * Run pace. Starts lively, holds for a short warm-up, then builds to full speed.
    * These four numbers are the easy dials if the run should be quicker or calmer.
@@ -636,6 +638,8 @@ const HGRunner = (() => {
     coinsWon = 0;
     landSafeT = 0;
     goalCard = opts.card || null;
+    sinceBug = 0;
+    bugsNeeded = typeof opts.bugsNeeded === 'function' ? opts.bugsNeeded : null;
     goalCardT = 0;
     logsCleared = 0;
     celeButterflies = [];
@@ -1129,10 +1133,16 @@ const HGRunner = (() => {
       return;
     }
     const roll = rng();
+    // A bug still missing from her Bug Book comes first, and never more than five flowers apart,
+    // so a run sent from the book finds it. With nothing missing, bugs come by chance as before.
+    const need = !high && !isNight() && bugsNeeded ? bugsNeeded() : [];
+    if (!high) sinceBug++;
     if (!high && roll < 0.03 && patternStep > 6) {
       entities.push({ kind: 'power', type: 'magnet', lane: laneIdx, z: z, high: 0, taken: 0 });
-    } else if (!high && !isNight() && roll < 0.03 + BUG_CHANCE) {
-      const bk = BUG_KINDS[(salt + (rng() * BUG_KINDS.length) | 0) % BUG_KINDS.length];
+    } else if (!high && !isNight() && (roll < 0.03 + BUG_CHANCE || (need.length && sinceBug > 5))) {
+      sinceBug = 0;
+      const from = need.length ? need : BUG_KINDS;
+      const bk = from[(salt + (rng() * from.length) | 0) % from.length];
       entities.push({ kind: 'bug', type: bk, lane: laneIdx, z: z, high: 0, taken: 0 });
     } else {
       // Ted 186: high/air pickups are always the level target (×n reads on what counts).

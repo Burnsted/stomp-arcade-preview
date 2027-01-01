@@ -28,7 +28,21 @@ const HGFreeDraw = (() => {
     { id: 'night', hex: '#1A2450', label: 'Night' }
   ];
   const SIZES = [8, 16, 28];
-  const TOOLS = ['crayon', 'marker', 'brush', 'glitter', 'rainbow', 'eraser', 'move'];
+  const BASE_TOOLS = ['crayon', 'marker', 'brush', 'eraser', 'move'];
+  /** Ted 216: glitter + rainbow only after Special Crayons from the Shop. */
+  function hasSpecialCrayons() {
+    try {
+      const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
+        || (typeof EX === 'function' ? EX() : null);
+      return !!(ex && ex.owned && ex.owned.crayonSpecial);
+    } catch (e) { return false; }
+  }
+  function toolsNow() {
+    return hasSpecialCrayons()
+      ? ['crayon', 'marker', 'brush', 'glitter', 'rainbow', 'eraser', 'move']
+      : BASE_TOOLS.slice();
+  }
+  const TOOLS = ['crayon', 'marker', 'brush', 'glitter', 'rainbow', 'eraser', 'move']; // legacy export; UI uses toolsNow()
   const STICKERS = [
     { id: 'bee', key: 'bee01' },
     { id: 'bfly', key: 'kitBflyOrangeComposite', alt: 'kitBflyYellowComposite' },
@@ -1207,6 +1221,10 @@ const HGFreeDraw = (() => {
       { id: 'done', label: 'Done' }
     ];
 
+    const TOOLS = toolsNow();
+    if (tool === 'glitter' || tool === 'rainbow') {
+      if (!hasSpecialCrayons()) tool = 'crayon';
+    }
     if (T.low) {
       const c = 42, x0 = T.x + 8, gap = 3, at = (i) => ({ x: x0 + (i % 4) * (c + gap), y: T.y + 8 + ((i / 4) | 0) * (c + gap), w: c, h: c });
       TOOLS.forEach((id, i) => {

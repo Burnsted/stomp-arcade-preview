@@ -72,12 +72,14 @@ const HGSystems = (() => {
   function freshExtras() {
     return {
       flowerPoints: 0,
+      coinsEarnedTotal: 0,
       bees: 0,
       bugs: { ladybug: 0, grasshopper: 0, butterfly: 0 },
       honey: 0,
       jarsFull: 0,
       jarsEmpty: 8,
       owned: { greenhouse: 0, shovel: 0, sparkle: 0 },
+      ownedDresses: {},
       sparkleUntil: 0,
       cbnDone: [],
       cbnPage: 0,
@@ -166,6 +168,13 @@ const HGSystems = (() => {
     if (!e.cbnDaily || typeof e.cbnDaily !== 'object') e.cbnDaily = {};
     // Preserve coins / jars / honey / bees — never floor to zero on bad NaN
     e.flowerPoints = Math.max(0, (e.flowerPoints | 0) || (src.points | 0) || (src.coins | 0) || 0);
+    // Ted 216: unlocks use lifetime coins earned (not current purse after spends)
+    if (e.coinsEarnedTotal == null) {
+      e.coinsEarnedTotal = Math.max(e.flowerPoints | 0, ((e.stats && e.stats.coinsEarned) | 0));
+    } else {
+      e.coinsEarnedTotal = Math.max(0, e.coinsEarnedTotal | 0);
+    }
+    if (!e.ownedDresses || typeof e.ownedDresses !== 'object') e.ownedDresses = {};
     e.bees = Math.max(0, e.bees | 0);
     e.honey = Math.max(0, e.honey | 0);
     e.jarsEmpty = Math.max(0, e.jarsEmpty | 0);
