@@ -94,18 +94,57 @@ const HGWorld = (world) => {
     cx.fillStyle = '#fff'; cx.beginPath(); cx.moveTo(ax - q * 0.7, ay - q); cx.lineTo(ax + q, ay); cx.lineTo(ax - q * 0.7, ay + q); cx.closePath(); cx.fill(); cx.lineWidth = 1.8; cx.stroke();
     say(cx, label, r.x + r.w * 0.6, ay, r.h * 0.5, '#fff', r.w * 0.6);
   }
-  /** Level 1, 2, 3, as in every game: done ones have a gold star, the next one shines, later ones wait. */
+  /** Level 1/2/3 as a hanging garden sign (Ted 219 — no flat box buttons). */
   function levelBtn(cx, r, done, now) {
-    const c = Math.min(18, r.h * 0.2), g = cx.createLinearGradient(0, r.y, 0, r.y + r.h);
-    (now ? ['#a8e88e', '#58b85c', '#2a7c42'] : r.open ? ['#fffaf0', '#fdefd2', '#e8cc98'] : ['#c4c2d4', '#a4a2bc', '#7c7a9a']).forEach((q, i) => g.addColorStop(i / 2, q));
-    cx.save(); cx.shadowColor = now ? 'rgba(255,224,130,0.95)' : 'rgba(12,18,48,0.45)'; cx.shadowBlur = now ? 22 : 9; cx.shadowOffsetY = now ? 0 : 4; cx.fillStyle = g;
-    cx.beginPath(); cx.roundRect(r.x, r.y, r.w, r.h, c); cx.fill(); cx.restore();
-    cx.strokeStyle = INK; cx.lineWidth = 2.4; cx.beginPath(); cx.roundRect(r.x, r.y, r.w, r.h, c); cx.stroke();
-    say(cx, 'Level ' + r.level, r.x + r.w / 2, r.y + r.h * 0.33, Math.min(r.h * 0.3, r.w * 0.2), now ? '#fff' : r.open ? INK : '#4a486a', r.w * 0.86);
-    const x = r.x + r.w / 2, y = r.y + r.h * 0.7, q = r.h * 0.17;
-    if (done) star(cx, x, y, q * 1.15, 1);
-    else if (r.open) { cx.fillStyle = '#fff'; cx.strokeStyle = INK; cx.lineWidth = 2; cx.beginPath(); cx.moveTo(x - q * 0.7, y - q); cx.lineTo(x + q, y); cx.lineTo(x - q * 0.7, y + q); cx.closePath(); cx.fill(); cx.stroke(); }
-    else { cx.strokeStyle = INK; cx.lineWidth = q * 0.34; cx.beginPath(); cx.arc(x, y - q * 0.25, q * 0.52, Math.PI, 0); cx.stroke(); cx.fillStyle = '#f6c840'; cx.lineWidth = 1.8; cx.beginPath(); cx.roundRect(x - q * 0.85, y - q * 0.25, q * 1.7, q * 1.25, 3); cx.fill(); cx.stroke(); }
+    const x = r.x, y = r.y, w = r.w, h = r.h;
+    cx.fillStyle = 'rgba(20, 24, 48, 0.28)';
+    cx.beginPath(); cx.ellipse(x + w * 0.5, y + h - 1, w * 0.4, Math.max(4, h * 0.08), 0, 0, TAU); cx.fill();
+    // Irregular wood plank
+    const wob = Math.max(2.5, Math.min(6, h * 0.1));
+    const path = () => {
+      cx.beginPath();
+      cx.moveTo(x + wob * 0.6, y + 4);
+      cx.quadraticCurveTo(x + w * 0.22, y + 4 - wob * 0.6, x + w * 0.5, y + 4);
+      cx.quadraticCurveTo(x + w * 0.78, y + 4 + wob * 0.7, x + w - wob * 0.4, y + 4);
+      cx.quadraticCurveTo(x + w + wob * 0.25, y + h * 0.5, x + w - 1, y + h - wob * 0.3);
+      cx.quadraticCurveTo(x + w * 0.65, y + h + wob * 0.4, x + w * 0.35, y + h - 1);
+      cx.quadraticCurveTo(x + w * 0.12, y + h + wob * 0.25, x + wob * 0.4, y + h - 2);
+      cx.quadraticCurveTo(x - wob * 0.3, y + h * 0.55, x + wob * 0.6, y + 4);
+      cx.closePath();
+    };
+    const woodG = cx.createLinearGradient(x, y, x + w * 0.15, y + h);
+    if (now) { woodG.addColorStop(0, '#d8a868'); woodG.addColorStop(0.5, '#b07838'); woodG.addColorStop(1, '#7a4a1c'); }
+    else if (r.open) { woodG.addColorStop(0, '#c89858'); woodG.addColorStop(0.5, '#a07034'); woodG.addColorStop(1, '#6e441c'); }
+    else { woodG.addColorStop(0, '#9a8068'); woodG.addColorStop(0.5, '#7a6450'); woodG.addColorStop(1, '#564838'); }
+    cx.save();
+    if (now) { cx.shadowColor = 'rgba(255,210,90,0.85)'; cx.shadowBlur = 18; }
+    else { cx.shadowColor = 'rgba(12,18,48,0.4)'; cx.shadowBlur = 8; cx.shadowOffsetY = 3; }
+    cx.fillStyle = woodG; path(); cx.fill(); cx.restore();
+    cx.strokeStyle = INK; cx.lineWidth = 2.4; path(); cx.stroke();
+    // Rope loops
+    const ix = Math.max(12, w * 0.14), rr = Math.max(4.5, Math.min(8, w * 0.04));
+    [[x + ix, y + 6], [x + w - ix, y + 6]].forEach(([px, py]) => {
+      cx.strokeStyle = '#8a5a28'; cx.lineWidth = 2.2; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(px, py - 5); cx.quadraticCurveTo(px - 3, py + 3, px, py + 8); cx.stroke();
+      cx.fillStyle = '#c08a48'; cx.strokeStyle = '#5a3410'; cx.lineWidth = 1.3;
+      cx.beginPath(); cx.arc(px, py + 1, rr, 0, TAU); cx.fill(); cx.stroke();
+    });
+    // Round carved medallion with level number
+    const medR = Math.min(h * 0.22, w * 0.16, 28);
+    const mx = x + w * 0.5, my = y + 10 + medR;
+    const mg = cx.createRadialGradient(mx - medR * 0.25, my - medR * 0.3, medR * 0.12, mx, my, medR);
+    mg.addColorStop(0, '#e8c080'); mg.addColorStop(0.55, '#b07840'); mg.addColorStop(1, '#6a3e18');
+    cx.fillStyle = mg; cx.beginPath(); cx.arc(mx, my, medR, 0, TAU); cx.fill();
+    cx.strokeStyle = '#4a2a12'; cx.lineWidth = Math.max(1.8, medR * 0.12); cx.stroke();
+    say(cx, '' + r.level, mx, my, medR * 1.2, '#2a1608', medR * 2);
+    const iy = y + h * 0.72, q = h * 0.16;
+    if (done) star(cx, mx, iy, q * 1.1, 1);
+    else if (r.open) {
+      cx.fillStyle = '#fff8e0'; cx.strokeStyle = INK; cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(mx - q * 0.65, iy - q * 0.85); cx.lineTo(mx + q * 0.95, iy); cx.lineTo(mx - q * 0.65, iy + q * 0.85); cx.closePath(); cx.fill(); cx.stroke();
+    } else {
+      lock(cx, mx, iy - q * 0.15, q * 0.95);
+    }
   }
   function star(cx, x, y, r, on) {
     cx.beginPath();
@@ -913,7 +952,7 @@ const HGWorld = (world) => {
       if (GATE && gate && on(hits.gate, x, y)) { out.push({ type: 'tap' }, { type: 'gate' }); return true; }
       const i = (hits.stops || []).findIndex((r) => on(r, x, y));
       if (i >= 0 && open(i)) { out.push({ type: 'tap' }); stop = i; mode = 'card'; t = 0; }
-      if (i < 0 && on(hits.book, x, y)) { out.push({ type: 'tap' }); mode = 'book'; page = 0; t = 0; return true; }
+      if (i < 0 && on(hits.book, x, y)) { out.push({ type: 'tap' }); mode = 'book'; page = Math.max(0, BOOK.findIndex((b) => save.bugs.indexOf(b[0]) < 0)) / 6 | 0; t = 0; return true; }
       return i >= 0;
     }
     if (mode === 'book') {
@@ -922,7 +961,9 @@ const HGWorld = (world) => {
       // Missing bug → jump to that stop's start card (Ted: no dead-end)
       const miss = (hits.bugs || []).find((q) => !q.found && on(q, x, y, 4));
       if (miss) {
-        const i = STOPS.findIndex((s) => s.id === miss.stop);
+        // Behind a padlock: go to the game that opens it, the one its words name
+        let i = STOPS.findIndex((s) => s.id === miss.stop);
+        while (i > 0 && !open(i)) i--;
         if (i >= 0 && open(i)) { out.push({ type: 'tap' }); stop = i; mode = 'card'; t = 0; return true; }
       }
       return true;
@@ -937,7 +978,7 @@ const HGWorld = (world) => {
   return {
     BUGS: 12, bugsGoal, bugsHave, wake, ready, load, save: () => ({ runs: Object.assign({}, save.runs), levels: Object.assign({}, save.levels), bugs: save.bugs.slice(), gate: gate ? 1 : 0 }),
     enter, setView, update, draw, press, drag, release, book: () => BOOK.map((b) => ({ id: b[0], name: b[1] })),
-    peek: () => Object.assign({ mode, stop: STOPS[stop].id, count: game ? game.count : 0, total: game ? game.total : 0, bugsHave: bugsHave(), bugsGoal: bugsGoal(), stops: (hits.stops || []).map((r, i) => Object.assign({ id: STOPS[i].id, open: !!open(i) }, r)), back: hits.back, play: hits.play, book: hits.book, gate: hits.gate, gateOpen: !!gate, pages: mode === 'book' ? hits.pages : null, page, levels: mode === 'card' ? hits.levels : null, next: STOPS[next()].id }, game ? game.peek() : null)
+    peek: () => Object.assign({ mode, stop: STOPS[stop].id, count: game ? game.count : 0, total: game ? game.total : 0, bugsHave: bugsHave(), bugsGoal: bugsGoal(), stops: (hits.stops || []).map((r, i) => Object.assign({ id: STOPS[i].id, open: !!open(i) }, r)), back: hits.back, play: hits.play, book: hits.book, gate: hits.gate, gateOpen: !!gate, pages: mode === 'book' ? hits.pages : null, bugs: mode === 'book' ? hits.bugs : null, page, levels: mode === 'card' ? hits.levels : null, next: STOPS[next()].id }, game ? game.peek() : null)
   };
 };
 if (typeof window !== 'undefined') { window.HGWorld2 = HGWorld(2); window.HGWorld3 = HGWorld(3); }

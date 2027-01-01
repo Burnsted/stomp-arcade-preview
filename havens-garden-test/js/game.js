@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.218-howto';
+const VER = 'v0.1.219-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -602,6 +602,7 @@ let W = 390, H = 844, dpr = 1, padB = SAFE_UI, padT = 12, SX = 0.5, SY = 0.5;
 let hit = {};
 /** Bottom Y of the painted top banner — layout + playfields sit below this. */
 let chromeBannerBottom = 56;
+let chromeBannerArt = 56;       // bottom edge of the painted banner itself
 /** Fullscreen requested after first Start/Play tap (Android Chrome). */
 let fsWanted = 0;
 
@@ -1363,6 +1364,7 @@ function drawTrophyCelebration() {
   if (!trophyCeleb) return;
   const n = trophyCeleb;
   if (n.unlock) { drawUnlockCard(n); return; }
+  if (n.finale) { drawFinaleCard(n); return; }
   trophyCelebPulse += 1 / 60;
   // Dim the whole scene so the card is the only job
   cx.fillStyle = 'rgba(24, 18, 12, 0.52)';
@@ -1453,6 +1455,55 @@ function drawTrophyCelebration() {
     font: '800 ' + (short ? 20 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
   hit.trophyYay = { x: bx, y: by, w: btnW, h: btnH };
+}
+
+/** Every bug in all three worlds found. Shown once, the next time she is on the Worlds page. */
+function allWorldsDone() {
+  const full = (k) => ((EX()[k] || {}).bugs || []).length >= 12;
+  return world1BugsFound() >= WORLD1_BUG_GOAL && full('world2') && full('world3');
+}
+function maybeFinale() {
+  if (EX().finaleSeen || !allWorldsDone()) return;
+  EX().finaleSeen = 1;
+  persist('finale');
+  trophyCelebQueue.push({ finale: 1, title: 'You finished every world!' });
+  advanceTrophyCelebration();
+}
+/** The very end: Haven cheers, her three worlds shine, and two ways to go on. */
+function drawFinaleCard() {
+  trophyCelebPulse += 1 / 60;
+  const box = typeof paintedBox === 'function' ? paintedBox : (x, y, w, h, fill) => drawUiChrome(x, y, w, h, 12, { fill, alpha: 1, line: 2.8 });
+  cx.fillStyle = 'rgba(24, 18, 12, 0.52)'; cx.fillRect(0, 0, W, H);
+  const side = W > H * 1.05, top = belowBanner(6), room = H - top - 10;
+  const w = Math.min(W - 24, side ? 760 : 560), h = Math.min(room, side ? 470 : 640), x = (W - w) / 2, y = top + (room - h) / 2;
+  box(x, y, w, h, '#FFF8E7');
+  const ts = Math.max(20, Math.min(36, h * 0.085)), bh = Math.max(46, Math.min(68, h * 0.15)), by = y + h - bh - 20;
+  drawUiText('You finished every world!', W / 2, y + 18 + ts * 0.7, { font: '800 ' + Math.round(ts) + 'px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: w - 44 });
+  const areaY = y + 24 + ts * 1.4, areaH = by - 12 - areaY;
+  const hav = side ? { x: x + 24, y: areaY, w: w * 0.3, h: areaH } : { x: x + w * 0.25, y: areaY, w: w * 0.5, h: areaH * 0.52 };
+  const gx = hav.x + hav.w / 2, gy = hav.y + hav.h / 2, gr = Math.min(hav.w, hav.h) * 0.62;
+  const glow = cx.createRadialGradient(gx, gy, gr * 0.2, gx, gy, gr); glow.addColorStop(0, 'rgba(255,222,96,0.8)'); glow.addColorStop(1, 'rgba(255,222,96,0)');
+  cx.fillStyle = glow; cx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+  if (window.HGLevelsE && HGLevelsE.drawPic) { const z = side ? 1.15 : 1.35; HGLevelsE.drawPic(cx, 'cheer', gx - hav.w * z / 2, gy - hav.h * z / 2, hav.w * z, hav.h * z); }
+  const wx = side ? hav.x + hav.w + 10 : x + 18, ww = x + w - 22 - wx, wy = side ? areaY : hav.y + hav.h + 8, wh = side ? areaH : areaH * 0.48 - 8;
+  const r = Math.min(ww / 6 - 7, wh / 2 - 8);
+  [1, 2, 3].forEach((n, i) => {
+    const px = wx + ww * (i + 0.5) / 3, py = wy + wh / 2 + Math.sin(trophyCelebPulse * 2 + i) * 2, im = typeof worldPic === 'function' ? worldPic(n) : null;
+    cx.save(); cx.beginPath(); cx.arc(px, py, r, 0, 7); cx.clip();
+    if (im) cx.drawImage(im, px - r, py - r, r * 2, r * 2); else drawPlaceStoryScene(['run', 'butter', 'night'][i], px - r, py - r, r * 2, r * 2);
+    cx.restore();
+    drawPaintedGoldRing(px, py, r);
+    drawCheckBadge(px + r * 0.68, py - r * 0.68, Math.max(11, r * 0.24));
+  });
+  const bw = (w - 56) / 2;
+  hit.trophyYay = { x: x + 20, y: by, w: bw, h: bh }; hit.finaleColor = { x: x + 36 + bw, y: by, w: bw, h: bh };
+  box(x + 20, by, bw, bh, '#5ecf7a'); box(x + 36 + bw, by, bw, bh, '#ffe08a');
+  const f = { font: '800 ' + Math.round(bh * 0.42) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0, fit: bw - 30 };
+  drawUiText('Play again', x + 20 + bw / 2, by + bh * 0.56, f); drawUiText('Color', x + 36 + bw * 1.5, by + bh * 0.56, f);
+}
+function drawCheckBadge(x, y, r) {
+  cx.fillStyle = '#46a84a'; cx.strokeStyle = '#2b1a10'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); cx.stroke();
+  cx.strokeStyle = '#fff'; cx.lineWidth = Math.max(2.5, r * 0.24); cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.beginPath(); cx.moveTo(x - r * 0.45, y); cx.lineTo(x - r * 0.1, y + r * 0.36); cx.lineTo(x + r * 0.5, y - r * 0.36); cx.stroke();
 }
 
 /** Something new opened: its picture, its name, and a big button straight to it. */
@@ -6189,6 +6240,8 @@ function openWorld1BugGate() {
 /** Bug Book missing slot → that stop, with the painted arrow coach (never a finger). */
 function goFindBugAt(stopId) {
   const id = stopId === 'play' || stopId === 'meadow' ? 'run' : stopId;
+  // Still padlocked: Home points at the game that opens it, no how-to on top
+  if (placeLocked(id)) { goTitleHome(); homePage = 1; homeLockHint = null; choosePlace(id); homeLockHint = homeLockHint || { fromId: id, t: 0, life: 2.8 }; return; }
   choosePlace(id);
   // Force Bees-style arrow how-to so she sees where to act
   try {
@@ -6396,6 +6449,7 @@ function enterWorldsMap() {
   announce('Worlds');
   AudioFX.ui();
   snapshotRuntime();
+  maybeFinale();
 }
 
 function enterWorldPlay(n) {
@@ -14837,6 +14891,7 @@ function drawHomeStoryBanner(opts) {
     hit.worldsChip = world;
     drawHomeShareInBanner(world.x + world.w, worldArtY, worldW);
 
+    chromeBannerArt = by + rowH;
     chromeBannerBottom = Math.max(by + rowH + 4, world.y + world.h + 2);
     _bannerPaint.bottom = chromeBannerBottom;
     return chromeBannerBottom;
@@ -14915,6 +14970,7 @@ function drawHomeStoryBanner(opts) {
     hit.shareChip = shareHit;
   }
 
+  chromeBannerArt = by + bh;
   chromeBannerBottom = Math.max(by + bh + 8, btnY + btnS + labelPad + 4);
   _bannerPaint.bottom = chromeBannerBottom;
   return chromeBannerBottom;
@@ -15505,6 +15561,7 @@ function drawMenu() {
       locked: heroLocked, done: heroDone, playNext: 1, signMax: Math.min(200 * z, W * 0.5)
     });
     pushPlace(heroRect, hero, bugsDone);
+    if (homeLockHint) homeLockHint.hero = { x: heroCx, y: heroCy, r: heroR, side: landscape };
 
     const gridTop = landscape ? availTop : heroRect.y + heroRect.h + 8;
     const gridBot = landscape ? availBot : availBot - moreH - 6;
@@ -15548,6 +15605,13 @@ function drawMenu() {
   if (homeLockHint) {
     homeLockHint.t = (homeLockHint.t || 0) + 1 / 60;
     if (homeLockHint.t >= homeLockHint.life) homeLockHint = null;
+    else if (homePage === 2) homePage = 1;              // the game to play first is on the first page
+    else if (homeLockHint.hero) {
+      // The arrow that says "this one first": it bounces beside the Play next picture
+      const q = homeLockHint.hero, aw = Math.max(54, q.r * 0.7), ah = aw * 0.54, bob = Math.sin(homeLockHint.t * 9) * 7;
+      const right = q.x + q.r + 6 + aw + 14 < W && !q.side;
+      drawPaintedPageArrow(right ? q.x + q.r + 8 + bob : Math.max(4, q.x - q.r * 1.02 - aw * 0.45 + bob), q.y - ah / 2, aw, ah, right ? -1 : 1);
+    }
   }
   drawModeCoach();
   drawCue();
@@ -16607,6 +16671,11 @@ function onDown(e) {
       bankRunIfLeaving();
       trophyCeleb = null;
       openUnlocked(id);
+      return;
+    }
+    if (trophyCeleb.finale) {
+      const color = hit.finaleColor && inRect(p, hit.finaleColor);
+      if (color || (hit.trophyYay && inRect(p, hit.trophyYay))) { dismissTrophyCelebration(); if (color) enterColorHub(); else goTitleHome(); }
       return;
     }
     if (hit.trophyYay && inRect(p, hit.trophyYay)) {
@@ -18912,6 +18981,8 @@ window.HavensGarden = {
   sceneHavenH,
   bannerProbe,
   bannerBottom: () => bannerBottomY(),
+  /** What is really painted on this frame: bottom of the banner, the Worlds button with its word, the floating Home. */
+  chromeRects: () => ({ banner: chromeBannerArt, worlds: hit.worldsChip || null, home: floatingHomeRect() }),
   floatingHomeRect: () => floatingHomeRect(),
   /** Test helper: set shopFlash without buying (Ted 197 header must stay Shop). */
   __setShopFlash: (t) => { shopFlash = String(t || ''); },

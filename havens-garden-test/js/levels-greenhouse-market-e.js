@@ -323,23 +323,94 @@ const HGLevelsE = (() => {
       drawLevel(cx, n, bx, by, bw, bh, wide, !allDone && n === now);
     }
   }
+  /** Round wooden medallion with a carved level number (Ted 219 — no flat square tiles). */
+  function woodMedallion(cx, cx0, cy0, r, label) {
+    cx.save();
+    cx.fillStyle = 'rgba(40,22,8,0.28)';
+    cx.beginPath(); cx.ellipse(cx0 + 1.5, cy0 + 2.5, r * 0.95, r * 0.55, 0, 0, 7); cx.fill();
+    const g = cx.createRadialGradient(cx0 - r * 0.25, cy0 - r * 0.3, r * 0.15, cx0, cy0, r);
+    g.addColorStop(0, '#e2b878'); g.addColorStop(0.55, '#b07840'); g.addColorStop(1, '#6a3e18');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(cx0, cy0, r, 0, 7); cx.fill();
+    cx.strokeStyle = '#4a2a12'; cx.lineWidth = Math.max(2, r * 0.12); cx.stroke();
+    // Inner carved ring
+    cx.strokeStyle = 'rgba(60,30,10,0.55)'; cx.lineWidth = Math.max(1.4, r * 0.08);
+    cx.beginPath(); cx.arc(cx0, cy0, r * 0.72, 0, 7); cx.stroke();
+    cx.strokeStyle = 'rgba(255,230,180,0.5)'; cx.lineWidth = Math.max(1.2, r * 0.06);
+    cx.beginPath(); cx.arc(cx0, cy0, r * 0.78, -2.4, -0.4); cx.stroke();
+    text(cx, '' + label, cx0, cy0 + r * 0.06, r * 1.15, '#2a1608');
+    cx.restore();
+  }
+  /** Hanging garden signpost plank — notched top for rope, bowed sides (Ted 219). */
+  function gardenSignPlank(cx, x, y, w, h, tint) {
+    const notch = Math.max(10, Math.min(18, w * 0.05));
+    const bow = Math.max(4, Math.min(10, h * 0.08));
+    const path = () => {
+      cx.beginPath();
+      cx.moveTo(x + notch, y + 3);
+      cx.quadraticCurveTo(x + w * 0.28, y - bow * 0.35, x + w * 0.5, y + 1);
+      cx.quadraticCurveTo(x + w * 0.72, y + bow * 0.4, x + w - notch, y + 3);
+      // right rope ear
+      cx.quadraticCurveTo(x + w - 1, y + 8, x + w - 2, y + notch + 2);
+      cx.quadraticCurveTo(x + w + bow * 0.45, y + h * 0.45, x + w - 3, y + h - bow);
+      cx.quadraticCurveTo(x + w * 0.7, y + h + bow * 0.55, x + w * 0.5, y + h - 1);
+      cx.quadraticCurveTo(x + w * 0.3, y + h + bow * 0.45, x + 3, y + h - bow);
+      cx.quadraticCurveTo(x - bow * 0.4, y + h * 0.5, x + 2, y + notch + 2);
+      cx.quadraticCurveTo(x + 1, y + 8, x + notch, y + 3);
+      cx.closePath();
+    };
+    const wood = cx.createLinearGradient(x, y, x + w * 0.18, y + h);
+    wood.addColorStop(0, '#d0a060'); wood.addColorStop(0.4, '#a87838'); wood.addColorStop(1, '#6e4218');
+    cx.fillStyle = wood; path(); cx.fill();
+    cx.save(); path(); cx.clip();
+    cx.strokeStyle = 'rgba(40,18,6,0.32)'; cx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const gy = y + 10 + i * ((h - 16) / 3.2);
+      cx.beginPath(); cx.moveTo(x + 6, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2.5 : -2.5), x + w - 6, gy); cx.stroke();
+    }
+    if (tint) { cx.fillStyle = tint; cx.fillRect(x + 3, y + 4, w - 6, h - 8); }
+    cx.fillStyle = 'rgba(255,225,170,0.22)'; cx.fillRect(x + 5, y + 4, w - 10, Math.max(5, h * 0.2));
+    cx.restore();
+    cx.strokeStyle = '#4a2a10'; cx.lineWidth = 2.8; path(); cx.stroke();
+  }
+  /** Rope loops that hang a garden sign plank from above. */
+  function ropeHang(cx, x, y, w, inset) {
+    const ix = inset == null ? Math.max(16, w * 0.13) : inset;
+    const ly = y + 5, r = Math.max(5, Math.min(9, w * 0.028));
+    [[x + ix, ly], [x + w - ix, ly]].forEach(([px, py]) => {
+      cx.strokeStyle = '#8a5a28'; cx.lineWidth = Math.max(2.4, r * 0.5); cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(px - 2, py - 14); cx.quadraticCurveTo(px + 5, py - 4, px, py + 8); cx.stroke();
+      cx.fillStyle = '#c08a48'; cx.strokeStyle = '#5a3410'; cx.lineWidth = 1.5;
+      cx.beginPath(); cx.arc(px, py + 3, r, 0, 7); cx.fill(); cx.stroke();
+      cx.fillStyle = '#6a4018'; cx.beginPath(); cx.arc(px, py + 3, r * 0.28, 0, 7); cx.fill();
+    });
+  }
   function drawLevel(cx, n, x, y, w, h, tall, glow) {
     const opened = isOpen(shown, n), fin = done(shown) >= n, tell = lockedT > 0 && lockedN === n, first = lockedT > 0 && n === done(shown) + 1;
     cx.save();
     const beat = first ? 1 + 0.03 * Math.abs(Math.sin(clock * 7)) : glow ? 1 + 0.008 * Math.sin(clock * 4) : 1;
     cx.translate(x + w / 2 + (tell ? Math.sin(lockedT * 40) * Math.max(0, lockedT - 2.2) * 14 : 0), y + h / 2); cx.scale(beat, beat); cx.translate(-x - w / 2, -y - h / 2);
+    // Soft ground shadow — no chrome box
+    cx.fillStyle = 'rgba(40, 24, 10, 0.22)';
+    cx.beginPath(); cx.ellipse(x + w * 0.5, y + h - 2, w * 0.42, Math.max(5, h * 0.06), 0, 0, 7); cx.fill();
+    const sx = x + 2, sy = y + 8, sw = w - 4, sh = h - 12;
     if (glow || first) {
-      const a = 0.5 + 0.5 * Math.sin(clock * 4);
-      cx.save(); cx.shadowColor = 'rgba(255,176,32,0.95)'; cx.shadowBlur = 16 + 14 * a; box(cx, x, y, w, h, 10, '#ffb020'); cx.restore();
+      const a = 0.45 + 0.45 * Math.sin(clock * 4);
+      cx.save();
+      cx.shadowColor = 'rgba(255, 190, 60, ' + (0.55 + 0.35 * a) + ')';
+      cx.shadowBlur = 18 + 10 * a;
+      gardenSignPlank(cx, sx, sy, sw, sh, opened ? 'rgba(255,240,200,0.12)' : 'rgba(80,60,40,0.16)');
+      cx.restore();
+    } else {
+      gardenSignPlank(cx, sx, sy, sw, sh, opened ? 'rgba(255,240,200,0.1)' : 'rgba(80,60,40,0.18)');
     }
-    // Ted 211: level picks are painted wood crates/boards, not flat rounded tiles
-    woodPlank(cx, x, y, w, h, opened ? 'rgba(255,240,200,0.1)' : 'rgba(80,60,40,0.18)');
-    if (glow) { cx.strokeStyle = '#e08a10'; cx.lineWidth = 4; cx.beginPath(); cx.roundRect(x + 2, y + 2, w - 4, h - 4, 8); cx.stroke(); }
-    const s = tall ? Math.min(w * 0.42, h * 0.32) : Math.min(h * 0.72, w * 0.24), nx = tall ? x + 10 : x + 14, ny = tall ? y + 10 : y + (h - s) / 2;
-    woodPlank(cx, nx, ny, s, s, 'rgba(255,248,230,0.35)');
-    text(cx, '' + (tell ? done(shown) + 1 : n), nx + s / 2, ny + s / 2 + s * 0.04, s * 0.78, INK);
-    const mr = Math.max(13, s * 0.2), mw = tall ? 0 : mr * 2 + 16;
-    const ax = tall ? x + 10 : nx + s + 12, ay = tall ? ny + s + 8 : y + 12, aw = tall ? w - 20 : x + w - ax - 12 - mw, ah = tall ? y + h - ay - 12 : h - 24;
+    ropeHang(cx, sx, sy, sw);
+    const medR = tall ? Math.min(w * 0.16, h * 0.16, 36) : Math.min(h * 0.34, w * 0.11, 40);
+    const mx = tall ? x + w * 0.5 : x + 14 + medR;
+    const my = tall ? y + 20 + medR : y + h * 0.5;
+    woodMedallion(cx, mx, my, medR, tell ? done(shown) + 1 : n);
+    const mr = Math.max(13, medR * 0.42), mw = tall ? 0 : mr * 2 + 16;
+    const ax = tall ? x + 12 : mx + medR + 12, ay = tall ? my + medR + 8 : y + 14;
+    const aw = tall ? w - 24 : x + w - ax - 12 - mw, ah = tall ? y + h - ay - 14 : h - 28;
     const list = faces(shown, tell ? done(shown) + 1 : n);
     if (tell) {                                              // tapped too early: this one first
       const fh = Math.min(30, ah * 0.3);
@@ -348,14 +419,14 @@ const HGLevelsE = (() => {
       cx.restore(); hits.push({ level: n, x, y, w, h });
       return;
     }
-    cx.save(); if (!opened) cx.globalAlpha = 0.45;
+    cx.save(); if (!opened) cx.globalAlpha = 0.5;
     const run = store().runs[shown] && store().runs[shown][n], begun = opened && run && list.some((k) => haveOf(shown, run, k) > 0);
     if (tall && list.length > 2) { const c = 2, rw = aw / c, rh = ah / 2; list.forEach((k, i) => tokens(cx, [k], ax + (i % c) * rw, ay + (i / c | 0) * rh, rw, rh, begun ? [haveOf(shown, run, k)] : null)); }
     else if (tall && list.length === 2) list.forEach((k, i) => tokens(cx, [k], ax, ay + i * ah / 2, aw, ah / 2, begun ? [haveOf(shown, run, k)] : null));
     else if (!tall && list.length > 3) list.forEach((k, i) => tokens(cx, [k], ax + (i % 2) * aw / 2, ay + (i / 2 | 0) * ah / 2, aw / 2, ah / 2, begun ? [haveOf(shown, run, k)] : null));
     else tokens(cx, list, ax, ay + (tall ? Math.max(0, ah - 190) / 2 : 0), aw, Math.min(ah, tall ? 190 : 130), begun ? list.map((k) => haveOf(shown, run, k)) : null);
     cx.restore();
-    const cxm = tall ? x + w - mr - 14 : x + w - mr - 14, cym = tall ? ny + s / 2 : y + h / 2;
+    const cxm = x + w - mr - 16, cym = tall ? my : y + h / 2;
     if (fin) tick(cx, cxm, cym, mr); else if (!opened) lock(cx, cxm, cym - mr * 0.3, mr);
     cx.restore();
     hits.push({ level: n, x, y, w, h });
@@ -620,6 +691,7 @@ const HGLevelsE = (() => {
     seedPick: () => { const m = missingSeeds()[0]; return m ? m.key : null; },
     bind: (h) => { host = h; }, faces, tokens, lock, arrow, seen: (g) => !!(host && store().seen[g]), start: (g, n) => play(g, Math.min(n, done(g) + 1)), picOf: pic, get run() { return cur ? cur.run : null; }, get errand() { return errand; }, set errand(g) { errand = g; },
     get level() { return cur ? cur.level : 0; }, get card() { return card; },
+    drawPic: (cx, name, x, y, w, h) => draw1(cx, name, x, y, w, h),
     sync, finish, bar: () => { const b = barBox(host.view()); return { x: b.x + 6, y: b.y, w: b.w - 12, h: b.h }; }, barBottom: () => { const b = barBox(host.view()); return b.y + b.h; },
     peek: () => ({ phase, shown, demo, game: cur && cur.game, level: cur ? cur.level : 0, wait, errand,
       have: cur ? goals(cur.game, cur.level).map((k) => [k.key, haveOf(cur.game, cur.run, k), k.n]) : null,
