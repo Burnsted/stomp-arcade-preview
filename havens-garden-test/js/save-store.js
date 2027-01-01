@@ -44,11 +44,14 @@ const HGSaveStore = (() => {
   function parse(key) {
     try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; }
   }
+  /** True only when the browser really kept it (storage can be full). */
   function write(key, obj) {
+    let kept = false;
     ignoreStorage = true;
-    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
+    try { localStorage.setItem(key, JSON.stringify(obj)); kept = true; } catch (e) {}
     // release on next tick so our own write doesn't look remote
     setTimeout(() => { ignoreStorage = false; }, 0);
+    return kept;
   }
   function remove(key) {
     ignoreStorage = true;
@@ -79,17 +82,70 @@ const HGSaveStore = (() => {
     return save;
   }
 
+  /* Her pictures are most of the save. Only the newest backup carries them, and
+     backups always give way when the real save needs the room. */
+  const ART = ['freeDrawGallery', 'freeDrawDraft', 'kidArtGallery'];
+  function withoutArt(save) {
+    const ex = Object.assign({}, save && save.extras);
+    ART.forEach((a) => { delete ex[a]; });
+    return Object.assign({}, save, { extras: ex });
+  }
+  function slimBackup(key) {
+    const b = parse(key);
+    if (!b || !b.save || b.noArt) return false;
+    const had = ART.some((a) => b.save.extras && b.save.extras[a]);
+    if (!had) return false;
+    b.save = withoutArt(b.save); b.noArt = 1;
+    return write(key, b);
+  }
+  /** Backup slots, oldest first. */
+  function backupKeys() {
+    const k = keys(), all = [];
+    for (let i = 0; i < BACKUP_N; i++) {
+      const b = parse(k.backup(i));
+      if (b) all.push({ key: k.backup(i), at: +b.at || 0 });
+    }
+    return all.sort((a, b) => a.at - b.at).map((b) => b.key);
+  }
+  /** The real save comes first: make room step by step until it fits. */
+  function writeMain(save) {
+    const k = keys();
+    if (write(k.pk, save)) return true;
+    const old = backupKeys();
+    for (const key of old) if (slimBackup(key) && write(k.pk, save)) return true;
+    for (const key of old) { remove(key); if (write(k.pk, save)) return true; }
+    if (parse(k.preMig)) { remove(k.preMig); if (write(k.pk, save)) return true; }
+    return false;
+  }
+
+  /** A quiet game still gets a fresh backup every few minutes. */
+  const BACKUP_EVERY = 180000;
+  let lastAt = -1;
+  function lastBackupAt() {
+    if (lastAt < 0) {
+      lastAt = 0;
+      for (let i = 0; i < BACKUP_N; i++) { const b = parse(keys().backup(i)); if (b) lastAt = Math.max(lastAt, +b.at || 0); }
+    }
+    return lastAt;
+  }
+
   function rotateBackup(saveSnapshot) {
     const k = keys();
     let meta = parse(k.backupMeta) || { next: 0, count: 0 };
     const i = meta.next % BACKUP_N;
-    write(k.backup(i), {
+    const entry = {
       at: Date.now(),
       revision: saveSnapshot.revision | 0,
       writerId: TAB_ID,
       save: saveSnapshot
-    });
+    };
+    for (let j = 0; j < BACKUP_N; j++) if (j !== i) slimBackup(k.backup(j));
+    if (!write(k.backup(i), entry)) {
+      entry.save = withoutArt(saveSnapshot); entry.noArt = 1;
+      if (!write(k.backup(i), entry)) return;
+    }
     meta.next = (i + 1) % BACKUP_N;
+    lastAt = Date.now();
     meta.count = Math.min(BACKUP_N, (meta.count | 0) + 1);
     write(k.backupMeta, meta);
   }
@@ -167,14 +223,36 @@ const HGSaveStore = (() => {
         }
       }
       stamp(save, reason);
-      write(k.pk, save);
+      if (!writeMain(save)) return { ok: false, reason: 'storage-full' };
       // Rotate recovery backup on meaningful gameplay events
       const important = /plant|water|grow|buy|harvest|undo|reset|migrate|backup|restore|interrupt/i.test(reason || '');
-      if (important || opts.backup) rotateBackup(JSON.parse(JSON.stringify(save)));
+      const stale = !(Date.now() - lastBackupAt() < BACKUP_EVERY);
+      if (important || stale || opts.backup) rotateBackup(JSON.parse(JSON.stringify(save)));
       return { ok: true, revision: save.revision | 0 };
     } catch (e) {
       return { ok: false, reason: 'err', error: String(e && e.message || e) };
     }
+  }
+
+  /** Newest good backup made since the last Start over, with the newest pictures put back. */
+  function rescueFromBackups() {
+    const k = keys(), tomb = parse(k.tombstone), since = (tomb && +tomb.at) || 0;
+    const good = [];
+    for (let i = 0; i < BACKUP_N; i++) {
+      const b = parse(k.backup(i));
+      if (b && b.save && typeof b.save === 'object' && (+b.at || 0) > since) good.push(b);
+    }
+    if (!good.length) return null;
+    good.sort((a, b) => (b.at - a.at) || ((b.revision | 0) - (a.revision | 0)));
+    const best = good[0].save;
+    if (good[0].noArt) {
+      const art = good.find((b) => !b.noArt && b.save.extras);
+      if (art) {
+        best.extras = best.extras || {};
+        ART.forEach((a) => { if (art.save.extras[a]) best.extras[a] = art.save.extras[a]; });
+      }
+    }
+    return best;
   }
 
   /**
@@ -193,6 +271,20 @@ const HGSaveStore = (() => {
       s.legacyImported = 1;
       if (s.schemaVersion == null) s.schemaVersion = SCHEMA_VERSION;
       return { save: s, source: 'birthday.v2', importedLegacy: false };
+    }
+
+    // The save is there but cannot be read: bring back her newest good backup, never an empty garden
+    let broken = null;
+    try { broken = localStorage.getItem(k.pk); } catch (e) {}
+    if (broken !== null) {
+      const kept = rescueFromBackups();
+      if (kept) {
+        const s = migrateFn(kept);
+        s.legacyImported = 1;
+        if (s.schemaVersion == null) s.schemaVersion = SCHEMA_VERSION;
+        persist(s, 'rescued', { force: true });
+        return { save: s, source: 'rescued-backup', importedLegacy: false };
+      }
     }
 
     if (tomb) {
