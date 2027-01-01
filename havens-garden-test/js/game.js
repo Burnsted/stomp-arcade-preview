@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.217-howto';
+const VER = 'v0.1.218-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -895,6 +895,9 @@ function journeyPathLocked(idx) {
 
 function journeyStopLocked(idx) {
   const stop = JOURNEY_STOPS[idx];
+  if (!stop) return true;
+  // Greenhouse uses the seeds gate (not merely “Flower Run won”)
+  if (stop.id === 'greenhouse') return greenhousePathLocked() || journeyCoinLocked(stop);
   return journeyPathLocked(idx) || journeyCoinLocked(stop);
 }
 
@@ -1768,9 +1771,12 @@ function freeOutdoorSpot() {
 /** Any bed with an open slot (null or mix.length < FLOWERS_PER_BED). */
 function emptyBedsWaiting() { return freeIndoorSpot() >= 0; } // seeds only grow in the greenhouse
 function hasPlantRoom() { return emptyBedsWaiting(); }
-/** Basket flowers OR seed packs, plus an empty pot. */
+/** Basket flowers OR seed packs — never invent starter packs as a side effect. */
 function hasPlantableSource() {
-  return bouquet.length > 0 || (EX().seeds | 0) > 0 || Object.keys(seedPacks()).length > 0;
+  const packs = (EX().packs && typeof EX().packs === 'object') ? EX().packs : {};
+  const packN = Object.keys(packs).reduce((n, k) => n + ((packs[k] | 0) > 0 ? 1 : 0), 0);
+  return bouquet.length > 0 || (EX().seeds | 0) > 0 || packN > 0
+    || !!(seedBasketCarry && ((EX().seeds | 0) > 0 || packN > 0));
 }
 /** Basket/seeds AND room in beds — plant after a dusk run (no pick-20 gate). */
 function canStartPlant() {
@@ -1781,13 +1787,14 @@ function plantingInProgress() {
   return (SAVE.step === 'plant' || nurseryMode === 'plant') && hasPlantableSource() && hasPlantRoom();
 }
 
-/** Packets of the kinds she has collected: { rose: 4, ... }. Everyone starts with three. */
+/** Packets of the kinds she has collected: { daisy: 4, ... }. Empty until Flower Run / drying. */
 function seedPacks() {
   const ex = EX();
   if (!ex.packs || typeof ex.packs !== 'object') {
-    ex.packs = {}; ex.packKinds = [];
-    PACKET_KINDS.slice(0, 3).forEach((id) => { ex.packs[id] = PACKET_SEEDS; ex.packKinds.push(id); });
+    ex.packs = {};
+    if (!Array.isArray(ex.packKinds)) ex.packKinds = [];
   }
+  if (!Array.isArray(ex.packKinds)) ex.packKinds = Object.keys(ex.packs);
   return ex.packs;
 }
 /** A present for playing: the next kind she has not met, or more of the one she is lowest on. */
@@ -1859,13 +1866,21 @@ function takePlantSource(id) {
   return false;
 }
 
-/** First Greenhouse visit: starter seed packs only — never pre-plant beds (Ted: plant after Flower Run). */
+/** First Greenhouse visit after seeds exist: starter packs if drying left her short — never pre-plant beds. */
 function ensureLivingGreenhouse() {
   ensureBedCapacity();
   if (EX().ghStarterSeeded) return;
+  // Ted 218: never seed a locked fresh save — Greenhouse opens only once seeds exist
+  if (!hasPlantableSource() && !journeyStopDone('run')) return;
   EX().ghStarterSeeded = 1;
   syncGhExpandStage();
-  seedPacks(); // ensure starter packets exist
+  const packs = seedPacks();
+  if (!Object.keys(packs).some((k) => (packs[k] | 0) > 0)) {
+    PACKET_KINDS.slice(0, 3).forEach((id) => {
+      packs[id] = PACKET_SEEDS;
+      if (EX().packKinds.indexOf(id) < 0) EX().packKinds.push(id);
+    });
+  }
   EX().seeds = Math.max(EX().seeds | 0, 8);
 }
 
@@ -4259,9 +4274,24 @@ function applyReturnTimeLapse() {
   }
 }
 
+/** Older / mid-progress saves that already used the Greenhouse stay open. */
+function greenhouseAlreadyUsed() {
+  if ((EX().ghBlooms | 0) > 0) return true;
+  if (EX().journeyDone && EX().journeyDone.greenhouse) return true;
+  if (EX().ghStarterSeeded) return true;
+  return [].concat(SAVE.beds || [], SAVE.outdoorBeds || []).some((b) => b && (
+    ((b.mix || []).length > 0) || (b.grown | 0) > 0 || b.watered
+  ));
+}
+
+/**
+ * Ted 218: Greenhouse stays locked until seeds exist (Flower Run → dry → basket).
+ * Progressed 195/217 saves that already used GH stay open.
+ */
 function greenhousePathLocked() {
-  const i = JOURNEY_STOPS.findIndex((s) => s.id === 'greenhouse');
-  return i >= 0 && journeyStopLocked(i);
+  if (greenhouseAlreadyUsed()) return false;
+  if (hasPlantableSource()) return false;
+  return true;
 }
 
 /** Bounce “Pick flowers first” from locked Greenhouse → Flower Run on Home. */
@@ -7119,23 +7149,25 @@ function drawMarketCrate(x, y, w, h, kind, n, opts) {
     drawFzImage(crate, dx, dy, dw, dh);
     cx.globalAlpha = 1;
 
-    // Ted 217 / 214 sizing: sit inside; only top half above the rim
-    const rimY = dy + dh * 0.22;
-    const basePic = Math.max(36, bh * 0.42);
-    let picH = Math.max(50, Math.round(basePic * 1.35));
-    let picW = Math.min(bw * 0.9, picH * 1.1);
+    // Ted 218: ~2× peek — top half above Franz rim; chalk numbers stay clear (drawn last)
+    const rimY = dy + dh * 0.26;
+    const chalkTop = dy + dh * 0.54;
+    // Size for a clear half-above-rim peek inside the chalk-safe band
+    let picH = Math.max(88, Math.round(Math.min(bh * 1.35, (chalkTop - (opts.artCeil != null ? opts.artCeil : dy - bh)) * 1.05)));
+    let picW = Math.min(bw * 0.98, picH * 1.1);
     let px = bx + (bw - picW) / 2;
-    // Anchor deep in the crate so sprites peek ~half above rim
-    let py = rimY + picH * 0.12;
+    // Anchor so ~half the visible sprite sits above the rim
+    let py = rimY + picH * 0.10;
     if (opts.artCeil != null && (py - picH * 0.55) < opts.artCeil) {
       const wantTop = opts.artCeil + 2;
-      const peek = Math.max(8, py - wantTop);
-      picH = Math.min(picH, Math.round(peek / 0.55));
-      picH = Math.max(40, picH);
-      picW = Math.min(bw * 0.9, picH * 1.1);
+      // Keep as much peek as the ceil allows — never crush below a readable half-peek
+      const maxH = Math.max(88, Math.round((py - wantTop) / 0.45));
+      picH = Math.min(picH, maxH);
+      picW = Math.min(bw * 0.98, picH * 1.1);
       px = bx + (bw - picW) / 2;
-      py = rimY + picH * 0.12;
+      py = rimY + picH * 0.10;
     }
+    if (py + picH * 0.18 > chalkTop) py = chalkTop - picH * 0.18;
     if (want === 'fetch') {
       const half = picW * 0.46;
       if (window.HGLevelsE && HGLevelsE.pic) {
@@ -7149,17 +7181,17 @@ function drawMarketCrate(x, y, w, h, kind, n, opts) {
     } else {
       cx.save();
       if (!n) cx.globalAlpha = 0.45;
-      // Props draw upward from the anchor (~0.7×s)
-      if (kind === 'jar') drawHoneyJarProp(px + picW / 2, py + picH * 0.15, picH * 0.62);
-      else if (kind === 'bouquet') drawBouquetProp(px + picW / 2, py + picH * 0.15, picH * 0.62);
-      else drawFlowerStackProp(px + picW / 2, py + picH * 0.1, Math.max(1, n | 0), picH * 0.58);
+      // Ted 218: draw props near full picH so the visible peek matches the AABB (~top half above rim)
+      if (kind === 'jar') drawHoneyJarProp(px + picW / 2, py + picH * 0.08, picH * 0.98);
+      else if (kind === 'bouquet') drawBouquetProp(px + picW / 2, py + picH * 0.08, picH * 1.02);
+      else drawFlowerStackProp(px + picW / 2, py + picH * 0.06, Math.max(1, n | 0), picH * 0.96);
       cx.restore();
     }
     if (hit.market) {
       if (!hit.market.crateArts) hit.market.crateArts = [];
       if (!hit.market.crateBoxes) hit.market.crateBoxes = [];
-      const visTop = Math.max(py - picH * 0.55, (opts.artCeil != null ? opts.artCeil : py - picH * 0.55));
-      hit.market.crateArts.push({ x: px, y: visTop, w: picW, h: (py + picH * 0.35) - visTop, kind });
+      const visTop = Math.max(py - picH * 0.62, (opts.artCeil != null ? opts.artCeil : py - picH * 0.62));
+      hit.market.crateArts.push({ x: px, y: visTop, w: picW, h: (py + picH * 0.28) - visTop, kind });
       hit.market.crateBoxes.push({ x, y, w, h, kind });
     }
 
@@ -7301,8 +7333,9 @@ function drawMarketScene() {
   const sellBandBot = lowMarket ? groundY + 6 : groundY - 4;
   const sellBandTop = lowMarket ? sellBandBot - sellRowH : sellBandBot - sellBarH - 4 - sellRowH - 4;
   const cartFloor = sellBandTop - 6;
-  // Strictly below Haven / ladybug feet so goods never cover legs
-  marketCrateArtCeil = cartFloor + 1;
+  // Ted 218: allow crate goods to peek ~half above the Franz rim. Final ceil is
+  // tightened after Haven/ladybug draw so peeks don't cover legs.
+  marketCrateArtCeil = sellBandTop - Math.round(sellRowH * 0.55);
   // Franz title footprint (ropes+board) — Haven head must clear this
   const titleTopY = belowBanner(6);
   const titleHEst = 66;
@@ -7310,11 +7343,23 @@ function drawMarketScene() {
 
   if (usedStorybook) {
     // Ted: Haven with approved short pigtails (havenFront) — sell.webp has wrong ponytail
-    // Ted 217: 214 spots + topClear so title plank never covers her head
-    const hh = sceneHavenH({ feetY: cartFloor, topClear: titleClearY });
-    const margin = 16;
+    // Ted 218: tablet uses the same screen-height ratio as phone (not a tiny far-left figure)
+    const tabletMarket = Math.min(W, H) >= 700;
+    const phonePlayH = Math.max(160, H - Math.max(0, (chromeBannerBottom || 0) - padT));
+    const hh = sceneHavenH({
+      feetY: cartFloor,
+      topClear: titleClearY,
+      frac: 0.34,
+      playH: phonePlayH,
+      // Keep phone-approved height on tablet; never shrink just because the canvas is wide
+      min: tabletMarket ? Math.round(phonePlayH * 0.32) : undefined
+    });
+    const margin = tabletMarket ? Math.max(36, Math.round(W * 0.06)) : 16;
     const half = havenPoseHalfW('havenFront', hh);
-    const havenX = Math.max(margin + half, Math.min(hh * 0.4, W * 0.22));
+    // Path left of the ladybug — stand on the path (not glued to the far left edge)
+    const havenX = tabletMarket
+      ? Math.max(margin + half, Math.min(W * 0.32, Math.max(W * 0.22, standX + standW * 0.12)))
+      : Math.max(margin + half, Math.min(hh * 0.4, W * 0.22));
     marketHavenRight = havenX + half;
     const underSign = W > H && window.HGLevelsE && HGLevelsE.playing('market') ? 64 : 24; // the goal sign hangs over the roof sideways
     const cartH = Math.min(standH * 0.88, cartFloor - top - underSign);
@@ -7334,19 +7379,23 @@ function drawMarketScene() {
     if (sbLady && sbLady.width) {
       const ladyH = Math.min(hh * 0.55, cartH * 0.48, 150);
       const ladyW = ladyH * (sbLady.width / sbLady.height);
-      const ladyX = Math.min(cartX - ladyW - 2, Math.max(havenX + hh * 0.28, cartX - ladyW - 8));
-      if (ladyX + ladyW * 0.3 > havenX + half * 0.15 && ladyX + ladyW < cartX + 4) {
+      // Ladybug on the path to Haven's right (still left of the cart)
+      let ladyX = Math.min(cartX - ladyW - 4, Math.max(havenX + half + 10, cartX - ladyW - 12));
+      if (ladyX < havenX + half + 6) ladyX = havenX + half + 10;
+      if (ladyX + ladyW * 0.25 > havenX && ladyX < cartX + 4) {
         cx.drawImage(sbLady, ladyX, cartFloor - ladyH, ladyW, ladyH);
         marketHavenRight = Math.max(marketHavenRight, ladyX + ladyW);
-        hit.market.ladybug = { x: ladyX, y: cartFloor - ladyH, w: ladyW, h: ladyH };
+        hit.market.ladybug = { x: ladyX, y: cartFloor - ladyH, w: ladyW, h: ladyH, feetY: cartFloor };
       }
     } else {
-      const lx = Math.max(havenX + hh * 0.35, cartX - 70);
+      const lx = Math.max(havenX + half + 12, cartX - 70);
       const lh = Math.min(100, hh * 0.4);
       drawLadybugShopkeeper(lx, cartFloor - 8, lh);
       marketHavenRight = Math.max(marketHavenRight, lx + 50);
-      hit.market.ladybug = { x: lx - 20, y: cartFloor - 8 - lh, w: 70, h: lh };
+      hit.market.ladybug = { x: lx - 20, y: cartFloor - 8 - lh, w: 70, h: lh, feetY: cartFloor };
     }
+    // Keep crate peeks under shoe line (UI plank may graze feet visually)
+    marketCrateArtCeil = Math.max(marketCrateArtCeil, cartFloor - Math.round(Math.min(36, sellRowH * 0.28)));
   } else {
     const kitComp = Assets.kitMarket && Assets.kitMarket('composite');
     const kitBack = Assets.kitMarket && Assets.kitMarket('back');
@@ -7412,11 +7461,10 @@ function drawMarketScene() {
     ? HGLoop.sellAllPreview(EX(), bouquet, jarN)
     : 0;
 
-  // Tip jar on the cart counter (not over sell buttons)
-  const jarX = mapX(820);
-  const jarY = Math.min(mapY(560), cartFloor - 40);
-  marketCounterXY = { x: jarX, y: jarY };
-  drawCounterJar(jarX, jarY, Math.max(28, mapS(70)), flowerPoints());
+  // Tip jar / coin bubble — placed after Shop so we can keep it clear (Ted 218)
+  let tipJarX = mapX(820);
+  let tipJarY = Math.min(mapY(560), cartFloor - 40);
+  const tipJarS = Math.max(28, mapS(70));
 
   // —— Sell band: picture-led (Ted Market phone redline) ——
   hit.market.toShop = null;
@@ -7432,6 +7480,7 @@ function drawMarketScene() {
   hit.market.crateArts = [];
   hit.market.crateBoxes = [];
   hit.market.numberTags = [];
+  hit.market.coinBubble = null;
   // ladybug set above when drawn; keep if present
   {
     const sellRowY = sellBandTop;
@@ -7492,10 +7541,54 @@ function drawMarketScene() {
         cx.beginPath(); cx.ellipse(gx, gy, rad, rad * 0.75, 0, 0, 7); cx.fill(); cx.restore();
       }
       const sign = drawMarketShopWoodSign('Shop', cx0, sy, signMax, signH);
-      hit.market.toShop = {
-        x: sign.x - 6, y: sign.y - 6,
-        w: Math.max(52, sign.w + 12), h: Math.max(48, sign.h + 12)
-      };
+      // Finish/help/again/wait cards own the taps — no Shop hit underneath (visreg + Ted)
+      const peekPhase = mLevel && HGLevelsE.peek ? HGLevelsE.peek() : null;
+      const shopBlocked = !!(peekPhase && (
+        (peekPhase.wait | 0) > 0
+        || peekPhase.phase === 'finish'
+        || peekPhase.phase === 'again'
+        || peekPhase.phase === 'help'
+      ));
+      if (!shopBlocked) {
+        hit.market.toShop = {
+          x: sign.x - 6, y: sign.y - 6,
+          w: Math.max(52, sign.w + 12), h: Math.max(48, sign.h + 12)
+        };
+      }
+    }
+
+    // Ted 218: coin bubble clear of Shop sign (phone was covering the '40')
+    {
+      const shop = hit.market.toShop;
+      const overlaps = (a, b, pad) => a && b
+        && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > (pad || 2)
+        && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > (pad || 2);
+      let jx = tipJarX, jy = tipJarY;
+      const js = tipJarS;
+      const bubbleAt = (x, y) => ({
+        // Match drawn ellipse (+ a little pad) so visual clearance matches the hit
+        x: x - js * 0.48, y: y - js * 0.55, w: js * 0.96, h: js * 1.08
+      });
+      if (shop) {
+        // Prefer a clear pocket: left of Shop and fully below its bottom edge
+        const clearLeft = shop.x - js * 1.15;
+        const clearBelow = shop.y + shop.h + js * 0.85;
+        if (clearLeft > standX + js * 0.55) jx = Math.min(jx, clearLeft);
+        jy = Math.max(jy, Math.min(clearBelow, cartFloor - js * 0.18));
+      }
+      for (let guard = 0; guard < 24; guard++) {
+        const bubble = bubbleAt(jx, jy);
+        // Generous pad — Franz Shop art reads wider than its opaque text
+        if (!overlaps(bubble, shop, 14)) break;
+        jx -= Math.max(16, js * 0.36);
+        jy += Math.max(12, js * 0.22);
+        if (jx < standX + js * 0.55) { jx = standX + js * 0.55; jy += 14; }
+        if (jy > cartFloor - js * 0.15) jy = cartFloor - js * 0.15;
+      }
+      tipJarX = jx; tipJarY = jy;
+      marketCounterXY = { x: tipJarX, y: tipJarY };
+      drawCounterJar(tipJarX, tipJarY, tipJarS, flowerPoints());
+      hit.market.coinBubble = bubbleAt(tipJarX, tipJarY);
     }
 
     if (mLevel) {
@@ -12365,44 +12458,72 @@ function drawBouquetTray() {
     hit.gardenDoor = hit.seedTray; // tap → back inside to grow/pick
   }
 }
-/** Door to outdoor flower boxes — bottom-left, clear of water-can + guide arrow. */
+/**
+ * Door to outdoor flower boxes — painted bed/sprout sign (Ted 218).
+ * Hidden until outdoor beds unlock (the old flat sky/sun clip-art read as junk).
+ */
 function drawGardenDoor() {
   if (hit.gardenDoor) return;
-  const w = 64, h = 56;
+  // Indoors: only show once outdoor flower beds are a real next place
+  if (!gardenCam.outdoor && !SAVE.outdoorUnlocked) return;
+  const w = 72, h = 64;
   let x, y;
   if (gardenCam.outdoor) {
     // Back inside — keep clear of top-right "?"
     x = 12;
     y = padT + 62;
-    if (W < 600 && window.HGLevelsE && HGLevelsE.playing('greenhouse')) y = padT + 108; // under the goal bar
+    if (W < 600 && window.HGLevelsE && HGLevelsE.playing('greenhouse')) y = padT + 108;
   } else {
-    // Bottom-left above the safe area — never under the watering can
-    x = 12;
-    y = contentBottom() - h - 18;
-    if (H < 520) { x = W - w - 10; y = padT + 112; } // sideways phone: off the first pot
+    // Left under the banner — clear of front beds so water arrows never look aimed at it
+    x = 10;
+    y = belowBanner(10);
+    if (window.HGLevelsE && HGLevelsE.playing('greenhouse')) y = Math.max(y, padT + 108);
+    if (hit.seedTray && y + h > hit.seedTray.y - 8) {
+      x = W - w - 10;
+      y = belowBanner(10);
+    }
+    if (H < 520) { x = W - w - 10; y = padT + 112; }
   }
-  drawUiChrome(x, y, w, h, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
+  // Soft ground shadow — no chrome box / flat button
   cx.save();
-  // Clear outdoor picture: sun + two flower boxes on grass
-  cx.fillStyle = '#9FD6F5';
-  cx.fillRect(x + 5, y + 5, w - 10, h * 0.38);
-  cx.fillStyle = '#FFD24A';
-  cx.beginPath(); cx.arc(x + w - 16, y + 16, 7, 0, 7); cx.fill();
-  cx.fillStyle = '#7ABA58';
-  cx.fillRect(x + 5, y + h * 0.4, w - 10, h * 0.48);
-  cx.fillStyle = '#C48A48';
-  cx.strokeStyle = '#5a4030';
-  cx.lineWidth = 1.5;
-  cx.fillRect(x + 10, y + h * 0.55, 18, 12);
-  cx.strokeRect(x + 10, y + h * 0.55, 18, 12);
-  cx.fillRect(x + w - 28, y + h * 0.55, 18, 12);
-  cx.strokeRect(x + w - 28, y + h * 0.55, 18, 12);
-  cx.fillStyle = '#F0789A';
-  cx.beginPath(); cx.arc(x + 19, y + h * 0.52, 3.2, 0, 7); cx.fill();
-  cx.fillStyle = '#FFE66A';
-  cx.beginPath(); cx.arc(x + w - 19, y + h * 0.52, 3.2, 0, 7); cx.fill();
+  cx.fillStyle = 'rgba(40, 28, 12, 0.22)';
+  cx.beginPath();
+  cx.ellipse(x + w * 0.5, y + h - 4, w * 0.38, 6, 0, 0, 7);
+  cx.fill();
   cx.restore();
-  hit.gardenDoor = { x, y, w, h, kind: 'icon' };
+  // Prefer painted batch bed + sprout pot; fall back to a wooden bed sign
+  try { Assets.loadKeys && Assets.loadKeys(['bhGhBedEmpty', 'kitPotSprout', 'kitPotSeedling']); } catch (e0) {}
+  const bed = Assets.get('bhGhBedEmpty');
+  const sprout = Assets.get('kitPotSprout') || Assets.get('kitPotSeedling');
+  let painted = false;
+  if (bed && bed.width) {
+    const bw = w * 0.92, bh = bw * (bed.height / bed.width);
+    const by = y + h - bh - 2;
+    cx.drawImage(bed, x + (w - bw) / 2, by, bw, Math.min(bh, h - 4));
+    painted = true;
+    if (sprout && sprout.width && sprout !== bed) {
+      const sh = h * 0.55, sw = sh * (sprout.width / sprout.height);
+      cx.drawImage(sprout, x + (w - sw) / 2, y + 2, sw, sh);
+    }
+  }
+  if (!painted) {
+    // Wooden garden-bed sign with a sprout (storybook, not clip-art)
+    cx.fillStyle = '#c08a50';
+    marketIrregularPlank(cx, x + 4, y + 8, w - 8, h - 14, 5); cx.fill();
+    cx.strokeStyle = '#5a3418'; cx.lineWidth = 2;
+    marketIrregularPlank(cx, x + 4, y + 8, w - 8, h - 14, 5); cx.stroke();
+    cx.fillStyle = '#6aaa3a';
+    cx.beginPath();
+    cx.moveTo(x + w * 0.5, y + 14);
+    cx.quadraticCurveTo(x + w * 0.32, y + 28, x + w * 0.38, y + 40);
+    cx.quadraticCurveTo(x + w * 0.5, y + 30, x + w * 0.62, y + 40);
+    cx.quadraticCurveTo(x + w * 0.68, y + 28, x + w * 0.5, y + 14);
+    cx.fill();
+    cx.strokeStyle = '#3a5a20'; cx.lineWidth = 1.4; cx.stroke();
+    cx.fillStyle = '#8B5A3C';
+    cx.fillRect(x + w * 0.46, y + 38, w * 0.08, 12);
+  }
+  hit.gardenDoor = { x, y, w, h, kind: 'outdoorBeds' };
 }
 
 /** Outdoor aisle signs only (Pick / To cart) — never Water/Water again text indoors. */
@@ -12880,7 +13001,8 @@ function drawGreenhouse() {
 
   // Ted 180: no always-on bottom-right Market cart — Home floats there; Market via menu or Run prompt
   hit.ghToMarket = null;
-  if (nurseryView === 'inside' && !carrying && !growAnim && (outside || !hit.seedTray)) drawGardenDoor(); // the seeds get the bottom of the page to themselves
+  // Ted 218: outdoor-bed control when unlocked (even if seed tray is up — sits clear of the tray)
+  if (nurseryView === 'inside' && !carrying && !growAnim) drawGardenDoor();
 
   const canLeave = !growAnim && !plantAnim && (nurseryMode === 'ready' || nurseryMode === 'look' ||
     (nurseryMode === 'upgrade' && !upgradeAnim && SAVE.step === 'ready'));
@@ -13871,8 +13993,11 @@ function drawGhWaterGuide() {
     return;
   }
 
-  // 3) Door / Home — garden done for now
-  const door = hit.gardenDoor || hit.navHome || hit.gate;
+  // 3) Door / Home — only when there is no plant/water/pick job left
+  // Ted 218: never point the dashed arrow at the outdoor-bed control while watering
+  if (bedsNeedWaterJob() || hasPlantableSource()) return;
+  const door = (hit.gardenDoor && SAVE.outdoorUnlocked) ? hit.gardenDoor
+    : (hit.navHome || hit.gate);
   if (door) {
     const o = shelfOrigin();
     const tx = door.x + door.w / 2;
@@ -15911,17 +16036,26 @@ function drawTitlePresentation() {
   }
 }
 
+/** Ted 218: after the name (or Play with a named save), always Flower Run first. */
+function beginFreshFlowerRun() {
+  if (journeyStopDone('run') || hasPlantableSource() || greenhouseAlreadyUsed()) return false;
+  hintPickFlowersFirst();
+  try { selectRunWorld('meadow'); } catch (e) {}
+  startRunner(false, { skipIntro: 1, worldId: 'meadow' });
+  return true;
+}
+
 function leaveTitleToHome() {
   AudioFX.ui();
   notePlayGestureFullscreen();
-  goTitleHome();
-  if (askNameOnStart()) askKidName(false);
-  // Ted: fresh save starts with Flower Run; Greenhouse stays locked until that run is finished
-  if (!journeyStopDone('run')) {
-    hintPickFlowersFirst();
-    try { selectRunWorld('meadow'); } catch (e) {}
-    startRunner(false, { skipIntro: 1, worldId: 'meadow' });
+  // Ted 218: never land on Home/Greenhouse first — name, then straight into Flower Run
+  if (askNameOnStart()) {
+    goTitleHome();
+    askKidName(false);
+    return;
   }
+  if (beginFreshFlowerRun()) return;
+  goTitleHome();
 }
 
 function drawBoot() {
@@ -18334,7 +18468,13 @@ function askKidName(change) {
     start: change ? String(EX().playerName || '') : '',
     canClose: !!change,
     onKey: () => { try { AudioFX.ensure(); AudioFX.ui(); } catch (e) {} },
-    onDone: (n) => { EX().playerName = n; persist('name'); announce('Hi, ' + n); }
+    onDone: (n) => {
+      EX().playerName = n;
+      persist('name');
+      announce('Hi, ' + n);
+      // Ted 218: first name → Flower Run immediately (never Home / Greenhouse)
+      if (!change) beginFreshFlowerRun();
+    }
   });
 }
 
@@ -19102,6 +19242,7 @@ window.HavensGarden = {
     crateBoxes: hit.market && hit.market.crateBoxes ? hit.market.crateBoxes.map((r) => Object.assign({}, r)) : [],
     numberTags: hit.market && hit.market.numberTags ? hit.market.numberTags.map((r) => Object.assign({}, r)) : [],
     counterStrip: hit.market && hit.market.counterStrip ? Object.assign({}, hit.market.counterStrip) : null,
+    coinBubble: hit.market && hit.market.coinBubble ? Object.assign({}, hit.market.coinBubble) : null,
     sceneHaven: hit.sceneHaven ? Object.assign({}, hit.sceneHaven) : null
   }),
   getShopHits: () => ((hit.shopItems || []).map((it) => Object.assign({}, it))),
