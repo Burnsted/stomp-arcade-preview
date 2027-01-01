@@ -4,7 +4,10 @@
 
 const HGSystems = (() => {
   /** Kid shop — prices reachable in ~2–4 Market trips (~16 coins per 8 flowers). */
-  const SHOP = [
+  // Legacy 6-item list kept for older callers; O6 catalog lives in js/shop-catalog-o6.js
+  const SHOP = (window.HGShopCatalog && HGShopCatalog.legacyShopList)
+    ? HGShopCatalog.legacyShopList()
+    : [
     { id: 'dressSky', label: 'Ladybug Dress', cost: 12, desc: 'Red with black spots', kind: 'dress', tint: '#6EB5FF' },
     { id: 'dressSunny', label: 'Caterpillar Dress', cost: 16, desc: 'Green stripes', kind: 'dress', tint: '#FFD45A' },
     { id: 'bigNet', label: 'Big Net', cost: 20, desc: 'Catch butterflies easier', kind: 'net' },
@@ -78,8 +81,10 @@ const HGSystems = (() => {
       honey: 0,
       jarsFull: 0,
       jarsEmpty: 8,
-      owned: { greenhouse: 0, shovel: 0, sparkle: 0 },
+      owned: { greenhouse: 0, shovel: 0, sparkle: 0, dressPink: 1 },
       ownedDresses: {},
+      coinsEarned: 0,
+
       sparkleUntil: 0,
       cbnDone: [],
       cbnPage: 0,
@@ -124,6 +129,9 @@ const HGSystems = (() => {
       if (e.owned[k] == null) e.owned[k] = 0;
     });
     if (!e.wornDress) e.wornDress = '';
+    // Ted O6 boutique catalog migration (coins earned + dress/tool ladders)
+    if (window.HGShopCatalog && HGShopCatalog.migrate) HGShopCatalog.migrate(e);
+    if (e.coinsEarned == null) e.coinsEarned = Math.max(((e.stats||{}).coinsEarned)|0, e.flowerPoints|0);
     // Alias prior id names → current owned flags
     if (src.owned && src.owned.multiPick) e.owned.sparkle = src.owned.multiPick | e.owned.sparkle | 0;
     if (src.multiPickBasket) e.owned.sparkle = 1;

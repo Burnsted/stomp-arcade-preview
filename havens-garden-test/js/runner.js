@@ -14,6 +14,8 @@ const HGRunner = (() => {
   /** Short blink after a bump: long enough to recover, not long enough to coast. */
   const INVULN_DUR = 1.6;
   const STUMBLE_LOCK = SCRAPE_DUR;
+  /** Vine Gloves (Shop): bump recovery is half as long. */
+  const bumpScale = () => (typeof window.tedBumpShort === 'function' ? Math.max(0.35, Math.min(1, window.tedBumpShort() || 1)) : 1);
   /** Ted U: 5 skinned knees — each spider tickle / obstacle hit costs one. */
   const KNEES_MAX = 5;
   const OH_NO_SEC = 0.55;
@@ -757,10 +759,11 @@ const HGRunner = (() => {
     kneesLeft = Math.max(0, kneesLeft - 1);
     kneePopT = KNEE_POP_SEC;
     ohNoT = OH_NO_SEC;
-    scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR);
-    invulnT = Math.max(invulnT, INVULN_DUR);
+    const bs = bumpScale();
+    scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR * bs);
+    invulnT = Math.max(invulnT, INVULN_DUR * bs);
     jumpT = 0; duckT = 0; jumpCoyoteT = 0;
-    stumbleT = Math.max(stumbleT, STUMBLE_LOCK);
+    stumbleT = Math.max(stumbleT, STUMBLE_LOCK * bs);
     // Oh no! is drawn under the world-name chip in drawKneesHud (not callout — avoids overlap)
     burstSparks(laneX, havenFootY() - H * 0.15, 8, '#ffb0c0');
     chaseEvent(reason === 'tickle' ? 'tickle' : 'knee');
@@ -1334,7 +1337,7 @@ const HGRunner = (() => {
     combo = 0;
     comboT = 0;
     shakeT = 0.28;
-    bumpEaseT = BUMP_EASE_SEC;
+    bumpEaseT = BUMP_EASE_SEC * bumpScale();
     jumpHintT = 7;
     chase.gap = Math.max(0, chase.gap - ease().bump);
     const dropped = dropFlowers(BUMP_DROP);
@@ -1362,7 +1365,9 @@ const HGRunner = (() => {
     active = false;
     const gameOver = !!(opts && opts.gameOver); // caught by the chaser
     const won = !gameOver && totalPicked >= winFlowers;
-    const prize = won ? winCoinsHere() : 0;
+    const prize = won ? (winCoinsHere()
+      + (typeof window.tedBasketBonus === 'function' ? (window.tedBasketBonus()|0) : 0)
+      + (typeof window.tedWinCoinBonus === 'function' ? (window.tedWinCoinBonus()|0) : 0)) : 0;
     coinsWon += prize;
     results = {
       banked: 0,
