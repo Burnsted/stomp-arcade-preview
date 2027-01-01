@@ -815,25 +815,29 @@ const HGColorStudio = (() => {
   }
 
   /**
-   * Colors menu: three simple cards (same layout as v0.1.159).
-   * Card thumbs are painted Home-tile scenes — not flat clip-art.
-   * Haven is drawn by the host beside the cards, never overlapping them.
+   * Colors menu: three Home-style gold-ring tiles on the meadow (no rounded cards / cream).
+   * Haven is drawn by the host beside the tiles, never overlapping them.
    */
   function drawHub(cx, W, H, padT, padB, Assets, helpers) {
     hits = { tiles: [] };
+    // Meadow is painted by the host (bgDrawn); never fall back to plain cream here.
     if (!(helpers && helpers.bgDrawn)) {
-      cx.fillStyle = '#FFF6E5';
+      const g = cx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#9fd6f5');
+      g.addColorStop(0.55, '#c8e8a8');
+      g.addColorStop(1, '#6db84a');
+      cx.fillStyle = g;
       cx.fillRect(0, 0, W, H);
     }
     drawTitle(cx, W);
     const tiles = [
-      { id: 'cbn', label: 'Color by Numbers', fill: '#E8D5F5' },
-      { id: 'free', label: 'Free Draw', fill: '#FFE0B2' },
-      { id: 'trace', label: 'Trace & Color', fill: '#C8E6C9' }
+      { id: 'cbn', label: 'Color by Numbers' },
+      { id: 'free', label: 'Free Draw' },
+      { id: 'trace', label: 'Trace & Color' }
     ];
     const gap = 14;
     const landscape = W > H * 1.05;
-    const topY = contentTop() + 40;
+    const topY = contentTop() + 36;
     const botY = H - padB - (landscape ? 24 : 20);
     if (landscape) {
       const tw = Math.min(220, (W - 48 - gap * 2) / 3);
@@ -848,7 +852,7 @@ const HGColorStudio = (() => {
       const havenStrip = W >= 700 ? 118 : 138; // room for all of Haven at her usual size
       const big = W >= 700;
       const tw = Math.min(W - 24 - havenStrip - (big ? 60 : 0), big ? 520 : 268);
-      const th = Math.min(tw * (big ? 0.55 : 0.92), (botY - topY - gap * 2) / 3); // the three cards fill the page
+      const th = Math.min(tw * (big ? 0.55 : 0.92), (botY - topY - gap * 2) / 3);
       const x = 14;
       let y = topY;
       tiles.forEach((t) => {
@@ -859,30 +863,75 @@ const HGColorStudio = (() => {
     }
   }
 
-  function drawHubTile(cx, x, y, w, h, t, helpers, Assets) {
-    cx.fillStyle = t.fill;
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.6;
+  /** Home gold-ring tile + wood name sign (approved menu-tile style — not a rounded card). */
+  function drawHubGoldRing(cx, cx0, cy0, rr) {
+    const ringW = Math.max(2.8, Math.min(5.5, rr * 0.042));
+    cx.save();
+    cx.fillStyle = 'rgba(42, 26, 12, 0.16)';
     cx.beginPath();
-    if (cx.roundRect) cx.roundRect(x, y, w, h, 14); else cx.rect(x, y, w, h);
-    cx.fill(); cx.stroke();
-    // Painted thumb in the upper card body (Home-tile weight)
-    const pad = 10;
-    const artH = Math.max(48, h - 36);
-    const ax = x + pad, ay = y + 8, aw = w - pad * 2, ah = artH - 4;
+    cx.ellipse(cx0 + rr * 0.02, cy0 + rr * 0.96, rr * 0.68, rr * 0.11, 0, 0, 7);
+    cx.fill();
+    cx.strokeStyle = 'rgba(255, 248, 226, 0.75)';
+    cx.lineWidth = Math.max(1.2, ringW * 0.45);
+    cx.beginPath(); cx.arc(cx0, cy0, rr + ringW * 0.55, 0, 7); cx.stroke();
+    const gold = cx.createLinearGradient(cx0 - rr, cy0 - rr, cx0 + rr, cy0 + rr);
+    gold.addColorStop(0, '#ffe9a8');
+    gold.addColorStop(0.5, '#ebc24e');
+    gold.addColorStop(1, '#dbac38');
+    cx.strokeStyle = gold;
+    cx.lineWidth = ringW;
+    cx.beginPath(); cx.arc(cx0, cy0, rr, 0, 7); cx.stroke();
+    cx.strokeStyle = 'rgba(255, 248, 210, 0.5)';
+    cx.lineWidth = Math.max(0.7, ringW * 0.2);
+    cx.beginPath(); cx.arc(cx0, cy0, rr - ringW * 0.5, 0, 7); cx.stroke();
+    cx.restore();
+  }
+
+  function drawHubTile(cx, x, y, w, h, t, helpers, Assets) {
+    const labH = Math.max(22, Math.min(34, h * 0.2));
+    const artBox = Math.min(w - 8, h - labH - 8);
+    const cx0 = x + w / 2;
+    const cy0 = y + 6 + artBox / 2;
+    const rr = artBox * 0.46;
+    // Round scene port (Home style) — no rectangular card behind it
     cx.save();
     cx.beginPath();
-    if (cx.roundRect) cx.roundRect(ax, ay, aw, ah, 10); else cx.rect(ax, ay, aw, ah);
+    cx.arc(cx0, cy0, rr - 1.5, 0, 7);
     cx.clip();
-    if (t.id === 'cbn') drawHubCbnScene(cx, ax, ay, aw, ah, helpers, Assets, {});
-    else if (t.id === 'free') drawHubFreeScene(cx, ax, ay, aw, ah, Assets);
-    else drawHubTraceScene(cx, ax, ay, aw, ah, Assets, {});
+    if (t.id === 'cbn') drawHubCbnScene(cx, cx0 - rr, cy0 - rr, rr * 2, rr * 2, helpers, Assets, {});
+    else if (t.id === 'free') drawHubFreeScene(cx, cx0 - rr, cy0 - rr, rr * 2, rr * 2, Assets);
+    else drawHubTraceScene(cx, cx0 - rr, cy0 - rr, rr * 2, rr * 2, Assets, {});
     cx.restore();
-    cx.fillStyle = '#3a2a18';
-    cx.font = '800 ' + Math.round(Math.min(18, w * 0.08)) + 'px Fredoka, system-ui, sans-serif';
+    drawHubGoldRing(cx, cx0, cy0, rr);
+
+    // Wood name sign under the ring (Home plank), not text on a card
+    const signY = cy0 + rr + 6;
+    const signH = Math.max(20, labH - 4);
+    const signW = Math.min(w - 8, Math.max(110, t.label.length * 9 + 28));
+    const sx = cx0 - signW / 2;
+    cx.save();
+    const plank = cx.createLinearGradient(sx, signY, sx, signY + signH);
+    plank.addColorStop(0, '#e8c890');
+    plank.addColorStop(0.5, '#c09050');
+    plank.addColorStop(1, '#8a5528');
+    cx.fillStyle = plank;
+    cx.strokeStyle = '#2a1608';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    const notch = Math.max(6, signW * 0.08);
+    cx.moveTo(sx + notch, signY + 1);
+    cx.quadraticCurveTo(sx + signW * 0.5, signY - 2, sx + signW - notch, signY + 1);
+    cx.quadraticCurveTo(sx + signW + 1, signY + signH * 0.5, sx + signW - notch, signY + signH - 1);
+    cx.quadraticCurveTo(sx + signW * 0.5, signY + signH + 2, sx + notch, signY + signH - 1);
+    cx.quadraticCurveTo(sx - 1, signY + signH * 0.5, sx + notch, signY + 1);
+    cx.closePath();
+    cx.fill(); cx.stroke();
+    cx.fillStyle = '#1e1814';
+    cx.font = '800 ' + Math.round(Math.min(16, signH * 0.55)) + 'px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
     cx.textBaseline = 'middle';
-    cx.fillText(t.label, x + w / 2, y + h - 18);
+    cx.fillText(t.label, cx0, signY + signH / 2 + 0.5);
+    cx.restore();
   }
 
   function drawTracePick(cx, W, H, padT, padB) {
@@ -1172,6 +1221,11 @@ const HGColorStudio = (() => {
       hits.clearYes = yes; hits.clearNo = no;
     }
 
+    drawCheer(cx, W, H);
+  }
+
+  /** Done: sparkles, and the picture flies off to the gallery wall. */
+  function drawCheer(cx, W, H) {
     if (cheerT > 0 || flyT > 0) {
       const t = cheerT > 0 ? cheerT : flyT;
       cx.fillStyle = 'rgba(255, 220, 80, ' + Math.min(0.85, t) + ')';
@@ -1195,10 +1249,66 @@ const HGColorStudio = (() => {
       const sc = 1 - 0.55 * u;
       if (flyImg.complete && flyImg.width) {
         const dw = 120 * sc, dh = 100 * sc;
+        const fx = x - dw / 2, fy = y - dh / 2;
+        const m = Math.max(10, 14 * sc); // painted ornate frame depth
         cx.save();
-        cx.strokeStyle = '#6b4428'; cx.lineWidth = 3;
-        cx.strokeRect(x - dw / 2 - 3, y - dh / 2 - 3, dw + 6, dh + 6);
-        cx.drawImage(flyImg, x - dw / 2, y - dh / 2, dw, dh);
+        const rx = fx - m, ry = fy - m, rw = dw + m * 2, rh = dh + m * 2;
+        // Soft shadow under the flying frame
+        cx.fillStyle = 'rgba(40,22,8,0.22)';
+        cx.beginPath();
+        cx.ellipse(x, fy + dh + m * 0.7, rw * 0.42, 7 * sc, 0, 0, 7);
+        cx.fill();
+        // Outer carved molding (bowed — painted picture frame, not a plain brown box)
+        const og = cx.createLinearGradient(rx, ry, rx + rw, ry + rh);
+        og.addColorStop(0, '#f0d8a0');
+        og.addColorStop(0.35, '#d4a060');
+        og.addColorStop(0.7, '#a06838');
+        og.addColorStop(1, '#6a3814');
+        cx.fillStyle = og;
+        cx.strokeStyle = '#2a1608';
+        cx.lineWidth = Math.max(2.2, 2.6 * sc);
+        cx.beginPath();
+        const notch = Math.max(6, 9 * sc);
+        cx.moveTo(rx + notch, ry + 2);
+        cx.quadraticCurveTo(rx + rw * 0.5, ry - 4 * sc, rx + rw - notch, ry + 2);
+        cx.quadraticCurveTo(rx + rw + 3 * sc, ry + rh * 0.5, rx + rw - notch, ry + rh - 2);
+        cx.quadraticCurveTo(rx + rw * 0.5, ry + rh + 4 * sc, rx + notch, ry + rh - 2);
+        cx.quadraticCurveTo(rx - 3 * sc, ry + rh * 0.5, rx + notch, ry + 2);
+        cx.closePath();
+        cx.fill(); cx.stroke();
+        // Mid gold fillet
+        cx.strokeStyle = '#f0d060';
+        cx.lineWidth = Math.max(2.4, 3.2 * sc);
+        const gx = fx - m * 0.55, gy = fy - m * 0.55, gw = dw + m * 1.1, gh = dh + m * 1.1;
+        cx.strokeRect(gx, gy, gw, gh);
+        // Bright highlight on top edge of molding
+        cx.strokeStyle = 'rgba(255,248,210,0.55)';
+        cx.lineWidth = Math.max(1.2, 1.6 * sc);
+        cx.beginPath();
+        cx.moveTo(rx + notch + 2, ry + 4 * sc);
+        cx.quadraticCurveTo(rx + rw * 0.5, ry + 1, rx + rw - notch - 2, ry + 4 * sc);
+        cx.stroke();
+        // Cream mat
+        cx.fillStyle = '#fff6e4';
+        cx.fillRect(fx - m * 0.28, fy - m * 0.28, dw + m * 0.56, dh + m * 0.56);
+        // Inner picture edge
+        cx.strokeStyle = '#5a3418';
+        cx.lineWidth = Math.max(1.4, 1.8 * sc);
+        cx.strokeRect(fx - 1, fy - 1, dw + 2, dh + 2);
+        cx.drawImage(flyImg, fx, fy, dw, dh);
+        // Daisy corner pins
+        [[rx + 7 * sc, ry + 7 * sc], [rx + rw - 7 * sc, ry + 7 * sc],
+         [rx + 7 * sc, ry + rh - 7 * sc], [rx + rw - 7 * sc, ry + rh - 7 * sc]].forEach(([px, py]) => {
+          for (let i = 0; i < 5; i++) {
+            const a = i * Math.PI * 0.4;
+            cx.fillStyle = '#fff8e8';
+            cx.beginPath();
+            cx.ellipse(px + Math.cos(a) * 3.2 * sc, py + Math.sin(a) * 3.2 * sc, 2.2 * sc, 1.4 * sc, a, 0, 7);
+            cx.fill();
+          }
+          cx.fillStyle = '#f0c040';
+          cx.beginPath(); cx.arc(px, py, Math.max(1.2, 1.6 * sc), 0, 7); cx.fill();
+        });
         cx.restore();
       }
     }
@@ -1215,6 +1325,7 @@ const HGColorStudio = (() => {
       // Meadow/cream already painted by host; studio fills edge-to-edge under banner
       HGFreeDraw.setView(W, H, padT, padB);
       HGFreeDraw.draw(cx);
+      drawCheer(cx, W, H);
     } else drawStudio(cx, W, H, padT, padB, help);
   }
 
@@ -1223,7 +1334,15 @@ const HGColorStudio = (() => {
   }
 
   function press(x, y, ptrId) {
-    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.press(x, y, ptrId);
+    if (mode === 'free' && window.HGFreeDraw) {
+      if (flyT > 0) return { type: 'ui' };
+      const r = HGFreeDraw.press(x, y, ptrId);
+      if (r && r.type === 'done' && r.thumb) {   // the same happy ending as Trace: then the Greenhouse wall
+        cheerT = 1.4; flyT = 1.6; flyThumb = r.thumb; flyImg = null;
+        pageBox = { x: view.W * 0.1, y: view.padT + 90, w: view.W * 0.8, h: Math.max(160, view.H * 0.5) };
+      }
+      return r;
+    }
     const p = { x, y };
     if (clearAsk) {
       if (inHit(p, hits.clearYes)) { clearPage(); clearAsk = 0; return { type: 'cleared' }; }
@@ -1344,7 +1463,7 @@ const HGColorStudio = (() => {
   }
 
   function tick(dt) {
-    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.tick(dt);
+    if (mode === 'free' && window.HGFreeDraw && flyT <= 0) return HGFreeDraw.tick(dt);
     if (nudgeT > 0) nudgeT = Math.max(0, nudgeT - dt);
     if (cheerT > 0) cheerT = Math.max(0, cheerT - dt);
     if (flyT > 0) {
@@ -1368,7 +1487,8 @@ const HGColorStudio = (() => {
     if (mode === 'free' && window.HGFreeDraw) {
       const p = HGFreeDraw.peek();
       return Object.assign({
-        crayon: 0, brushI: 1, erasing: 0, bucket: 0, clearAsk: 0, cheerT: 0, flyT: 0,
+        crayon: 0, brushI: 1, erasing: 0, bucket: 0, clearAsk: 0,
+        cheerT, flyT, // Batch R1b: real cheer while the picture flies to My Art
         pageBox: { x: 0, y: 0, w: view.W, h: view.H },
         outlineId, outlineLevel, title, pickScroll, svgReady,
         tracePathI: 0, tracePathCount: 0, traceProg: [],

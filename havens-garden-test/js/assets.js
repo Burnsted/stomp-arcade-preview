@@ -5,6 +5,78 @@
 'use strict';
 
 const ASSET_VER = 'ted-219-levels';
+/* Batch R5: these pictures have a smaller .webp copy of the same size beside the .png (same art, a quarter of the bytes). */
+const LIGHT = new Set([
+  'assets/batch-k/home/tile-badges.png',
+  'assets/batch-k/home/tile-bugbook.png',
+  'assets/batch-k/home/tile-share.png',
+  'assets/batch-k/home/tile-worlds.png',
+  'assets/batch-k/sound/sound-off.png',
+  'assets/batch-k/sound/sound-on.png',
+  'assets/bugs/grasshopper.png',
+  'assets/character/haven-head-jet.png',
+  'assets/character/haven-head.png',
+  'assets/haven-kit/butterflies/blue/body.png',
+  'assets/haven-kit/butterflies/blue/composite.png',
+  'assets/haven-kit/butterflies/blue/left_wing.png',
+  'assets/haven-kit/butterflies/blue/right_wing.png',
+  'assets/haven-kit/butterflies/orange/body.png',
+  'assets/haven-kit/butterflies/orange/composite.png',
+  'assets/haven-kit/butterflies/orange/left_wing.png',
+  'assets/haven-kit/butterflies/orange/right_wing.png',
+  'assets/haven-kit/butterflies/pink/body.png',
+  'assets/haven-kit/butterflies/pink/composite.png',
+  'assets/haven-kit/butterflies/pink/left_wing.png',
+  'assets/haven-kit/butterflies/pink/right_wing.png',
+  'assets/haven-kit/butterflies/yellow/body.png',
+  'assets/haven-kit/butterflies/yellow/composite.png',
+  'assets/haven-kit/butterflies/yellow/left_wing.png',
+  'assets/haven-kit/butterflies/yellow/right_wing.png',
+  'assets/haven-kit/greenhouse/greenhouse-bg.png',
+  'assets/haven-kit/greenhouse/greenhouse-bg@2x.png',
+  'assets/haven-kit/market/awning.png',
+  'assets/haven-kit/market/bouquet-daisy.png',
+  'assets/haven-kit/market/bouquet-purple.png',
+  'assets/haven-kit/market/bouquet-sunflower.png',
+  'assets/haven-kit/market/coin-jar-empty.png',
+  'assets/haven-kit/market/coin-jar.png',
+  'assets/haven-kit/market/market-composite.png',
+  'assets/haven-kit/market/shopkeeper-ladybug.png',
+  'assets/haven-kit/market/stand.png',
+  'assets/haven-kit/pots/pot-bloom.png',
+  'assets/haven-kit/pots/pot-empty.png',
+  'assets/haven-kit/pots/pot-leafy.png',
+  'assets/haven-kit/pots/pot-seed.png',
+  'assets/haven-kit/pots/pot-sprout.png',
+  'assets/hive/hive.png',
+  'assets/hive/jar-empty.png',
+  'assets/props/bug-net.png',
+  'assets/props/multi-pick-basket.png',
+  'assets/props/shovel-big.png',
+  'assets/props/watering-can.png',
+  'assets/runner/flower-bluebell.png',
+  'assets/runner/flower-sunflower.png',
+  'assets/runner/haven-boost-blue.png',
+  'assets/runner/haven-boost-head.png',
+  'assets/runner/haven-boost-multi.png',
+  'assets/runner/haven-boost-orange.png',
+  'assets/runner/haven-boost-pink.png',
+  'assets/runner/haven-boost-yellow.png',
+  'assets/runner/horizon-day.png',
+  'assets/runner/horizon-dusk.png',
+  'assets/runner/horizon-sunset.png',
+  'assets/runner/obs-fence.png',
+  'assets/runner/obs-log.png',
+  'assets/runner/obs-rock.png',
+  'assets/runner/obs-sprinkler-water.png',
+  'assets/runner/obs-wheelbarrow.png',
+  'assets/runner/sky-dusk.png',
+  'assets/runner/sky-sunset.png',
+  'assets/runner/tex-roadside.png',
+  'assets/storybook/lost-chick.png',
+  'assets/storybook/mommy-hen-nest.png',
+  'assets/title/haven-head.png',
+]);
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -665,12 +737,24 @@ const Assets = {
 
   loadImage(src, key) {
     return new Promise((resolve) => {
-      const tryLoad = (url, fallback) => {
+      const tryLoad = (url, fallback, opts) => {
+        // Batch R5: prefer the light twin, but keep the .png as a silent fallback (no loop).
+        const allowLight = !(opts && opts.noLight);
+        let lightPng = null;
+        if (allowLight && LIGHT.has(url) && /\.png$/i.test(url)) {
+          lightPng = url;
+          url = url.slice(0, -4) + '.webp';
+        }
         const img = new Image();
         img.decoding = 'async';
         img.onload = () => { havenV2Bounds(img, url); resolve({ ok: true, img, src: url }); };
         img.onerror = () => {
-          if (fallback) tryLoad(fallback, null);
+          if (lightPng) {
+            const png = lightPng;
+            tryLoad(png, fallback, { noLight: 1 });
+            return;
+          }
+          if (fallback) tryLoad(fallback, null, opts);
           else resolve({ ok: false, img: null, src });
         };
         img.src = url + (url.includes('?') ? '&' : '?') + 'v=' + ASSET_VER;
@@ -735,7 +819,9 @@ const Assets = {
     Promise.all([
       fetch('assets/asset-layout.json?v=' + ASSET_VER).then((r) => r.ok ? r.json() : null).then((j) => { if (j) this.layout = j; }).catch(() => {}),
       fetch(HAVEN_KIT + 'greenhouse/beds.json?v=' + ASSET_VER).then((r) => r.ok ? r.json() : null).then((j) => { if (j) this.bedsLayout = j; }).catch(() => {}),
-      this.loadKeys(DEFERRED_CORE_KEYS)
+      // the first picture she sees goes first: these wait until Home or her present is up (never longer than 8 seconds)
+      new Promise((r) => { let n = 0; (function wait() { if (n++ > 40 || (window.HavensGarden && HavensGarden.getState() !== 'BOOT')) r(); else setTimeout(wait, 200); })(); })
+        .then(() => this.loadKeys(DEFERRED_CORE_KEYS))
     ]).catch(() => {});
     return this;
   },

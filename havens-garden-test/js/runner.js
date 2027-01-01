@@ -3314,7 +3314,7 @@ const HGRunner = (() => {
     cx.beginPath(); cx.arc(x, y, r * 0.38, 0, 7); cx.fill();
   }
 
-  const fireflyArt = [1, 2].map((n) => { const im = new Image(); im.src = './assets/runner/firefly-' + n + '.webp'; return im; });
+  const fireflyArt = [1, 2].map((n) => { const im = new Image(); const fill = () => { if (window.Assets && !(Assets.ready && window.HavensGarden && HavensGarden.getState() !== 'BOOT')) setTimeout(fill, 250); else im.src = './assets/runner/firefly-' + n + '.webp'; }; fill(); return im; });
   /** A smiling firefly with a tail light that breathes. s = body size on screen; turn = -1 faces left. */
   function drawFirefly(cx, x, y, s, turn) {
     const now = performance.now();

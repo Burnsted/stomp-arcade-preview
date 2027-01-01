@@ -105,7 +105,7 @@ const HGFreeDraw = (() => {
   let panDrag = null, rainbowT = 0, scribbleT = 0;
   let clearAsk = 0, newAsk = 0, galleryOpen = 0;
   let hits = {};
-  let dirty = 0, draftId = null, loading = null, savedAt = 0;
+  let doneId = null, dirty = 0, draftId = null, loading = null, savedAt = 0;
   let grain = null; // cached noise tile for crayon
   let strokeCount = 0; // uncapped draw counter (undo stack caps by pixel budget)
   let didScroll = 0; // has she panned at least once
@@ -577,6 +577,7 @@ const HGFreeDraw = (() => {
   function persistDraft(force) {
     if (loading) return; // never save an empty sheet over a drawing still opening
     if (!dirty && !force) return;
+    if (!dirty && draftId && draftId === doneId) return; // finished and already in My Art
     const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
       || (typeof EX === 'function' ? EX() : null);
     if (!ex) return;
@@ -611,7 +612,7 @@ const HGFreeDraw = (() => {
     else ex.freeDrawGallery.unshift(packed);
     while (ex.freeDrawGallery.length > MAX_GALLERY) ex.freeDrawGallery.pop();
     // Bug Book art sticker + greenhouse wall is handled by game.js on type:'done'
-    ex.freeDrawDraft = packed;
+    ex.freeDrawDraft = packed; doneId = packed.id;
     try {
       if (typeof persist === 'function') persist('free-draw-gallery');
       else if (window.HavensGarden && HavensGarden.persist) HavensGarden.persist('free-draw-gallery');
@@ -1120,31 +1121,53 @@ const HGFreeDraw = (() => {
     hits.minimap = { x: mx, y: my, w: mw, h: mh };
   }
 
-  /** Tiny painted picture-frame glyph for My Art chip. */
+  /** Tiny painted ornate picture-frame for My Art (not a plain brown box). */
   function drawFrameGlyph(cx, x, y, s) {
     cx.save();
+    // Outer carved molding with bowed sides
     const g = cx.createLinearGradient(x, y, x + s, y + s);
-    g.addColorStop(0, '#c48848');
-    g.addColorStop(1, '#7a4218');
+    g.addColorStop(0, '#e2c090');
+    g.addColorStop(0.45, '#b07840');
+    g.addColorStop(1, '#6a3814');
     cx.fillStyle = g;
-    cx.strokeStyle = '#2e1808';
-    cx.lineWidth = 1.4;
-    rbox(cx, x, y, s, s, 3); cx.fill(); cx.stroke();
-    cx.fillStyle = '#f2dfb8';
-    rbox(cx, x + s * 0.18, y + s * 0.18, s * 0.64, s * 0.64, 2); cx.fill();
+    cx.strokeStyle = '#2a1608';
+    cx.lineWidth = 1.5;
+    cx.beginPath();
+    const n = Math.max(2, s * 0.08);
+    cx.moveTo(x + n, y + 1);
+    cx.quadraticCurveTo(x + s * 0.5, y - 2, x + s - n, y + 1);
+    cx.quadraticCurveTo(x + s + 1.5, y + s * 0.5, x + s - n, y + s - 1);
+    cx.quadraticCurveTo(x + s * 0.5, y + s + 2, x + n, y + s - 1);
+    cx.quadraticCurveTo(x - 1.5, y + s * 0.5, x + n, y + 1);
+    cx.closePath();
+    cx.fill(); cx.stroke();
+    // Gold inner lip
+    cx.strokeStyle = '#ebc24e';
+    cx.lineWidth = Math.max(1.2, s * 0.06);
+    rbox(cx, x + s * 0.14, y + s * 0.14, s * 0.72, s * 0.72, 2); cx.stroke();
+    // Cream mat + mini meadow picture
+    cx.fillStyle = '#fff6e4';
+    rbox(cx, x + s * 0.2, y + s * 0.2, s * 0.6, s * 0.6, 1.5); cx.fill();
     cx.fillStyle = '#6a9e4a';
     cx.beginPath();
-    cx.moveTo(x + s * 0.22, y + s * 0.72);
+    cx.moveTo(x + s * 0.24, y + s * 0.72);
     cx.lineTo(x + s * 0.42, y + s * 0.48);
     cx.lineTo(x + s * 0.55, y + s * 0.58);
-    cx.lineTo(x + s * 0.78, y + s * 0.32);
-    cx.lineTo(x + s * 0.78, y + s * 0.72);
+    cx.lineTo(x + s * 0.76, y + s * 0.34);
+    cx.lineTo(x + s * 0.76, y + s * 0.72);
     cx.closePath();
     cx.fill();
     cx.fillStyle = '#e07820';
     cx.beginPath();
-    cx.arc(x + s * 0.62, y + s * 0.36, s * 0.08, 0, Math.PI * 2);
+    cx.arc(x + s * 0.62, y + s * 0.38, s * 0.07, 0, Math.PI * 2);
     cx.fill();
+    // Daisy corner pins
+    [[0.18, 0.18], [0.82, 0.18], [0.18, 0.82], [0.82, 0.82]].forEach(([ux, uy]) => {
+      cx.fillStyle = '#fff8e8';
+      cx.beginPath(); cx.arc(x + s * ux, y + s * uy, Math.max(1.4, s * 0.05), 0, 7); cx.fill();
+      cx.fillStyle = '#f0c040';
+      cx.beginPath(); cx.arc(x + s * ux, y + s * uy, Math.max(0.7, s * 0.025), 0, 7); cx.fill();
+    });
     cx.restore();
   }
 
@@ -1163,61 +1186,177 @@ const HGFreeDraw = (() => {
     cx.fillText(text, x, y);
   }
 
-  /** Small painted leaf on Done — wood chip stays wood (no flat green wash). */
-  function drawPaintedDoneMark(cx, x, y, w, h) {
+  /** Ted 235: painted scene objects for tray actions (crayon box, paper pad, palette, frame, page, Done sign). */
+  function drawActionScene(cx, id, x, y, w, h, on) {
+    const cx0 = x + w / 2, cy0 = y + h * 0.36;
+    const s = Math.min(w * 0.78, h * 0.68);
     cx.save();
-    const lx = x + 5, ly = y + h * 0.28;
-    const lw = 12, lh = h * 0.44;
-    const g = cx.createLinearGradient(lx, ly, lx + lw, ly + lh);
-    g.addColorStop(0, '#8bc34a');
-    g.addColorStop(0.55, '#558b2f');
-    g.addColorStop(1, '#33691e');
-    cx.fillStyle = g;
-    cx.strokeStyle = '#2e1808';
-    cx.lineWidth = 1.3;
-    cx.beginPath();
-    cx.moveTo(lx + lw * 0.5, ly);
-    cx.quadraticCurveTo(lx + lw * 1.2, ly + lh * 0.35, lx + lw * 0.55, ly + lh);
-    cx.quadraticCurveTo(lx - lw * 0.2, ly + lh * 0.4, lx + lw * 0.5, ly);
-    cx.closePath();
-    cx.fill(); cx.stroke();
+    if (on) {
+      cx.fillStyle = 'rgba(255, 200, 80, 0.22)';
+      cx.beginPath();
+      cx.ellipse(cx0, cy0 + s * 0.12, s * 0.55, s * 0.34, 0, 0, 7);
+      cx.fill();
+    }
+    if (id === 'stickers') {
+      // Open crayon tin with crayons + daisy sticker peeking (object, not a wood button)
+      const bx = cx0 - s * 0.38, by = cy0 - s * 0.08, bw = s * 0.76, bh = s * 0.42;
+      const lid = cx.createLinearGradient(bx, by - s * 0.32, bx, by);
+      lid.addColorStop(0, '#f6d090'); lid.addColorStop(1, '#c88840');
+      cx.fillStyle = lid; cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.5;
+      cx.beginPath();
+      cx.ellipse(cx0, by - s * 0.02, bw * 0.5, bh * 0.42, 0, Math.PI, 0);
+      cx.lineTo(bx + bw, by); cx.lineTo(bx, by); cx.closePath();
+      cx.fill(); cx.stroke();
+      const tin = cx.createLinearGradient(bx, by, bx, by + bh);
+      tin.addColorStop(0, '#e8b868'); tin.addColorStop(1, '#8a5020');
+      cx.fillStyle = tin;
+      rbox(cx, bx, by, bw, bh, 4); cx.fill(); cx.stroke();
+      // Crayon tips
+      ['#e53935', '#43a047', '#1e88e5', '#fdd835'].forEach((c, i) => {
+        const px = bx + bw * 0.18 + i * bw * 0.18;
+        cx.fillStyle = c;
+        cx.beginPath();
+        cx.moveTo(px - 3, by + bh * 0.15);
+        cx.lineTo(px + 3, by + bh * 0.15);
+        cx.lineTo(px + 2, by + bh * 0.78);
+        cx.lineTo(px - 2, by + bh * 0.78);
+        cx.closePath(); cx.fill();
+        cx.fillStyle = '#fff6e0';
+        cx.beginPath(); cx.moveTo(px - 3, by + bh * 0.15); cx.lineTo(px, by + 2); cx.lineTo(px + 3, by + bh * 0.15); cx.fill();
+      });
+      // Daisy sticker floating above
+      const dx = cx0 + s * 0.22, dy = cy0 - s * 0.28;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        cx.fillStyle = '#fff8e8';
+        cx.beginPath();
+        cx.ellipse(dx + Math.cos(a) * s * 0.12, dy + Math.sin(a) * s * 0.12, s * 0.07, s * 0.045, a, 0, 7);
+        cx.fill();
+      }
+      cx.fillStyle = '#f0c040';
+      cx.beginPath(); cx.arc(dx, dy, s * 0.06, 0, 7); cx.fill();
+    } else if (id === 'paper') {
+      // Spiral paper pad (object)
+      const px = cx0 - s * 0.3, py = cy0 - s * 0.3, pw = s * 0.6, ph = s * 0.58;
+      [[0.06, 0.08], [0.03, 0.04], [0, 0]].forEach(([ox, oy], i) => {
+        cx.fillStyle = i === 2 ? '#fffdf6' : '#f0e4c8';
+        cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.4;
+        rbox(cx, px + s * ox, py + s * oy, pw, ph, 3); cx.fill(); cx.stroke();
+      });
+      // Spiral binding
+      for (let i = 0; i < 4; i++) {
+        const sy = py + ph * 0.18 + i * ph * 0.2;
+        cx.strokeStyle = '#5a3418'; cx.lineWidth = 1.5;
+        cx.beginPath(); cx.arc(px - 1, sy, 3.2, -0.4, Math.PI + 0.4); cx.stroke();
+      }
+      cx.strokeStyle = 'rgba(90,60,30,0.35)'; cx.lineWidth = 1;
+      for (let i = 0; i < 3; i++) {
+        const ly = py + ph * 0.35 + i * ph * 0.16;
+        cx.beginPath(); cx.moveTo(px + pw * 0.18, ly); cx.lineTo(px + pw * 0.88, ly); cx.stroke();
+      }
+    } else if (id === 'colors') {
+      // Kidney painter's palette + brush
+      cx.fillStyle = '#e8c090';
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.7;
+      cx.beginPath();
+      cx.ellipse(cx0 - s * 0.06, cy0, s * 0.4, s * 0.28, -0.25, 0, 7);
+      cx.fill(); cx.stroke();
+      cx.beginPath();
+      cx.arc(cx0 + s * 0.2, cy0 + s * 0.02, s * 0.1, 0, 7);
+      cx.fillStyle = '#fff6e0'; cx.fill(); cx.stroke();
+      ['#e53935', '#43a047', '#1e88e5', '#fdd835', '#8e24aa'].forEach((c, i) => {
+        const a = -1.0 + i * 0.48;
+        cx.fillStyle = c;
+        cx.beginPath();
+        cx.arc(cx0 - s * 0.1 + Math.cos(a) * s * 0.2, cy0 + Math.sin(a) * s * 0.14, s * 0.065, 0, 7);
+        cx.fill();
+      });
+      // Little brush resting on palette
+      cx.strokeStyle = '#5a3418'; cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(cx0 + s * 0.05, cy0 - s * 0.22); cx.lineTo(cx0 + s * 0.32, cy0 + s * 0.18); cx.stroke();
+      cx.fillStyle = '#e53935';
+      cx.beginPath(); cx.ellipse(cx0 + s * 0.05, cy0 - s * 0.22, s * 0.06, s * 0.04, -0.6, 0, 7); cx.fill();
+    } else if (id === 'gallery') {
+      drawFrameGlyph(cx, cx0 - s * 0.34, cy0 - s * 0.34, s * 0.68);
+    } else if (id === 'new') {
+      // Fresh blank page with folded corner + sparkle
+      const px = cx0 - s * 0.28, py = cy0 - s * 0.34, pw = s * 0.56, ph = s * 0.62;
+      cx.fillStyle = '#fffdf6';
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.6;
+      cx.beginPath();
+      cx.moveTo(px, py); cx.lineTo(px + pw * 0.7, py); cx.lineTo(px + pw, py + ph * 0.28);
+      cx.lineTo(px + pw, py + ph); cx.lineTo(px, py + ph); cx.closePath();
+      cx.fill(); cx.stroke();
+      cx.fillStyle = '#f0e0c0';
+      cx.beginPath();
+      cx.moveTo(px + pw * 0.7, py); cx.lineTo(px + pw, py + ph * 0.28); cx.lineTo(px + pw * 0.7, py + ph * 0.28);
+      cx.closePath(); cx.fill(); cx.stroke();
+      cx.fillStyle = '#f0c040';
+      cx.beginPath();
+      cx.moveTo(cx0 + s * 0.22, cy0 - s * 0.3);
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + i * Math.PI * 0.4;
+        const r = i % 2 ? s * 0.05 : s * 0.1;
+        cx.lineTo(cx0 + s * 0.22 + Math.cos(a) * r, cy0 - s * 0.3 + Math.sin(a) * r);
+      }
+      cx.closePath(); cx.fill();
+    } else if (id === 'done') {
+      // Compact Done storybook sign (object, not a wood button plate)
+      const px = x + 2, py = y + 4, pw = w - 4, ph = h - 8;
+      if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+        HGPaintCards.drawHangSign(cx, px, py, pw, ph, 'Done', { arrow: false, tint: on ? 'rgba(120,190,70,0.25)' : null });
+      } else {
+        const g = cx.createLinearGradient(px, py, px + pw, py + ph);
+        g.addColorStop(0, '#e8d0a0');
+        g.addColorStop(0.45, '#c09050');
+        g.addColorStop(1, '#8a5528');
+        cx.fillStyle = g;
+        cx.strokeStyle = '#2e1808';
+        cx.lineWidth = 1.8;
+        cx.beginPath();
+        const notch = Math.max(5, pw * 0.08);
+        cx.moveTo(px + notch, py + 2);
+        cx.quadraticCurveTo(px + pw * 0.5, py - 2, px + pw - notch, py + 2);
+        cx.quadraticCurveTo(px + pw + 1, py + ph * 0.5, px + pw - notch, py + ph - 2);
+        cx.quadraticCurveTo(px + pw * 0.5, py + ph + 3, px + notch, py + ph - 2);
+        cx.quadraticCurveTo(px - 1, py + ph * 0.5, px + notch, py + 2);
+        cx.closePath();
+        cx.fill(); cx.stroke();
+        cx.fillStyle = '#1e1208';
+        cx.font = '800 ' + Math.max(10, Math.min(13, ph * 0.42)) + 'px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'center';
+        cx.textBaseline = 'middle';
+        cx.fillText('Done', px + pw / 2, py + ph / 2 + 0.5);
+      }
+      cx.restore();
+      return true;
+    }
     cx.restore();
+    return false;
   }
 
   function drawActionChip(cx, a, bx, by, aw, rowH) {
     const on = drawer === a.id || (a.id === 'gallery' && galleryOpen) || (a.id === 'colors' && drawer === 'colors');
-    // Always wood plate — never flat green wash on Done
-    drawWoodPlate(cx, bx, by, aw, rowH, 6, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.1)');
-    const padX = 4;
-    let markW = 0;
-    let labelX = bx + aw / 2;
-    if (a.id === 'done') {
-      drawPaintedDoneMark(cx, bx, by, aw, rowH);
-      markW = 14;
-      labelX = bx + (markW + aw) / 2;
-    } else if (a.frame && aw >= 62) {
-      const glyph = Math.min(12, rowH - 10);
-      drawFrameGlyph(cx, bx + 3, by + (rowH - glyph) / 2, glyph);
-      markW = glyph + 2;
-      labelX = bx + (markW + aw) / 2;
-    }
-    // Fit readable label inside the painted chip — keep clear air past the halo stroke
-    let label = a.label;
-    if (a.id === 'stickers' && aw < 68) label = 'Sticker';
-    if (a.id === 'gallery' && aw < 58) label = 'Art';
-    let fs = Math.min(aw < 70 ? 11 : 12.5, Math.max(9, rowH * 0.28));
-    const maxW = Math.max(10, aw - padX * 2 - markW - 8);
-    const fits = () => {
-      cx.font = '700 ' + fs + 'px Fredoka, system-ui, sans-serif';
-      const halo = Math.max(1.6, Math.min(2.2, fs * 0.16));
-      return cx.measureText(label).width + halo * 2 <= maxW;
-    };
-    while (fs > 8 && !fits()) fs -= 0.5;
-    if (a.id === 'stickers' && !fits()) {
-      label = 'Sticker';
+    const labeled = drawActionScene(cx, a.id, bx, by, aw, rowH, on);
+    if (!labeled) {
+      let label = a.label;
+      if (a.id === 'stickers' && aw < 68) label = 'Sticker';
+      if (a.id === 'gallery' && aw < 58) label = 'Art';
+      let fs = Math.min(aw < 70 ? 11 : 12.5, Math.max(9, rowH * 0.26));
+      const maxW = Math.max(10, aw - 8);
+      const fits = () => {
+        cx.font = '700 ' + fs + 'px Fredoka, system-ui, sans-serif';
+        const halo = Math.max(1.6, Math.min(2.2, fs * 0.16));
+        return cx.measureText(label).width + halo * 2 <= maxW;
+      };
       while (fs > 8 && !fits()) fs -= 0.5;
+      if (a.id === 'stickers' && !fits()) {
+        label = 'Sticker';
+        while (fs > 8 && !fits()) fs -= 0.5;
+      }
+      // Label under the painted object so it never reads as a boxed button
+      drawChipLabel(cx, label, bx + aw / 2, by + rowH - Math.max(8, rowH * 0.18), fs);
     }
-    drawChipLabel(cx, label, labelX, by + rowH / 2 + 0.5, fs);
     hits.actions.push({ id: a.id, x: bx, y: by, w: aw, h: rowH });
   }
 
@@ -1332,9 +1471,9 @@ const HGFreeDraw = (() => {
       });
     } else {
       // Portrait Ted 207 — three clean rows:
-      // 1) tools  2) size dots + undo/redo  3) SIX action chips ≥44px
+      // 1) tools  2) size dots + undo/redo  3) SIX painted action objects ≥48px
       const topPad = 26;
-      const actH = 46;
+      const actH = 52;
       const midH = 34;
       const bottomPad = 4;
       const yAct = T.y + T.h - bottomPad - actH;
@@ -1569,9 +1708,20 @@ const HGFreeDraw = (() => {
     cx.restore();
 
     drawMinimap(cx, vp);
-    drawTray(cx, vp);
-    drawDrawer(cx, vp);
-    drawConfirm(cx);
+    // Put the tray away while Done cheer / picture fly-off so Haven never covers Paper/Done
+    let cheering = false;
+    try {
+      const st = window.HGColorStudio && HGColorStudio.peek && HGColorStudio.peek();
+      cheering = !!(st && (st.flyT > 0 || st.cheerT > 0));
+    } catch (eC) { cheering = false; }
+    if (!cheering) {
+      drawTray(cx, vp);
+      drawDrawer(cx, vp);
+      drawConfirm(cx);
+    } else {
+      hits.tray = null;
+      hits.actions = [];
+    }
 
     // Move-tool hint arrows at edges (painted wood)
     if (tool === 'move') {
@@ -1724,6 +1874,7 @@ const HGFreeDraw = (() => {
       else if (act.id === 'gallery') { galleryOpen = 1; drawer = null; persistDraft(1); }
       else if (act.id === 'new') { newAsk = 1; }
       else if (act.id === 'done') {
+        if (!inkBox() && !stickers.length) return { type: 'ui' }; // an empty page is not a picture yet
         const packed = saveToGallery();
         const thumb = packed && smallPicture();
         return { type: 'done', kind: 'free', thumb };

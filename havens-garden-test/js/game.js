@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.234-howto';
+const VER = 'v0.1.235-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1373,6 +1373,7 @@ function enqueueTrophyCelebration(n) {
 
 function advanceTrophyCelebration() {
   if (trophyCeleb || !trophyCelebQueue.length) return;
+  if (window.HGCollectionNew && HGCollectionNew.active()) return; // Batch R6: one card at a time
   if (window.HGLevelsE && HGLevelsE.holds()) return; // the level's finish card shows them
   if (state === ST.RUNNER || (state === ST.BUTTERFLY && !bugWinOpen) || (state === ST.HIVE && !hiveWinOpen) || (state === ST.FIREFLY && !fireflyWinOpen)) return; // never stop her mid-game; it shows when the game is over
   // Never cover a lost Flower Run's "Try again!" with Gold / trophy
@@ -1417,9 +1418,11 @@ function dismissTrophyCelebration() {
 
 /** Ted 232: quiet enough to show the collection moment (never mid-play). */
 function collectionPromptQuiet() {
-  if (trophyCeleb) return false;
+  if (trophyCeleb || trophyCelebQueue.length) return false;   // Batch R6: one card at a time
   if (window.HGLevelsE && HGLevelsE.holds && HGLevelsE.holds()) return false;
   if (state === ST.RUNNER) return false;
+  // Batch R6: not over the drying rack, the beds or a finished picture. It waits for Home, so a tap on See never leaves her seeds behind
+  if (state === ST.DRYING || state === ST.GREENHOUSE || state === ST.CBN) return false;
   if (state === ST.BUTTERFLY && !bugWinOpen) return false;
   if (state === ST.HIVE && !hiveWinOpen) return false;
   if (state === ST.FIREFLY && !fireflyWinOpen) return false;
@@ -8218,7 +8221,7 @@ function drawBugBookScene() {
     const tx = bookX + 16 + i * (tabW + 10);
     const on = bugBookTab === pair[0];
     drawWoodenTabSign(tx, tabY, tabW, tabH, pair[1], on);
-    hit.bugBookTabs.push({ id: pair[0], x: tx, y: tabY, w: tabW, h: tabH });
+    hit.bugBookTabs.push({ id: pair[0], x: tx - 4, y: tabY + tabH / 2 - 24, w: tabW + 8, h: 48 });   // Batch R4: a small finger can hit it
   });
   if (bugBookTab === 'art') {
     drawBugBookArtPage(bookX, tabY + 44, bookW, bookH - (tabY + 44 - bookY) - 12);
@@ -8514,15 +8517,17 @@ function drawColorHubCbnButterfly(ax, ay, aw, ah) {
 /** Color chapter chooser + Free Draw / Trace screens (Ted concept polish). */
 function drawColorChapter() {
   if (!window.HGColorStudio) {
-    drawHomeCreamPattern();
+    drawMeadowBG('day');
     drawUiText('Colors', W / 2, H * 0.4, { font: '800 24px Fredoka, system-ui, sans-serif' });
     return;
   }
   // Titles / step strip clear of banner A (Claude J) — pad only, scene geometry unchanged
   HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
   const peek0 = HGColorStudio.peek();
-  // Soft home pattern behind every Color Studio surface
-  drawHomeCreamPattern();
+  // Ted 235 Woz: Colors hub uses painted meadow like Home (not cream leaf paper).
+  // Free Draw / Trace keep cream paper under the sheet so the page still reads as paper.
+  if (peek0 && peek0.mode === 'hub') drawMeadowBG('day');
+  else drawHomeCreamPattern();
   HGColorStudio.draw(cx, Assets, {
     bgDrawn: 1,
     drawCbnButterfly: drawColorHubCbnButterfly
@@ -8537,15 +8542,14 @@ function drawColorChapter() {
       ? Math.max(...tiles.map((t) => t.x + t.w))
       : W * 0.7;
     const gutter = Math.max(0, W - rightEdge - 10);
-    // Fit Haven into the right gutter; shrink before skipping
+    // Fit Haven into the right gutter; keep her approved size (do not shrink below frac floor)
     let frac = H < 520 ? 0.30 : 0.28;
     let hh = sceneHavenH({ feetY, topClear: padT + 100, frac });
     let half = havenPoseHalfW('havenFront', hh);
     let hx = W - 6 - half;
-    // Prefer standing fully in the gutter when there is one
     if (gutter > 36) {
-      while (half * 2 > gutter + 8 && frac > 0.16) {
-        frac -= 0.03;
+      while (half * 2 > gutter + 8 && frac > 0.22) {
+        frac -= 0.02;
         hh = sceneHavenH({ feetY, topClear: padT + 100, frac });
         half = havenPoseHalfW('havenFront', hh);
         hx = W - 6 - half;
@@ -8556,7 +8560,6 @@ function drawColorChapter() {
       hx + half > t.x + 8 && hx - half < t.x + t.w - 8
       && feetY - hh * 0.85 < t.y + t.h - 6 && feetY > t.y + 10
     );
-    // The picture list uses the whole page on a phone: never half of her at the edge
     if (peek.mode === 'trace-pick') {
       const last = tiles && tiles[tiles.length - 1];
       const over = tiles && tiles.some((t) => hx - half < t.x + t.w && feetY - hh < t.y + t.h + 4);
@@ -8564,11 +8567,9 @@ function drawColorChapter() {
       return;
     }
     if (covers && gutter < half) {
-      // Last resort: smaller peek from bottom-right, feet below last tile
       const last = tiles[tiles.length - 1];
-      const peekH = Math.min(hh * 0.72, feetY - (last.y + last.h) - 4);
-      if (peekH >= 70) {
-        hh = peekH;
+      const peekH = Math.min(hh, feetY - (last.y + last.h) - 4);
+      if (peekH >= hh * 0.9) {
         half = havenPoseHalfW('havenFront', hh);
         hx = W - 6 - half;
         drawHavenPose('havenFront', hx, feetY, hh);
@@ -8579,7 +8580,7 @@ function drawColorChapter() {
     return;
   }
 
-  // Studio: Haven on wide strip, or cheering after Done
+  // Studio: Haven on wide strip, or cheering after Done — never covering tray controls
   const cheer = peek.cheerT > 0 || peek.flyT > 0;
   const wide = W > H * 1.05 || W >= 700;
   if (!cheer && !wide) return;
@@ -8592,22 +8593,45 @@ function drawColorChapter() {
   });
   const pose = cheer ? 'havenColor' : 'havenFront';
   const half = havenPoseHalfW(pose, hh);
+  const h = peek.hits || {};
+  const tray = h.tray || null;
+  const acts = (h.actions || []).filter(Boolean);
   let hx;
   if (wide) {
     hx = Math.min(W - 10 - half, Math.max((peek.pageBox ? peek.pageBox.x + peek.pageBox.w + half + 8 : W * 0.82), W * 0.78));
   } else {
-    hx = Math.max(12 + half, W * 0.18);
+    // Portrait cheer: stand on the right above the tray so she never covers Paper / Done
+    hx = W - 10 - half;
+    if (tray) {
+      const aboveTray = tray.y - 8;
+      if (feetY - hh > aboveTray - 20) {
+        // Keep current size; shift further right / up-clear by standing at tray-right gutter
+        hx = Math.min(W - 8 - half, Math.max(half + 8, tray.x + tray.w - half - 4));
+      }
+    }
   }
   if (peek.pageBox && !cheer) {
     const overlapsPage = hx + half > peek.pageBox.x + 6 && hx - half < peek.pageBox.x + peek.pageBox.w - 6
       && feetY - hh < peek.pageBox.y + peek.pageBox.h - 4;
     if (overlapsPage) return;
   }
-  // Never on top of a crayon or a tool button (small sideways screens have no spare room)
-  if (!cheer) {
-    const h = peek.hits || {};
-    const busy = (h.crayons || []).concat([h.brush, h.bucket, h.eraser, h.undo, h.clear, h.done]).filter(Boolean);
-    if (busy.some((r) => hx + half > r.x - 4 && hx - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) return;
+  const busy = (h.crayons || []).concat(acts)
+    .concat([h.brush, h.bucket, h.eraser, h.undo, h.redo, h.clear, h.done, h.tuck]).filter(Boolean);
+  if (busy.some((r) => hx + half > r.x - 4 && hx - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) {
+    // Try the opposite side once before giving up
+    const alt = wide ? Math.max(12 + half, W * 0.18) : (W - 10 - half);
+    if (alt !== hx && !busy.some((r) => alt + half > r.x - 4 && alt - half < r.x + r.w + 4 && feetY - hh < r.y + r.h + 4 && feetY > r.y - 4)) {
+      hx = alt;
+    } else if (!cheer) {
+      return;
+    } else {
+      // Cheer must show her — lift feet above the action row if needed
+      const actTop = acts.length ? Math.min(...acts.map((a) => a.y)) : (tray ? tray.y : feetY);
+      if (feetY - hh >= actTop - 2) {
+        // Stand clear to the right of the tray
+        hx = Math.min(W - 6 - half, Math.max(half + 6, (tray ? tray.x + tray.w + half + 6 : W - 6 - half)));
+      }
+    }
   }
   drawHavenPose(pose, hx, feetY, hh);
 }
@@ -10028,17 +10052,14 @@ function drawCbnMap() {
   hit.cbnMine = drawCbnButton({ x: low ? 24 : 16, y: btnY, w: W >= 700 ? 190 : 130, h: 36 }, 'My pictures', '#ffd63c', W >= 700 ? 22 : 17);
   hit.cbnFlipL = hit.cbnFlipR = hit.cbnHowtoBtn = hit.cbnHowtoGot = null;
 
-  const howSmall = W >= 700 ? { x: W - (low ? 164 : 156), y: btnY, w: 140, h: 36 } : { x: W - 92, y: btnY + 3, w: 76, h: 28 };
-  drawUiChrome(howSmall.x, howSmall.y, howSmall.w, howSmall.h, 4, { fill: '#ffd4a8', alpha: 0.92, line: 2 });
+  const howSmall = W >= 700 ? { x: W - (low ? 164 : 156), y: btnY, w: 140, h: 36 } : { x: W - 124, y: btnY, w: 108, h: 36 };
+  drawPlankButton(howSmall, 'How to Play', W >= 700 ? 20 : 15);
   if (W >= 700 && !low) {
     drawUiChrome(216, btnY, 120, 36, 4, { fill: '#FFF8E7', alpha: 0.97, line: 2 });
     drawCoinCount('+5 each', 236, btnY + 18, 10);
     drawPrizeStrip(346, btnY - 7, Math.min(340, W - 346 - 168), 46);
   }
-  drawUiText('How to Play', howSmall.x + howSmall.w / 2, howSmall.y + (W >= 700 ? 25 : 18), {
-    font: '800 ' + (W >= 700 ? 20 : 10) + 'px Fredoka, system-ui, sans-serif', halo: 0
-  });
-  hit.cbnHowtoBtn = howSmall;
+  hit.cbnHowtoBtn = padHit(howSmall, 6);
 
   const showHowto = cbnHowtoOpen || !EX().cbnHowtoSeen;
   if (showHowto) {
@@ -10160,14 +10181,12 @@ function drawCbnMap() {
   const ay = tilesTop + (tileH * tileRows + tileGap * (tileRows - 1)) * 0.5 - 28;
   if (low && showHowto) { drawModeCoach(); return; }
   if (cbnFlipIdx > 0) {
-    drawUiChrome(4, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
-    drawUiText('‹', 26, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
+    drawPaintedPageArrow(4, ay + 14, 46, 28, -1);
     hit.cbnFlipL = { x: 4, y: ay, w: 44, h: 56 };
   }
   if (cbnFlipIdx + perView < pages.length) {
     const rx = W - 48;
-    drawUiChrome(rx, ay, 44, 56, 4, { fill: '#7ec8ff', alpha: 0.85, line: 2 });
-    drawUiText('›', rx + 22, ay + 34, { font: '800 28px Fredoka, system-ui, sans-serif' });
+    drawPaintedPageArrow(rx - 2, ay + 14, 46, 28, 1);
     hit.cbnFlipR = { x: rx, y: ay, w: 44, h: 56 };
   }
   if (pages.length > perView) drawUiText((cbnFlipIdx + 1) + '–' + Math.min(pages.length, cbnFlipIdx + perView) + ' / ' + pages.length,
@@ -10276,8 +10295,8 @@ function drawCbnPage() {
   const at = pages.indexOf(page);
   const arrow = (b, ch, show) => {
     if (!show) return null;
-    drawUiChrome(b.x, b.y, b.w, b.h, 8, { fill: '#7ec8ff', alpha: 0.95, line: 2.4 });
-    drawUiText(ch, b.x + b.w / 2, b.y + b.h / 2 + 13, { font: '800 40px Fredoka, system-ui, sans-serif', halo: 0 });
+    const aw = Math.min(b.w, 64), ah = aw * 0.56;
+    drawPaintedPageArrow(b.x + (b.w - aw) / 2, b.y + (b.h - ah) / 2, aw, ah, ch === '‹' ? -1 : 1);
     return b;
   };
   hit.cbnPrev = arrow(L.prev, '‹', at > 0);
@@ -10285,8 +10304,7 @@ function drawCbnPage() {
   hit.cbnPageTap = Object.assign({}, L.paper);
   hit.cbnHint = null;
   if (L.hint) {
-    drawUiChrome(L.hint.x, L.hint.y, L.hint.w, L.hint.h, 6, { fill: '#ffd4a8', alpha: 0.95, line: 2.2 });
-    drawUiText('Hint', L.hint.x + L.hint.w / 2, L.hint.y + L.hint.h / 2 + 7, { font: '800 20px Fredoka, system-ui, sans-serif', halo: 0 });
+    drawPlankButton(L.hint, 'Hint', 20);
     hit.cbnHint = L.hint;
   }
 
@@ -11523,18 +11541,21 @@ function drawSettings() {
   const panelY = bannerBot + 8;
   const panelW = W - pad * 2;
   const panelBot = contentBottom() - 8;
-  // Ted 226: pre-size shed to packed Sound → options → Start over (no tall empty belly)
-  const startH = Math.min(big ? 56 : 48, 56);
-  const soundDrawH = landscape ? 110 : (big ? 140 : 118);
-  const footH = landscape ? 70 : (big ? 92 : 82);
-  const footCols = landscape ? 4 : 2;
-  const footRows = Math.ceil(4 / footCols);
-  const gap = 8;
-  const rowGap = 6;
-  const rowsGap = rowGap * (footRows - 1);
-  const headH = big ? 44 : 38;
-  const packedInner = headH + 4 + soundDrawH + gap + footH * footRows + rowsGap + gap + startH + 18;
-  const panelH = Math.max(210, Math.min(panelBot - panelY, packedInner + 36));
+  // Ted 235 Woz: player Settings = Sound + Gift replay + Start over only
+  // Removed from this board: Artist credits, Home Screen, Problems
+  // (still reachable via enterCredits / enterHomeGuide / enterProblems debug helpers)
+  const shortPhone = landscape && H < 480;
+  const startH = shortPhone ? 40 : Math.min(big ? 56 : 48, 56);
+  const gap = shortPhone ? 8 : 12;
+  const headH = big ? 40 : 34;
+  // Size Sound/Gift from remaining height so Start over always sits fully below them
+  const availH = Math.max(150, panelBot - panelY);
+  const wantTile = shortPhone ? 84 : (landscape ? 104 : (big ? 140 : 122));
+  const roofPad = 28; // shed roof + notice inset overhead
+  const footPad = 14;
+  const chrome = roofPad + headH + 6 + gap + startH + footPad;
+  const tileH = Math.max(56, Math.min(wantTile, availH - chrome));
+  const panelH = Math.min(availH, roofPad + headH + 6 + tileH + gap + startH + footPad);
   const board = drawSettingsShedBoard(panelX, panelY, panelW, panelH);
   drawWoodNameSign('Settings', W / 2, board.y + 6, Math.min(board.w - 24, 220));
 
@@ -11546,16 +11567,14 @@ function drawSettings() {
 
   const PC = window.HGPaintCards;
   const bodyY = board.y + headH;
-  const bodyH = board.y + board.h - bodyY - 8;
   const paintObj = (it, ix, iy, tw, th) => {
-    const labH = Math.max(16, th * 0.2);
+    const labH = Math.max(14, Math.min(22, th * 0.22));
     const artBox = Math.min(tw - 8, th - labH - 4);
     const ax = ix + (tw - artBox) / 2;
     const ay = iy + 2;
-    const rr = artBox * 0.46;
+    const rr = Math.max(16, artBox * 0.46);
     const cx0 = ax + artBox / 2;
     const cy0 = ay + artBox / 2;
-    // Wooden plaque behind the circular scene
     cx.save();
     const g = cx.createLinearGradient(ix, iy, ix + tw, iy + th);
     g.addColorStop(0, '#e2c090'); g.addColorStop(1, '#9a6834');
@@ -11578,7 +11597,6 @@ function drawSettings() {
     cx.strokeStyle = '#2A2218'; cx.lineWidth = 2; cx.stroke();
     cx.beginPath(); cx.arc(cx0, cy0, rr - 1, 0, 7); cx.clip();
     if (it.id === 'gift') {
-      // Ted 227: Franz in-app frame1 box crop in the same round medallion
       let drew = false;
       try {
         if (window.HGGiftReveal) {
@@ -11612,34 +11630,25 @@ function drawSettings() {
     hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tw, h: th });
   };
 
-  const footItems = [
-    { id: 'credits', label: 'Artist credits', scene: 'credits' },
-    { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', scene: 'homescreen' },
-    { id: 'problems', label: 'Problems', scene: 'howto' },
-    { id: 'gift', label: 'Gift', scene: 'run' }
-  ];
-  // Ted 226: pack Sound → options → Start over from the top (no dead air)
-  const soundW = Math.min(panelW - 48, landscape ? 300 : 260);
-  const sx = panelX + (panelW - soundW) / 2;
+  const innerW = panelW - 28;
+  const tileW = Math.min(innerW * 0.46, landscape ? 200 : (big ? 240 : 170));
+  const pairW = tileW * 2 + gap;
+  const pairX = panelX + (panelW - pairW) / 2;
   const sy = bodyY + 4;
+  // Always place Start over fully under Sound/Gift — never pull it up into their labels
+  const soY = sy + tileH + gap;
   paintObj({
     id: 'sound',
     label: muted ? 'Sound: Off' : 'Sound: On',
     scene: 'sound'
-  }, sx, sy, soundW, soundDrawH);
+  }, pairX, sy, tileW, tileH);
+  paintObj({
+    id: 'gift',
+    label: 'Gift',
+    scene: 'run'
+  }, pairX + tileW + gap, sy, tileW, tileH);
 
-  const footY0 = sy + soundDrawH + gap;
-  const tileW = (panelW - 28 - gap * (footCols - 1)) / footCols;
-  footItems.forEach((it, i) => {
-    const c = i % footCols;
-    const r = (i / footCols) | 0;
-    paintObj(it, panelX + 14 + c * (tileW + gap), footY0 + r * (footH + rowGap), tileW, footH);
-  });
-  // Start over sits just under the option boards (still inside the shed)
-  const soY = footY0 + footH * footRows + rowsGap + gap;
-
-  // Ted 8:19 / 225: weathered Start over plaque — hold ~3s
-  const soW = Math.min(panelW - 40, 280);
+  const soW = Math.min(panelW - 40, Math.max(pairW, shortPhone ? 220 : 260));
   const soX = panelX + (panelW - soW) / 2;
   const holdT = resetHold ? resetHold.t : 0;
   const holdFrac = Math.max(0, Math.min(1, holdT / 3));
@@ -12058,7 +12067,7 @@ function drawWorldGateCard(c, x, y, cardW, cardH, wide) {
   // Name plank
   const plank = drawWoodNameSign(c.label, cx0, y + cardH - labH + 2, Math.min(cardW - 8, wide ? 200 : 180));
   drawUiText(c.sub, cx0, (plank ? plank.y + plank.h + 12 : y + cardH - 8), {
-    font: '700 ' + (wide ? 12 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 12
+    font: '800 ' + (wide ? 14 : 13) + 'px Fredoka, system-ui, sans-serif', color: '#3a2410', halo: 4, haloColor: '#FFF8E7', fit: cardW - 12
   });
 }
 
@@ -12073,9 +12082,10 @@ function drawAchievementsScene() {
   const sheetH = sheetBot - sheetTop;
   const titleH = wide ? 64 : 56;
   const titleY = sheetTop + 10;
-  drawWoodNameSign('Worlds', W / 2, titleY, Math.min(W - 48, wide ? 280 : 220));
-  drawUiText('Haven\'s Garden · pick a world', W / 2, titleY + titleH * 0.72, {
-    font: '700 ' + (wide ? 13 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#2f6e4c', halo: 0, fit: Math.min(W - 48, 320)
+  const wSign = drawWoodNameSign('Worlds', W / 2, titleY, Math.min(W - 48, wide ? 280 : 220));
+  // Batch R4: below the sign (it sat behind it) and readable on the flowers
+  drawUiText('Pick a world', W / 2, wSign ? wSign.y + wSign.h + 13 : titleY + titleH * 0.72, {
+    font: '800 ' + (wide ? 16 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#3a2410', halo: 4, haloColor: '#FFF8E7', fit: Math.min(W - 48, 320)
   });
 
   const w2ok = world2Unlocked();
@@ -15823,6 +15833,24 @@ function drawMarketShopWoodSign(label, cx0, y, maxW, wantH) {
 }
 
 
+
+/** Batch R4: a button painted on Home's own wooden name sign, in place of a plain box. off: a resting tab. */
+function drawPlankButton(r, label, px, off) {
+  const img = Assets.get('homeSignBlank');
+  cx.save();
+  if (off) cx.globalAlpha = 0.66;
+  if (img && img.width) {
+    const e = img.width * 0.12, d = Math.min(r.w * 0.3, e * r.h / img.height);      // keep the carved ends, stretch the middle
+    cx.drawImage(img, 0, 0, e, img.height, r.x, r.y, d, r.h);
+    cx.drawImage(img, e, 0, img.width - e * 2, img.height, r.x + d - 0.5, r.y, r.w - d * 2 + 1, r.h);
+    cx.drawImage(img, img.width - e, 0, e, img.height, r.x + r.w - d, r.y, d, r.h);
+  } else drawUiChrome(r.x, r.y, r.w, r.h, 6, { fill: '#e8c48a', alpha: 1, line: 2.2 });
+  cx.globalAlpha = 1;
+  drawUiText(label, r.x + r.w / 2, r.y + r.h / 2 + px * 0.35, { font: '800 ' + px + 'px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0, fit: r.w - 18 });
+  cx.restore();
+  return r;
+}
+const padHit = (r, n) => ({ x: r.x - n, y: r.y - n, w: r.w + n * 2, h: r.h + n * 2 });
 
 function drawWoodNameSign(label, cx0, y, maxW) {
   const z = homeSignZ();
