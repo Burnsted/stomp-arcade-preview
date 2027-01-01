@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.232-howto';
+const VER = 'v0.1.233-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -8209,18 +8209,16 @@ function drawBugBookScene() {
   drawUiText('Bug Book', bookX + bookW / 2, bookY + (low ? 32 : 34), {
     font: '800 28px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
   });
-  // Bugs | Art tabs (Ted CBN ladder — Art stickers from finished pictures)
+  // Bugs | Art tabs — Ted 233 painted wooden tab signs (not plain rectangles)
   const tabW = Math.min(120, (bookW - 40) / 2);
+  const tabH = low ? 30 : 34;
   const tabY = bookY + (low ? 6 : 48);
   hit.bugBookTabs = [];
   [['bugs', 'Bugs'], ['art', 'Art']].forEach((pair, i) => {
     const tx = bookX + 16 + i * (tabW + 10);
     const on = bugBookTab === pair[0];
-    drawUiChrome(tx, tabY, tabW, 32, 4, { fill: on ? '#FFE27A' : '#f0e6d4', alpha: 0.97, line: on ? 3 : 2 });
-    drawUiText(pair[1], tx + tabW / 2, tabY + 22, {
-      font: '800 16px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
-    });
-    hit.bugBookTabs.push({ id: pair[0], x: tx, y: tabY, w: tabW, h: 32 });
+    drawWoodenTabSign(tx, tabY, tabW, tabH, pair[1], on);
+    hit.bugBookTabs.push({ id: pair[0], x: tx, y: tabY, w: tabW, h: tabH });
   });
   if (bugBookTab === 'art') {
     drawBugBookArtPage(bookX, tabY + 44, bookW, bookH - (tabY + 44 - bookY) - 12);
@@ -10534,6 +10532,65 @@ function drawUiChrome(x, y, w, h, rad, opts) {
   cx.strokeStyle = stroke;
   cx.lineWidth = lw;
   rr(x, y, w, h, rad); cx.stroke();
+}
+
+/** Ted 233: small wooden tab plaque (Bug Book Bugs/Art) — not a plain rectangle. */
+function drawWoodenTabSign(x, y, w, h, label, on) {
+  const notch = Math.max(5, w * 0.08);
+  const bow = Math.max(2, h * 0.12);
+  cx.save();
+  // Soft shadow
+  cx.fillStyle = 'rgba(40,22,8,0.18)';
+  cx.beginPath();
+  cx.ellipse(x + w * 0.5, y + h - 1, w * 0.42, Math.max(3, h * 0.12), 0, 0, 7);
+  cx.fill();
+  const path = () => {
+    cx.beginPath();
+    cx.moveTo(x + notch, y + 2);
+    cx.quadraticCurveTo(x + w * 0.5, y - bow, x + w - notch, y + 2);
+    cx.quadraticCurveTo(x + w + 2, y + h * 0.5, x + w - notch, y + h - 2);
+    cx.quadraticCurveTo(x + w * 0.5, y + h + bow * 0.6, x + notch, y + h - 2);
+    cx.quadraticCurveTo(x - 2, y + h * 0.5, x + notch, y + 2);
+    cx.closePath();
+  };
+  const wood = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
+  if (on) {
+    wood.addColorStop(0, '#f0c878');
+    wood.addColorStop(0.45, '#d8a048');
+    wood.addColorStop(1, '#9a6828');
+  } else {
+    wood.addColorStop(0, '#d0a060');
+    wood.addColorStop(0.45, '#a87838');
+    wood.addColorStop(1, '#6e4218');
+  }
+  cx.fillStyle = wood;
+  path();
+  cx.fill();
+  cx.save();
+  path();
+  cx.clip();
+  cx.strokeStyle = 'rgba(40,18,6,0.28)';
+  cx.lineWidth = 1.2;
+  for (let i = 0; i < 3; i++) {
+    const gy = y + 6 + i * ((h - 10) / 2.4);
+    cx.beginPath();
+    cx.moveTo(x + 4, gy);
+    cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 1.5 : -1.5), x + w - 4, gy);
+    cx.stroke();
+  }
+  cx.fillStyle = on ? 'rgba(255,240,190,0.35)' : 'rgba(255,225,170,0.18)';
+  cx.fillRect(x + 3, y + 2, w - 6, Math.max(3, h * 0.28));
+  cx.restore();
+  cx.strokeStyle = '#2a1608';
+  cx.lineWidth = on ? 2.6 : 2.1;
+  path();
+  cx.stroke();
+  drawUiText(label, x + w / 2, y + h * 0.62, {
+    font: '800 ' + Math.round(Math.min(16, h * 0.5)) + 'px Fredoka, system-ui, sans-serif',
+    color: '#2A2218',
+    halo: 0
+  });
+  cx.restore();
 }
 
 /** Ted 197: painted parchment / wood storybook card (no flat cream box). */
@@ -13521,10 +13578,17 @@ function drawGreenhouse() {
     (nurseryMode === 'upgrade' && !upgradeAnim && SAVE.step === 'ready'));
   // Single clear CTA when nothing left to plant — never stack with a cue pill
   if (canLeave && !carrying && !outside && !hasPlantableSource() && !placesOpen) {
-    const gy = contentBottom() - 52;
-    drawUiChrome(W / 2 - 110, gy, 220, 44, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.2 });
-    drawUiText('Run for flowers!', W / 2, gy + 28, { font: '800 18px Fredoka, system-ui, sans-serif', halo: 0 });
-    hit.gate = { x: W / 2 - 110, y: gy, w: 220, h: 44 };
+    const gy = contentBottom() - 56;
+    const gw = Math.min(240, W - 48);
+    const gx = (W - gw) / 2;
+    const gh = 48;
+    // Ted 233: painted hang-sign CTA (no green box button)
+    if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+      hit.gate = HGPaintCards.drawHangSign(cx, gx, gy, gw, gh, 'Run for flowers!', { arrow: true });
+    } else {
+      drawPaintedStoryBtn(gx, gy, gw, gh, 'Run for flowers!', 'go', { icon: 'flower' });
+      hit.gate = { x: gx, y: gy, w: gw, h: gh };
+    }
   } else {
     hit.gate = null;
   }
@@ -16141,29 +16205,48 @@ function drawMenu() {
 function drawHowTo() {
   drawMeadowBG('day');
   const wide = W >= 900;
-  drawUiChrome(18, padT + 60, W - 36, contentBottom() - padT - 80, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.4 });
   const big = Math.min(W, H) >= 700;
+  const short = H < 520;
+  // Ted 233: parchment scroll (collection-card look) — not a washed cream rectangle
+  const cardX = 18;
+  const cardY = padT + (short ? 36 : 52);
+  const cardW = W - 36;
+  const cardH = Math.max(220, contentBottom() - cardY - 8);
+  const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
+    ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH)
+    : { contentTop: cardY + 28, contentBot: cardY + cardH - 28, roll: 22 };
   const steps = [
     { t: 'Run and pick!', d: ['Swipe left or right for flowers.', 'Swipe up to hop, down to duck.'] },
-    { t: "Don't get tickled!", d: ['Keep picking flowers,', 'and Eek stays behind you.'] },
+    // Ted 233: first spider mention uses full "Eek the Spider"
+    { t: "Don't get tickled!", d: ['Eek the Spider stays behind you', 'when you keep picking flowers.'] },
     { t: 'Grow flowers!', d: ['Plant them and water them.', 'Pick them when they bloom.'] },
     { t: 'Make bouquets!', d: ['Put six flowers in a bed.', 'Then sell them at the Market.'] },
     { t: 'Catch butterflies!', d: ['Hold your finger to run.', 'Let them go in your greenhouse.'] },
     { t: 'Win coins!', d: ['Every game wins coins.', 'Coins open new places to play.'] }
   ];
   const n = howtoPage % steps.length, s = steps[n];
-  const cardTop = padT + 60, bodyPx = big ? 28 : 19, y0 = cardTop + (big ? 64 : 48);
-  drawUiText(s.t, W / 2, y0, { font: '800 ' + (big ? 44 : 30) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0 });
-  s.d.forEach((line, i) => drawUiText(line, W / 2, y0 + (big ? 50 : 36) + i * bodyPx * 1.35, {
-    font: '800 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  const bodyPx = big ? 26 : (short ? 16 : 19);
+  const titlePx = big ? 40 : (short ? 24 : 30);
+  const y0 = scroll.contentTop + (short ? 18 : (big ? 36 : 28));
+  drawUiText(s.t, W / 2, y0, {
+    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: cardW - 48
+  });
+  s.d.forEach((line, i) => drawUiText(line, W / 2, y0 + (short ? 28 : (big ? 44 : 34)) + i * bodyPx * 1.3, {
+    font: '800 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 40
   }));
-  drawUiText((n + 1) + ' / ' + steps.length, W / 2, contentBottom() - 104, {
-    font: '800 18px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
+
+  const btnW = Math.min(cardW - 48, wide ? 240 : 200);
+  const btnH = short ? 48 : 56;
+  const bx = (W - btnW) / 2;
+  const by = Math.min(scroll.contentBot - btnH - 4, cardY + cardH - btnH - (short ? 18 : 26));
+  drawUiText((n + 1) + ' / ' + steps.length, W / 2, by - (short ? 16 : 22), {
+    font: '800 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
 
   // One big picture between the words and the button
-  const top = y0 + (big ? 50 : 36) + bodyPx * 1.35 + (big ? 34 : 24), low = contentBottom() - (big ? 136 : 128);
-  const ph = Math.max(80, low - top), pw = Math.min(W - 72, ph * 1.5), px = (W - pw) / 2, mid = top + ph / 2;
+  const top = y0 + (short ? 28 : (big ? 44 : 34)) + bodyPx * 1.3 * 2 + (short ? 10 : 18);
+  const low = by - (short ? 20 : 28);
+  const ph = Math.max(64, low - top), pw = Math.min(cardW - 56, ph * 1.5), px = (W - pw) / 2, mid = top + ph / 2;
   const put = (key, u, v, k) => {
     const img = Assets.get(key);
     if (!img || !img.width) return;
@@ -16174,8 +16257,16 @@ function drawHowTo() {
   if (n === 0) {
     put('havenRun', 0.3, 0.5, 0.86); put('flowerDaisy', 0.64, 0.56, 0.42); put('flowerTulip', 0.86, 0.56, 0.42);
   } else if (n === 1) {
-    put('havenRun', 0.3, 0.46, 0.8);
-    HGRunner.drawTickleSpider(cx, px + pw * 0.74, top + ph * 0.86, Math.min(ph * 0.6, pw * 0.42), { phase: performance.now() / 160, lookX: -0.6, happy: 0 });
+    put('havenRun', 0.28, 0.46, 0.8);
+    // Ted 233: same Eek art as the title screen (coral spider + straw hat)
+    const eek = Assets.get && Assets.get('titleCoralSpider');
+    if (eek && eek.width) {
+      const eh = Math.min(ph * 0.72, pw * 0.48);
+      const ew = eh * (eek.width / eek.height);
+      cx.drawImage(eek, px + pw * 0.74 - ew / 2, top + ph * 0.92 - eh, ew, eh);
+    } else if (window.HGRunner && HGRunner.drawTickleSpider) {
+      HGRunner.drawTickleSpider(cx, px + pw * 0.74, top + ph * 0.86, Math.min(ph * 0.6, pw * 0.42), { phase: performance.now() / 160, lookX: -0.6, happy: 0 });
+    }
   } else if (n === 2) {
     put('wateringCan', 0.2, 0.4, 0.42); put('kitPotSprout', 0.52, 0.6, 0.5); put('kitPotBloom', 0.82, 0.52, 0.66);
   } else if (n === 3) {
@@ -16188,12 +16279,14 @@ function drawHowTo() {
     HGRunner.drawCoin(cx, px + pw * 0.24, mid, pw * 0.13);
   }
 
-  // Square storybook CTA (no pills)
-  drawUiChrome(W / 2 - 90, contentBottom() - 88, 180, 56, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.4 });
-  drawUiText(howtoPage >= steps.length - 1 ? 'Play!' : 'Next', W / 2, contentBottom() - 52, {
-    font: '800 ' + (wide ? 22 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  hit.howto = { x: W / 2 - 90, y: contentBottom() - 88, w: 180, h: 56 };
+  // Ted 233: painted wooden arrow sign (See my Bug Book style) — not a green box
+  const label = howtoPage >= steps.length - 1 ? 'Play!' : 'Next';
+  if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+    hit.howto = HGPaintCards.drawHangSign(cx, bx, by, btnW, btnH, label, { arrow: true });
+  } else {
+    drawPaintedStoryBtn(bx, by, btnW, btnH, label, 'go', { icon: 'flower' });
+    hit.howto = { x: bx, y: by, w: btnW, h: btnH };
+  }
 }
 
 /** Share with a friend — painted QR card + Close (Ted 8:07 PM; no Grown-ups gate). */
@@ -16239,11 +16332,13 @@ function drawShareFriend() {
   const btnH = landscape ? 40 : 48;
   const bx = W / 2 - btnW / 2;
   const by = Math.min(sheetTop + sheetH - btnH - 14, qy + maxSide + (landscape ? 18 : 28));
-  drawUiChrome(bx, by, btnW, btnH, 12, { fill: '#FFE08A', alpha: 1, line: 2.4 });
-  drawUiText('Close', bx + btnW / 2, by + btnH * 0.68, {
-    font: '800 ' + (landscape ? 16 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  hit.shareClose = { x: bx, y: by, w: btnW, h: btnH };
+  // Ted 233: leaf Close (no yellow box)
+  if (window.HGPaintCards && HGPaintCards.drawLeaf) {
+    hit.shareClose = HGPaintCards.drawLeaf(cx, bx, by, btnW, btnH, 'Close');
+  } else {
+    drawPaintedStoryBtn(bx, by, btnW, btnH, 'Close', 'later');
+    hit.shareClose = { x: bx, y: by, w: btnW, h: btnH };
+  }
 }
 
 /** Grown-up picture guide: Add to Home Screen (iPad + Android). */
@@ -16302,11 +16397,18 @@ function drawHomeGuide() {
   drawUiText((homeGuidePage % pages.length) + 1 + ' / ' + pages.length, low ? W / 2 + 130 : W / 2, contentBottom() - (low ? 48 : 100), {
     font: '800 ' + (wide ? 18 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
-  drawUiChrome(W / 2 - 100, contentBottom() - 80, 200, 52, 4, { fill: '#5ecf7a', alpha: 0.95, line: 2.4 });
-  drawUiText(homeGuidePage >= pages.length - 1 ? 'Done' : 'Next', W / 2, contentBottom() - 46, {
-    font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  hit.homeGuideNext = { x: W / 2 - 100, y: contentBottom() - 80, w: 200, h: 52 };
+  // Ted 233: painted wooden arrow sign (no green box Next)
+  const hgLabel = homeGuidePage >= pages.length - 1 ? 'Done' : 'Next';
+  const hgW = Math.min(220, W - pad * 2 - 24);
+  const hgH = 52;
+  const hgX = (W - hgW) / 2;
+  const hgY = contentBottom() - 80;
+  if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+    hit.homeGuideNext = HGPaintCards.drawHangSign(cx, hgX, hgY, hgW, hgH, hgLabel, { arrow: true });
+  } else {
+    drawPaintedStoryBtn(hgX, hgY, hgW, hgH, hgLabel, 'go', { icon: 'flower' });
+    hit.homeGuideNext = { x: hgX, y: hgY, w: hgW, h: hgH };
+  }
 }
 
 function drawHomeGuideArt(kind, cx0, top, w, h) {
@@ -16415,17 +16517,18 @@ function drawProblems() {
 
   const btnY = contentBottom() - 70;
   const bw = Math.min(150, (W - pad * 2 - 24) / 2);
-  drawUiChrome(pad + 12, btnY, bw, 48, 4, { fill: '#7ec8ff', alpha: 0.95, line: 2.2 });
-  drawUiText('Copy list', pad + 12 + bw / 2, btnY + 30, {
-    font: '800 14px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  hit.problemsCopy = { x: pad + 12, y: btnY, w: bw, h: 48 };
-
-  drawUiChrome(W - pad - 12 - bw, btnY, bw, 48, 4, { fill: '#ffb4c8', alpha: 0.95, line: 2.2 });
-  drawUiText('Clear', W - pad - 12 - bw / 2, btnY + 30, {
-    font: '800 14px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
-  hit.problemsClear = { x: W - pad - 12 - bw, y: btnY, w: bw, h: 48 };
+  // Ted 233: painted signs for grown-up tools (no colored box buttons)
+  if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+    hit.problemsCopy = HGPaintCards.drawHangSign(cx, pad + 12, btnY, bw, 48, 'Copy list', { arrow: false });
+    hit.problemsClear = HGPaintCards.drawLeaf
+      ? HGPaintCards.drawLeaf(cx, W - pad - 12 - bw, btnY, bw, 48, 'Clear')
+      : HGPaintCards.drawHangSign(cx, W - pad - 12 - bw, btnY, bw, 48, 'Clear', { arrow: false, tint: 'rgba(200,80,60,0.22)' });
+  } else {
+    drawPaintedStoryBtn(pad + 12, btnY, bw, 48, 'Copy list', 'go');
+    hit.problemsCopy = { x: pad + 12, y: btnY, w: bw, h: 48 };
+    drawPaintedStoryBtn(W - pad - 12 - bw, btnY, bw, 48, 'Clear', 'later');
+    hit.problemsClear = { x: W - pad - 12 - bw, y: btnY, w: bw, h: 48 };
+  }
 
   if (problemsFlash) {
     drawUiText(problemsFlash, W / 2, btnY - 18, {

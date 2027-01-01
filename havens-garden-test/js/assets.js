@@ -618,7 +618,7 @@ const SCENE_KEYS = {
     'plateMeadow', 'havenFront'
   ],
   butterflies: [],
-  howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01'],
+  howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01', 'titleCoralSpider'],
   // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
   title: [
     'titleHavenStand', 'havenFront', 'titleCoralSpider', 'titleMeadowBg', 'titleHavenHead',
