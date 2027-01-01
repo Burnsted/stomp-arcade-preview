@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-water-h120';
+const ASSET_VER = 'ted-219-levels';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -221,6 +221,12 @@ const AssetPaths = Object.assign({
   homeTileBugbook: 'assets/batch-k/home/tile-bugbook.png',
   homeTileWorlds: 'assets/batch-k/home/tile-worlds.png',
   homeTileShare: 'assets/batch-k/home/tile-share.png',
+  // Ted 200 Batch L3 painted banner Worlds / Share (prefer @2x)
+  bannerBtnWorlds: 'assets/batch-l/buttons/button-worlds@2x.png',
+  bannerBtnWorldsPressed: 'assets/batch-l/buttons/button-worlds-pressed@2x.png',
+  bannerBtnShare: 'assets/batch-l/buttons/button-share@2x.png',
+  bannerBtnSharePressed: 'assets/batch-l/buttons/button-share-pressed@2x.png',
+  homeSignBlank: 'assets/batch-l/signs/blank-game@2x.png',
   soundOn: 'assets/batch-k/sound/sound-on.png',
   soundOff: 'assets/batch-k/sound/sound-off.png',
   // Licensed filled Color Book page for the Home Colors tile (never blank paper)
@@ -262,7 +268,8 @@ const AssetPaths = Object.assign({
   havenSkip: 'assets/haven-v2/cheer.webp',
   havenPlant: 'assets/haven-v2/plant.webp',
   // Opening title presentation layers (lazy — not cold CORE; Ted v2 Dec 30)
-  titleHavenWave: 'assets/haven-v2/title-wave.webp',
+  titleHavenWave: 'assets/haven-v2/title-wave.webp', // deprecated Ted 230 (malformed arm) — unused on title
+  titleHavenStand: 'assets/haven-v2/home-stand.webp',
   titleCoralSpider: 'assets/title/coral-spider.webp',
   titleMeadowBg: 'assets/title/meadow-bg.webp',
   // Ted O: optional head overlays — ship art later; missing files stay unloaded (no face redraw yet)
@@ -286,6 +293,14 @@ const AssetPaths = Object.assign({
   havenPoseBees: 'assets/haven-v2/bees.webp',
   havenColor: 'assets/haven-v2/color-crayon.webp',
   havenNight: 'assets/haven-v2/night-lantern.webp',
+  // Free Draw 204 — painted crayon sprites (cbn-garden); never Haven pose art as a tray tool
+  fdToolCrayon: 'assets/cbn-garden/crayon-1.webp',
+  fdToolCrayon2: 'assets/cbn-garden/crayon-2.webp',
+  fdToolGlitter: 'assets/cbn-garden/crayon-glitter.webp',
+  fdToolRainbow: 'assets/cbn-garden/crayon-rainbow.webp',
+  fdToolCrayonGold: 'assets/cbn-garden/crayon-gold.webp',
+  fdToolCrayonStars: 'assets/cbn-garden/crayon-stars.webp',
+  fdToolCrayonBox: 'assets/batch-h/shop/item-crayon-set.webp',
   // Batch H shop (claude/havens-garden-h) — painted stall + Haven-in-dress cards
   bhShopStallPhone: 'assets/batch-h/shop/stall-phone.webp',
   bhShopStallTablet: 'assets/batch-h/shop/stall-tablet.webp',
@@ -293,6 +308,8 @@ const AssetPaths = Object.assign({
   bhShopStallTabletWide: 'assets/batch-h/shop/stall-tablet-wide.webp',
   bhShopItemLadybug: 'assets/batch-h/shop/item-ladybug-dress.webp',
   bhShopItemCaterpillar: 'assets/batch-h/shop/item-caterpillar-dress.webp',
+  dressLeaf: 'assets/dresses/leaf.webp',
+  dressStar: 'assets/dresses/star.webp',
   bhShopItemBigNet: 'assets/batch-h/shop/item-big-net.webp',
   bhShopItemCrayon: 'assets/batch-h/shop/item-crayon-set.webp',
   bhShopItemFlowerCrown: 'assets/batch-h/shop/item-flower-crown.webp',
@@ -401,6 +418,11 @@ const AssetPaths = Object.assign({
   butterfly02: 'assets/props/butterfly-02.png',
   butterfly03: 'assets/bugs/butterfly.png',
   butterfly04: 'assets/props/butterfly-01.png',
+  // Free Draw stickers — moths & fireflies (approved painted game art)
+  moth1: 'assets/world3/moth-1.webp',
+  moth2: 'assets/world3/moth-2.webp',
+  firefly1: 'assets/runner/firefly-1.webp',
+  firefly2: 'assets/runner/firefly-2.webp',
   // M3 hand-painted storybook sidelines + market
   sbBarnRed: 'assets/storybook/barn-red.png',
   sbBarnHoney: 'assets/storybook/barn-honey.png',
@@ -417,6 +439,16 @@ const AssetPaths = Object.assign({
   sbMommyHen: 'assets/storybook/mommy-hen-nest.png',
   sbMarketCart: 'assets/storybook/market-cart-clean.png',
   sbMarketLadybug: 'assets/storybook/market-ladybug-keeper.png',
+  // Ted 215: Franz Woz Market Concept-1 painted UI (webp primary, png sibling fallback)
+  fzMarketTitlePlank: 'assets/market-franz/01-title-plank.webp',
+  fzMarketShopSign: 'assets/market-franz/02-shop-sign.webp',
+  fzMarketCrate: 'assets/market-franz/03-crate.webp',
+  fzMarketWheelbarrow: 'assets/market-franz/04-wheelbarrow.webp',
+  fzMarketHomeStone: 'assets/market-franz/05-home-stone.webp',
+  fzMarketScrollCard: 'assets/market-franz/06-scroll-card.webp',
+  fzMarketShopButton: 'assets/market-franz/07a-shop-button.webp',
+  fzMarketLaterLeaf: 'assets/market-franz/07b-later-leaf.webp',
+  fzMarketCounterStrip: 'assets/market-franz/08-counter-strip.webp',
   // hive
   hive: 'assets/hive/hive.png',
   jarFull: 'assets/hive/jar-full.png',
@@ -460,25 +492,31 @@ const AssetManifest = Object.assign({}, AssetPaths, buildGreenhousePaths(), buil
  *  the instant the splash finishes. No CBN pages / kit butterflies / walks. */
 /** The kinds that come as seed packets. */
 const PACKET_FLOWERS = ['rose', 'purpletulip', 'pansy', 'yellowtulip', 'pinkdaisy', 'poppy', 'lavender', 'redsunflower', 'pinkbell'];
-const CORE_KEYS = [
+/** Ted 205: Home page-1 + banner — enough for first playable Home. */
+const HOME_CORE_KEYS = [
   'plateMeadow',
-  'plateHive', // Home Hive tile vignette (blossom-tree nook)
-  'homeTileGh', 'homeTileShop', 'homeTileColor', // Home Greenhouse / Market / Colors vignettes
-  'homeTileBadges', 'homeTileBugbook', 'homeTileWorlds', 'homeTileShare',
-  'soundOn', 'soundOff',
-  'havenSkip', 'havenThreeQuarter', 'havenWater',
+  'plateHive',
+  'homeTileGh', 'homeTileShop',
+  'bannerBtnWorlds', 'bannerBtnWorldsPressed', 'bannerBtnShare', 'bannerBtnSharePressed',
+  'homeSignBlank',
+  'havenSkip', 'havenThreeQuarter',
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
-  'wateringCan', // Settings Home tile (Ted 182)
-  'sbCottage', 'lfCottage', // Botanical House on a hill (Ted 183)
+  'sbCottage', 'lfCottage',
   'basket',
-  // Home tile icons — Butterfly / Bug Book / Hive (never pink oval / red circle / outline bee)
+  'kitBflyOrangeComposite', 'kitBflyYellowComposite', 'kitBflyBlueComposite',
   'bugButterfly', 'bugLadybug', 'bugBee', 'bee01', 'jarFull',
-  'appIcon',
-  'shareQr',
-  // Market keeper (ladybug beside cart) — eager so Home/Market never show a bee
-  'sbMarketCart', 'sbMarketLadybug'
+  'sbMarketCart', 'sbMarketLadybug',
+  'sbBeehive'
 ];
+/** Page-2 tiles + settings/share icons — warm after Assets.ready (do not block Home). */
+const DEFERRED_CORE_KEYS = [
+  'homeTileColor', 'homeTileBadges', 'homeTileBugbook', 'homeTileWorlds', 'homeTileShare',
+  'soundOn', 'soundOff',
+  'havenWater', 'wateringCan',
+  'appIcon', 'shareQr'
+];
+const CORE_KEYS = HOME_CORE_KEYS.concat(DEFERRED_CORE_KEYS);
 const SCENE_KEYS = {
   meadow: [
     'meadowDay', 'havenFront',
@@ -516,6 +554,10 @@ const SCENE_KEYS = {
     'bouquet2', 'bouquet3', 'jarFull',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
     'havenPoseSell', 'havenFront', 'havenColor',
+    // Ted 215 Franz Market UI — lazy with Market only (keep Home/4G cold load slim)
+    'fzMarketTitlePlank', 'fzMarketShopSign', 'fzMarketCrate', 'fzMarketWheelbarrow',
+    'fzMarketHomeStone', 'fzMarketScrollCard', 'fzMarketShopButton', 'fzMarketLaterLeaf',
+    'fzMarketCounterStrip',
     // Batch H shop stall + painted item cards (Ted Dec 31)
     'bhShopStallPhone', 'bhShopStallTablet', 'bhShopStallPhoneWide', 'bhShopStallTabletWide',
     'bhShopItemLadybug', 'bhShopItemCaterpillar', 'bhShopItemBigNet', 'bhShopItemCrayon',
@@ -526,6 +568,21 @@ const SCENE_KEYS = {
     'bhShopHome', 'bhShopMenu'
   ],
   cbn: ['havenColor'], // soft sky wash — pages load via ensureCbnPage on enter
+  // Flower Run — start set first (Get ready!), rest warms in background (Ted 205)
+  runnerStart: [
+    'runner_sky_day', 'runner_tex_dirt', 'runner_tex_grass', 'runner_tex_hedgerow', 'runner_tex_roadside',
+    'runner_haven_run_01', 'runner_haven_run_02', 'runner_haven_run_03',
+    'runner_haven_run_04', 'runner_haven_run_05', 'runner_haven_run_06',
+    'runner_haven_jump', 'runner_haven_duck', 'runner_haven_lean_left', 'runner_haven_lean_right',
+    'runner_haven_stumble', 'runner_haven_pick',
+    'runner_flower_daisy', 'runner_flower_tulip', 'runner_flower_sunflower', 'runner_flower_bluebell',
+    'runner_obs_hay', 'runner_obs_puddle', 'runner_obs_fence', 'runner_obs_rock',
+    'runner_obs_wheelbarrow', 'runner_obs_sprinkler', 'runner_obs_sprinkler_water', 'runner_obs_log',
+    'runner_haven_boost_multi_1', 'runner_haven_boost_multi_2',
+    'runner_haven_boost_multi_3', 'runner_haven_boost_multi_4',
+    'bugLadybug', 'bugBee', 'bugButterfly', 'bugGrasshopper',
+    'havenSkip', 'sbCottage'
+  ],
   runner: RUNNER_FILES.map(runnerAssetKey).concat([
     // Storybook sidelines + pollinators
     'sbBarnRed', 'sbBarnHoney', 'sbCottage', 'sbBeehive',
@@ -564,7 +621,7 @@ const SCENE_KEYS = {
   howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01'],
   // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
   title: [
-    'titleHavenWave', 'titleCoralSpider', 'titleMeadowBg', 'titleHavenHead',
+    'titleHavenStand', 'havenFront', 'titleCoralSpider', 'titleMeadowBg', 'titleHavenHead',
     'havenSkip', 'havenThreeQuarter', 'havenHead',
     'bee01', 'bee02', 'butterfly01', 'butterfly02', 'butterfly03',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell'
@@ -630,6 +687,11 @@ const Assets = {
         tryLoad(src, legacy);
         return;
       }
+      // Ted 215 Franz Market: listed .webp first, explicit .png sibling (no inventing probes).
+      if (/^assets\/market-franz\/.+\.webp$/i.test(src)) {
+        tryLoad(src, src.replace(/\.webp$/i, '.png'));
+        return;
+      }
       // Load the listed URL only — never invent sibling .webp/.png probes (avoids 404 noise).
       tryLoad(src, null);
     });
@@ -644,7 +706,7 @@ const Assets = {
       uniq.push(k);
     });
     let done = 0;
-    const batch = 6;
+    const batch = 10; // Ted 205: slightly higher concurrency for slim Home CORE on 4G
     for (let i = 0; i < uniq.length; i += batch) {
       const slice = uniq.slice(i, i + batch);
       const results = await Promise.all(slice.map((k) => this.loadImage(AssetManifest[k], k)));
@@ -664,34 +726,50 @@ const Assets = {
     return this;
   },
 
-  /** Boot: meadow/menu only. */
+  /** Boot: Home page-1 + banner only; page-2 / settings warm after ready (Ted 205). */
   async loadCore(onProgress) {
-    await this.loadKeys(CORE_KEYS, onProgress);
-    try {
-      const r = await fetch('assets/asset-layout.json?v=' + ASSET_VER);
-      if (r.ok) this.layout = await r.json();
-    } catch (e) {}
-    try {
-      const br = await fetch(HAVEN_KIT + 'greenhouse/beds.json?v=' + ASSET_VER);
-      if (br.ok) this.bedsLayout = await br.json();
-    } catch (e) {}
+    await this.loadKeys(HOME_CORE_KEYS, onProgress);
     this.ready = true;
     this._sceneLoaded.meadow = 1;
+    // Non-blocking: layout JSON + deferred Home art
+    Promise.all([
+      fetch('assets/asset-layout.json?v=' + ASSET_VER).then((r) => r.ok ? r.json() : null).then((j) => { if (j) this.layout = j; }).catch(() => {}),
+      fetch(HAVEN_KIT + 'greenhouse/beds.json?v=' + ASSET_VER).then((r) => r.ok ? r.json() : null).then((j) => { if (j) this.bedsLayout = j; }).catch(() => {}),
+      this.loadKeys(DEFERRED_CORE_KEYS)
+    ]).catch(() => {});
     return this;
   },
 
-  /** Lazy load a scene pack once. */
+  /** Lazy load a scene pack once. Runner marks ready after the start set. */
   async ensureScene(scene, onProgress) {
     const name = scene || 'meadow';
     if (this._sceneLoaded[name]) return this;
     if (this._loading[name]) return this._loading[name];
-    const keys = SCENE_KEYS[name] || CORE_KEYS;
+    if (name === 'runner') {
+      const start = SCENE_KEYS.runnerStart || [];
+      const rest = (SCENE_KEYS.runner || []).filter((k) => start.indexOf(k) < 0);
+      this._loading.runner = this.loadKeys(start, onProgress).then(() => {
+        this._sceneLoaded.runner = 1;
+        delete this._loading.runner;
+        // Warm the rest without blocking Get ready!
+        this.loadKeys(rest).catch(() => {});
+        return this;
+      });
+      return this._loading.runner;
+    }
+    const keys = SCENE_KEYS[name] || HOME_CORE_KEYS;
     this._loading[name] = this.loadKeys(keys, onProgress).then(() => {
       this._sceneLoaded[name] = 1;
       delete this._loading[name];
       return this;
     });
     return this._loading[name];
+  },
+
+  /** True while a named scene pack is still downloading (for painted shimmer). */
+  isSceneLoading(scene) {
+    const name = scene || '';
+    return !!(name && this._loading[name] && !this._sceneLoaded[name]);
   },
 
   /** Load Color Book page art. Ink/mask only for stems that ship cbn-source files. */

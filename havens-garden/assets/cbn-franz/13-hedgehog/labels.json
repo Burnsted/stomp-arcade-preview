@@ -1,0 +1,210 @@
+[
+  {
+    "id": "sky",
+    "n": 1,
+    "x": 668.2,
+    "y": 252.9,
+    "area": 355695.9,
+    "role": "sky"
+  },
+  {
+    "id": "sun",
+    "n": 2,
+    "x": 140.0,
+    "y": 110.0,
+    "area": 12788.9,
+    "role": "sun"
+  },
+  {
+    "id": "cloud_a",
+    "n": 3,
+    "x": 522.5,
+    "y": 96.0,
+    "area": 17200.2,
+    "role": "cloud"
+  },
+  {
+    "id": "cloud_b",
+    "n": 3,
+    "x": 821.9,
+    "y": 127.2,
+    "area": 8746.7,
+    "role": "cloud"
+  },
+  {
+    "id": "far_hill",
+    "n": 5,
+    "x": 817.9,
+    "y": 411.7,
+    "area": 30015.4,
+    "role": "far_hill"
+  },
+  {
+    "id": "mid_hill",
+    "n": 5,
+    "x": 852.3,
+    "y": 468.5,
+    "area": 39838.1,
+    "role": "far_hill"
+  },
+  {
+    "id": "lawn",
+    "n": 4,
+    "x": 402.3,
+    "y": 470.5,
+    "area": 1750.0,
+    "role": "lawn"
+  },
+  {
+    "id": "lawn_1",
+    "n": 4,
+    "x": 467.7,
+    "y": 471.1,
+    "area": 1707.0,
+    "role": "lawn"
+  },
+  {
+    "id": "lawn_2",
+    "n": 4,
+    "x": 804.4,
+    "y": 583.2,
+    "area": 293924.3,
+    "role": "lawn"
+  },
+  {
+    "id": "tuft_l",
+    "n": 5,
+    "x": 79.7,
+    "y": 638.8,
+    "area": 2613.9,
+    "role": "tuft"
+  },
+  {
+    "id": "tuft_r_1_1_1",
+    "n": 5,
+    "x": 919.7,
+    "y": 648.8,
+    "area": 2613.9,
+    "role": "tuft"
+  },
+  {
+    "id": "tuft_far",
+    "n": 5,
+    "x": 45.8,
+    "y": 758.4,
+    "area": 1809.2,
+    "role": "tuft"
+  },
+  {
+    "id": "mush_stem",
+    "n": 6,
+    "x": 150.2,
+    "y": 846.4,
+    "area": 10052.7,
+    "role": "mushroom"
+  },
+  {
+    "id": "mush_cap",
+    "n": 9,
+    "x": 150.4,
+    "y": 743.3,
+    "area": 18764.6,
+    "role": "mushroom"
+  },
+  {
+    "id": "apple",
+    "n": 9,
+    "x": 780.1,
+    "y": 876.9,
+    "area": 11645.6,
+    "role": "apple"
+  },
+  {
+    "id": "apple_leaf",
+    "n": 5,
+    "x": 827.4,
+    "y": 800.2,
+    "area": 2696.6,
+    "role": "leaf"
+  },
+  {
+    "id": "leg_back",
+    "n": 7,
+    "x": 395.0,
+    "y": 884.9,
+    "area": 5763.4,
+    "role": "hedgehog_leg"
+  },
+  {
+    "id": "leg_front",
+    "n": 7,
+    "x": 530.2,
+    "y": 887.2,
+    "area": 5946.9,
+    "role": "hedgehog_leg"
+  },
+  {
+    "id": "body_1",
+    "n": 7,
+    "x": 333.0,
+    "y": 782.6,
+    "area": 42149.5,
+    "role": "hedgehog_body"
+  },
+  {
+    "id": "belly",
+    "n": 6,
+    "x": 500.0,
+    "y": 775.0,
+    "area": 11990.4,
+    "role": "hedgehog_belly"
+  },
+  {
+    "id": "face_tan",
+    "n": 6,
+    "x": 688.2,
+    "y": 701.7,
+    "area": 11113.4,
+    "role": "hedgehog_head"
+  },
+  {
+    "id": "spine",
+    "n": 8,
+    "x": 435.3,
+    "y": 627.9,
+    "area": 99104.1,
+    "role": "hedgehog_spine"
+  },
+  {
+    "id": "eye",
+    "n": 3,
+    "x": 615.0,
+    "y": 670.0,
+    "area": 2997.4,
+    "role": "eye"
+  },
+  {
+    "id": "nose",
+    "n": 10,
+    "x": 765.0,
+    "y": 705.0,
+    "area": 1920.7,
+    "role": "face"
+  },
+  {
+    "id": "tuft_near",
+    "n": 5,
+    "x": 879.7,
+    "y": 899.0,
+    "area": 1948.4,
+    "role": "tuft"
+  },
+  {
+    "id": "cloud_c",
+    "n": 3,
+    "x": 321.5,
+    "y": 157.8,
+    "area": 5583.3,
+    "role": "cloud"
+  }
+]

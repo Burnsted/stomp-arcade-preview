@@ -50,7 +50,9 @@ const HGField = (() => {
     return clamp(playH * frac, playH * (sideways ? 0.46 : 0.32), playH * (sideways ? 0.64 : 0.40));
   };
   const flySpan = () => Math.max(44, herHeight() * 0.3);   // small beside her, still easy to see, also on a phone held sideways
-  const reach = (y) => herHeight() * 0.36 * size(y);
+  let bigNet = 0; // Shop Big Net — longer reach + bigger drawn net
+  const reach = (y) => herHeight() * (typeof window.tedNetScale === 'function' ? (0.36 * window.tedNetScale()) : (bigNet ? 0.52 : 0.36)) * size(y);
+
   const pace = () => Math.max(1, W * 0.36 / HER_SPEED);  // a wide tablet field needs longer strides
   const say = (t) => { call = t; callT = 1.4; };
   const toField = (sx, sy) => ({ x: clamp(sx + camX, 40, width() - 40), y: clamp(sy, far(), near()) });
@@ -72,6 +74,7 @@ const HGField = (() => {
   function start(opts) {
     level = Math.max(1, (opts && opts.level) | 0);
     goal = (opts && opts.goal) || goalFor(level);
+    bigNet = !!(opts && opts.bigNet);
     seed = 1 + ((Math.random() * 1e6) | 0);
     girl = { x: width() / 2, y: lerp(far(), near(), 0.62), vx: 0, vy: 0, face: 1, faceT: 1, turn: 1, back: 0, modeT: 0, ph: 0, swing: 0, moving: 0 };
     camX = clamp(girl.x - W / 2, 0, width() - W);
@@ -324,7 +327,7 @@ const HGField = (() => {
     const u = girl.swing > 0 ? 1 - girl.swing : 0;
     const e = u * u * (3 - 2 * u);
     const ang = girl.swing > 0 ? (u < 0.6 ? lerp(-0.9, 1.35, e / 0.65) : lerp(1.35, -0.1, (u - 0.6) / 0.4)) : -0.1 + Math.sin(girl.ph) * 0.03;
-    const nh = h * 0.62, nw = nh * net.width / net.height;
+    const nh = h * (bigNet ? 0.84 : 0.62), nw = nh * net.width / net.height;
     cx.save(); cx.translate(hx, hy); cx.scale(face, 1); cx.rotate(ang);
     cx.drawImage(net, -nw * 0.2, -nh * 0.9, nw, nh);
     cx.restore();

@@ -33,7 +33,13 @@
     begin(h, n, run) {
       const have = [];
       KIDS.forEach((id) => { for (let i = 0; i < (run[id] | 0); i++) have.push(id); });
-      HGField.start({ level: 1, goal: GOAL[n - 1], need: NEED[n - 1], have });
+      let bigNet = 0;
+      try {
+        const ex = (typeof EX === 'function' && EX())
+          || (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras());
+        bigNet = !!(ex && ex.owned && ex.owned.bigNet);
+      } catch (e) {}
+      HGField.start({ level: 1, goal: GOAL[n - 1], need: NEED[n - 1], have, bigNet });
       h.begun('butterflies');
     },
     tick() {
