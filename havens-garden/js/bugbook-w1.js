@@ -201,12 +201,31 @@ const HGBugs1 = (() => {
     const cw = (b.w - gap * (cols - 1)) / cols, ch = (b.h - gap * (rows - 1)) / rows, px = Math.max(12, Math.min(20, ch * 0.15, cw * 0.13));
     const age = (host && host.t) || 0;
     cx.save();
+    const focus = (window.HGCollectionNew && HGCollectionNew.focusFor)
+      ? HGCollectionNew.focusFor('bug') : null;
+    const focusIds = {};
+    if (focus && focus.keys) focus.keys.forEach((id) => { focusIds[id] = 1; });
     BUGS.forEach((q, i) => {
       const x = b.x + (i % cols) * (cw + gap), y = b.y + ((i / cols) | 0) * (ch + gap), on = got(ex, q);
       const room = ch - px * 1.7 - 6, s = Math.min(room, cw * 0.86);
+      const isFocus = !!focusIds[q.id];
+      const isNew = !!(on && window.HGCollectionNew && HGCollectionNew.isBugNew(ex, q.id));
+      const bounce = (isFocus && focus && focus.bounce)
+        ? (1 + 0.06 * Math.sin(Math.min(1.2, focus.t) * Math.PI * 2))
+        : 1;
+      if (isFocus && window.HGCollectionNew && HGCollectionNew.drawSparkles) {
+        HGCollectionNew.drawSparkles(cx, x + cw / 2, y + ch * 0.42, Math.min(cw, ch) * 0.55, focus.t || 0);
+      }
       box(cx, x, y, cw, ch, 10, on ? q.tint : '#efe7d8', 2.2);
       // Missing: painted silhouette + place thumbnail (Ted 8:19)
+      cx.save();
+      if (bounce !== 1) {
+        cx.translate(x + cw / 2, y + 4 + room * 0.5);
+        cx.scale(bounce, bounce);
+        cx.translate(-(x + cw / 2), -(y + 4 + room * 0.5));
+      }
       drawBug(cx, q.id, x + cw * (on ? 0.5 : 0.38), y + 4 + room * (on ? 0.5 : 0.52), s * (on ? 1 : 0.78), on);
+      cx.restore();
       if (on) say(cx, q.name, x + cw / 2, y + ch - px * 0.95, px, INK, cw - 12);
       else {
         const h = have(ex, q);
@@ -216,6 +235,9 @@ const HGBugs1 = (() => {
         place(cx, host, q.stop, tx, ty, r);
         // Arrow from silhouette toward the place thumb
         tipArrow(cx, x + cw * 0.52, y + 4 + room * 0.42, tx - r * 0.85, ty + r * 0.1, age + i);
+      }
+      if (isNew && window.HGCollectionNew && HGCollectionNew.drawNewRibbon) {
+        HGCollectionNew.drawNewRibbon(cx, x + cw - 18, y + 16, Math.min(44, cw * 0.45));
       }
       cells.push({ id: q.id, x, y, w: cw, h: ch, found: on, stop: q.stop });
     });
@@ -286,7 +308,12 @@ const HGBugs1 = (() => {
       open = null;
       return 'go';
     }
-    open = c.id; return 'open';
+    open = c.id;
+    // Ted 232: opening a found bug counts as viewing it (clears New! ribbon)
+    if (window.HGCollectionNew && HGCollectionNew.markViewed) {
+      try { HGCollectionNew.markViewed('bug', [c.id]); } catch (e) {}
+    }
+    return 'open';
   }
 
   /* ---------- "New bug!" sign: shows by itself for a moment, never stops her game ---------- */

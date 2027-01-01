@@ -24,7 +24,7 @@
   // Ted 3:01: L1/L2/L3 = 20/30/40 of daisy / tulip / sunflower (card icon + spawn/count agree).
   const FLOWERS = [20, 30, 40];
   const FLOWER_KIND = ['daisy', 'tulip', 'sunflower'];
-  const SAY = ['Swipe to move!', 'Swipe up to jump!', 'Pick the flowers!', 'Run from the spider!', 'Grab wings and fly!'], EACH = 2.3;
+  const SAY = ['Swipe to move!', 'Swipe up to jump!', 'Pick the flowers!', 'Run from Eek the Spider!', 'Grab wings and fly!'], EACH = 2.3;
   const best = (ex) => { const w = (ex.worlds && ex.worlds.wins) || {}; return Math.max(w.market | 0, w.meadow | 0, w.bee | 0, w.greenhouse | 0); };
   L.GAMES.run = {
     title: 'Flower Run', line: (t) => SAY[Math.floor(t / EACH) % SAY.length],

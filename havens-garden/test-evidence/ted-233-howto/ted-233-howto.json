@@ -1,0 +1,194 @@
+{
+  "ok": true,
+  "stamp": "v0.1.233-howto",
+  "checks": [
+    {
+      "id": "src-eek-full-name",
+      "pass": true,
+      "detail": "first mention"
+    },
+    {
+      "id": "src-howto-scroll",
+      "pass": true,
+      "detail": "parchment scroll"
+    },
+    {
+      "id": "src-howto-hang",
+      "pass": true,
+      "detail": "hang-sign Next"
+    },
+    {
+      "id": "src-wooden-tabs",
+      "pass": true,
+      "detail": "bug book tabs"
+    },
+    {
+      "id": "src-coral-howto",
+      "pass": true,
+      "detail": "howto uses title Eek art"
+    },
+    {
+      "id": "phone-stamp",
+      "pass": true,
+      "detail": "v0.1.233-howto"
+    },
+    {
+      "id": "phone-howto-state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "phone-howto-hit-0",
+      "pass": true,
+      "detail": "{\"x\":93,\"y\":658,\"w\":204,\"h\":72}"
+    },
+    {
+      "id": "phone-howto-hit-1",
+      "pass": true,
+      "detail": "{\"x\":93,\"y\":658,\"w\":204,\"h\":72}"
+    },
+    {
+      "id": "phone-howto-hit-2",
+      "pass": true,
+      "detail": "{\"x\":93,\"y\":658,\"w\":204,\"h\":72}"
+    },
+    {
+      "id": "phone-howto-hit-3",
+      "pass": true,
+      "detail": "{\"x\":93,\"y\":658,\"w\":204,\"h\":72}"
+    },
+    {
+      "id": "phone-eek-page",
+      "pass": true,
+      "detail": "{\"pageN\":1,\"coral\":true,\"state\":\"HOWTO\"}"
+    },
+    {
+      "id": "phone-coral-asset",
+      "pass": true,
+      "detail": "titleCoralSpider ready"
+    },
+    {
+      "id": "phone-eek-cta",
+      "pass": true,
+      "detail": "hang-sign present on Eek page"
+    },
+    {
+      "id": "phone-bugbook-state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "phone-bugbook-tabs",
+      "pass": true,
+      "detail": "[{\"id\":\"bugs\",\"x\":32,\"y\":216.3305439330544,\"w\":120,\"h\":34},{\"id\":\"art\",\"x\":162,\"y\":216.3305439330544,\"w\":120,\"h\":34}]"
+    },
+    {
+      "id": "phone-progressed-save",
+      "pass": true,
+      "detail": "playerName Ada present"
+    },
+    {
+      "id": "phone-progressed-tabs",
+      "pass": true,
+      "detail": "[{\"id\":\"bugs\",\"x\":32,\"y\":216.3305439330544,\"w\":120,\"h\":34},{\"id\":\"art\",\"x\":162,\"y\":216.3305439330544,\"w\":120,\"h\":34}]"
+    },
+    {
+      "id": "phone-save-survive",
+      "pass": true,
+      "detail": "{\"name\":\"Ada\",\"key\":\"havensGarden.birthday.v2\"}"
+    },
+    {
+      "id": "tablet-stamp",
+      "pass": true,
+      "detail": "v0.1.233-howto"
+    },
+    {
+      "id": "tablet-howto-state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "tablet-howto-hit-0",
+      "pass": true,
+      "detail": "{\"x\":390,\"y\":570,\"w\":244,\"h\":72}"
+    },
+    {
+      "id": "tablet-howto-hit-1",
+      "pass": true,
+      "detail": "{\"x\":390,\"y\":570,\"w\":244,\"h\":72}"
+    },
+    {
+      "id": "tablet-howto-hit-2",
+      "pass": true,
+      "detail": "{\"x\":390,\"y\":570,\"w\":244,\"h\":72}"
+    },
+    {
+      "id": "tablet-howto-hit-3",
+      "pass": true,
+      "detail": "{\"x\":390,\"y\":570,\"w\":244,\"h\":72}"
+    },
+    {
+      "id": "tablet-eek-page",
+      "pass": true,
+      "detail": "{\"pageN\":1,\"coral\":true,\"state\":\"HOWTO\"}"
+    },
+    {
+      "id": "tablet-coral-asset",
+      "pass": true,
+      "detail": "titleCoralSpider ready"
+    },
+    {
+      "id": "tablet-eek-cta",
+      "pass": true,
+      "detail": "hang-sign present on Eek page"
+    },
+    {
+      "id": "tablet-bugbook-state",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "id": "tablet-bugbook-tabs",
+      "pass": true,
+      "detail": "[{\"id\":\"bugs\",\"x\":32,\"y\":214.416,\"w\":120,\"h\":34},{\"id\":\"art\",\"x\":162,\"y\":214.416,\"w\":120,\"h\":34}]"
+    },
+    {
+      "id": "tablet-progressed-save",
+      "pass": true,
+      "detail": "playerName Ada present"
+    },
+    {
+      "id": "tablet-progressed-tabs",
+      "pass": true,
+      "detail": "[{\"id\":\"bugs\",\"x\":32,\"y\":214.416,\"w\":120,\"h\":34},{\"id\":\"art\",\"x\":162,\"y\":214.416,\"w\":120,\"h\":34}]"
+    },
+    {
+      "id": "tablet-save-survive",
+      "pass": true,
+      "detail": "{\"name\":\"Ada\",\"key\":\"havensGarden.birthday.v2\"}"
+    }
+  ],
+  "shots": [
+    "ted-233-howto-phone.png",
+    "ted-233-bugbook-phone.png",
+    "ted-233-howto-tablet.png"
+  ],
+  "errors": [],
+  "cycles": [
+    {
+      "label": "phone",
+      "freshHowto": 4
+    },
+    {
+      "label": "tablet",
+      "freshHowto": 4
+    }
+  ],
+  "remainingBoxes": [
+    {
+      "id": "drawUiChrome-#5ecf7a",
+      "count": 1,
+      "note": "fallback paths / non-CTA chrome only if count>0"
+    }
+  ]
+}
