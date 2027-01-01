@@ -102,7 +102,13 @@ const HGFreeDraw = (() => {
     const sideTray = view.W > view.H * 1.05;
     // Paper fills the content plane; tray overlays so the sheet reads edge-to-edge.
     if (sideTray) {
-      const tw = trayOpen ? Math.min(118, Math.max(96, view.W * 0.20)) : 44;
+      const low = base.h < 420; // a phone held sideways: a wide, short tray that stays below the banner
+      const tw = trayOpen ? (low ? 192 : Math.min(118, Math.max(96, view.W * 0.20))) : 44;
+      // padT+64 matches ColorStudio contentTop — keeps tools clear of the painted banner
+      if (low) {
+        const trayY = Math.max(base.y + 4, view.padT + 68);
+        return { x: base.x, y: base.y, w: base.w, h: base.h, tray: { side: 1, low: 1, x: view.W - tw, y: trayY, w: tw, h: trayOpen ? Math.min(244, view.H - view.padB - trayY - 4) : 60 } };
+      }
       return {
         x: base.x, y: base.y, w: base.w, h: base.h,
         tray: { side: 1, x: view.W - tw, y: base.y + 6, w: tw, h: Math.max(160, base.h - 12) }
@@ -430,6 +436,15 @@ const HGFreeDraw = (() => {
     };
   }
 
+  /** A small picture of what she made, for the Bug Book and the wall. */
+  function smallPicture() {
+    const b = inkBox() || { x: 0, y: 0, w: paperCss.w, h: paperCss.w * 0.85 }, c = document.createElement('canvas'), k = 640 / b.w, s = px();
+    c.width = 640; c.height = Math.round(b.h * k);
+    const g = c.getContext('2d'); g.fillStyle = PAPERS[paperI].hex; g.fillRect(0, 0, c.width, c.height);
+    g.drawImage(paper, b.x * s, b.y * s, b.w * s, b.h * s, 0, 0, c.width, c.height);
+    g.translate(-b.x * k, -b.y * k); stickers.forEach((q) => blitSticker(g, q, k));
+    try { return c.toDataURL('image/jpeg', 0.8); } catch (e) { return ''; }
+  }
   /** Stickers she can still move stay beside the drawing — not baked in (or they come back twice). */
   function serializeDrawing(withStickers) {
     if (!paper) return null;
@@ -1151,7 +1166,7 @@ const HGFreeDraw = (() => {
     drawWoodPlate(cx, T.x, T.y, T.w, T.h, T.side ? 10 : 12, 'rgba(90, 140, 70, 0.08)');
 
     const tuck = T.side
-      ? { x: T.x + 5, y: T.y + T.h / 2 - 20, w: 34, h: 40 }
+      ? { x: trayOpen ? T.x - 32 : T.x + 5, y: T.y + T.h / 2 - 20, w: 34, h: 40 } // open: beside the tray, so it never sits on Undo
       : { x: T.x + T.w / 2 - 28, y: T.y + 3, w: 56, h: 26 };
     drawParchmentPlate(cx, tuck.x, tuck.y, tuck.w, tuck.h, 7);
     cx.fillStyle = '#5a3418';
@@ -1192,7 +1207,32 @@ const HGFreeDraw = (() => {
       { id: 'done', label: 'Done' }
     ];
 
-    if (T.side) {
+    if (T.low) {
+      const c = 42, x0 = T.x + 8, gap = 3, at = (i) => ({ x: x0 + (i % 4) * (c + gap), y: T.y + 8 + ((i / 4) | 0) * (c + gap), w: c, h: c });
+      TOOLS.forEach((id, i) => {
+        const b = at(i), on = tool === id;
+        drawWoodPlate(cx, b.x, b.y, c, c, 7, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.12)');
+        drawPaintedTool(cx, id, b.x, b.y, c, on);
+        hits.tools.push(Object.assign({ id }, b));
+      });
+      ['undo', 'redo'].forEach((id, i) => {
+        const b = i ? at(11) : at(7);
+        drawWoodPlate(cx, b.x, b.y, c, c, 6, null);
+        cx.globalAlpha = (i ? redoStack : undoStack).length ? 1 : 0.4;
+        drawPaintedArrow(cx, b.x, b.y, c, i ? 1 : -1);
+        cx.globalAlpha = 1;
+        hits[id] = b;
+      });
+      SIZES.forEach((_, i) => {
+        const b = at(8 + i), on = sizeI === i;
+        drawPaintBlob(cx, b.x + c / 2, b.y + c / 2, 6 + i * 3.6, on ? COLORS[colorI].hex : '#b8956a', on);
+        hits.sizes.push(Object.assign({ i }, b));
+      });
+      ACTIONS.forEach((a, i) => {
+        const w = (T.w - 16 - gap) / 2;
+        drawActionChip(cx, a, x0 + (i % 2) * (w + gap), T.y + 8 + 3 * (c + gap) + ((i / 2) | 0) * 33, w, 31);
+      });
+    } else if (T.side) {
       let y = T.y + 10;
       const toolW = Math.min(48, (T.w - 24) / 2);
       TOOLS.forEach((id, i) => {
@@ -1286,8 +1326,8 @@ const HGFreeDraw = (() => {
   function drawDrawer(cx, vp) {
     if (!drawer && !galleryOpen) return;
     const kind = galleryOpen ? 'gallery' : drawer;
-    const bw = Math.min(view.W - 24, kind === 'colors' ? 360 : 340);
-    const bh = Math.min(view.H * 0.52, kind === 'gallery' ? 320 : kind === 'colors' ? 260 : 220);
+    const bw = Math.min(view.W - 24, kind === 'colors' ? 360 : kind === 'stickers' && view.H < 600 ? 404 : 340);
+    const bh = Math.min(view.H * 0.52, kind === 'gallery' ? 320 : kind === 'colors' ? 260 : kind === 'stickers' && bw < 380 && view.H > 600 ? 284 : 220);
     const bx = (view.W - bw) / 2, by = Math.max(vp.y + 16, (view.H - bh) / 2 - 24);
     cx.fillStyle = 'rgba(30,24,18,0.38)';
     cx.fillRect(0, 0, view.W, view.H);
@@ -1374,7 +1414,9 @@ const HGFreeDraw = (() => {
         const x = bx + 16 + col * (cellW + 10), y = by + 50 + row * (cellH + 12);
         drawWoodPlate(cx, x, y, cellW, cellH, 8, 'rgba(255,248,230,0.15)');
         if (d.thumbImg && d.thumbImg.complete) {
-          cx.drawImage(d.thumbImg, x + 4, y + 4, cellW - 8, cellH - 8);
+          const t = d.thumbImg, b = d.ink, k = b ? t.width / d.paperCss.w : 0; // show the drawing, not the empty sheet around it
+          if (b) cx.drawImage(t, b.x * k, b.y * k, b.w * k, b.h * k, x + 4, y + 4, cellW - 8, cellH - 8);
+          else cx.drawImage(t, x + 4, y + 4, cellW - 8, cellH - 8);
         } else if (d.data) {
           const img = new Image();
           img.onload = () => { d.thumbImg = img; };
@@ -1557,8 +1599,9 @@ const HGFreeDraw = (() => {
         if (g) {
           const list = galleryList();
           if (list[g.i]) {
-            persistDraft(1);
-            loadDrawing(list[g.i]);
+            const pick = list[g.i];
+            if (strokeCount || stickers.length) saveToGallery(); // keep what she was making
+            loadDrawing(pick);
             galleryOpen = 0;
             return { type: 'ui' };
           }
@@ -1615,7 +1658,7 @@ const HGFreeDraw = (() => {
       else if (act.id === 'new') { newAsk = 1; }
       else if (act.id === 'done') {
         const packed = saveToGallery();
-        const thumb = packed && packed.data;
+        const thumb = packed && smallPicture();
         return { type: 'done', kind: 'free', thumb };
       }
       return { type: 'ui' };
@@ -1632,7 +1675,7 @@ const HGFreeDraw = (() => {
       return { type: 'pan' };
     }
 
-    if (!inViewport(x, y)) return null;
+    if (!inViewport(x, y) || loading) return null; // a drawing still opening would wipe this stroke
 
     const pp = screenToPaper(x, y);
 
@@ -1650,10 +1693,11 @@ const HGFreeDraw = (() => {
 
     // Draw tools: paint under the finger. Stickers flatten when she draws over them
     // (never steal the stroke — that broke draw-after-scroll when a sticker sat under the finger).
-    if (hitStickerAt(pp.x, pp.y) >= 0) flattenStickersOntoPaper();
+    const overSticker = hitStickerAt(pp.x, pp.y) >= 0;
     activePtr = ptrId == null ? 1 : ptrId;
     drawing = 1;
     pushUndo(1);
+    if (overSticker) flattenStickersOntoPaper(); // after the undo step, so undo gives the sticker back
     strokeCount += 1;
     last = pp;
     strokeSegment(pp.x, pp.y, pp.x, pp.y, 0);

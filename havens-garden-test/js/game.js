@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.209-howto';
+const VER = 'v0.1.210-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -2992,15 +2992,13 @@ function burstCoinFly(fromX, fromY, n) {
 }
 
 function beginMarketSaleFX(gained) {
-  const next = HGUnlocks.next(EX());
+  // Only promise games that are on Home, by their Home names. The old run worlds (Sunny Meadow, Greenhouse Run)
+  // are not there any more, and "Greenhouse needs 140" is wrong when the Greenhouse is already open
+  const stop = JOURNEY_STOPS.find((q) => q.unlockId && journeyCoinLocked(q));
+  const next = stop ? { label: stop.label, at: HGUnlocks.step(stop.unlockId).at } : null;
   const have = flowerPoints();
   const need = next ? (next.at | 0) : 0;
-  // Prefer the short Home-sign name for the toast (not the long ladder label)
-  let nextLabel = next ? next.label : null;
-  if (next && next.id) {
-    const meta = typeof homePlaceMeta === 'function' ? homePlaceMeta(next.id) : null;
-    if (meta && meta.label) nextLabel = meta.label;
-  }
+  const nextLabel = next ? next.label : null;
   marketSaleFX = {
     t: 0,
     life: 3.2,
@@ -6127,7 +6125,7 @@ function openWorld1BugGate() {
   ex.ghExpandStage = Math.max(ex.ghExpandStage | 0, 3);
   syncGhExpandStage();
   if (!ex.opened.greenhouse) ex.opened.greenhouse = 1;
-  showToast('Gate open! Butterfly Botanical House!');
+  showToast('Gate open! Butterfly Glasshouse!');
   persist('bugGate');
   claimBadges({});
   if (window.HGBugs1 && !ex.bugBookFinishSeen) HGBugs1.openFinish();
@@ -7199,6 +7197,15 @@ function drawMarketScene() {
         cx0 = Math.min(cx0, homeR.x - halfW - 8);
         cx0 = Math.max(halfW + 8, cx0);
       }
+      // Never behind the banner, and beside (or under) the level's goal card
+      sy = Math.max(sy, belowBanner(8) + 6);
+      const goal = mLevel && HGLevelsE.peek ? HGLevelsE.peek().bar : null;
+      if (goal && cx0 - halfW < goal.x + goal.w + 6 && cx0 + halfW > goal.x - 6
+          && sy - 6 < goal.y + goal.h && sy + signH + 6 > goal.y) {
+        const right = goal.x + goal.w + 10 + halfW;
+        if (right + halfW <= W - 8) cx0 = right;
+        else sy = goal.y + goal.h + 10;
+      }
       // Soft gold glow when she can afford a Shop good
       if (canBuy) {
         const gx = cx0, gy = sy + signH / 2;
@@ -7528,7 +7535,7 @@ function drawBugBookScene() {
   if (world1Done) {
     openWorld1BugGate();
     if (!low)
-    drawUiText('Gate open — Botanical House!', W / 2, infoY + 30, {
+    drawUiText('World 2 is open!', W / 2, infoY + 30, {
       font: '800 15px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: bookW - 24
     });
     if (!low) headerBot = infoY + 48;
@@ -8414,6 +8421,7 @@ function drawShopScene() {
   // Ted 197: keep every shelf card above the floating Home button (no clip under it)
   const safeBot = homeR ? Math.min(botY - 4, homeR.y - 18) : botY - 16;
   const landscape = W > H * 1.05;
+  // Keep approved 209 stall layout (skip batch-n shop gridX restyle)
   let shelfY = null, roofY = 0, stallTop = topY;
   const stall = landscape
     ? (H < 520 && Assets.get('bhShopStallPhoneWide') || Assets.get('bhShopStallTabletWide') || Assets.get('bhShopStallTablet') || Assets.get('bhShopStallPhone'))
@@ -14771,7 +14779,7 @@ function drawPageCurl(x, y, s) {
 }
 
 function homePlaceMeta(id) {
-  if (id === 'gate') return { id: 'gate', label: 'Botanical House', scene: 'botanical', gate: 1 };
+  if (id === 'gate') return { id: 'gate', label: 'Glasshouse', scene: 'botanical', gate: 1 };
   if (id === 'badges') return { id: 'badges', label: 'Badge Board', scene: 'badges' };
   if (id === 'bugbook') return { id: 'bugbook', label: 'Bug Book', scene: 'bugs' };
   if (id === 'settings') return { id: 'settings', label: 'Settings', scene: 'settings' };
@@ -15606,7 +15614,8 @@ function update(dt) {
     HGCbn.update(dt);
   }
   if ((state === ST.COLOR_HUB || state === ST.COLOR_STUDIO) && window.HGColorStudio) {
-    HGColorStudio.setView(W, H, padT, padB);
+    // Keep Free Draw / Color Studio below the painted banner (same pad as enterColorStudio)
+    HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
     const tickR = HGColorStudio.tick(dt);
     if (tickR && tickR.flyDone && kidArtFlyPending) {
       kidArtFlyPending = 0;
@@ -15993,7 +16002,10 @@ function handleNavTap(p) {
   if (inRect(p, hit.navBack)) { goBackNav(); return true; }
   // Ted 208: Market Shop sign — works even while a Market level card is active
   if (state === ST.MARKET && hit.market && hit.market.toShop && inRect(p, hit.market.toShop)) {
-    if (!(marketSpendPromptReady && marketSpendPromptReady())) {
+    // The sign is only there while the stall shows: level page, help, and finish cards cover it
+    const mk = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
+    const covered = !!(mk && (mk.phase || mk.wait > 0));
+    if (!covered && !(marketSpendPromptReady && marketSpendPromptReady())) {
       enterShop();
       return true;
     }
@@ -16074,7 +16086,7 @@ function onDown(e) {
     }
     if (handleNavTap(p)) return;
     if (!window.HGColorStudio) return;
-    HGColorStudio.setView(W, H, padT, padB);
+    HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
     const r = HGColorStudio.press(p.x, p.y, p.id);
     if (!r) return;
     if (r.type === 'hub') {
@@ -16646,7 +16658,7 @@ function onDown(e) {
         const next = HGBugs1.finishAction();
         HGBugs1.markFinishSeen(EX());
         persist('bugBookFinish');
-        if (next === 'botanical') { openWorld1BugGate(); goPlantHome(); }
+        if (next === 'botanical') { openWorld1BugGate(); if (world2Unlocked()) enterWorldPlay(2); else goPlantHome(); }
         else if (next === 'worlds') enterAchievements();
         else if (next === 'badges') enterBadgeBoard();
         return;
@@ -17016,9 +17028,9 @@ function activateHomePlace(id, opts) {
   if (id === 'gate') {
     if (EX().world1BugGate || world1BugsFound() >= WORLD1_BUG_GOAL) {
       openWorld1BugGate();
-      // Gate reward: open greenhouse expand / Bug Book celebration
-      enterBugBook();
-      showToast('Butterfly Botanical House!');
+      // First time: the "You found them all!" card. After that this picture is the way into World 2 (it only opened the Bug Book)
+      if (EX().bugBookFinishSeen && world2Unlocked()) enterWorldPlay(2);
+      else enterBugBook();
     } else {
       showToast('Find all ' + WORLD1_BUG_GOAL + ' bugs!');
       AudioFX.rustle();
@@ -18323,6 +18335,11 @@ if (window.HGAchieveE) {
     cup: (x, y, w, h, tier, icon, earned) => drawStorybookBadgeMedal(x, y, w, h, tier, earned ? 1 : 0, 1, 1, icon, { hideCount: 1, mid: 1 }),
     // Straight into the level she tapped; a game she has never opened shows its level screen first
     next: () => (JOURNEY_STOPS[journeyNextIndex()] || JOURNEY_STOPS[0]).label,
+    go: (id) => {
+      const i = JOURNEY_STOPS.findIndex((s) => s.id === id);
+      const to = i >= 0 && journeyStopLocked(i) ? (JOURNEY_STOPS[journeyNextIndex()] || JOURNEY_STOPS[0]).id : id;
+      choosePlace(to === 'run' ? 'meadow' : to);
+    },
     play: (id, n) => {
       // Not open yet: start the game that opens it (Flower Run on a new save), never a dead button
       if (journeyStopLocked(JOURNEY_STOPS.findIndex((s) => s.id === id))) { const s = JOURNEY_STOPS[journeyNextIndex()] || JOURNEY_STOPS[0]; choosePlace(s.id === 'run' ? 'meadow' : s.id); return; }

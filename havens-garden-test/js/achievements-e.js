@@ -165,9 +165,16 @@ const HGAchieveE = (() => {
         cup(cx, c - s / 2 + 4, ty + 3, s - 8, s - 6, q2.tier, q2.earned, ic, i === tier ? '#ffe08a' : CREAM); if (q2.earned) L.tick(cx, c + s * 0.34, ty + s * 0.82, s * 0.13);
         hits.push({ id: 'tier', n: i, x: c - s / 2 - 3, y: ty, w: s + 6, h: s }); });
     }
-    const mw = Math.min(w, f.big ? 320 : 220);
-    btn(cx, 'back', x + (w - mw) / 2, y + h + 10, mw, bh, '#ffe08a', (a, b, c, d) => { art(cx, AWARDS[now()].id, a + 8, b + 4, d, d - 8); L.text(cx, 'My level', a + c * 0.58, b + d / 2 + 1, d * 0.46, INK, c * 0.6); });
+    // A badge she can still earn has its own way there: the game that gives it
+    const to = P.g ? (L.done(P.g) >= 3 ? '' : P.g) : (P.b.tiers.every((q) => q.earned) ? '' : GO[P.b.icon]);
+    const mw = Math.min(to ? (w - 12) / 2 : w, f.big ? 320 : 220), bx = x + (w - (to ? mw * 2 + 12 : mw)) / 2;
+    if (to) btn(cx, 'go', bx + mw + 12, y + h + 10, mw, bh, GREEN, (a, b, c, d) => {
+      cx.beginPath(); cx.moveTo(a + c * 0.2, b + d * 0.24); cx.lineTo(a + c * 0.2 + d * 0.46, b + d / 2); cx.lineTo(a + c * 0.2, b + d * 0.76); cx.closePath(); cx.fillStyle = CREAM; cx.fill(); cx.strokeStyle = LINE; cx.lineWidth = 3; cx.lineJoin = 'round'; cx.stroke();
+      L.text(cx, 'Play', a + c * 0.62, b + d / 2 + 1, d * 0.52, INK, c * 0.5);
+    }, { game: to });
+    btn(cx, 'back', bx, y + h + 10, mw, bh, '#ffe08a', (a, b, c, d) => { art(cx, AWARDS[now()].id, a + 8, b + 4, d, d - 8); L.text(cx, 'My level', a + c * 0.58, b + d / 2 + 1, d * 0.46, INK, c * 0.6); });
   }
+  const GO = { flower: 'run', seed: 'greenhouse', butterfly: 'butterflies', color: 'color', bouquet: 'market', honey: 'hive', bug: 'bugbook' };
   const ICON = { flower: 'run', seed: 'nursery', butterfly: 'butter', color: 'color', bouquet: 'market', honey: 'hive', bug: 'bugs' };
 
   /** True when the touch was for this page. */
@@ -175,6 +182,7 @@ const HGAchieveE = (() => {
     const h = hits.slice().reverse().find((r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h);
     if (!h) return false;
     if (h.id === 'play') { host.tap(); host.play(h.game, h.level); return true; }
+    if (h.id === 'go' && host.go) { host.tap(); host.go(h.game); return true; }
     host.tap();
     if (h.id === 'move') { at = Math.max(0, Math.min(2, at + h.dir)); slide = h.dir; pickGoal(); }
     else if (h.id === 'page') goal = (goal + h.dir + 4) % 4;
