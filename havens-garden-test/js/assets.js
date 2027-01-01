@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-water-h120';
+const ASSET_VER = 'ted-215-franz-market';
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -436,6 +436,16 @@ const AssetPaths = Object.assign({
   sbMommyHen: 'assets/storybook/mommy-hen-nest.png',
   sbMarketCart: 'assets/storybook/market-cart-clean.png',
   sbMarketLadybug: 'assets/storybook/market-ladybug-keeper.png',
+  // Ted 215: Franz Woz Market Concept-1 painted UI (webp primary, png sibling fallback)
+  fzMarketTitlePlank: 'assets/market-franz/01-title-plank.webp',
+  fzMarketShopSign: 'assets/market-franz/02-shop-sign.webp',
+  fzMarketCrate: 'assets/market-franz/03-crate.webp',
+  fzMarketWheelbarrow: 'assets/market-franz/04-wheelbarrow.webp',
+  fzMarketHomeStone: 'assets/market-franz/05-home-stone.webp',
+  fzMarketScrollCard: 'assets/market-franz/06-scroll-card.webp',
+  fzMarketShopButton: 'assets/market-franz/07a-shop-button.webp',
+  fzMarketLaterLeaf: 'assets/market-franz/07b-later-leaf.webp',
+  fzMarketCounterStrip: 'assets/market-franz/08-counter-strip.webp',
   // hive
   hive: 'assets/hive/hive.png',
   jarFull: 'assets/hive/jar-full.png',
@@ -541,6 +551,10 @@ const SCENE_KEYS = {
     'bouquet2', 'bouquet3', 'jarFull',
     'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
     'havenPoseSell', 'havenFront', 'havenColor',
+    // Ted 215 Franz Market UI — lazy with Market only (keep Home/4G cold load slim)
+    'fzMarketTitlePlank', 'fzMarketShopSign', 'fzMarketCrate', 'fzMarketWheelbarrow',
+    'fzMarketHomeStone', 'fzMarketScrollCard', 'fzMarketShopButton', 'fzMarketLaterLeaf',
+    'fzMarketCounterStrip',
     // Batch H shop stall + painted item cards (Ted Dec 31)
     'bhShopStallPhone', 'bhShopStallTablet', 'bhShopStallPhoneWide', 'bhShopStallTabletWide',
     'bhShopItemLadybug', 'bhShopItemCaterpillar', 'bhShopItemBigNet', 'bhShopItemCrayon',
@@ -668,6 +682,11 @@ const Assets = {
       if (/^assets\/haven-kit\//.test(src)) {
         const legacy = (key && HAVEN_KIT_FALLBACKS[key]) || null;
         tryLoad(src, legacy);
+        return;
+      }
+      // Ted 215 Franz Market: listed .webp first, explicit .png sibling (no inventing probes).
+      if (/^assets\/market-franz\/.+\.webp$/i.test(src)) {
+        tryLoad(src, src.replace(/\.webp$/i, '.png'));
         return;
       }
       // Load the listed URL only — never invent sibling .webp/.png probes (avoids 404 noise).

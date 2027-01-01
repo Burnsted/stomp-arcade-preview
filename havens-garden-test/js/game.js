@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.214-howto';
+const VER = 'v0.1.215-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -6974,89 +6974,84 @@ function marketIrregularPlank(cx, x, y, w, h, wobble) {
   cx.closePath();
 }
 
-/** Ted 212: market dirt/ground under crates — never a framed UI panel or hanging beam. */
+/** Ted 215: Franz Market painted UI (lazy SCENE shop). */
+function fzMarket(key) {
+  const im = Assets.get && Assets.get(key);
+  return (im && im.width) ? im : null;
+}
+function drawFzImage(im, dx, dy, dw, dh) {
+  if (!(im && im.width) || !(dw > 0 && dh > 0)) return false;
+  cx.drawImage(im, dx, dy, dw, dh);
+  return true;
+}
+/** Horizontal 9-slice: keep left/right caps (ropes) unstretched. */
+function drawFzNineSliceX(im, dx, dy, dw, dh, sliceL, sliceR) {
+  if (!(im && im.width)) return false;
+  const sw = im.width, sh = im.height;
+  const l = Math.max(1, Math.floor(sw * sliceL));
+  const r = Math.max(l + 1, Math.floor(sw * sliceR));
+  const rightW = sw - r;
+  const midW = Math.max(1, r - l);
+  const dl = Math.min(dw * 0.28, dw * (l / sw) * 1.15);
+  const dr = Math.min(dw * 0.28, dw * (rightW / sw) * 1.15);
+  const dm = Math.max(1, dw - dl - dr);
+  cx.drawImage(im, 0, 0, l, sh, dx, dy, dl, dh);
+  cx.drawImage(im, l, 0, midW, sh, dx + dl, dy, dm, dh);
+  cx.drawImage(im, r, 0, rightW, sh, dx + dl + dm, dy, dr, dh);
+  return true;
+}
+
+/** Ted 215: Franz counter-strip behind crates / wheelbarrow. */
 function drawMarketWoodCounter(x, y, w, h) {
-  // Soft packed-earth patch with open feathered edges (reads as ground, not a panel)
+  const strip = fzMarket('fzMarketCounterStrip');
+  if (strip) {
+    // Soft dirt under the strip so edges don't float
+    const dirt = cx.createRadialGradient(x + w * 0.5, y + h * 0.6, 6, x + w * 0.5, y + h * 0.55, Math.max(w, h) * 0.6);
+    dirt.addColorStop(0, 'rgba(120, 78, 36, 0.45)');
+    dirt.addColorStop(1, 'rgba(90, 60, 30, 0)');
+    cx.fillStyle = dirt;
+    cx.beginPath();
+    cx.ellipse(x + w * 0.5, y + h * 0.62, w * 0.5, h * 0.42, 0, 0, 7);
+    cx.fill();
+    const sh = Math.min(h * 0.42, Math.max(28, w * (strip.height / strip.width) * 0.22));
+    drawFzImage(strip, x - 4, y + 2, w + 8, sh);
+    return;
+  }
+  // Fallback earth (assets still loading)
   const dirt = cx.createRadialGradient(x + w * 0.5, y + h * 0.55, 8, x + w * 0.5, y + h * 0.5, Math.max(w, h) * 0.62);
   dirt.addColorStop(0, 'rgba(150, 100, 48, 0.72)');
-  dirt.addColorStop(0.55, 'rgba(110, 72, 34, 0.5)');
   dirt.addColorStop(1, 'rgba(90, 60, 30, 0)');
   cx.fillStyle = dirt;
   cx.beginPath();
   cx.ellipse(x + w * 0.5, y + h * 0.55, w * 0.52, h * 0.48, 0, 0, 7);
   cx.fill();
-  // Speckle earth
-  cx.fillStyle = 'rgba(60, 34, 12, 0.16)';
-  for (let i = 0; i < 12; i++) {
-    cx.beginPath();
-    cx.ellipse(x + 24 + (i * 41) % Math.max(40, w - 40), y + 28 + (i * 23) % Math.max(24, h - 36), 3.2, 2, 0.2, 0, 7);
-    cx.fill();
-  }
-  // Short weathered plank scraps on the ground (not a full-width framed lip)
-  for (let i = 0; i < 3; i++) {
-    const pw = w * (0.22 + (i % 2) * 0.06);
-    const px = x + 18 + i * (w * 0.3);
-    const py = y + h * 0.12 + (i % 2) * 5;
-    const ph = 10 + (i % 2) * 3;
-    const wood = cx.createLinearGradient(px, py, px, py + ph);
-    wood.addColorStop(0, '#d4a060'); wood.addColorStop(1, '#8a5528');
-    cx.fillStyle = wood;
-    marketIrregularPlank(cx, px, py, pw, ph, 2.5); cx.fill();
-    cx.strokeStyle = 'rgba(40,18,6,0.35)'; cx.lineWidth = 1.2;
-    marketIrregularPlank(cx, px, py, pw, ph, 2.5); cx.stroke();
-  }
 }
 
-/** Ted 212: rustic hanging title — irregular carved plank + rope (never pink, never perfect rect). */
+/** Ted 215: Franz title plank — game draws the text; 9-slice keeps ropes. */
 function drawMarketTitleBanner(msg, y) {
   if (!msg) return null;
   cx.save();
   cx.font = '800 20px Fredoka, system-ui, sans-serif';
-  const tw = Math.min(W - 36, Math.max(168, cx.measureText(msg).width + 52));
+  const tw = Math.min(W - 28, Math.max(200, cx.measureText(msg).width + 72));
   cx.restore();
+  const plank = fzMarket('fzMarketTitlePlank');
+  if (plank) {
+    // Full hanging asset (ropes + board). Board body starts ~30.8% down the PNG.
+    const th = Math.max(72, Math.min(118, tw * (plank.height / plank.width) * 0.92));
+    const tx = (W - tw) / 2;
+    drawFzNineSliceX(plank, tx, y - 6, tw, th, 0.22, 0.74);
+    const textY = y - 6 + th * 0.68;
+    drawUiText(msg, W / 2, textY, {
+      font: '800 ' + Math.max(16, Math.min(22, Math.round(th * 0.18))) + 'px Fredoka, system-ui, sans-serif',
+      color: '#3b2417', halo: 0, fit: tw * 0.72
+    });
+    return { x: tx, y: y - 6, w: tw, h: th };
+  }
+  // Loading fallback — simple plank
   const th = 46;
   const tx = (W - tw) / 2;
-  // Branch + ropes + chains
-  cx.strokeStyle = '#4a2c12';
-  cx.lineWidth = 3.6;
-  cx.lineCap = 'round';
-  cx.beginPath();
-  cx.moveTo(tx + 8, y - 14); cx.quadraticCurveTo(tx + tw * 0.5, y - 18, tx + tw - 8, y - 14);
-  cx.stroke();
-  cx.lineWidth = 2.2;
-  cx.beginPath();
-  cx.moveTo(tx + tw * 0.18, y - 14); cx.quadraticCurveTo(tx + tw * 0.22, y - 2, tx + tw * 0.2, y + 5);
-  cx.moveTo(tx + tw * 0.82, y - 14); cx.quadraticCurveTo(tx + tw * 0.78, y - 2, tx + tw * 0.8, y + 5);
-  cx.stroke();
-  cx.strokeStyle = '#6a4a28';
-  cx.lineWidth = 1.9;
-  for (const sx of [tx + tw * 0.2, tx + tw * 0.8]) {
-    cx.beginPath(); cx.ellipse(sx, y - 5, 3.4, 5, 0, 0, 7); cx.stroke();
-    cx.beginPath(); cx.ellipse(sx, y + 1, 3.4, 5, 0, 0, 7); cx.stroke();
-  }
-  const wood = cx.createLinearGradient(tx, y, tx, y + th);
-  wood.addColorStop(0, '#e4c090');
-  wood.addColorStop(0.5, '#c08a50');
-  wood.addColorStop(1, '#8a5528');
-  cx.fillStyle = wood;
-  marketIrregularPlank(cx, tx, y, tw, th, 7);
-  cx.fill();
-  cx.save();
-  marketIrregularPlank(cx, tx, y, tw, th, 7);
-  cx.clip();
-  cx.strokeStyle = 'rgba(60, 30, 10, 0.35)';
-  cx.lineWidth = 1.3;
-  for (let i = 0; i < 4; i++) {
-    const gy = y + 8 + i * 8;
-    cx.beginPath(); cx.moveTo(tx + 8, gy); cx.quadraticCurveTo(tx + tw * 0.5, gy + (i % 2 ? 2 : -2), tx + tw - 8, gy); cx.stroke();
-  }
-  cx.fillStyle = 'rgba(255, 230, 180, 0.18)';
-  cx.fillRect(tx + 6, y + 3, tw - 12, 10);
-  cx.restore();
-  cx.strokeStyle = '#3a200e';
-  cx.lineWidth = 2.8;
-  marketIrregularPlank(cx, tx, y, tw, th, 7);
-  cx.stroke();
+  cx.fillStyle = '#c08a50';
+  marketIrregularPlank(cx, tx, y, tw, th, 7); cx.fill();
   drawUiText(msg, W / 2, y + th * 0.62, {
     font: '800 19px Fredoka, system-ui, sans-serif', color: '#3b2417', halo: 0, fit: tw - 28
   });
@@ -7064,366 +7059,155 @@ function drawMarketTitleBanner(msg, y) {
 }
 
 /**
- * Ted 212 Concept 1: open wooden crate in true perspective — slats, open top,
- * overflowing goods, small chalk tag on the front. Never a flat square panel.
+ * Ted 215: Franz painted crate — items inside/just above (~214 size), big chalk count.
  */
-/** Ted 214: open-slat crate — keep 213 chalk tags; art ~1.4× of 212 (not 2×). */
 function drawMarketCrate(x, y, w, h, kind, n, opts) {
   opts = opts || {};
   const want = opts.want;
   const active = !!(want === 'sell' || (n > 0 && !want));
   const bx = x + 2, by = y + 2, bw = w - 4, bh = h - 4;
-  // Open crate: shallow front boards with GAPS, deep open top (no lid)
-  const backLift = Math.max(16, bh * 0.32);
-  const frontH = Math.max(28, bh * 0.32); // shorter front so interior shows
-  const inset = Math.max(10, bw * 0.14);
-  const backL = { x: bx + inset, y: by + 2 };
-  const backR = { x: bx + bw - inset, y: by + 3 };
-  const frontL = { x: bx + 2, y: by + backLift };
-  const frontR = { x: bx + bw - 2, y: by + backLift + 1 };
-  const floorL = { x: bx + 3, y: by + bh - 2 };
-  const floorR = { x: bx + bw - 3, y: by + bh - 2 };
-  const frontTopY = by + bh - frontH;
+  const crate = fzMarket('fzMarketCrate');
 
-  cx.fillStyle = 'rgba(40, 22, 8, 0.3)';
+  cx.fillStyle = 'rgba(40, 22, 8, 0.28)';
   cx.beginPath();
-  cx.ellipse(bx + bw * 0.5, by + bh + 1, bw * 0.42, 6, 0, 0, 7);
+  cx.ellipse(bx + bw * 0.5, by + bh + 2, bw * 0.42, 6, 0, 0, 7);
   cx.fill();
 
-  const topC = active ? '#e0b878' : '#c8a070';
-  const midC = active ? '#b07838' : '#967848';
-  const botC = active ? '#6e421c' : '#5a3820';
+  if (crate) {
+    // Fit Franz crate into the slot (slightly taller so chalk reads)
+    const aspect = crate.height / crate.width;
+    const dw = bw;
+    const dh = Math.min(bh * 1.05, dw * aspect);
+    const dx = bx;
+    const dy = by + Math.max(0, bh - dh);
+    if (!active) cx.globalAlpha = 0.72;
+    drawFzImage(crate, dx, dy, dw, dh);
+    cx.globalAlpha = 1;
 
-  // Interior floor (visible through open top + slat gaps)
-  const floor = cx.createLinearGradient(bx, by + backLift, bx, by + bh);
-  floor.addColorStop(0, '#d4a060'); floor.addColorStop(1, '#8a5528');
-  cx.fillStyle = floor;
-  cx.beginPath();
-  cx.moveTo(backL.x, backL.y + 4);
-  cx.lineTo(backR.x, backR.y + 4);
-  cx.lineTo(frontR.x - 2, frontTopY + 2);
-  cx.lineTo(frontL.x + 2, frontTopY + 3);
-  cx.closePath();
-  cx.fill();
-  cx.strokeStyle = 'rgba(40, 16, 6, 0.35)'; cx.lineWidth = 1.3;
-  for (let i = 1; i < 4; i++) {
-    const t = i / 4;
-    cx.beginPath();
-    cx.moveTo(backL.x + (backR.x - backL.x) * t, backL.y + 4);
-    cx.lineTo(frontL.x + 2 + (frontR.x - frontL.x - 4) * t, frontTopY + 2);
-    cx.stroke();
-  }
-
-  // Back wall (low, open above)
-  cx.fillStyle = topC;
-  cx.beginPath();
-  cx.moveTo(backL.x - 2, backL.y);
-  cx.lineTo(backR.x + 2, backR.y);
-  cx.lineTo(backR.x + 2, backR.y + Math.max(10, backLift * 0.55));
-  cx.lineTo(backL.x - 2, backL.y + Math.max(10, backLift * 0.55));
-  cx.closePath();
-  cx.fill();
-
-  // Side walls
-  const leftGrad = cx.createLinearGradient(bx, by, bx + inset, by + bh);
-  leftGrad.addColorStop(0, midC); leftGrad.addColorStop(1, botC);
-  cx.fillStyle = leftGrad;
-  cx.beginPath();
-  cx.moveTo(backL.x - 2, backL.y);
-  cx.lineTo(frontL.x, frontL.y);
-  cx.lineTo(floorL.x, floorL.y);
-  cx.lineTo(backL.x - 2, backL.y + Math.max(10, backLift * 0.55));
-  cx.closePath();
-  cx.fill();
-  const rightGrad = cx.createLinearGradient(bx + bw, by, bx + bw - inset, by + bh);
-  rightGrad.addColorStop(0, midC); rightGrad.addColorStop(1, botC);
-  cx.fillStyle = rightGrad;
-  cx.beginPath();
-  cx.moveTo(backR.x + 2, backR.y);
-  cx.lineTo(frontR.x, frontR.y);
-  cx.lineTo(floorR.x, floorR.y);
-  cx.lineTo(backR.x + 2, backR.y + Math.max(10, backLift * 0.55));
-  cx.closePath();
-  cx.fill();
-
-  // Front: OPEN SLATS with gaps (not a closed lid / solid face)
-  const slatN = 3;
-  const slatGap = Math.max(4, frontH * 0.16);
-  const slatH = Math.max(5, (frontH - slatGap * (slatN - 1) - 4) / slatN);
-  for (let i = 0; i < slatN; i++) {
-    const sy = frontTopY + 2 + i * (slatH + slatGap);
-    const frontGrad = cx.createLinearGradient(bx, sy, bx, sy + slatH);
-    frontGrad.addColorStop(0, midC); frontGrad.addColorStop(1, botC);
-    cx.fillStyle = frontGrad;
-    cx.beginPath();
-    cx.moveTo(frontL.x + 2, sy);
-    cx.lineTo(frontR.x - 2, sy - 0.5);
-    cx.lineTo(frontR.x - 2, sy + slatH);
-    cx.lineTo(frontL.x + 2, sy + slatH + 0.5);
-    cx.closePath();
-    cx.fill();
-    cx.strokeStyle = 'rgba(30,12,4,0.4)'; cx.lineWidth = 1.2;
-    cx.stroke();
-  }
-  // Corner posts only — open rim, no top lid boards
-  cx.strokeStyle = '#2a1608'; cx.lineWidth = 3.2; cx.lineCap = 'round';
-  cx.beginPath();
-  cx.moveTo(frontL.x + 1, backL.y); cx.lineTo(floorL.x + 1, floorL.y);
-  cx.moveTo(frontR.x - 1, backR.y); cx.lineTo(floorR.x - 1, floorR.y);
-  cx.stroke();
-  // Open top rim
-  cx.strokeStyle = '#3a200e'; cx.lineWidth = 2.6;
-  cx.beginPath();
-  cx.moveTo(frontL.x, frontL.y);
-  cx.lineTo(backL.x, backL.y);
-  cx.lineTo(backR.x, backR.y);
-  cx.lineTo(frontR.x, frontR.y);
-  cx.stroke();
-  cx.strokeStyle = 'rgba(255, 220, 160, 0.4)'; cx.lineWidth = 1.6;
-  cx.beginPath();
-  cx.moveTo(frontL.x + 2, frontL.y + 1);
-  cx.lineTo(backL.x + 1, backL.y + 2);
-  cx.lineTo(backR.x - 1, backR.y + 2);
-  cx.lineTo(frontR.x - 2, frontR.y + 1);
-  cx.stroke();
-
-  if (want === 'sell') {
-    const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
-    cx.strokeStyle = 'rgba(255, 176, 32, ' + (0.4 + 0.4 * pulse) + ')';
-    cx.lineWidth = 3;
-    cx.beginPath();
-    cx.ellipse(bx + bw / 2, by + bh * 0.55, bw * 0.5, bh * 0.48, 0, 0, 7);
-    cx.stroke();
-  }
-
-  // Ted 214: ~1.4× of 212 crate art — sits inside / just above the open crate (not 2×)
-  const basePic = Math.max(36, backLift + frontH * 0.35);
-  let picH = Math.max(50, Math.round(basePic * 1.4));
-  let picW = Math.min(bw * 0.95, picH * 1.15);
-  let px = bx + (bw - picW) / 2;
-  let py = by - Math.max(4, picH * 0.14);
-  // Never climb into Haven / ladybug (feet at cartFloor ≈ artCeil)
-  if (opts.artCeil != null && py < opts.artCeil) {
-    const drop = opts.artCeil - py;
-    py += drop;
-    picH = Math.max(40, picH - Math.round(drop * 0.35));
-  }
-  if (want === 'fetch') {
-    const half = picW * 0.46;
-    if (window.HGLevelsE && HGLevelsE.pic) {
-      HGLevelsE.pic(cx, kind === 'jar' ? 'hive' : 'greenhouse', px, py + 2, half, picH - 4);
-      HGLevelsE.arrow(cx, px + half + 8, py + picH / 2, 8);
-      HGLevelsE.pic(cx, kind === 'jar' ? 'jar' : kind === 'bouquet' ? 'bouquet' : 'flowers',
-        px + half + 18, py + 2, picW - half - 18, picH - 4);
-    } else {
-      drawPlaceStoryScene(kind === 'jar' ? 'hive' : 'nursery', px, py, picW * 0.45, picH);
-      if (kind === 'jar') drawHoneyJarProp(px + picW * 0.72, py + picH / 2, picH * 0.55);
-      else if (kind === 'bouquet') drawBouquetProp(px + picW * 0.72, py + picH / 2, picH * 0.55);
-      else drawFlowerStackProp(px + picW * 0.72, py + picH / 2, 3, picH * 0.5);
+    // Item art — ~214 size, inside / just above open top; never above artCeil (Haven feet)
+    const basePic = Math.max(36, bh * 0.42);
+    let picH = Math.max(50, Math.round(basePic * 1.05));
+    let picW = Math.min(bw * 0.88, picH * 1.1);
+    let px = bx + (bw - picW) / 2;
+    // Interior of Franz crate sits in the upper ~55% of the PNG
+    let py = dy + dh * 0.02 - picH * 0.12;
+    if (opts.artCeil != null && py < opts.artCeil) {
+      const drop = opts.artCeil - py;
+      py += drop;
+      picH = Math.max(40, picH - Math.round(drop * 0.3));
     }
-  } else {
-    cx.save();
-    if (!n) cx.globalAlpha = 0.45;
-    // Anchors sit deep in the crate — bouquet/jar sprites draw upward from the point
-    // (~0.7×s), so a mid-box anchor would spill over Haven/ladybug feet.
-    if (kind === 'jar') drawHoneyJarProp(px + picW / 2, py + picH * 0.78, picH * 0.72);
-    else if (kind === 'bouquet') drawBouquetProp(px + picW / 2, py + picH * 0.78, picH * 0.72);
-    else drawFlowerStackProp(px + picW / 2, py + picH * 0.7, Math.max(1, n | 0), picH * 0.7);
-    cx.restore();
-  }
-  if (hit.market) {
-    if (!hit.market.crateArts) hit.market.crateArts = [];
-    // Visual top includes upward sprite draw (bouquet ≈ anchor - 0.8×s)
-    const visTop = Math.max(py - picH * 0.05, (opts.artCeil != null ? opts.artCeil : py));
-    hit.market.crateArts.push({
-      x: px, y: visTop, w: picW, h: (py + picH) - visTop, kind
+    if (want === 'fetch') {
+      const half = picW * 0.46;
+      if (window.HGLevelsE && HGLevelsE.pic) {
+        HGLevelsE.pic(cx, kind === 'jar' ? 'hive' : 'greenhouse', px, py + 2, half, picH - 4);
+        HGLevelsE.arrow(cx, px + half + 8, py + picH / 2, 8);
+        HGLevelsE.pic(cx, kind === 'jar' ? 'jar' : kind === 'bouquet' ? 'bouquet' : 'flowers',
+          px + half + 18, py + 2, picW - half - 18, picH - 4);
+      } else {
+        drawPlaceStoryScene(kind === 'jar' ? 'hive' : 'nursery', px, py, picW * 0.45, picH);
+        if (kind === 'jar') drawHoneyJarProp(px + picW * 0.72, py + picH / 2, picH * 0.55);
+        else if (kind === 'bouquet') drawBouquetProp(px + picW * 0.72, py + picH / 2, picH * 0.55);
+        else drawFlowerStackProp(px + picW * 0.72, py + picH / 2, 3, picH * 0.5);
+      }
+    } else {
+      cx.save();
+      if (!n) cx.globalAlpha = 0.45;
+      if (kind === 'jar') drawHoneyJarProp(px + picW / 2, py + picH * 0.78, picH * 0.72);
+      else if (kind === 'bouquet') drawBouquetProp(px + picW / 2, py + picH * 0.78, picH * 0.72);
+      else drawFlowerStackProp(px + picW / 2, py + picH * 0.7, Math.max(1, n | 0), picH * 0.7);
+      cx.restore();
+    }
+    if (hit.market) {
+      if (!hit.market.crateArts) hit.market.crateArts = [];
+      const visTop = Math.max(py - picH * 0.05, (opts.artCeil != null ? opts.artCeil : py));
+      hit.market.crateArts.push({ x: px, y: visTop, w: picW, h: (py + picH) - visTop, kind });
+    }
+
+    // Big chalk number on Franz chalkboard (UV of 03-crate.png)
+    const tagLabel = String(n | 0);
+    const tx0 = dx + dw * 0.24, ty0 = dy + dh * 0.52;
+    const tw = dw * 0.52, th = dh * 0.36;
+    drawUiText(tagLabel, tx0 + tw / 2, ty0 + th * 0.62, {
+      font: '800 ' + Math.max(28, Math.round(th * 0.82)) + 'px Fredoka, system-ui, sans-serif',
+      color: '#f6f2e6', halo: 0
     });
+
+    if (want === 'sell') {
+      const pulse = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.5);
+      cx.strokeStyle = 'rgba(255, 176, 32, ' + (0.4 + 0.4 * pulse) + ')';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.ellipse(dx + dw / 2, dy + dh * 0.55, dw * 0.48, dh * 0.42, 0, 0, 7);
+      cx.stroke();
+    }
+    return { x, y, w, h, kind, n, want };
   }
 
-  // LARGE chalk tag (~3x+) — nearly full crate width, phone-readable
-  const tagLabel = String(n | 0);
-  const tagTw = Math.max(70, Math.min(bw * 0.78, 36 + tagLabel.length * 26));
-  const tagH = Math.max(52, Math.min(68, Math.max(frontH * 1.5, bh * 0.48)));
-  const tagX = bx + (bw - tagTw) / 2;
-  // Hang on the front face / just below rim
-  const tagY = Math.min(by + bh - tagH + 4, frontTopY + 2);
-  cx.strokeStyle = '#5a3418'; cx.lineWidth = 2.2;
-  cx.beginPath();
-  cx.moveTo(tagX + 8, frontTopY + 1); cx.lineTo(tagX + 10, tagY + 3);
-  cx.moveTo(tagX + tagTw - 8, frontTopY); cx.lineTo(tagX + tagTw - 10, tagY + 3);
-  cx.stroke();
-  cx.fillStyle = '#7a4a22';
-  cx.beginPath();
-  cx.moveTo(tagX - 2, tagY + 4);
-  cx.quadraticCurveTo(tagX + tagTw * 0.5, tagY - 3, tagX + tagTw + 2, tagY + 4);
-  cx.lineTo(tagX + tagTw - 1, tagY + tagH);
-  cx.quadraticCurveTo(tagX + tagTw * 0.5, tagY + tagH + 4, tagX + 1, tagY + tagH);
-  cx.closePath();
-  cx.fill();
-  cx.fillStyle = '#3a3a36';
-  cx.beginPath();
-  cx.moveTo(tagX + 2, tagY + 5);
-  cx.quadraticCurveTo(tagX + tagTw * 0.5, tagY + 2, tagX + tagTw - 2, tagY + 5);
-  cx.lineTo(tagX + tagTw - 3, tagY + tagH - 2);
-  cx.quadraticCurveTo(tagX + tagTw * 0.5, tagY + tagH + 1, tagX + 3, tagY + tagH - 2);
-  cx.closePath();
-  cx.fill();
-  cx.fillStyle = 'rgba(240, 235, 220, 0.18)';
-  cx.fillRect(tagX + 5, tagY + 7, tagTw - 10, tagH - 12);
-  drawUiText(tagLabel, bx + bw / 2, tagY + tagH / 2 + 1, {
-    font: '800 ' + Math.max(30, Math.round(tagH * 0.78)) + 'px Fredoka, system-ui, sans-serif',
-    color: '#f6f2e6', halo: 0
+  // Loading fallback — keep a simple open box so slots stay tappable
+  cx.fillStyle = active ? '#b07838' : '#967848';
+  cx.fillRect(bx, by, bw, bh);
+  drawUiText(String(n | 0), bx + bw / 2, by + bh * 0.7, {
+    font: '800 28px Fredoka, system-ui, sans-serif', color: '#f6f2e6', halo: 0
   });
-
   return { x, y, w, h, kind, n, want };
 }
 
-/** Ted 213: classic wheelbarrow — ONE front wheel + TWO rear handles (not a cart). */
+/** Ted 215: Franz painted wheelbarrow — Sell all + coin tag. */
 function drawMarketSellAll(sellBandBot, sellBarH, sellTotal, wideMarket, beside) {
-  const bh = Math.max(sellBarH + 16, beside ? 86 : (wideMarket ? 130 : 128));
-  const bw = beside ? 220 : Math.min(wideMarket ? 320 : 300, W - 36);
+  const barrow = fzMarket('fzMarketWheelbarrow');
+  const bh = Math.max(sellBarH + 16, beside ? 86 : (wideMarket ? 140 : 136));
+  const bw = beside ? 220 : Math.min(wideMarket ? 340 : 310, W - 36);
   const bx = beside ? W - bw - 70 : Math.max(8, (W - bw) / 2 - (wideMarket ? 30 : 4));
   const by = beside ? sellBandBot - 44 - bh / 2 : sellBandBot - bh + 2;
 
-  cx.fillStyle = 'rgba(40, 24, 10, 0.32)';
+  cx.fillStyle = 'rgba(40, 24, 10, 0.28)';
   cx.beginPath();
   cx.ellipse(bx + bw * 0.42, by + bh, bw * 0.38, 9, 0, 0, 7);
   cx.fill();
 
-  // Single FRONT wheel (left) — never a second wheel
-  const wheelR = Math.max(24, bh * 0.32);
-  const wx = bx + bw * 0.18;
-  const wy = by + bh - wheelR - 2;
-  // Axle bracket to tub
-  cx.strokeStyle = '#4a2c12'; cx.lineWidth = 5; cx.lineCap = 'round';
-  cx.beginPath();
-  cx.moveTo(wx, wy - wheelR * 0.15); cx.lineTo(bx + bw * 0.28, by + bh * 0.55);
-  cx.stroke();
-  cx.fillStyle = '#2a1808';
-  cx.beginPath(); cx.arc(wx, wy, wheelR, 0, 7); cx.fill();
-  cx.fillStyle = '#d2c0a0';
-  cx.beginPath(); cx.arc(wx, wy, wheelR * 0.34, 0, 7); cx.fill();
-  cx.strokeStyle = '#1a1008'; cx.lineWidth = 3;
-  cx.beginPath(); cx.arc(wx, wy, wheelR, 0, 7); cx.stroke();
-  cx.beginPath();
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI;
-    cx.moveTo(wx - Math.cos(a) * wheelR * 0.65, wy - Math.sin(a) * wheelR * 0.65);
-    cx.lineTo(wx + Math.cos(a) * wheelR * 0.65, wy + Math.sin(a) * wheelR * 0.65);
+  if (barrow) {
+    const aspect = barrow.height / barrow.width;
+    let dw = bw;
+    let dh = dw * aspect;
+    if (dh > bh * 1.15) { dh = bh * 1.15; dw = dh / aspect; }
+    const dx = bx + (bw - dw) / 2;
+    const dy = by + bh - dh + 4;
+    drawFzImage(barrow, dx, dy, dw, dh);
+
+    // "+N" on Franz coin tag (center ~350,280 on 700×582)
+    const tagCx = dx + dw * (350 / 700);
+    const tagCy = dy + dh * (280 / 582);
+    const tagR = Math.max(18, dw * (52 / 700));
+    const tagLabel = '+' + (sellTotal | 0);
+    cx.save();
+    cx.font = '800 ' + Math.max(15, Math.round(tagR * 0.9)) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
+    cx.strokeStyle = '#FFF8E7'; cx.lineWidth = 4.5;
+    cx.strokeText(tagLabel, tagCx, tagCy + 1);
+    cx.fillStyle = '#3b2417';
+    cx.fillText(tagLabel, tagCx, tagCy + 1);
+    cx.restore();
+
+    // "Sell all!" cream + dark outline across the tub face
+    const lx = dx + dw * 0.4;
+    const ly = dy + dh * 0.58;
+    cx.save();
+    cx.font = '800 ' + Math.round(beside ? 17 : (wideMarket ? 24 : 22)) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
+    cx.strokeStyle = '#2a1808'; cx.lineWidth = 5.5;
+    cx.strokeText('Sell all!', lx, ly);
+    cx.fillStyle = '#FFF8E7'; cx.fillText('Sell all!', lx, ly);
+    cx.restore();
+
+    return { x: dx - 4, y: dy - 4, w: dw + 8, h: dh + 8, on: 1 };
   }
-  cx.stroke();
 
-  // Tub — slopes up toward the handles (right)
-  const tubX = bx + bw * 0.08, tubY = by + 6, tubW = bw * 0.62, tubH = bh * 0.58;
-  const tub = cx.createLinearGradient(tubX, tubY, tubX, tubY + tubH);
-  tub.addColorStop(0, '#ecc080'); tub.addColorStop(0.5, '#b07838'); tub.addColorStop(1, '#6e421c');
-  cx.fillStyle = tub;
-  cx.beginPath();
-  cx.moveTo(tubX + 8, tubY + 10);
-  cx.quadraticCurveTo(tubX + tubW * 0.45, tubY - 2, tubX + tubW - 4, tubY + 8);
-  cx.lineTo(tubX + tubW * 0.95, tubY + tubH - 4);
-  cx.quadraticCurveTo(tubX + tubW * 0.4, tubY + tubH + 6, tubX + 4, tubY + tubH - 10);
-  cx.closePath();
-  cx.fill();
-  cx.strokeStyle = '#2a1608'; cx.lineWidth = 3; cx.stroke();
-  cx.save();
-  cx.beginPath();
-  cx.moveTo(tubX + 8, tubY + 10);
-  cx.quadraticCurveTo(tubX + tubW * 0.45, tubY - 2, tubX + tubW - 4, tubY + 8);
-  cx.lineTo(tubX + tubW * 0.95, tubY + tubH - 4);
-  cx.quadraticCurveTo(tubX + tubW * 0.4, tubY + tubH + 6, tubX + 4, tubY + tubH - 10);
-  cx.closePath(); cx.clip();
-  cx.strokeStyle = 'rgba(40,16,6,0.35)'; cx.lineWidth = 1.5;
-  for (let i = 0; i < 4; i++) {
-    const gy = tubY + 12 + i * (tubH / 4);
-    cx.beginPath(); cx.moveTo(tubX + 8, gy); cx.quadraticCurveTo(tubX + tubW * 0.5, gy + 2, tubX + tubW - 8, gy); cx.stroke();
-  }
-  cx.restore();
-
-  // TWO long rear HANDLES (right) + short wooden legs under them (not wheels)
-  const handleX = bx + bw - 4;
-  const handleY = by + bh * 0.1;
-  cx.strokeStyle = '#5a3418'; cx.lineWidth = 7; cx.lineCap = 'round';
-  cx.beginPath();
-  cx.moveTo(tubX + tubW * 0.9, tubY + tubH * 0.22);
-  cx.lineTo(handleX, handleY);
-  cx.moveTo(tubX + tubW * 0.92, tubY + tubH * 0.48);
-  cx.lineTo(handleX + 2, handleY + bh * 0.24);
-  cx.stroke();
-  // Grip ends
-  cx.lineWidth = 8;
-  cx.beginPath();
-  cx.moveTo(handleX - 2, handleY); cx.lineTo(handleX + 4, handleY - 2);
-  cx.moveTo(handleX, handleY + bh * 0.24); cx.lineTo(handleX + 6, handleY + bh * 0.22);
-  cx.stroke();
-  // Thin stick legs under the handle end (read as legs, never as wheels)
-  cx.strokeStyle = '#4a2c12'; cx.lineWidth = 4; cx.lineCap = 'round';
-  const legX = bx + bw * 0.72;
-  cx.beginPath();
-  cx.moveTo(legX, by + bh * 0.62); cx.lineTo(legX - 4, by + bh - 3);
-  cx.moveTo(legX + 14, by + bh * 0.6); cx.lineTo(legX + 18, by + bh - 3);
-  cx.stroke();
-  // Tiny foot pads (not circular wheels)
-  cx.fillStyle = '#3a2410';
-  cx.fillRect(legX - 8, by + bh - 5, 10, 3);
-  cx.fillRect(legX + 14, by + bh - 5, 10, 3);
-
-  // FULL of flowers
-  const basket = Assets.get && (Assets.get('basket') || Assets.get('multiPickBasket') || Assets.get('bouquetFull'));
-  if (basket && basket.width) {
-    const ih = Math.min(tubH * 1.05, bh * 0.55);
-    const iw = ih * (basket.width / basket.height);
-    cx.drawImage(basket, tubX + tubW * 0.12, tubY - ih * 0.18, iw, ih);
-  }
-  drawFlowerStackProp(tubX + tubW * 0.55, tubY + tubH * 0.1, 6, tubH * 0.75);
-  drawBouquetProp(tubX + tubW * 0.28, tubY + tubH * 0.06, tubH * 0.58);
-
-  // "Sell all!" on the tub
-  cx.save();
-  cx.font = '800 ' + Math.round(beside ? 18 : (wideMarket ? 26 : 24)) + 'px Fredoka, system-ui, sans-serif';
-  cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round';
-  cx.strokeStyle = '#2a1808'; cx.lineWidth = 5.5;
-  const lx = tubX + tubW * 0.5, ly = tubY + tubH * 0.8;
-  cx.strokeText('Sell all!', lx, ly);
-  cx.fillStyle = '#FFF8E7'; cx.fillText('Sell all!', lx, ly);
-  cx.restore();
-
-  // Cream coin TAG on the handle
-  const tagLabel = '+' + (sellTotal | 0);
-  cx.save();
-  cx.font = '800 ' + Math.round(beside ? 16 : 20) + 'px Fredoka, system-ui, sans-serif';
-  const tagTw = Math.max(48, cx.measureText(tagLabel).width + 36);
-  cx.restore();
-  const tagH = 34;
-  const tagX = handleX - tagTw * 0.55;
-  const tagY = handleY + 14;
-  cx.strokeStyle = '#5a3418'; cx.lineWidth = 2;
-  cx.beginPath();
-  cx.moveTo(handleX - 2, handleY + 4);
-  cx.quadraticCurveTo(tagX + tagTw * 0.5, tagY - 4, tagX + tagTw * 0.5, tagY + 2);
-  cx.stroke();
-  cx.fillStyle = '#8a5528';
-  cx.beginPath(); cx.arc(tagX + tagTw * 0.5, tagY + 2, 4, 0, 7); cx.fill();
-  cx.fillStyle = '#fff8e8';
-  cx.beginPath(); cx.arc(tagX + tagTw * 0.5, tagY + 2, 2, 0, 7); cx.fill();
-  const parch = cx.createLinearGradient(tagX, tagY, tagX, tagY + tagH);
-  parch.addColorStop(0, '#fff8e8'); parch.addColorStop(1, '#e4c890');
-  cx.fillStyle = parch;
-  cx.beginPath();
-  cx.moveTo(tagX + tagTw * 0.5, tagY);
-  cx.lineTo(tagX + tagTw - 2, tagY + 8);
-  cx.lineTo(tagX + tagTw - 3, tagY + tagH - 2);
-  cx.quadraticCurveTo(tagX + tagTw * 0.5, tagY + tagH + 3, tagX + 3, tagY + tagH - 2);
-  cx.lineTo(tagX + 2, tagY + 8);
-  cx.closePath();
-  cx.fill();
-  cx.strokeStyle = '#2a1808'; cx.lineWidth = 2.8; cx.stroke();
-  if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, tagX + 16, tagY + tagH * 0.58, 9);
-  else { cx.fillStyle = '#F7B733'; cx.beginPath(); cx.arc(tagX + 16, tagY + tagH * 0.58, 9, 0, 7); cx.fill(); }
-  drawUiText(tagLabel, tagX + tagTw * 0.62, tagY + tagH * 0.6, {
-    font: '800 19px Fredoka, system-ui, sans-serif', color: '#4a2c10', halo: 0
+  // Loading fallback
+  cx.fillStyle = '#b07838';
+  cx.fillRect(bx, by + 20, bw * 0.7, bh * 0.5);
+  drawUiText('Sell all!', bx + bw * 0.35, by + bh * 0.5, {
+    font: '800 20px Fredoka, system-ui, sans-serif', color: '#FFF8E7', halo: 3
   });
-
   return { x: bx, y: by, w: bw, h: bh, on: 1 };
 }
 
@@ -7594,65 +7378,79 @@ function drawMarketScene() {
     // Ted 212: open market ground + plank lip (not a framed rectangle panel)
     drawMarketWoodCounter(8, sellRowY - 4, tableW + 12, bandH + 18);
 
-    // Ted 214: Shop hangs on cart awning BELOW the title plank (fully visible like 212)
+    // Ted 215: Franz Shop sign on cart awning — clear of title / cart flowers / Haven / ladybug
     {
       const homeR = floatingHomeRect();
       const canBuy = !!(pickShopSpendTarget().canBuy);
-      const signMax = lowMarket ? 118 : (wideMarket ? 148 : 132);
-      const signH = Math.max(36, Math.min(lowMarket ? 40 : 48, signMax * 0.36));
+      const signMax = lowMarket ? 104 : (wideMarket ? 132 : 108);
       const stall = shopSignStall || { x: standX, y: standY, w: standW, h: standH };
-      // Title plank is belowBanner(6) × 46. drawMarketShopWoodSign returns y-12 for ropes —
-      // pass sy so the FULL returned sign (ropes + plank) clears the title (213 buried Shop under it).
+      // Match drawMarketTitleBanner height (Franz hanging plank is taller than the old 46px board)
       const titleTop = belowBanner(6);
-      const titleH = 46;
-      const ropePad = 12; // matches drawMarketShopWoodSign return offset
-      const titleClearY = titleTop + titleH + 8 + ropePad;
-      // Hang mid-awning on the cart's right — like 212, not flush with the cart roof
-      let cx0 = stall.x + stall.w * 0.82;
-      let sy = Math.max(stall.y + stall.h * 0.18, titleClearY);
-      const bounce = canBuy ? Math.sin(performance.now() / 420) * 2 : 0;
+      const titleTw = Math.min(W - 28, 280);
+      const titleIm = fzMarket('fzMarketTitlePlank');
+      const titleH = titleIm
+        ? Math.max(72, Math.min(118, titleTw * (titleIm.height / titleIm.width) * 0.92))
+        : 46;
+      const titleClearY = titleTop - 6 + titleH + 14;
+      // Hang on the far-right awning edge so cart sunflowers stay visible (m1 / Ted)
+      let cx0 = stall.x + stall.w * 0.96;
+      let sy = Math.max(stall.y + stall.h * 0.28, titleClearY);
+      const bounce = canBuy ? Math.sin(performance.now() / 420) * 1.5 : 0;
       sy += bounce;
       const halfW = signMax / 2;
-      const minLeft = Math.max(stall.x + stall.w * 0.55, marketHavenRight + 6);
+      const minLeft = Math.max(stall.x + stall.w * 0.5, marketHavenRight + 8);
       if (cx0 - halfW < minLeft) cx0 = minLeft + halfW;
       cx0 = Math.max(halfW + 8, Math.min(W - halfW - 8, cx0));
-      cx0 = Math.min(cx0, stall.x + stall.w - Math.min(halfW * 0.65, stall.w * 0.16));
-      // Prefer staying on the cart face; never climb back under the title
-      if (sy + signH > sellBandTop - 10) sy = Math.max(titleClearY, sellBandTop - signH - 12);
-      if (homeR && sy + signH > homeR.y - 8) {
-        sy = Math.max(titleClearY, homeR.y - signH - 10);
+      cx0 = Math.min(cx0, stall.x + stall.w - Math.min(halfW * 0.55, stall.w * 0.14));
+      // Keep above sell band / Home
+      const approxH = signMax * 0.95;
+      if (sy + approxH > sellBandTop - 8) sy = Math.max(titleClearY, sellBandTop - approxH - 10);
+      if (homeR && sy + approxH > homeR.y - 8) {
+        sy = Math.max(titleClearY, homeR.y - approxH - 10);
         cx0 = Math.min(cx0, homeR.x - halfW - 8);
         cx0 = Math.max(halfW + 8, cx0);
       }
       sy = Math.max(sy, titleClearY);
-      // Keep Shop clear of the wide title plank horizontally when still near it
-      const titleLeft = (W - Math.min(W - 36, Math.max(168, 220))) / 2;
-      const titleRight = W - titleLeft;
-      if (sy - ropePad < titleTop + titleH + 4) {
-        cx0 = Math.max(cx0, titleRight + halfW + 8);
-        cx0 = Math.min(cx0, W - halfW - 8);
-      }
       const goal = mLevel && HGLevelsE.peek ? HGLevelsE.peek().bar : null;
       if (goal && cx0 - halfW < goal.x + goal.w + 6 && cx0 + halfW > goal.x - 6
-          && sy - 6 < goal.y + goal.h && sy + signH + 6 > goal.y) {
+          && sy < goal.y + goal.h && sy + approxH > goal.y) {
         const right = goal.x + goal.w + 10 + halfW;
         if (right + halfW <= W - 8) cx0 = right;
-        else sy = Math.max(titleClearY, goal.y + goal.h + 10);
+        else sy = Math.max(titleClearY, goal.y + goal.h + 8);
+      }
+      // Nudge until predicted Franz shop box clears title / Haven / ladybug (draw once)
+      const haven = hit.sceneHaven;
+      const lady = hit.market.ladybug;
+      const titleBox = { x: (W - titleTw) / 2, y: titleTop - 6, w: titleTw, h: titleH };
+      const overlaps = (a, b) => a && b
+        && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 2
+        && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 2;
+      const shopIm = fzMarket('fzMarketShopSign');
+      const predH = shopIm ? Math.min(signMax * (shopIm.height / shopIm.width), approxH * 1.15) : approxH;
+      const predW = shopIm ? predH * (shopIm.width / shopIm.height) : signMax;
+      for (let guard = 0; guard < 12; guard++) {
+        const box = { x: cx0 - predW / 2, y: sy, w: predW, h: predH };
+        if (!overlaps(box, titleBox) && !overlaps(box, haven) && !overlaps(box, lady)) break;
+        // Prefer sliding right/down so ropes clear the title plank's right edge
+        if (overlaps(box, titleBox)) {
+          cx0 = Math.min(W - predW / 2 - 6, Math.max(cx0 + 10, titleBox.x + titleBox.w + predW / 2 + 8));
+          sy += 6;
+        } else {
+          sy += 8;
+          cx0 = Math.min(W - predW / 2 - 8, cx0 + 5);
+        }
       }
       if (canBuy) {
-        const gx = cx0, gy = sy + signH / 2;
+        const gx = cx0, gy = sy + predH * 0.45;
         const pulse = 0.55 + 0.45 * Math.sin(performance.now() / 380);
-        const rad = Math.max(signMax, signH) * 0.55;
+        const rad = Math.max(predW, predH) * 0.42;
         const g = cx.createRadialGradient(gx, gy, rad * 0.1, gx, gy, rad);
-        g.addColorStop(0, 'rgba(255, 220, 90, ' + (0.35 + 0.18 * pulse) + ')');
-        g.addColorStop(0.55, 'rgba(255, 190, 60, ' + (0.14 + 0.1 * pulse) + ')');
+        g.addColorStop(0, 'rgba(255, 220, 90, ' + (0.28 + 0.14 * pulse) + ')');
         g.addColorStop(1, 'rgba(255, 190, 60, 0)');
         cx.save(); cx.fillStyle = g;
         cx.beginPath(); cx.ellipse(gx, gy, rad, rad * 0.75, 0, 0, 7); cx.fill(); cx.restore();
       }
-      // Pre-clear ropes: returned sign.y === sy - ropePad
-      if (sy - ropePad < titleTop + titleH + 4) sy = titleTop + titleH + 4 + ropePad;
-      const sign = drawMarketShopWoodSign('Shop', cx0, sy, signMax, signH);
+      const sign = drawMarketShopWoodSign('Shop', cx0, sy, signMax, predH * 0.4);
       hit.market.toShop = {
         x: sign.x - 6, y: sign.y - 6,
         w: Math.max(52, sign.w + 12), h: Math.max(48, sign.h + 12)
@@ -7717,130 +7515,70 @@ function drawMarketScene() {
 }
 
 /** Ted 213: parchment scroll invite — returns contentTop so text clears the rollers. */
+/** Ted 215: Franz parchment scroll for after-sale invite. */
 function drawMarketScrollCard(x, y, w, h) {
-  const roll = Math.max(12, Math.min(16, h * 0.042));
-  // Soft drop
-  cx.fillStyle = 'rgba(30, 16, 8, 0.28)';
-  cx.beginPath();
-  cx.ellipse(x + w / 2, y + h + 4, w * 0.42, 8, 0, 0, 7);
-  cx.fill();
-  // Scroll body with wavy sides
-  const parch = cx.createLinearGradient(x, y, x + w * 0.15, y + h);
-  parch.addColorStop(0, '#f2e0b8');
-  parch.addColorStop(0.45, '#e6c99a');
-  parch.addColorStop(1, '#d4b078');
-  cx.fillStyle = parch;
-  cx.beginPath();
-  cx.moveTo(x + 14, y + roll);
-  cx.quadraticCurveTo(x + w * 0.5, y + roll - 6, x + w - 14, y + roll);
-  cx.quadraticCurveTo(x + w + 6, y + h * 0.5, x + w - 12, y + h - roll);
-  cx.quadraticCurveTo(x + w * 0.5, y + h - roll + 6, x + 12, y + h - roll);
-  cx.quadraticCurveTo(x - 6, y + h * 0.5, x + 14, y + roll);
-  cx.closePath();
-  cx.fill();
-  cx.strokeStyle = '#5a3418';
-  cx.lineWidth = 2.2;
-  cx.stroke();
-  // Rolled ends (wood-toned cylinders) — keep them thinner so parchment has room
-  const rollGrad = cx.createLinearGradient(x, y, x, y + roll * 2);
-  rollGrad.addColorStop(0, '#e0b070'); rollGrad.addColorStop(0.5, '#b07838'); rollGrad.addColorStop(1, '#7a4a22');
-  cx.fillStyle = rollGrad;
-  cx.beginPath();
-  cx.ellipse(x + w / 2, y + roll * 0.55, w * 0.5, roll * 0.9, 0, 0, 7);
-  cx.fill();
-  cx.beginPath();
-  cx.ellipse(x + w / 2, y + h - roll * 0.55, w * 0.5, roll * 0.9, 0, 0, 7);
-  cx.fill();
-  cx.strokeStyle = '#3a200e'; cx.lineWidth = 2.4;
-  cx.beginPath(); cx.ellipse(x + w / 2, y + roll * 0.55, w * 0.5, roll * 0.9, 0, 0, 7); cx.stroke();
-  cx.beginPath(); cx.ellipse(x + w / 2, y + h - roll * 0.55, w * 0.5, roll * 0.9, 0, 0, 7); cx.stroke();
-  cx.strokeStyle = 'rgba(40,18,6,0.35)'; cx.lineWidth = 1.3;
-  for (const yy of [y + roll * 0.55, y + h - roll * 0.55]) {
-    cx.beginPath(); cx.ellipse(x + w / 2, yy, w * 0.42, roll * 0.45, 0, 0, 7); cx.stroke();
+  const scroll = fzMarket('fzMarketScrollCard');
+  if (scroll) {
+    drawFzImage(scroll, x, y, w, h);
+    // Content clears the curled top / bottom of the parchment
+    const contentTop = y + h * 0.12;
+    const contentBot = y + h * 0.88;
+    return { roll: h * 0.06, contentTop, contentBot };
   }
-  cx.save();
-  cx.beginPath();
-  cx.moveTo(x + 14, y + roll);
-  cx.quadraticCurveTo(x + w * 0.5, y + roll - 6, x + w - 14, y + roll);
-  cx.quadraticCurveTo(x + w + 6, y + h * 0.5, x + w - 12, y + h - roll);
-  cx.quadraticCurveTo(x + w * 0.5, y + h - roll + 6, x + 12, y + h - roll);
-  cx.quadraticCurveTo(x - 6, y + h * 0.5, x + 14, y + roll);
-  cx.closePath(); cx.clip();
-  cx.strokeStyle = 'rgba(120, 80, 40, 0.18)'; cx.lineWidth = 1;
-  for (let i = 0; i < 7; i++) {
-    const gy = y + roll + 12 + i * ((h - roll * 2 - 20) / 6);
-    cx.beginPath(); cx.moveTo(x + 18, gy); cx.lineTo(x + w - 18, gy + (i % 2 ? 1.5 : -1)); cx.stroke();
-  }
-  cx.restore();
-  // Safe content start: fully below the top roller (glyph ascent clears wood)
-  const contentTop = y + roll * 0.55 + roll * 0.9 + 22;
-  const contentBot = y + h - (roll * 0.55 + roll * 0.9 + 10);
-  return { roll, contentTop, contentBot };
+  // Loading fallback
+  cx.fillStyle = '#e6c99a';
+  cx.fillRect(x + 8, y + 12, w - 16, h - 24);
+  return { roll: 14, contentTop: y + 36, contentBot: y + h - 28 };
 }
+
+
 
 /** Ted 212 spend: hanging Shop sign / coin-purse object (not a plank rectangle). */
+/** Ted 215: Franz invite Shop button (baked Shop + coin). */
 function drawMarketSpendShopSign(cx0, y, w, h) {
-  const x = cx0 - w / 2;
-  // Branch + ropes + chains
-  cx.strokeStyle = '#4a2c12'; cx.lineWidth = 3.2; cx.lineCap = 'round';
-  cx.beginPath(); cx.moveTo(x + 6, y - 12); cx.quadraticCurveTo(cx0, y - 16, x + w - 6, y - 12); cx.stroke();
-  cx.lineWidth = 2;
-  cx.beginPath();
-  cx.moveTo(x + w * 0.22, y - 12); cx.quadraticCurveTo(x + w * 0.28, y - 2, x + w * 0.26, y + 4);
-  cx.moveTo(x + w * 0.78, y - 12); cx.quadraticCurveTo(x + w * 0.72, y - 2, x + w * 0.74, y + 4);
-  cx.stroke();
-  cx.strokeStyle = '#6a4a28'; cx.lineWidth = 1.7;
-  for (const sx of [x + w * 0.26, x + w * 0.74]) {
-    cx.beginPath(); cx.ellipse(sx, y - 4, 3.2, 4.5, 0, 0, 7); cx.stroke();
-    cx.beginPath(); cx.ellipse(sx, y + 2, 3.2, 4.5, 0, 0, 7); cx.stroke();
+  const btn = fzMarket('fzMarketShopButton');
+  if (btn) {
+    const aspect = btn.height / btn.width;
+    let dw = w;
+    let dh = dw * aspect;
+    if (dh > h * 1.35) { dh = h * 1.35; dw = dh / aspect; }
+    const x = cx0 - dw / 2;
+    const dy = y - Math.max(0, (dh - h) * 0.25);
+    drawFzImage(btn, x, dy, dw, dh);
+    return { x: x - 4, y: dy - 4, w: dw + 8, h: dh + 8 };
   }
-  // Coin-purse body (rounded sack, not a board)
-  const purse = cx.createLinearGradient(x, y, x + w, y + h);
-  purse.addColorStop(0, '#d4a05a'); purse.addColorStop(0.45, '#a86a34'); purse.addColorStop(1, '#6e421c');
-  cx.fillStyle = purse;
-  cx.beginPath();
-  cx.moveTo(cx0, y + 2);
-  cx.quadraticCurveTo(x + w - 2, y + h * 0.2, x + w - 4, y + h * 0.55);
-  cx.quadraticCurveTo(cx0, y + h + 4, x + 4, y + h * 0.55);
-  cx.quadraticCurveTo(x + 2, y + h * 0.2, cx0, y + 2);
-  cx.closePath();
-  cx.fill();
-  cx.strokeStyle = '#2a1608'; cx.lineWidth = 2.8; cx.stroke();
-  // Drawstring
-  cx.strokeStyle = '#5a3418'; cx.lineWidth = 2;
-  cx.beginPath(); cx.ellipse(cx0, y + h * 0.22, w * 0.28, 4, 0, 0, 7); cx.stroke();
-  if (window.HGRunner && HGRunner.drawCoin) HGRunner.drawCoin(cx, x + w * 0.28, y + h * 0.55, Math.max(9, h * 0.2));
-  drawUiText('Shop', cx0 + 10, y + h * 0.58, {
-    font: '800 ' + Math.max(18, Math.round(h * 0.4)) + 'px Fredoka, system-ui, sans-serif',
-    color: '#FFF8E7', halo: 0, fit: w - 48
+  cx.fillStyle = '#a86a34';
+  cx.beginPath(); cx.ellipse(cx0, y + h / 2, w / 2, h / 2, 0, 0, 7); cx.fill();
+  drawUiText('Shop', cx0, y + h * 0.55, {
+    font: '800 18px Fredoka, system-ui, sans-serif', color: '#FFF8E7', halo: 0
   });
-  return { x: x - 4, y: y - 14, w: w + 8, h: h + 18 };
+  return { x: cx0 - w / 2 - 4, y: y - 4, w: w + 8, h: h + 8 };
 }
 
+
+
 /** Ted 212 spend: Later = painted leaf (or stone fallback). */
+/** Ted 215: Franz Later leaf (baked Later). */
 function drawMarketSpendLaterLeaf(cx0, y, w, h) {
-  const x = cx0 - w / 2;
-  cx.fillStyle = 'rgba(30, 40, 16, 0.22)';
-  cx.beginPath(); cx.ellipse(cx0 + 2, y + h * 0.85, w * 0.4, 5, 0, 0, 7); cx.fill();
-  const leaf = cx.createLinearGradient(x, y, x + w, y + h);
-  leaf.addColorStop(0, '#9ad060'); leaf.addColorStop(0.45, '#58a838'); leaf.addColorStop(1, '#2e6a22');
-  cx.fillStyle = leaf;
-  cx.beginPath();
-  cx.moveTo(cx0, y + 2);
-  cx.quadraticCurveTo(x + w - 2, y + h * 0.28, cx0 + w * 0.08, y + h - 3);
-  cx.quadraticCurveTo(x + 4, y + h * 0.55, cx0, y + 2);
-  cx.closePath();
-  cx.fill();
-  cx.strokeStyle = '#1e4014'; cx.lineWidth = 2.2; cx.stroke();
-  // Vein
-  cx.strokeStyle = 'rgba(255, 240, 180, 0.45)'; cx.lineWidth = 1.6;
-  cx.beginPath(); cx.moveTo(cx0, y + 8); cx.lineTo(cx0 + 2, y + h - 8); cx.stroke();
+  const leaf = fzMarket('fzMarketLaterLeaf');
+  if (leaf) {
+    const aspect = leaf.height / leaf.width;
+    let dw = w;
+    let dh = dw * aspect;
+    if (dh > h * 1.4) { dh = h * 1.4; dw = dh / aspect; }
+    const x = cx0 - dw / 2;
+    drawFzImage(leaf, x, y, dw, dh);
+    return { x: x - 4, y: y - 4, w: dw + 8, h: dh + 8 };
+  }
+  cx.fillStyle = '#58a838';
+  cx.beginPath(); cx.ellipse(cx0, y + h / 2, w / 2, h / 2, 0, 0, 7); cx.fill();
   drawUiText('Later', cx0, y + h * 0.55, {
-    font: '800 ' + Math.max(13, Math.round(h * 0.36)) + 'px Fredoka, system-ui, sans-serif',
-    color: '#FFF8E7', halo: 0, fit: w - 12
+    font: '800 14px Fredoka, system-ui, sans-serif', color: '#FFF8E7', halo: 0
   });
-  return { x: x - 4, y: y - 4, w: w + 8, h: h + 8 };
+  return { x: cx0 - w / 2 - 4, y: y - 4, w: w + 8, h: h + 8 };
 }
+
+
 
 /** Ted 196/212: after every Market sale — scroll invite → hanging Shop / leaf Later / Flower Run. */
 function drawMarketSpendPrompt() {
@@ -15049,35 +14787,25 @@ function drawFloatingHome() {
   if (!r) { hit.navHome = null; return; }
   cx.save();
   const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2;
-  // Ted 211 Market: painted stepping stone with "Home" (Concept 1) — elsewhere keep round house plate
+  // Ted 215 Market: Franz home-stone (baked Home)
   if (state === ST.MARKET) {
-    const rad = r.w / 2;
-    cx.fillStyle = 'rgba(40, 24, 10, 0.25)';
-    cx.beginPath(); cx.ellipse(cx0 + 2, cy0 + rad * 0.55, rad * 0.9, rad * 0.28, 0, 0, 7); cx.fill();
-    const stone = cx.createRadialGradient(cx0 - rad * 0.2, cy0 - rad * 0.25, rad * 0.15, cx0, cy0, rad);
-    stone.addColorStop(0, '#d8d0c0');
-    stone.addColorStop(0.55, '#b8b0a0');
-    stone.addColorStop(1, '#8a8478');
-    cx.fillStyle = stone;
-    cx.beginPath();
-    // Irregular stepping-stone silhouette
-    cx.moveTo(cx0 - rad * 0.85, cy0 - rad * 0.15);
-    cx.quadraticCurveTo(cx0 - rad * 0.95, cy0 - rad * 0.7, cx0 - rad * 0.2, cy0 - rad * 0.9);
-    cx.quadraticCurveTo(cx0 + rad * 0.55, cy0 - rad * 0.95, cx0 + rad * 0.88, cy0 - rad * 0.2);
-    cx.quadraticCurveTo(cx0 + rad * 0.98, cy0 + rad * 0.45, cx0 + rad * 0.35, cy0 + rad * 0.85);
-    cx.quadraticCurveTo(cx0 - rad * 0.4, cy0 + rad * 0.95, cx0 - rad * 0.85, cy0 - rad * 0.15);
-    cx.closePath();
-    cx.fill();
-    cx.strokeStyle = '#4a4034';
-    cx.lineWidth = 2.4;
-    cx.stroke();
-    // Speckle texture
-    cx.fillStyle = 'rgba(70, 60, 50, 0.18)';
-    for (let i = 0; i < 7; i++) {
-      cx.beginPath();
-      cx.arc(cx0 + Math.cos(i * 1.7) * rad * 0.35, cy0 + Math.sin(i * 2.1) * rad * 0.28, 1.6 + (i % 3) * 0.6, 0, 7);
-      cx.fill();
+    const stone = fzMarket('fzMarketHomeStone');
+    if (stone) {
+      const aspect = stone.height / stone.width;
+      const dw = Math.max(r.w * 1.15, 64);
+      const dh = dw * aspect;
+      const dx = cx0 - dw / 2;
+      const dy = cy0 - dh / 2;
+      cx.fillStyle = 'rgba(40, 24, 10, 0.22)';
+      cx.beginPath(); cx.ellipse(cx0 + 1, cy0 + dh * 0.42, dw * 0.42, 5, 0, 0, 7); cx.fill();
+      drawFzImage(stone, dx, dy, dw, dh);
+      cx.restore();
+      hit.navHome = { x: dx - 4, y: dy - 4, w: dw + 8, h: dh + 8 };
+      return;
     }
+    const rad = r.w / 2;
+    cx.fillStyle = '#b8b0a0';
+    cx.beginPath(); cx.ellipse(cx0, cy0, rad, rad * 0.72, 0, 0, 7); cx.fill();
     drawUiText('Home', cx0, cy0 + 2, {
       font: '800 ' + Math.max(12, Math.round(r.w * 0.26)) + 'px Fredoka, system-ui, sans-serif',
       color: '#3b2417', halo: 0
@@ -15230,55 +14958,31 @@ function drawPaintedGoldRing(cx0, cy0, rr) {
 const homeSignZ = () => (Math.min(W, H) >= 700 ? 1.45 : 1);
 
 /** Ted 212: rope/chain-hung irregular carved Shop sign (not a perfect rectangle). */
+/** Ted 215: Franz Shop sign on cart awning (baked Shop). */
 function drawMarketShopWoodSign(label, cx0, y, maxW, wantH) {
-  const h = Math.max(34, wantH || Math.min(66, maxW * 0.34));
-  const w = Math.max(Math.min(110, maxW), Math.min(maxW, Math.max(maxW * 0.92, label.length * 14 + 36)));
-  const x = cx0 - w / 2;
-  cx.save();
-  // Branch + ropes + chain links
-  cx.strokeStyle = '#4a2c12';
-  cx.lineWidth = 3.4;
-  cx.lineCap = 'round';
-  cx.beginPath();
-  cx.moveTo(x + w * 0.1, y - 10); cx.lineTo(x + w * 0.9, y - 10);
-  cx.stroke();
-  cx.lineWidth = 2.2;
-  cx.beginPath();
-  cx.moveTo(x + w * 0.22, y - 10); cx.quadraticCurveTo(x + w * 0.28, y - 2, x + w * 0.26, y + 3);
-  cx.moveTo(x + w * 0.78, y - 10); cx.quadraticCurveTo(x + w * 0.72, y - 2, x + w * 0.74, y + 3);
-  cx.stroke();
-  cx.strokeStyle = '#6a4a28';
-  cx.lineWidth = 1.7;
-  cx.beginPath(); cx.ellipse(x + w * 0.26, y - 3, 3.2, 4.2, 0, 0, 7); cx.stroke();
-  cx.beginPath(); cx.ellipse(x + w * 0.74, y - 3, 3.2, 4.2, 0, 0, 7); cx.stroke();
-  cx.fillStyle = 'rgba(42, 26, 12, 0.28)';
-  marketIrregularPlank(cx, x + 2, y + 3, w, h, 6); cx.fill();
-  const plank = cx.createLinearGradient(x, y, x, y + h);
-  plank.addColorStop(0, '#e0b878');
-  plank.addColorStop(0.45, '#c08a48');
-  plank.addColorStop(1, '#8a5828');
-  cx.fillStyle = plank;
-  marketIrregularPlank(cx, x, y, w, h, 6.5); cx.fill();
-  cx.save();
-  marketIrregularPlank(cx, x, y, w, h, 6.5); cx.clip();
-  cx.strokeStyle = 'rgba(40, 18, 6, 0.35)'; cx.lineWidth = 1.3;
-  for (let i = 0; i < 4; i++) {
-    const gy = y + 7 + i * ((h - 10) / 4);
-    cx.beginPath(); cx.moveTo(x + 6, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2 : -2), x + w - 6, gy); cx.stroke();
+  const sign = fzMarket('fzMarketShopSign');
+  if (sign) {
+    const aspect = sign.height / sign.width;
+    let dw = Math.max(96, Math.min(maxW, 150));
+    let dh = dw * aspect;
+    if (wantH && dh > wantH * 2.2) { dh = wantH * 2.2; dw = dh / aspect; }
+    const x = cx0 - dw / 2;
+    drawFzImage(sign, x, y, dw, dh);
+    return { x, y, w: dw, h: dh };
   }
-  cx.fillStyle = 'rgba(255, 220, 160, 0.2)';
-  cx.fillRect(x + 5, y + 3, w - 10, Math.max(5, h * 0.22));
-  cx.restore();
-  cx.strokeStyle = '#3a200e';
-  cx.lineWidth = 2.6;
-  marketIrregularPlank(cx, x, y, w, h, 6.5); cx.stroke();
-  drawUiText(label, cx0, y + h * 0.62, {
+  const h = Math.max(34, wantH || Math.min(66, maxW * 0.34));
+  const w = Math.max(Math.min(110, maxW), Math.min(maxW, Math.max(maxW * 0.92, (label || 'Shop').length * 14 + 36)));
+  const x = cx0 - w / 2;
+  cx.fillStyle = '#c08a48';
+  marketIrregularPlank(cx, x, y, w, h, 6.5); cx.fill();
+  drawUiText(label || 'Shop', cx0, y + h * 0.62, {
     font: '800 ' + Math.max(18, Math.round(h * 0.5)) + 'px Fredoka, system-ui, sans-serif',
     color: '#3b2417', halo: 0, fit: w - 18
   });
-  cx.restore();
   return { x, y: y - 12, w, h: h + 14 };
 }
+
+
 
 function drawWoodNameSign(label, cx0, y, maxW) {
   const z = homeSignZ();
