@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.190-howto';
+const VER = 'v0.1.191-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -3217,36 +3217,42 @@ function resolvePlantFocus() {
   const bedW = spot.hitW || 44;
   const bedMinX = spot.hitX != null ? spot.hitX : spot.x - bedW / 2;
   const bedMaxX = bedMinX + bedW;
-  const minMargin = h * 0.30;
+  const minMargin = h * 0.22;
   const wide = W > H * 1.05;
-  // Same-row pots on this side of the aisle — stand past the outer rim so no pot is covered
+  // Stand in the aisle beside the target pot — never over the opposite bed (Ted 191)
   const left = spot.x < W * 0.5;
   const face = left ? -1 : 1;
+  const bodyHalf = h * 0.22;
   const half = (s) => (s.hitW || 44) / 2;
-  const row = spots.filter((s) => Math.abs(s.y - spot.y) < 14 && (s.x < W * 0.5) === left);
-  const edge = row.length
-    ? (left ? Math.max.apply(null, row.map((s) => s.x + half(s))) : Math.min.apply(null, row.map((s) => s.x - half(s))))
-    : (left ? bedMaxX : bedMinX);
-  // Beside the pot / row edge — close enough that a seed drops from her hand into the pot
-  // (Stay in the aisle between bed columns; do not snap back to the door mark.)
-  let standX = edge - face * Math.max(h * 0.22, bedW * 0.55 + 10);
-  // Keep her body off the pot AABB: left edge of sprite clear of pot center
-  if (left) standX = Math.max(standX, spot.x + bedW * 0.55 + h * 0.30);
-  else standX = Math.min(standX, spot.x - bedW * 0.55 - h * 0.30);
+  // Prefer enough aisle gap that SAME-bed neighbor pots stay visible beside her
+  let standX = left
+    ? bedMaxX + Math.max(bodyHalf * 0.85, bedW * 0.9)
+    : bedMinX - Math.max(bodyHalf * 0.85, bedW * 0.9);
+  // Hard stop from the opposite bed's actual pots (not mid-aisle) so she can clear her own bed
+  const opp = spots.filter((s) => (s.x < W * 0.5) !== left);
+  if (opp.length) {
+    if (left) {
+      const edge = Math.min.apply(null, opp.map((s) => s.x - half(s)));
+      standX = Math.min(standX, edge - bodyHalf - 10);
+    } else {
+      const edge = Math.max.apply(null, opp.map((s) => s.x + half(s)));
+      standX = Math.max(standX, edge + bodyHalf + 10);
+    }
+  }
   standX = Math.max(minMargin, Math.min(W - minMargin, standX));
-  // Feet on the aisle / in front of the box — never inside a planter
+  // Feet lower in the aisle / in front of the boxes — never inside a planter
   const standY = wide
-    ? Math.min(H - 8, Math.max(g.y, spot.y + (spot.hitH || 44) * 1.15))
-    : Math.max(g.y, spot.y + Math.max(28, (spot.hitH || 44) * 0.55));
+    ? Math.min(H - 8, Math.max(g.y, spot.y + (spot.hitH || 44) * 1.3))
+    : Math.min(H - 8, Math.max(g.y, spot.y + Math.max(70, (spot.hitH || 44) * 1.4)));
   const potX = spot.x;
   // Pot mouth (soil opening), not the front wall lip
   const potY = spot.y - Math.max(18, (spot.hitH || 44) * 0.52);
   // Hand that drops the seed (toward the pot) — short arc into the mouth
-  const handX = standX + face * h * 0.12;
-  const handY = standY - h * 0.42;
-  // Walk-with-basket rim (guide arrow origin)
-  const basketX = standX + face * h * 0.18;
-  const basketY = standY - h * 0.34;
+  const handX = standX + face * Math.min(h * 0.16, Math.abs(standX - potX) * 0.55 + 10);
+  const handY = standY - h * 0.40;
+  // Basket on the aisle side of her (away from the pot bed)
+  const basketX = standX - face * h * 0.10;
+  const basketY = standY - h * 0.32;
   return {
     x: standX, y: standY, h, face, idx, outdoor: 0,
     potX, potY, basketX, basketY, handX, handY, spot
@@ -5210,7 +5216,7 @@ function placeLocked(id) {
 }
 
 function choosePlace(id) {
-  if (id === 'grownups') { placesGrownupsOpen = placesGrownupsOpen ? 0 : 1; AudioFX.ui(); return; }
+  if (id === 'grownups') { AudioFX.ui(); return; } // removed — keep hook so old taps stay safe
   if (id === 'sound') { toggleMute(); return; }
   if (id === 'pause') {
     placesOpen = 0;
@@ -5279,11 +5285,11 @@ function choosePlace(id) {
   }
 }
 
-/** Ted 3:54: one Settings screen (tabs) instead of hamburger + Grown-ups. */
-let settingsTab = 'sound'; // 'sound' | 'grownups'
+/** Ted 8:07 PM: Settings is Sound (+ credits / grown-up tools at bottom). No Grown-ups tab. */
+let settingsTab = 'sound';
 function enterSettings(tab) {
   placesOpen = 0;
-  settingsTab = (tab === 'grownups') ? 'grownups' : 'sound';
+  settingsTab = 'sound';
   state = ST.SETTINGS;
   pushNav('settings');
   setCue('Settings');
@@ -5806,7 +5812,11 @@ function beginModeCoach(id, opts) {
 function drawModeCoach() {
   if (!window.HGCoach || !coachModeId) return;
   bindCoachHost();
-  const view = { W, H, top: padT + 40, safeBot: safeInsetBottom(), mode: coachModeId };
+  // Keep ? under banner A without shifting playfields (Claude J 190)
+  const view = {
+    W, H, top: belowBanner(4), banner: chromeBannerBottom,
+    safeBot: safeInsetBottom(), mode: coachModeId
+  };
   HGCoach.draw(cx, view);
   const glow = coachIdleGlowTarget();
   if (glow) HGCoach.drawGlow(cx, glow);
@@ -6042,7 +6052,24 @@ function openWorld1BugGate() {
   showToast('Gate open! Butterfly Botanical House!');
   persist('bugGate');
   claimBadges({});
+  if (window.HGBugs1 && !ex.bugBookFinishSeen) HGBugs1.openFinish();
   return true;
+}
+
+/** Bug Book missing slot → that stop, with the painted arrow coach (never a finger). */
+function goFindBugAt(stopId) {
+  const id = stopId === 'play' || stopId === 'meadow' ? 'run' : stopId;
+  choosePlace(id);
+  // Force Bees-style arrow how-to so she sees where to act
+  try {
+    if (window.HGCoach) {
+      bindCoachHost();
+      HGCoach.replayHowto(id === 'run' ? 'run' : id);
+      coachModeId = id === 'run' ? 'run' : id;
+    } else {
+      beginModeCoach(id === 'run' ? 'run' : id, { howtoOnly: 1 });
+    }
+  } catch (e) {}
 }
 
 /** A ladybug, honey bee, or grasshopper she met: it goes in the Bug Book. */
@@ -7014,7 +7041,7 @@ function drawBugSilhouette(id, x, y, s, tint) {
 function drawBugBookScene() {
   drawMeadowBG('day');
   if (window.HGLoop) HGLoop.ensureExtras(EX());
-  const top = padT + 52;
+  const top = belowBanner(6);
   const bookX = 16;
   const bookY = top + 8;
   const low = W > H * 1.1 && H < 520;                       // sideways phone: tabs, name and count share one row, Home keeps its corner
@@ -7204,7 +7231,7 @@ function enterColorHub() {
   cbnShelf = null;
   state = ST.COLOR_HUB;
   if (window.HGColorStudio) {
-    HGColorStudio.setView(W, H, padT, padB);
+    HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
     HGColorStudio.startHub();
   }
   pushNav('color');
@@ -7233,7 +7260,7 @@ function enterColorStudio(kind, opts) {
   placesOpen = 0;
   runIntroOpen = 0;
   if (!window.HGColorStudio) return;
-  HGColorStudio.setView(W, H, padT, padB);
+  HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
   if (kind === 'free') HGColorStudio.startFree();
   else if (kind === 'trace-pick') HGColorStudio.startTracePick();
   else if (kind === 'trace') HGColorStudio.startTrace(opts.id, opts.level);
@@ -7341,7 +7368,8 @@ function drawColorChapter() {
     drawUiText('Colors', W / 2, H * 0.4, { font: '800 24px Fredoka, system-ui, sans-serif' });
     return;
   }
-  HGColorStudio.setView(W, H, padT, padB);
+  // Titles / step strip clear of banner A (Claude J) — pad only, scene geometry unchanged
+  HGColorStudio.setView(W, H, Math.max(padT, belowBanner(0) - 64), padB);
   const peek0 = HGColorStudio.peek();
   // Soft home pattern behind every Color Studio surface
   drawHomeCreamPattern();
@@ -7662,9 +7690,16 @@ let fireflyWinOpen = 0;
 
 function setFireflyView() {
   const big = Math.min(W, H) >= 700;
-  // In a level the pictures say it all: only the lanterns, at the very top
+  // Lantern row / count sit under banner A — move only these, not the night scene (Ted / Claude J)
+  const under = belowBanner(4);
   const lv = window.HGLevelsE && HGLevelsE.holds();
-  HGFireflies.setView(W, H, lv ? padT + (big ? 122 : 106) : padT + (big ? 160 : 140), H - (big ? 78 : 62), padB, lv ? padT + 54 : null);
+  HGFireflies.setView(
+    W, H,
+    under + (lv ? (big ? 68 : 52) : (big ? 106 : 86)),
+    H - (big ? 78 : 62),
+    padB,
+    lv ? under : null
+  );
 }
 
 function enterFireflies(opts) {
@@ -7906,13 +7941,19 @@ function drawShopItemArt(it, x, y, s, need) {
   cx.restore();
 }
 
+/** First Y clear of painted banner A — move titles/chips only, never the play scene (Ted / Claude J). */
+function belowBanner(extra) {
+  return Math.max(padT + 8, (chromeBannerBottom || padT + 56) + (extra != null ? extra : 8));
+}
+
 /** Shared sub-menu place title (nav chrome is already global via drawChrome). */
 function drawSubmenuPlaceTitle(title, subtitle) {
-  drawUiText(title, W / 2, padT + 72, {
+  const ty = belowBanner(10);
+  drawUiText(title, W / 2, ty + 18, {
     font: '800 24px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0
   });
   if (subtitle) {
-    drawUiText(subtitle, W / 2, padT + 96, {
+    drawUiText(subtitle, W / 2, ty + 42, {
       font: '800 14px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
     });
   }
@@ -7920,7 +7961,7 @@ function drawSubmenuPlaceTitle(title, subtitle) {
 
 /** Shop PLACE: Batch H painted stall + Haven-in-dress / Home-tile props (no triangle placeholders). */
 function drawShopScene() {
-  const topY = padT + 48;
+  const topY = belowBanner(6);
   const botY = contentBottom();
   const landscape = W > H * 1.05;
   let shelfY = null, roofY = 0;
@@ -9843,7 +9884,9 @@ function drawPlacesMenu() {
   hit.places = [];
 }
 
-/** Ted 182: Settings — meadow paper + painted storybook cards (no blank paper / flat text). */
+/** Ted 8:07 / 8:19 PM: Settings — Sound only + Start over (hold 3s). No Grown-ups. */
+let resetConfirm = null; // { from: 'settings'|'url', t }
+let resetHold = null;    // { t, armed }
 function drawSettings() {
   drawMeadowBG('day');
   const wide = W >= 900;
@@ -9857,36 +9900,18 @@ function drawSettings() {
   const panelBot = contentBottom() - 8;
   const panelH = Math.max(180, panelBot - panelY);
 
-  // Soft storybook panel over meadow (not empty cream void)
   drawUiChrome(panelX, panelY, panelW, panelH, 14, { fill: '#FFF8E7', alpha: 0.88, line: 2.6 });
   drawUiText('Settings', W / 2, panelY + (big ? 34 : 26), {
     font: '800 ' + (big ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0
   });
 
-  const tabY = panelY + (big ? 48 : 40);
-  const tabH = big ? 40 : 34;
-  const tabGap = 8;
-  const tabW = (panelW - 28 - tabGap) / 2;
-  const tabs = [
-    { id: 'sound', label: 'Sound' },
-    { id: 'grownups', label: 'Grown-ups' }
-  ];
-  hit.settingsTabs = [];
+  hit.settingsTabs = []; // Grown-ups tab removed
   hit.settingsItems = [];
-  tabs.forEach((tab, i) => {
-    const tx = panelX + 14 + i * (tabW + tabGap);
-    const on = settingsTab === tab.id;
-    drawUiChrome(tx, tabY, tabW, tabH, 10, {
-      fill: on ? '#FFE08A' : '#EFE6D8', alpha: 0.98, line: on ? 2.6 : 2
-    });
-    drawUiText(tab.label, tx + tabW / 2, tabY + tabH * 0.68, {
-      font: '800 ' + (big ? 18 : 14) + 'px Fredoka, system-ui, sans-serif',
-      color: '#1e1814', halo: 0
-    });
-    hit.settingsTabs.push({ id: tab.id, x: tx, y: tabY, w: tabW, h: tabH });
-  });
+  hit.resetHold = null;
+  hit.resetYes = null;
+  hit.resetNo = null;
 
-  const bodyY = tabY + tabH + 12;
+  const bodyY = panelY + (big ? 48 : 40);
   const bodyH = panelY + panelH - bodyY - 12;
   const paintCard = (it, ix, iy, tw, th) => {
     const pastel = it.fill || '#FFE8C8';
@@ -9931,38 +9956,90 @@ function drawSettings() {
     hit.settingsItems.push({ id: it.id, x: ix, y: iy, w: tw, h: th });
   };
 
-  if (settingsTab === 'sound') {
-    const cardW = Math.min(panelW - 36, landscape ? 280 : 240);
-    const cardH = Math.min(bodyH - 36, landscape ? 180 : 220);
-    const rx = panelX + (panelW - cardW) / 2;
-    const ry = bodyY + Math.max(4, (bodyH - cardH - 28) / 2);
-    paintCard({
-      id: 'sound',
-      label: muted ? 'Sound: Off' : 'Sound: On',
-      fill: muted ? '#F0C8D0' : '#C8ECA0',
-      scene: 'sound'
-    }, rx, ry, cardW, cardH);
-  } else {
-    const items = [
-      { id: 'achieve', label: 'Worlds', fill: '#FFE078', scene: 'run' },
-      { id: 'badges', label: 'Badge Board', fill: '#FFC898', scene: 'badges' },
-      { id: 'bugbook', label: 'Bug Book', fill: '#C8ECA0', scene: 'bugs' },
-      { id: 'share', label: 'Share', fill: '#B0DCFA', scene: 'share' },
-      { id: 'credits', label: 'Artist credits', fill: '#E8D8C8', scene: 'credits' },
-      { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#D8F0C0', scene: 'homescreen' },
-      { id: 'problems', label: 'Problems', fill: '#F0D0D0', scene: 'howto' }
-    ];
-    const cols = landscape ? 4 : 2;
-    const gap = 8;
-    const rows = Math.ceil(items.length / cols);
-    const tileW = (panelW - 28 - gap * (cols - 1)) / cols;
-    const tileH = Math.min(big ? 128 : 108, (bodyH - gap * (rows - 1)) / rows);
-    items.forEach((it, i) => {
-      const c = i % cols;
-      const r = (i / cols) | 0;
-      paintCard(it, panelX + 14 + c * (tileW + gap), bodyY + r * (tileH + gap), tileW, tileH);
-    });
+  // Sound hero card
+  const footItems = [
+    { id: 'credits', label: 'Artist credits', fill: '#E8D8C8', scene: 'credits' },
+    { id: 'homescreen', label: Math.min(W, H) >= 700 ? 'Add to Home Screen' : 'Home Screen', fill: '#D8F0C0', scene: 'homescreen' },
+    { id: 'problems', label: 'Problems', fill: '#F0D0D0', scene: 'howto' }
+  ];
+  const footRows = landscape ? 1 : 1;
+  const footCols = landscape ? 3 : 3;
+  const gap = 8;
+  const startH = Math.min(big ? 56 : 48, bodyH * 0.18);
+  const footH = Math.min(big ? 88 : (landscape ? 72 : 80), bodyH * 0.28);
+  const soundH = Math.max(100, bodyH - footH - startH - gap * 2 - 8);
+  const soundW = Math.min(panelW - 36, landscape ? 320 : 260);
+  const sx = panelX + (panelW - soundW) / 2;
+  const sy = bodyY + 4;
+  paintCard({
+    id: 'sound',
+    label: muted ? 'Sound: Off' : 'Sound: On',
+    fill: muted ? '#F0C8D0' : '#C8ECA0',
+    scene: 'sound'
+  }, sx, sy, soundW, Math.min(soundH, landscape ? 140 : 190));
+
+  const footY = panelY + panelH - footH - startH - gap - 12;
+  const tileW = (panelW - 28 - gap * (footCols - 1)) / footCols;
+  footItems.forEach((it, i) => {
+    const c = i % footCols;
+    paintCard(it, panelX + 14 + c * (tileW + gap), footY, tileW, footH);
+  });
+
+  // Ted 8:19: painted Start over — hold ~3s (Haven can't wipe by accident)
+  const soY = panelY + panelH - startH - 10;
+  const soW = Math.min(panelW - 40, 280);
+  const soX = panelX + (panelW - soW) / 2;
+  const holdT = resetHold ? resetHold.t : 0;
+  const holdFrac = Math.max(0, Math.min(1, holdT / 3));
+  cx.save();
+  cx.fillStyle = '#F0D0C8';
+  cx.strokeStyle = '#2A2218';
+  cx.lineWidth = 2.4;
+  if (cx.roundRect) { cx.beginPath(); cx.roundRect(soX, soY, soW, startH, 12); cx.fill(); cx.stroke(); }
+  else { cx.fillRect(soX, soY, soW, startH); cx.strokeRect(soX + 0.5, soY + 0.5, soW - 1, startH - 1); }
+  if (holdFrac > 0) {
+    cx.fillStyle = 'rgba(224, 90, 70, 0.45)';
+    if (cx.roundRect) { cx.beginPath(); cx.roundRect(soX, soY, soW * holdFrac, startH, 12); cx.fill(); }
+    else cx.fillRect(soX, soY, soW * holdFrac, startH);
   }
+  cx.restore();
+  drawUiText(holdFrac > 0 ? ('Hold… ' + Math.ceil(3 - holdT)) : 'Start over', soX + soW / 2, soY + startH / 2 + 1, {
+    font: '800 ' + (big ? 18 : 15) + 'px Fredoka, system-ui, sans-serif', color: '#5a2018', halo: 0
+  });
+  hit.resetHold = { x: soX, y: soY, w: soW, h: startH };
+  void footRows;
+
+  if (resetConfirm) drawResetConfirmCard();
+}
+
+/** Painted yes/no before wiping the save (Settings hold or ?reset=1). */
+function drawResetConfirmCard() {
+  const w = Math.min(W - 28, 360);
+  const h = Math.min(H * 0.42, 260);
+  const x = (W - w) / 2;
+  const y = Math.max(belowBanner(8), (H - h) / 2 - 10);
+  cx.fillStyle = 'rgba(20,16,12,0.45)';
+  cx.fillRect(0, 0, W, H);
+  drawUiChrome(x, y, w, h, 14, { fill: '#FFF8E7', alpha: 0.97, line: 3 });
+  drawUiText('Start over?', W / 2, y + 42, {
+    font: '800 26px Fredoka, system-ui, sans-serif', color: '#5a2018', halo: 0
+  });
+  drawUiText('This erases the garden and begins at Flower Run.', W / 2, y + 84, {
+    font: '700 15px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: w - 36
+  });
+  const bw = (w - 48) / 2;
+  const bh = 52;
+  const by = y + h - bh - 22;
+  drawUiChrome(x + 16, by, bw, bh, 10, { fill: '#F0A090', alpha: 1, line: 2.4 });
+  drawUiText('Yes', x + 16 + bw / 2, by + bh / 2 + 1, {
+    font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
+  });
+  drawUiChrome(x + 16 + bw + 16, by, bw, bh, 10, { fill: '#C8ECA0', alpha: 1, line: 2.4 });
+  drawUiText('No', x + 16 + bw + 16 + bw / 2, by + bh / 2 + 1, {
+    font: '800 20px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0
+  });
+  hit.resetYes = { x: x + 16, y: by, w: bw, h: bh };
+  hit.resetNo = { x: x + 16 + bw + 16, y: by, w: bw, h: bh };
 }
 
 /** Mini illustrated preview for each runner world card. */
@@ -11811,7 +11888,11 @@ function drawGreenhouse() {
         if (HGCoach.showingHowto && HGCoach.showingHowto()) HGCoach.closeHowto();
         if (HGCoach.showingGoal && HGCoach.showingGoal()) HGCoach.closeGoal();
         if (HGCoach.drawHelpButton) {
-          HGCoach.drawHelpButton(cx, { W, H, top: padT + 40, mode: 'greenhouse', safeBot: safeInsetBottom() }); // the same place as everywhere else: it jumped onto the goal sign while she watered
+          // ? under banner A (Claude J 190) — do not shift the greenhouse scene via fitUnderBanner
+          HGCoach.drawHelpButton(cx, {
+            W, H, top: belowBanner(4), banner: chromeBannerBottom,
+            mode: 'greenhouse', safeBot: safeInsetBottom()
+          });
           const help = HGCoach.peek && HGCoach.peek();
           if (help && help.help) hit.coachHelp = help.help;
         } else {
@@ -12205,7 +12286,7 @@ function drawStorybookBadgeMedal(x, y, w, h, tier, earned, have, need, iconKind,
 function drawBadgeBoard() {
   drawMeadowBG('day');
   const wide = W >= 900;
-  const sheetY = padT + (wide ? 48 : 56);
+  const sheetY = belowBanner(wide ? 4 : 8);
   const sheetH = contentBottom() - sheetY - 8;
   drawUiChrome(14, sheetY, W - 28, sheetH, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.4 });
 
@@ -12403,6 +12484,19 @@ function drawBadgeBoard() {
     cx.lineTo(W / 2, cueY);
     cx.closePath();
     cx.fill();
+  }
+  // Collect-them-all: if every badge is done, paint a clear next step (no dead end)
+  const allBadgeDone = badgeRows.length && badgeRows.every((r) => r.next && r.next.complete);
+  if (allBadgeDone) {
+    const bw = Math.min(280, W - 48);
+    const bh = 44;
+    const bx = (W - bw) / 2;
+    const by = sheetY + sheetH - bh - 10;
+    drawUiChrome(bx, by, bw, bh, 10, { fill: '#FFE27A', alpha: 0.97, line: 2.2 });
+    drawUiText('All badges! Tap Worlds for more', W / 2, by + bh / 2 + 1, {
+      font: '800 14px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 0, fit: bw - 16
+    });
+    hit.badgeRows.push({ id: 'worlds-next', modeKey: 'worlds', x: bx, y: by, w: bw, h: bh });
   }
   drawModeCoach();
 }
@@ -13033,27 +13127,20 @@ function drawPlaceStoryScene(kind, x, y, w, h) {
       cx.stroke();
     }
   } else if (kind === 'sound') {
-    // Painted meadow + songbird / bell picture (on = bird singing, off = quiet)
-    plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
-    blit(Assets.get('flowerBluebell'), x + w * 0.28, y + h * 0.62, h * 0.4);
-    // Soft painted bell body
-    cx.fillStyle = muted ? '#c8b8a8' : '#E8B923';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = Math.max(1.6, h * 0.02);
-    cx.beginPath();
-    cx.moveTo(x + w * 0.62, y + h * 0.28);
-    cx.quadraticCurveTo(x + w * 0.82, y + h * 0.42, x + w * 0.78, y + h * 0.62);
-    cx.lineTo(x + w * 0.46, y + h * 0.62);
-    cx.quadraticCurveTo(x + w * 0.42, y + h * 0.42, x + w * 0.62, y + h * 0.28);
-    cx.closePath();
-    cx.fill();
-    cx.stroke();
-    cx.beginPath();
-    cx.arc(x + w * 0.62, y + h * 0.68, h * 0.05, 0, 7);
-    cx.fillStyle = '#5a4030';
-    cx.fill();
-    if (!muted) {
-      blit(Assets.get('bee01') || Assets.get('bugBee'), x + w * 0.78, y + h * 0.32, h * 0.28);
+    // Ted 8:07 PM: painted storybook sound — bee + bluebell "horn", never flat yellow clip-art
+    try { Assets.loadKeys && Assets.loadKeys(['plateMeadow', 'flowerBluebell', 'bee01', 'bugBee', 'flowerSunflower']); } catch (e0) {}
+    plateCover(Assets.get('plateMeadow'), 0.22, 0.95);
+    blit(Assets.get('flowerBluebell'), x + w * 0.32, y + h * 0.58, h * 0.58);
+    blit(Assets.get('flowerBluebell'), x + w * 0.52, y + h * 0.66, h * 0.42);
+    blit(Assets.get('flowerSunflower'), x + w * 0.78, y + h * 0.78, h * 0.28);
+    const bee = Assets.get('bee01') || Assets.get('bugBee');
+    if (muted) {
+      // Quiet: bee rests low; soft hush veil
+      blit(bee, x + w * 0.72, y + h * 0.55, h * 0.26);
+      cx.fillStyle = 'rgba(80, 70, 60, 0.28)';
+      cx.fillRect(x, y, w, h);
+    } else {
+      blit(bee, x + w * 0.7, y + h * 0.3, h * 0.36);
     }
   } else if (kind === 'credits') {
     plateCover(Assets.get('plateMeadow'), 0.25, 0.95);
@@ -13196,15 +13283,19 @@ function drawHomeCreamPattern() {
 
 /** Soft pastel tile fills — one color per stop; locked stays colored, just dimmed. */
 const HOME_TILE_PASTELS = [
-  '#C8ECA0', // mint — Flowers
+  '#C8ECA0', // mint — Flower Run
   '#FFE078', // butter — Greenhouse
   '#B0DCFA', // sky — Butterflies
   '#F0D878', // warm honey — Bees
   '#D8C0F5', // lilac — Colors
   '#FFC898', // peach — Market
   '#A8D8E8', // cool mist — Fireflies
-  '#D8D0B8', // soft stone — Botanical House gate
-  '#E8D8C8'  // warm clay — Settings
+  '#D8D0B8', // soft stone — Botanical House
+  '#FFE8A0', // soft gold — Worlds
+  '#FFC898', // peach — Badge Board
+  '#C8ECA0', // mint — Bug Book
+  '#B0DCFA', // sky — Share
+  '#E8D8C8'  // warm clay — Settings (always last)
 ];
 
 /**
@@ -13458,13 +13549,14 @@ function wantsFloatingHome() {
   if (trophyCeleb) return false;
   // End cards that already offer Home / Levels / Yay / Play again
   if (bugWinOpen || fireflyWinOpen || hiveWinOpen) return false;
+  // Share has its own Close control (Ted 8:07 PM)
+  if (state === ST.SHARE) return false;
   const peek = window.HGLevelsE && HGLevelsE.peek ? HGLevelsE.peek() : null;
   const phase = peek && peek.phase;
   // Finish / help / again cards already have Levels / Try again / place buttons
   if (phase === 'finish' || phase === 'help' || phase === 'again') return false;
+  // Worlds / Badges / Bug Book keep Home — no other painted back
   // Levels 1/2/3 picker has no painted back — keep Home so she can leave
-  // Active play (Flower Run, Butterflies, Bees, Fireflies, Colors, GH, Market,
-  // Settings, Bug Book, Badges, …) — keep Home unless a card above hid it
   return true;
 }
 
@@ -13612,20 +13704,24 @@ function drawMenu() {
 
   const mapTop = drawHomeStoryBanner({ wide, landscape, pad });
 
-  // Ted 3:54: journey stops + Botanical House + Settings (~9 tiles)
-  // Portrait 3×3, landscape 5×2 — gaps shrink so banner never pushes tiles off
+  // Ted 8:07 PM: 13 Home tiles — journey + Botanical + Worlds/Badges/Bug Book/Share + Settings last
+  // Phone upright: 3×5; sideways / tablet: 4 cols (no scroll)
   const tiles = JOURNEY_STOPS.map((s) => ({ kind: 'stop', stop: s }))
     .concat([
       { kind: 'gate', stop: null },
+      { kind: 'extra', id: 'worlds', label: 'Worlds', scene: 'run' },
+      { kind: 'extra', id: 'badges', label: 'Badge Board', scene: 'badges' },
+      { kind: 'extra', id: 'bugbook', label: 'Bug Book', scene: 'bugs' },
+      { kind: 'extra', id: 'share', label: 'Share', scene: 'share' },
       { kind: 'settings', stop: null }
     ]);
-  const cols = landscape ? 5 : 3;
-  const rows = landscape ? 2 : 3;
+  const cols = landscape ? 4 : 3;
+  const rows = Math.ceil(tiles.length / cols);
   const mapBot = pathBot;
   const mapH = Math.max(120, mapBot - mapTop);
   const mapX = pad;
   const mapW = W - pad * 2;
-  const gap = landscape ? (wide ? 6 : 4) : (wide ? 6 : 5);
+  const gap = landscape ? (wide ? 6 : 4) : (wide ? 6 : 4);
   const cellW = (mapW - gap * (cols - 1)) / cols;
   const cellH = (mapH - gap * (rows - 1)) / rows;
 
@@ -13650,14 +13746,15 @@ function drawMenu() {
     const y = mapTop + r * (cellH + gap);
     const isGate = tile.kind === 'gate';
     const isSettings = tile.kind === 'settings';
+    const isExtra = tile.kind === 'extra';
     const stop = tile.stop;
-    const locked = isSettings
+    const locked = (isSettings || isExtra)
       ? false
       : isGate
         ? !((EX().world1BugGate) || bugsDone)
         : journeyStopLocked(JOURNEY_STOPS.indexOf(stop));
-    const done = !isGate && !isSettings && !locked && journeyStopDone(stop.id);
-    const isNext = !isGate && !isSettings && JOURNEY_STOPS.indexOf(stop) === nextIdx;
+    const done = !isGate && !isSettings && !isExtra && !locked && journeyStopDone(stop.id);
+    const isNext = !isGate && !isSettings && !isExtra && JOURNEY_STOPS.indexOf(stop) === nextIdx;
     const openGate = isGate && !locked;
 
     // Soft pastel fill per tile — locked stays colored, slightly dimmed
@@ -13669,7 +13766,7 @@ function drawMenu() {
     cx.lineWidth = isNext ? 3.2 : 2.2;
     if (cx.roundRect) {
       cx.beginPath();
-      cx.roundRect(x, y, cellW, cellH, landscape ? 10 : 12);
+      cx.roundRect(x, y, cellW, cellH, landscape ? 8 : 10);
       cx.fill();
       cx.stroke();
     } else {
@@ -13679,7 +13776,7 @@ function drawMenu() {
     cx.restore();
 
     // Picture circle fills most of the tile; label tucked at the bottom
-    const labH = landscape ? Math.max(15, cellH * 0.11) : Math.max(18, cellH * 0.10);
+    const labH = landscape ? Math.max(13, cellH * 0.14) : Math.max(16, cellH * 0.12);
     const artPad = 2;
     const artBox = Math.min(cellW - artPad * 2, cellH - labH);
     const artX = x + (cellW - artBox) / 2;
@@ -13692,14 +13789,14 @@ function drawMenu() {
       const t = performance.now() / 500;
       for (let k = 3; k >= 1; k--) {
         cx.beginPath();
-        cx.arc(cx0, cy0, rr + k * (landscape ? 4 : 5) + Math.sin(t + k) * 1.5, 0, 7);
+        cx.arc(cx0, cy0, rr + k * (landscape ? 3 : 4) + Math.sin(t + k) * 1.5, 0, 7);
         cx.strokeStyle = 'rgba(255, 210, 60, ' + (0.5 - k * 0.1) + ')';
         cx.lineWidth = 3;
         cx.stroke();
       }
     }
 
-    if (isSettings) {
+    const paintCircleScene = (scene) => {
       cx.save();
       cx.beginPath();
       cx.arc(cx0, cy0, rr, 0, 7);
@@ -13712,9 +13809,15 @@ function drawMenu() {
       cx.beginPath();
       cx.arc(cx0, cy0, rr - 1, 0, 7);
       cx.clip();
-      drawPlaceStoryScene('settings', cx0 - rr, cy0 - rr, rr * 2, rr * 2);
+      drawPlaceStoryScene(scene, cx0 - rr, cy0 - rr, rr * 2, rr * 2);
       cx.restore();
       cx.restore();
+    };
+
+    if (isSettings) {
+      paintCircleScene('settings');
+    } else if (isExtra) {
+      paintCircleScene(tile.scene || 'run');
     } else if (isGate) {
       // Painted Botanical House vignette (Ted 182) — soft dim when locked, never flat wireframe
       cx.save();
@@ -13756,25 +13859,30 @@ function drawMenu() {
       cx.restore();
       cx.restore();
       if (locked) drawPadlock(cx0 + rr * 0.55, cy0 + rr * 0.55, Math.min(22, rr * 0.5));
-      else if (done) drawCbnCheck(cx0 + rr * 0.4, cy0 - rr - 2, landscape ? 16 : 20);
+      else if (done) drawCbnCheck(cx0 + rr * 0.4, cy0 - rr - 2, landscape ? 14 : 18);
       if (stop.id === 'color' && !locked && cbnDailyPending()) {
         drawCbnDailyChip(cx0 + rr * 0.75, cy0 - rr * 0.75);
       }
     }
 
     // Name label along the bottom of the tile
-    const label = isSettings ? 'Settings' : (isGate ? 'Botanical House' : stop.label);
-    const labFont = '800 ' + (landscape ? 12 : (wide ? 14 : 13)) + 'px Fredoka, system-ui, sans-serif';
+    const label = isSettings ? 'Settings'
+      : (isGate ? 'Botanical House'
+        : (isExtra ? tile.label : stop.label));
+    const labPx = landscape
+      ? Math.max(10, Math.min(12, Math.floor(cellH * 0.16)))
+      : Math.max(11, Math.min(13, Math.floor(cellH * 0.12)));
+    const labFont = '800 ' + labPx + 'px Fredoka, system-ui, sans-serif';
     drawUiText(label, x + cellW / 2, y + cellH - labH * 0.28, {
       font: labFont, color: locked ? '#5a4a3a' : '#1e1814', halo: 0
     });
 
     // Readable "Next" badge ON TOP of the art (top-left inside tile) — never under the circle
     if (isNext) {
-      const bw = landscape ? 48 : 56;
-      const bh = landscape ? 20 : 24;
-      const bx = x + 8;
-      const by = y + 8;
+      const bw = landscape ? 42 : 52;
+      const bh = landscape ? 16 : 22;
+      const bx = x + 6;
+      const by = y + 6;
       cx.save();
       cx.fillStyle = '#FF9A2A';
       cx.strokeStyle = '#2A2218';
@@ -13790,27 +13898,30 @@ function drawMenu() {
       }
       cx.fillStyle = '#1e1814';
       cx.beginPath();
-      cx.moveTo(bx + bw - 6, by + bh / 2);
-      cx.lineTo(bx + bw - 14, by + 5);
-      cx.lineTo(bx + bw - 14, by + bh - 5);
+      cx.moveTo(bx + bw - 5, by + bh / 2);
+      cx.lineTo(bx + bw - 12, by + 4);
+      cx.lineTo(bx + bw - 12, by + bh - 4);
       cx.closePath();
       cx.fill();
       drawUiText('Next', bx + bw * 0.40, by + bh * 0.72, {
-        font: '800 ' + (landscape ? 12 : 14) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+        font: '800 ' + (landscape ? 11 : 13) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
       });
       cx.restore();
     }
 
     const rect = {
-      id: isSettings ? 'settings' : (isGate ? 'gate' : stop.id),
+      id: isSettings ? 'settings' : (isGate ? 'gate' : (isExtra ? tile.id : stop.id)),
       x, y, w: cellW, h: cellH,
-      journey: (isGate || isSettings) ? 0 : 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
+      journey: (isGate || isSettings || isExtra) ? 0 : 1, locked: locked ? 1 : 0, next: isNext ? 1 : 0
     };
     if (isSettings) {
       hit.settingsTile = rect;
       hit.menuPlaces.push(rect);
     } else if (isGate) {
       hit.journeyGate = Object.assign({}, rect, { open: openGate ? 1 : 0 });
+      hit.menuPlaces.push(rect);
+    } else if (isExtra) {
+      hit.menuPlaces.push(rect);
     } else {
       hit.menuPlaces.push(rect);
       if (stop.id === 'run') hit.play = rect;
@@ -13934,29 +14045,33 @@ function drawHowTo() {
   hit.howto = { x: W / 2 - 90, y: contentBottom() - 88, w: 180, h: 56 };
 }
 
-/** Share with a friend — big local QR + plain permanent address (works offline). */
+/** Share with a friend — painted QR card + Close (Ted 8:07 PM; no Grown-ups gate). */
 function drawShareFriend() {
   drawMeadowBG('day');
   const wide = W >= 900;
-  const pad = wide ? 36 : 16;
-  // Fully clear of top chrome (Back / Home / mute / points) so title is never covered
-  const sheetTop = padT + TOP_NAV + 18;
-  const sheetH = contentBottom() - sheetTop - 8;
-  drawUiChrome(pad, sheetTop, W - pad * 2, sheetH, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.6 });
+  const landscape = W > H * 1.05;
+  const pad = landscape ? (wide ? 18 : 12) : (wide ? 28 : 16);
+  const bannerBot = drawHomeStoryBanner({ wide, landscape, pad });
+  hit.shareClose = null;
 
-  drawUiText("Haven's Garden", W / 2, sheetTop + (wide ? 36 : 30), {
-    font: '800 ' + (wide ? 32 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
+  const sheetTop = bannerBot + 10;
+  const sheetH = Math.max(200, contentBottom() - sheetTop - 10);
+  const sheetW = W - pad * 2;
+  drawUiChrome(pad, sheetTop, sheetW, sheetH, 14, { fill: '#FFF8E7', alpha: 0.94, line: 2.6 });
+
+  drawUiText('Share', W / 2, sheetTop + (wide ? 32 : 26), {
+    font: '800 ' + (wide ? 28 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
-  drawUiText('Share with a friend', W / 2, sheetTop + (wide ? 68 : 54), {
-    font: '800 ' + (wide ? 20 : 16) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
+  drawUiText('Scan with a friend', W / 2, sheetTop + (wide ? 58 : 48), {
+    font: '700 ' + (wide ? 16 : 13) + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0
   });
 
   const qr = Assets.get('shareQr');
-  const maxSide = Math.min(W - pad * 2 - 40, sheetH * (wide ? 0.52 : 0.42), wide ? 400 : 240);
+  const maxSide = Math.min(sheetW - 48, sheetH * (landscape ? 0.48 : 0.42), wide ? 360 : 220);
   const qx = W / 2 - maxSide / 2;
-  const qy = sheetTop + (wide ? 88 : 72);
-  drawUiChrome(qx - 8, qy - 8, maxSide + 16, maxSide + 16, 4, {
-    fill: '#FFF8E7', alpha: 1, line: 2.4
+  const qy = sheetTop + (wide ? 78 : 64);
+  drawUiChrome(qx - 10, qy - 10, maxSide + 20, maxSide + 20, 10, {
+    fill: '#FFFDF6', alpha: 1, line: 2.4
   });
   if (qr && qr.width) {
     cx.drawImage(qr, qx, qy, maxSide, maxSide);
@@ -13968,22 +14083,16 @@ function drawShareFriend() {
     });
   }
 
-  const urlY = qy + maxSide + (wide ? 36 : 28);
-  const urlPx = wide ? 16 : 12;
-  // Wrap permanent URL in plain text under the QR
-  const words = PERMANENT_URL.replace(/^https:\/\//, '').split('/');
-  const line1 = 'burnsted.github.io';
-  const line2 = '/stomp-arcade-preview/havens-garden/';
-  drawUiText(line1, W / 2, urlY, {
-    font: '700 ' + urlPx + 'px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
+  // Painted Close control — Share has its own way back (Ted floating-Home rule)
+  const btnW = Math.min(200, sheetW - 40);
+  const btnH = landscape ? 40 : 48;
+  const bx = W / 2 - btnW / 2;
+  const by = Math.min(sheetTop + sheetH - btnH - 14, qy + maxSide + (landscape ? 18 : 28));
+  drawUiChrome(bx, by, btnW, btnH, 12, { fill: '#FFE08A', alpha: 1, line: 2.4 });
+  drawUiText('Close', bx + btnW / 2, by + btnH * 0.68, {
+    font: '800 ' + (landscape ? 16 : 18) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
-  drawUiText(line2, W / 2, urlY + urlPx + 6, {
-    font: '700 ' + urlPx + 'px Fredoka, system-ui, sans-serif', color: '#2a2218', halo: 0
-  });
-  drawUiText('Friend starts fresh on their device', W / 2, urlY + urlPx * 2 + 22, {
-    font: '700 ' + (wide ? 14 : 11) + 'px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
-  });
-  void words;
+  hit.shareClose = { x: bx, y: by, w: btnW, h: btnH };
 }
 
 /** Grown-up picture guide: Add to Home Screen (iPad + Android). */
@@ -14394,6 +14503,16 @@ function drawBoot() {
 
 /* ---------- Update ---------- */
 function update(dt) {
+  // Ted 8:19 Start over — hold ~3s then yes/no card
+  if (resetHold && resetHold.armed) {
+    resetHold.t = (resetHold.t || 0) + dt;
+    if (resetHold.t >= 3) {
+      resetHold = null;
+      resetConfirm = { from: 'settings', t: 0 };
+      AudioFX.ui();
+    }
+  }
+  if (resetConfirm) resetConfirm.t = (resetConfirm.t || 0) + dt;
   if (cbnRevealT > 0) cbnRevealT = Math.max(0, cbnRevealT - dt);
   if ((state === ST.CBN || state === ST.CBNMAP) && window.HGCbn && cbnUsesFranz()) {
     HGCbn.update(dt);
@@ -14778,6 +14897,21 @@ function onDown(e) {
   e.preventDefault();
   AudioFX.ensure();
   const p = ptr(e);
+  // Ted 8:19 Start over confirm eats all taps (Settings hold or ?reset=1)
+  if (resetConfirm) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    if (inRect(p, hit.resetYes)) {
+      AudioFX.ui();
+      applyPreviewReset();
+      return;
+    }
+    if (inRect(p, hit.resetNo)) {
+      resetConfirm = null;
+      AudioFX.ui();
+      return;
+    }
+    return;
+  }
   if (window.HGLevelsE && !trophyCeleb) {
     if (HGLevelsE.active()) {
       pointerId = p.id; lastPtr = p; dragging = 0;
@@ -15024,7 +15158,7 @@ function onDown(e) {
   }
 
   if (state === ST.SHARE) {
-    // Share screen is informational — nav handles back/home
+    if (inRect(p, hit.shareClose)) { goTitleHome(); AudioFX.ui(); return; }
     return;
   }
 
@@ -15087,8 +15221,22 @@ function onDown(e) {
     return;
   }
 
-  if (state === ST.SETTINGS) {
+  if (state === ST.SETTINGS || resetConfirm) {
     pointerId = p.id; lastPtr = p; dragging = 0;
+    if (resetConfirm) {
+      if (inRect(p, hit.resetYes)) {
+        AudioFX.ui();
+        applyPreviewReset();
+        return;
+      }
+      if (inRect(p, hit.resetNo) || handleNavTap(p)) {
+        resetConfirm = null;
+        AudioFX.ui();
+        if (state !== ST.SETTINGS) enterSettings();
+        return;
+      }
+      return;
+    }
     if (handleNavTap(p)) return;
     for (const tab of (hit.settingsTabs || [])) {
       if (inRect(p, tab)) {
@@ -15096,6 +15244,10 @@ function onDown(e) {
         AudioFX.ui();
         return;
       }
+    }
+    if (hit.resetHold && inRect(p, hit.resetHold)) {
+      resetHold = { t: 0, armed: 1, id: p.id };
+      return;
     }
     for (const item of (hit.settingsItems || [])) {
       if (inRect(p, item)) {
@@ -15308,7 +15460,25 @@ function onDown(e) {
         return;
       }
     }
-    if (window.HGBugs1 && bugBookTab !== 'art' && HGBugs1.press(p.x, p.y)) AudioFX.ui();
+    if (window.HGBugs1 && bugBookTab !== 'art') {
+      const act = HGBugs1.press(p.x, p.y);
+      if (!act) return;
+      AudioFX.ui();
+      if (act === 'go') {
+        const stop = HGBugs1.goTarget();
+        if (stop) goFindBugAt(stop);
+        return;
+      }
+      if (act === 'finish') {
+        const next = HGBugs1.finishAction();
+        HGBugs1.markFinishSeen(EX());
+        persist('bugBookFinish');
+        if (next === 'botanical') { openWorld1BugGate(); goPlantHome(); }
+        else if (next === 'worlds') enterAchievements();
+        else if (next === 'badges') enterBadgeBoard();
+        return;
+      }
+    }
     return;
   }
   if (state === ST.GREENHOUSE) {
@@ -15653,7 +15823,7 @@ function activateHomePlace(id, opts) {
     return;
   }
   if (id === 'howto') { Assets.ensureScene('howto'); state = ST.HOWTO; howtoPage = 0; AudioFX.ui(); return; }
-  if (id === 'achieve') { enterAchievements(); return; }
+  if (id === 'achieve' || id === 'worlds') { enterAchievements(); return; }
   if (id === 'market') { enterMarket(); return; }
   if (id === 'bugbook') { enterBugBook(); return; }
   if (id === 'hive') { enterHive({ card: 1 }); return; }
@@ -15779,6 +15949,10 @@ function onUp(e) {
   if (p.id !== pointerId) return;
   HGField.release();
   if (parentHoldT) { clearTimeout(parentHoldT); parentHoldT = null; }
+  if (resetHold && (resetHold.id == null || resetHold.id === p.id)) {
+    // Released before 3s — cancel hold (Haven-safe)
+    if ((resetHold.t || 0) < 3) resetHold = null;
+  }
   if (state === ST.MENU && menuDragOrigin) {
     const dragged = menuDragOrigin.moved || Math.abs(p.y - menuDragOrigin.y) > 14;
     const placeId = menuDragOrigin.placeId;
@@ -16241,6 +16415,8 @@ function frame(now) {
     }
     // Trophy celebration draws above chrome so Yay! is always tappable
     drawTrophyCelebration();
+    // Ted 8:19 Start over confirm (Settings or ?reset=1) — above chrome
+    if (resetConfirm && state !== ST.SETTINGS) drawResetConfirmCard();
     drawCoinHint(dt);
     if (window.HGFeedback) HGFeedback.draw(cx);
     // World 1 Bug Book: read finds from her save twice a second; "New bug!" waits for a quiet moment
@@ -16585,6 +16761,7 @@ async function boot() {
 
   const params = new URLSearchParams(location.search);
   const shot = params.get('shot');
+  const wantReset = params.get('reset') === '1';
   if (shot && applyShot(shot)) {
     // screenshot / demo path — skip splash
     if (bootEl) {
@@ -16604,6 +16781,15 @@ async function boot() {
     } else if (askNameOnStart()) {
       askKidName(false);
     }
+  }
+  // Ted 8:19: ?reset=1 asks the same painted yes/no (does not wipe until Yes)
+  if (wantReset && !shot) {
+    askPreviewReset('url');
+    try {
+      const u = new URL(location.href);
+      u.searchParams.delete('reset');
+      history.replaceState({}, '', u.pathname + u.search + u.hash);
+    } catch (eR) {}
   }
 
   try {
@@ -16625,14 +16811,11 @@ async function boot() {
   }
 }
 
-/** Parent-only reset: requires adultGate string (e.g. year) — never kid-reachable UI. */
-function parentResetGarden(adultGate) {
-  const year = String(new Date().getFullYear());
-  if (String(adultGate) !== year) return { ok: false, reason: 'gate' };
-  // Keep a recovery backup of pre-reset state, then tombstone blocks auto-restore
+/** Wipe save to a fresh garden (shared by parent gate + Ted Start over / ?reset=1). */
+function wipeSaveToFresh(reason) {
   if (window.HGSaveStore) {
     try { HGSaveStore.rotateBackup(JSON.parse(JSON.stringify(SAVE))); } catch (e0) {}
-    HGSaveStore.writeTombstone('parent-reset');
+    HGSaveStore.writeTombstone(reason || 'preview-reset');
   } else {
     try { localStorage.setItem(PK + '.backup', JSON.stringify(SAVE)); } catch (e) {}
   }
@@ -16649,7 +16832,6 @@ function parentResetGarden(adultGate) {
   } else {
     try { localStorage.setItem(PK, JSON.stringify(SAVE)); } catch (e2) {}
   }
-  // Clear prior preview keys so boot cannot resurrect leftover progress
   PK_PRIOR.forEach((k) => { try { localStorage.removeItem(k); } catch (e3) {} });
   try { localStorage.removeItem(PK_LEGACY); } catch (e4) {}
   flowers = []; particles = []; arcs = []; butterflies = []; confetti = butterflies; pollinators = []; flowerPops = [];
@@ -16661,11 +16843,41 @@ function parentResetGarden(adultGate) {
   shopFlash = '';
   cue = '';
   navStack = [];
-  state = ST.MENU;
   nurseryMode = 'look';
   nurseryView = 'inside';
   doorOpen = 0;
+  resetHold = null;
+  resetConfirm = null;
+  if (window.HGBugs1) HGBugs1.close();
+}
+
+/** Parent-only reset: requires adultGate string (e.g. year) — never kid-reachable UI. */
+function parentResetGarden(adultGate) {
+  const year = String(new Date().getFullYear());
+  if (String(adultGate) !== year) return { ok: false, reason: 'gate' };
+  wipeSaveToFresh('parent-reset');
+  state = ST.MENU;
   return { ok: true };
+}
+
+/** Ted 8:19: confirmed Start over / ?reset=1 — fresh save, begin Flower Run. */
+function applyPreviewReset() {
+  wipeSaveToFresh('preview-reset');
+  SAVE.taughtHow = 1;
+  persist('preview-reset');
+  try { sessionStorage.setItem('hg.skipSplash', '1'); } catch (e) {}
+  startRunner(true, { worldId: 'meadow', skipIntro: 0 });
+  showToast('Fresh garden — Flower Run!');
+  announce('Start over');
+  return { ok: true };
+}
+
+function askPreviewReset(from) {
+  resetHold = null;
+  resetConfirm = { from: from || 'settings', t: 0 };
+  if (state !== ST.SETTINGS && from === 'url') {
+    // Keep current scene under the card; Settings not required for ?reset=1
+  }
 }
 
 /** Restore from legacy single backup key OR recovery index (parent gate). */
@@ -16907,6 +17119,7 @@ window.HavensGarden = {
   ghOutdoorSlotLimit,
   enterHive, enterShop, enterMarket, enterBugBook, enterAchievements, enterBadgeBoard,
   enterShareFriend, enterCredits, enterHomeGuide, enterProblems, enterSettings,
+  choosePlace, goTitleHome, goFindBugAt, askPreviewReset,
   enterColorHub, enterColorStudio, enterCbnMap, openCbnPage, openCbnByStem, claimBadges,
   saveKidArtDrawing,
   getColorStudio: () => (window.HGColorStudio ? HGColorStudio.peek() : null),
@@ -17058,6 +17271,8 @@ window.HavensGarden = {
   getHits: () => JSON.parse(JSON.stringify(hit)),
   /** Middle of each raised bed on the screen. */
   getBouquetBeds: () => { const sz = HGNursery.outdoorDef(); return sz.planters.map((b) => nativeToScreen(b.x + b.w / 2, b.y + b.h * 0.3, sz)); },
+  /** Indoor pot centers (Ted 191: assert Haven doesn't cover other pots). */
+  plantSpots: () => plantSpots().map((s) => Object.assign({}, s)),
   getCbnHits: () => (window.HGCbn ? HGCbn.getHits() : null),
   buyUpgrade, doPlantAt, doWaterAt, doPick,
   /** Test helper: freeze basket-plant mid-flight into the target pot for shots. */
@@ -17079,7 +17294,7 @@ window.HavensGarden = {
       x0: plantFly.x0, y0: plantFly.y0, x1: plantFly.x1, y1: plantFly.y1,
       girl: { x: girl.x, y: girl.y, face: girl.face, h },
       haven: {
-        x: girl.x - h * 0.28, y: girl.y - h * 0.98, w: h * 0.56, h: h * 0.98,
+        x: girl.x - h * 0.22, y: girl.y - h * 0.98, w: h * 0.44, h: h * 0.98,
         feetX: girl.x, feetY: girl.y
       },
       spot: plantSpot,
@@ -17167,6 +17382,9 @@ window.HavensGarden = {
     navHome: hit.navHome ? Object.assign({}, hit.navHome) : null,
     sceneHaven: hit.sceneHaven ? Object.assign({}, hit.sceneHaven) : null,
     ghGuideArrow: hit.ghGuideArrow ? Object.assign({}, hit.ghGuideArrow) : null,
+    shareClose: hit.shareClose ? Object.assign({}, hit.shareClose) : null,
+    settingsTabs: (hit.settingsTabs || []).map((t) => Object.assign({}, t)),
+    settingsItems: (hit.settingsItems || []).map((t) => Object.assign({}, t)),
     market: hit.market ? {
       toShop: hit.market.toShop ? Object.assign({}, hit.market.toShop) : null,
       spendCart: hit.market.spendCart ? Object.assign({}, hit.market.spendCart) : null
@@ -17222,7 +17440,7 @@ window.HavensGarden = {
     x: girl.x, y: girl.y, face: girl.face, pose: girlPose, gait: girlGait,
     h: state === ST.GREENHOUSE ? gardenGirl().h : H * girlFrameFrac()
   }),
-  parentResetGarden, parentRestoreBackup, parentOpenBackups, armHarvestMode, undoHarvest,
+  parentResetGarden, parentRestoreBackup, parentOpenBackups, applyPreviewReset, askPreviewReset, armHarvestMode, undoHarvest,
   harvestBed, clipBed, plantInMeadow, clearHarvestMode,
   isHarvestArmed: () => !!harvestArmed,
   getHarvestUndo: () => harvestUndo,

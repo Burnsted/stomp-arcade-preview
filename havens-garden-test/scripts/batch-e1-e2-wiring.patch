@@ -1,0 +1,641 @@
+diff --git a/arcade/havens-garden/index.html b/arcade/havens-garden/index.html
+index f1a686b..93f8cf1 100644
+--- a/arcade/havens-garden/index.html
++++ b/arcade/havens-garden/index.html
+@@ -261,6 +261,8 @@
+   <script src="js/my-pictures.js"></script>
+   <script src="js/name.js"></script>
+   <script src="js/bugbook-w1.js"></script>
++  <script src="js/levels-greenhouse-market-e.js"></script>
++<script src="js/levels-butterflies-bees-e.js"></script>
+   <script src="js/game.js"></script>
+ </body>
+ </html>
+diff --git a/arcade/havens-garden/js/butterfly-field.js b/arcade/havens-garden/js/butterfly-field.js
+index 42f4a81..aa6410e 100644
+--- a/arcade/havens-garden/js/butterfly-field.js
++++ b/arcade/havens-garden/js/butterfly-field.js
+@@ -15,7 +15,7 @@ const HGField = (() => {
+     { id: 'morpho', kit: 'blue', speed: 150 },
+     { id: 'swallowtail', kit: 'yellow', speed: 135 },
+     // Ted: no dress-pink butterflies — teal instead of pink kit
+-    { id: 'meadow', kit: 'blue', speed: 105 }
++    { id: 'meadow', kit: 'teal', speed: 105 }
+   ];
+   const FLOWER_IDS = ['daisy', 'tulip', 'bluebell', 'sunflower'];
+   const HER_SPEED = 330;       // px a second at the front of the field
+@@ -29,6 +29,7 @@ const HGField = (() => {
+   let hud = 0, hudSeen = 0;    // the bottom edge of the counter over the field, learned when it is drawn
+   let girl = null, camX = 0, flies = [], flowers = [], caught = [], flying = [];
+   let aim = null, chase = null, holding = 0, finger = null, cardT = 0, goal = 5, done = 0, kindN = 0, seed = 7, hintT = 0, clock = 0;
++  let need = [];                // colors a level asks for, besides the number
+   let level = 1, spider = null, over = 0, quick = 0, wings = 0, glowT = 0, row = 0, rowT = 0, best = 0, call = '', callT = 0, sparks = [], begun = 0;
+ 
+   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+@@ -68,7 +69,8 @@ const HGField = (() => {
+     seed = 1 + ((Math.random() * 1e6) | 0);
+     girl = { x: width() / 2, y: lerp(far(), near(), 0.62), vx: 0, vy: 0, face: 1, faceT: 1, turn: 1, back: 0, modeT: 0, ph: 0, swing: 0, moving: 0 };
+     camX = clamp(girl.x - W / 2, 0, width() - W);
+-    caught = []; flying = []; aim = null; chase = null; holding = 0; done = 0; hintT = 0; clock = 0;
++    need = (opts && opts.need) || [];
++    caught = ((opts && opts.have) || []).map((id) => ({ kind: 'butterfly', butterflyId: id })); flying = []; aim = null; chase = null; holding = 0; done = 0; hintT = 0; clock = 0;
+     over = 0; quick = 0; wings = 0; glowT = 7; row = 0; rowT = 0; best = 0; call = ''; callT = 0; sparks = []; begun = 0;
+     const from = rnd() < 0.5 ? -1 : 1;
+     spider = { x: clamp(girl.x + from * W * 0.46, 60, width() - 60), y: lerp(far(), near(), 0.75), vx: 0, vy: 0, ph: 0, rest: 1.2, happy: 0 };
+@@ -86,8 +88,12 @@ const HGField = (() => {
+ 
+   const goalFor = (n) => GOALS[Math.min(GOALS.length, Math.max(1, n | 0)) - 1];
+ 
++  /** Colors still to find. Once she has them all and the number, the basket is full. */
++  const missing = () => need.filter((id) => !caught.some((c) => c.butterflyId === id));
++  const full = () => caught.length >= goal && !missing().length;
+   function makeFly(x) {
+-    const k = KINDS[kindN++ % KINDS.length];
++    const lost = missing().find((id) => !flies.some((f) => f.kind.id === id && !f.glow));   // a color she needs is always about
++    const k = (lost && KINDS.find((q) => q.id === lost)) || KINDS[kindN++ % KINDS.length];
+     const b = {
+       kind: k, x: x != null ? x : rnd() * width(), y: lerp(far(), near(), 0.15 + rnd() * 0.75),
+       up: 60, tup: 60, vx: 0, vy: 0, tx: 0, ty: 0, mode: 'fly', t: 0, ph: rnd() * 6, flap: rnd() * 6, tilt: 0, tired: 0
+@@ -225,11 +231,11 @@ const HGField = (() => {
+       b.tilt += (clamp(b.vx / 160, -1, 1) * 0.45 - b.tilt) * (1 - Math.exp(-dt * 6));
+     });
+ 
+-    if (!done && !over && !(girl.laugh > 0) && girl.swing <= 0 && caught.length < goal) {
++    if (!done && !over && !(girl.laugh > 0) && girl.swing <= 0 && !full()) {
+       const b = flies.find((f) => Math.abs(f.x - girl.x) < reach(f.y) && Math.abs(f.y - girl.y) < reach(f.y) * 0.72);
+       if (b && (aim || holding || speed > 20)) take(b, ev);
+     }
+-    if (caught.length >= goal && !done && !over && !flying.length && girl.swing <= 0) { done = 1; callT = 0; chase = null; aim = null; ev.push({ type: 'full' }); }
++    if (full() && !done && !over && !flying.length && girl.swing <= 0) { done = 1; callT = 0; chase = null; aim = null; ev.push({ type: 'full' }); }
+     return ev;
+   }
+ 
+@@ -299,8 +305,24 @@ const HGField = (() => {
+   }
+ 
+   /* ---------- drawing ---------- */
++  /** Teal Meadow has a color of its own: the blue wings with a teal wash, painted once. */
++  let teal = null;
++  function tealParts(A) {
++    if (teal) return teal;
++    const p = A.kitButterflyParts && A.kitButterflyParts(Math.max(0, A.kitButterflyColors().indexOf('blue')));
++    if (!p) return null;
++    const wash = (im) => {
++      const c = document.createElement('canvas'); c.width = im.naturalWidth || im.width; c.height = im.naturalHeight || im.height;
++      const q = c.getContext('2d'); q.drawImage(im, 0, 0, c.width, c.height);
++      q.globalCompositeOperation = 'hue'; q.fillStyle = '#12b886'; q.fillRect(0, 0, c.width, c.height);
++      q.globalCompositeOperation = 'destination-in'; q.drawImage(im, 0, 0, c.width, c.height);
++      return c;
++    };
++    teal = Object.assign({}, p, { left: wash(p.left), right: wash(p.right) });
++    return teal;
++  }
+   function drawButterfly(cx, A, kit, x, y, span, flapPh, tilt) {
+-    const parts = A.kitButterflyParts && A.kitButterflyParts(Math.max(0, A.kitButterflyColors().indexOf(kit)));
++    const parts = kit === 'teal' ? tealParts(A) : A.kitButterflyParts && A.kitButterflyParts(Math.max(0, A.kitButterflyColors().indexOf(kit)));
+     if (!parts) return;
+     const hg = parts.hinge || { x: 256, y: 246, canvas: 512 }, cv = hg.canvas || 512;
+     const open = 0.48 + 0.52 * (0.5 + 0.5 * Math.sin(flapPh));
+@@ -426,7 +448,7 @@ const HGField = (() => {
+     });
+     if (callT > 0) drawCall(cx);
+     if (slots) flying.forEach((f) => {
+-      const u = f.t / 0.75, e = u * u * (3 - 2 * u), s = slotAt(f.slot, slots);
++      const u = f.t / 0.75, e = u * u * (3 - 2 * u), s = slotAt(Math.min(f.slot, goal - 1), slots);
+       drawButterfly(cx, A, f.kit, lerp(f.x, s.x, e), lerp(f.y, s.y, e) - Math.sin(u * Math.PI) * 50, lerp(flySpan(), slotSize(slots) * 0.7, e), clock * 16, 0);
+     });
+   }
+@@ -483,10 +505,10 @@ const HGField = (() => {
+     get caught() { return caught; }, get done() { return done; }, get goal() { return goal; }, get over() { return !!over; }, get level() { return level; }, get bestRow() { return best; }, get running() { return !!girl; },
+     get idleFor() { return hintT; },
+     /** For tests and the test bot. */
+-    peek: () => ({ girl: Object.assign({}, girl), camX, wings, quick, spider: spider && Object.assign({}, spider, { sx: spider.x - camX }), span: flySpan(), herHeight: herHeight(), width: width(),
++    peek: () => ({ view: { w: W, h: H }, need: missing(), girl: Object.assign({}, girl), camX, wings, quick, spider: spider && Object.assign({}, spider, { sx: spider.x - camX }), span: flySpan(), herHeight: herHeight(), width: width(),
+       flies: flies.map((b) => ({ id: b.kind.id, x: b.x - camX, y: b.y - b.up * size(b.y), fx: b.x, fy: b.y, mode: b.mode, glow: b.glow || 0 })) }),
+     debugNoSpider: () => { spider = null; }, debugGlow: () => { glowT = 0; }, debugTickle: () => { const ev = []; tickle(ev); return ev; },
+-    debugCatch: () => (flies.length && caught.length < goal ? take(flies.find((f) => !f.glow), null) : null)
++    debugCatch: () => (flies.length && !full() ? take(flies.find((f) => !f.glow && missing().includes(f.kind.id)) || flies.find((f) => !f.glow), null) : null)
+   };
+ })();
+ if (typeof window !== 'undefined') window.HGField = HGField;
+diff --git a/arcade/havens-garden/js/game.js b/arcade/havens-garden/js/game.js
+index 72d8619..2a892fa 100644
+--- a/arcade/havens-garden/js/game.js
++++ b/arcade/havens-garden/js/game.js
+@@ -224,6 +224,7 @@ function kidHintText() {
+ 
+ /** Big, few-word kid banner under the header — square edges, never a pill. */
+ function drawKidHint(forceMsg) {
++  if (window.HGLevelsE && HGLevelsE.holds()) return; // the goal bar and the level cards say it in pictures
+   const msg = forceMsg || kidHintText();
+   if (!msg) return;
+   if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) return;
+@@ -715,6 +716,7 @@ let party = { t: 0, kind: '' };
+ let hiveShelf = []; // filled jars on shelf (0..HIVE_SHELF_MAX)
+ /** Player drag: bee index, or filled jar waiting for shelf. */
+ const HIVE_SHELF_MAX = 4;
++const HIVE_KEEP = 24; // jars that can wait for the Market; each level counts only its own
+ /** Bug-net chase — fill meter (caught bugs visible in mesh). */
+ /** M12 butterfly kinds — bold storybook wings + Discovery Card names. */
+ const BUTTERFLY_CATCH_KINDS = [
+@@ -1142,6 +1144,7 @@ function enqueueTrophyCelebration(n) {
+ 
+ function advanceTrophyCelebration() {
+   if (trophyCeleb || !trophyCelebQueue.length) return;
++  if (window.HGLevelsE && HGLevelsE.holds()) return; // the level's finish card shows them
+   if (state === ST.RUNNER || (state === ST.BUTTERFLY && !bugWinOpen) || (state === ST.HIVE && !hiveWinOpen) || (state === ST.FIREFLY && !fireflyWinOpen)) return; // never stop her mid-game; it shows when the game is over
+   // Never cover a lost Flower Run's "Try again!" with Gold / trophy
+   if (state === ST.RUN_RESULTS) {
+@@ -1634,12 +1637,16 @@ function plantKinds() {
+   EX().packKinds.forEach((id) => { if ((packs[id] | 0) > 0) add(id, packs[id] | 0, 1); });
+   const loose = EX().seeds | 0;
+   if (loose > 0) SEED_CYCLE.forEach((id) => add(id, loose, 1));
++  if (window.HGLevelsE && HGLevelsE.playing('greenhouse')) { // what the level still needs comes first in the tray
++    const miss = HGLevelsE.missingSeeds().map((k) => k.key);
++    out.sort((a, b) => miss.includes(b.id) - miss.includes(a.id));
++  }
+   return out;
+ }
+ /** Which kind goes in the pot: the one she chose, else the first in the tray. */
+ function resolvePlantFlowerId(preferredId) {
+   const kinds = plantKinds();
+-  const want = [preferredId, seedlingSel].find((id) => id && kinds.some((k) => k.id === id));
++  const want = [preferredId, seedlingSel, window.HGLevelsE && HGLevelsE.seedPick()].find((id) => id && kinds.some((k) => k.id === id));
+   return want || (kinds[0] && kinds[0].id) || null;
+ }
+ /** Use up one flower or seed of a kind. False when there is none left. */
+@@ -1719,11 +1726,12 @@ function ghLevelInfo() {
+ 
+ function noteGreenhouseBloom() {
+   EX().ghBlooms = (EX().ghBlooms | 0) + 1;
++  const inLevel = window.HGLevelsE && HGLevelsE.playing('greenhouse');
+   journeyMarkDone('greenhouse');
+   const blooms = EX().ghBlooms | 0;
+   // Celebrate exactly when a level goal is reached (butterflies only — zero confetti)
+   for (let i = 0; i < GH_LEVELS.length; i++) {
+-    if (blooms !== GH_LEVELS[i].goal) continue;
++    if (inLevel || blooms !== GH_LEVELS[i].goal) continue;
+     const lvl = i + 1;
+     EX().ghLevelCelebrated = Math.max(EX().ghLevelCelebrated | 0, lvl);
+     burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 });
+@@ -2248,7 +2256,7 @@ function ghHasJob(outdoor) {
+     if (cutFlowers().length && freeOutdoorSpot() >= 0) return true;
+     return ghAllRowActions(1).some((a) => a.action !== 'wait'); // To cart!, Get honey! or Sell!
+   }
+-  return SAVE.beds.some((b) => ghBedPlanted(b) && ((b.grown | 0) >= 3 ? cutFlowers().length + GH_ROW <= CUT_MAX : ghPlantThirsty(b)));
++  return SAVE.beds.some((b) => ghBedPlanted(b) && ((b.grown | 0) >= 3 ? cutFlowers().length + GH_ROW <= cutMax() : ghPlantThirsty(b)));
+ }
+ /**
+  * Keep the next job in front of her. If this side has nothing to do and the other does, go there.
+@@ -2274,7 +2282,7 @@ function followNextGardenJob(dt) {
+   ghFollowT = 0.4;
+   const side = gardenCam.outdoor ? 1 : 0;
+   if (carriedButterflies().length) return;
+-  if (!ghHasJob(side) && ghHasJob(side ? 0 : 1)) {
++  if (!ghHasJob(side) && ghHasJob(side ? 0 : 1) && !(!side && window.HGLevelsE && HGLevelsE.staysInside(cutFlowers().length))) {
+     resetGardenCam(side ? 0 : 1);
+     setCue('');
+     return;
+@@ -3771,6 +3779,13 @@ function journeyNextId() {
+   return i >= 0 ? JOURNEY_STOPS[i].id : null;
+ }
+ 
++/** The three levels take the place of the start card. False when a test wants the plain game. */
++function openLevels(id, opts) {
++  if (!window.HGLevelsE || coachQuiet || !HGLevelsE.on(id)) return false;
++  gameCard = null; hiveWinOpen = 0; bugWinOpen = 0;
++  if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); }
++  return opts && opts.card ? HGLevelsE.open(id) : HGLevelsE.resume(id);
++}
+ /** Butterfly Catch: js/butterfly-field.js runs the field; this opens it. */
+ function netLevel() { return 1 + (EX().netWins | 0); }
+ function netBonus(level) { return 5 + Math.min(10, level); }
+@@ -3809,6 +3824,7 @@ function startButterflyChase(opts) {
+   AudioFX.ui();
+   snapshotRuntime();
+   coachModeId = 'butterflies';
++  if (openLevels('butterflies', opts)) return;
+   if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('butterflies'); }
+ }
+ 
+@@ -4366,6 +4382,8 @@ function unlockOutdoor() {
+ }
+ 
+ const CUT_MAX = 12; // both beds full
++/** Inside a level she may carry more, so her goal is never stopped by full arms. */
++function cutMax() { return window.HGLevelsE && HGLevelsE.playing('greenhouse') ? CUT_MAX * 2 : CUT_MAX; }
+ /** Flowers she has picked and not yet put in a bouquet. */
+ function cutFlowers() { return EX().cut || (EX().cut = []); }
+ 
+@@ -4377,7 +4395,7 @@ function transplantRowToOutdoor(rowId) {
+   const cut = cutFlowers();
+   nurseryMode = 'look';
+   SAVE.step = 'ready';
+-  if (cut.length + blooms.length > CUT_MAX) {
++  if (cut.length + blooms.length > cutMax()) {
+     showToast('Make your bouquets first!');
+     resetGardenCam(1);
+     return { ok: false, reason: 'full', earlyUnlock };
+@@ -4391,9 +4409,10 @@ function transplantRowToOutdoor(rowId) {
+     addPetals(s.x, s.y - 30, spById(id).c, n ? 4 : 10);
+     // Already counted when the plant bloomed from watering
+     if (!(b.bloomNoted | 0)) noteGreenhouseBloom();
++    if (window.HGLevelsE) HGLevelsE.event('greenhouse', ['any', id]);
+     claimBadges({ grownType: id });
+   });
+-  resetGardenCam(1);
++  if (!(window.HGLevelsE && HGLevelsE.staysInside(cut.length))) resetGardenCam(1);
+   girlPose = greenhouseStandPose();
+   girlPoseT = 0.45;
+   seedlingSel = ''; trayPage = 0;
+@@ -4444,6 +4463,7 @@ function sendOutdoorBloomsToMarket(rowId) {
+     if (!r.ok) { if (!sent) showToast(r.reason === 'full' ? 'Cart is full! Sell some.' : 'Need 1 honey to send'); return; }
+     if (r.paidHoney && !sent) EX().honey = Math.max(0, (EX().honey | 0) - r.paidHoney);
+     if (!sent) startCascadeWow(beds[k][0].i, 1, kinds);
++    if (window.HGLevelsE) beds[k].forEach((s) => { if (!outdoorAt(s.i).fromIndoor) HGLevelsE.event('greenhouse', ['any', bedMix(outdoorAt(s.i))[0]]); });
+     beds[k].forEach((s) => { addPetals(s.x, s.y - 30, spById(bedMix(outdoorAt(s.i))[0]).c, 3); SAVE.outdoorBeds[s.i] = null; });
+     sent += 1;
+   });
+@@ -5317,6 +5337,8 @@ function coachHowtoPoint(id) {
+ 
+ function coachIdleGlowTarget() {
+   if (!window.HGCoach || !HGCoach.idleReady()) return null;
++  const levelGlow = window.HGLevelsE && HGLevelsE.glow();
++  if (levelGlow) return levelGlow;
+   const id = coachModeId;
+   if (id === 'greenhouse' || id === 'outdoor') {
+     // Prefer the actual next job bed in the visible yard (never a stray mid-bed dot)
+@@ -5355,6 +5377,7 @@ function beginModeCoach(id, opts) {
+   bindCoachHost();
+   HGCoach.noteInput();
+   if (coachQuiet) return;
++  if (window.HGLevelsE && (carriedButterflies().length || HGLevelsE.playing() && id === 'outdoor' || HGLevelsE.open(id))) return;
+   if (opts && opts.goal) {
+     HGCoach.openGoal(id, opts.goal);
+   } else if (opts && opts.howtoOnly) {
+@@ -5411,18 +5434,19 @@ function updateButterflyField(dt) {
+   }
+   if (gameCard) { gameCard.t += dt; return; }
+   if (bugWinOpen) return;
+-  if (netOverT > 0) { netOverT -= dt; HGField.update(dt); if (netOverT <= 0) { bugWinOpen = 2; clearToasts(); snapshotRuntime('bug-net-over'); } return; }
++  if (netOverT > 0) { netOverT -= dt; HGField.update(dt); if (netOverT <= 0) { if (window.HGLevelsE && HGLevelsE.failed('butterflies')) return; bugWinOpen = 2; clearToasts(); snapshotRuntime('bug-net-over'); } return; }
+   HGField.update(dt).forEach((ev) => {
+     if (ev.type === 'caught') noteButterflyCaught(ev.id);
+     if (ev.type === 'wings') { AudioFX.pick(5); AudioFX.grow && AudioFX.grow(); }
+     if (ev.type === 'tickled') AudioFX.rustle();
+     if (ev.type === 'over') { AudioFX.rustle(); netOverT = 1.5; }
+     if (ev.type === 'full') {
+-      addFlowerPoints(netBonus(HGField.level));
++      addFlowerPoints(netBonus(window.HGLevelsE && HGLevelsE.playing('butterflies') ? netLevel() : HGField.level));
+       EX().netWins = (EX().netWins | 0) + 1;
+       journeyMarkDone('butterflies');
+       // Safe in her basket from here on, whatever she taps next
+       EX().carrying = (EX().carrying || []).concat(HGField.caught.map((c) => c.butterflyId)).slice(-24);
++      if (window.HGLevelsE && HGLevelsE.playing('butterflies')) { HGLevelsE.finish('butterflies'); persist('butterflies-carried'); return; }
+       persist('butterflies-carried');
+       bugWinOpen = 1;
+       AudioFX.ui();
+@@ -5440,6 +5464,7 @@ function noteButterflyCaught(id) {
+     newButterfly = { id, name: butterflyKindMeta(id).name, t: 2.4 };
+   }
+   if (world1BugsFound() >= WORLD1_BUG_GOAL) openWorld1BugGate();
++  if (window.HGLevelsE) HGLevelsE.sync('butterflies');
+   if (HGField.caught.length > netPaid) { netPaid = HGField.caught.length; addFlowerPoints(1); }
+   AudioFX.pick(Math.min(6, 2 + netSwings++ % 5));
+   claimBadges({ butterflyCatch: 1, butterflyKind: id });
+@@ -5519,6 +5544,14 @@ function drawCatchButterfly(b, sx, sy) {
+ /** The counter over the field, and a small banner the first time she meets a kind. */
+ function drawButterflyHud() {
+   if (gameCard) return;
++  if (window.HGLevelsE && HGLevelsE.holds()) {               // the goal is in the level's own bar
++    if (newButterfly && HGLevelsE.playing('butterflies') && !HGLevelsE.active()) {
++      const nw = Math.min(W - 28, 300), ny = HGLevelsE.barBottom() + 8;
++      drawUiChrome((W - nw) / 2, ny, nw, 40, 4, { fill: '#d8f0c0', alpha: 0.96, line: 2.2 });
++      drawUiText('New: ' + newButterfly.name + '!', W / 2, ny + 27, { font: '800 19px Fredoka, system-ui, sans-serif', color: '#1e3a18', halo: 0, fit: nw - 16 });
++    }
++    return;
++  }
+   // Clear of top chrome (padT+48) — was touching the header
+   const w = Math.min(W - 28, 360), x = (W - w) / 2, y = padT + 62;
+   drawUiChrome(x, y, w, 74, 4, { fill: '#FFF8E7', alpha: 0.95, line: 2.4 });
+@@ -5590,7 +5623,7 @@ let hiveWinOpen = 0; // the shelf is full: time to sell
+ /** Jars saved last time. The Market needs them too, or saved honey can't be sold. */
+ function stockHiveShelf() {
+   hiveShelf = [];
+-  for (let i = 0; i < (EX().jarsFull | 0) && i < HIVE_SHELF_MAX; i++) hiveShelf.push(1);
++  for (let i = 0; i < (EX().jarsFull | 0) && i < (window.HGLevelsE ? HIVE_KEEP : HIVE_SHELF_MAX); i++) hiveShelf.push(1);
+ }
+ 
+ /** Her honey trophies for the start card: the goal, what each one takes, and the next step. */
+@@ -5636,6 +5669,7 @@ function enterHive(opts) {
+   AudioFX.ui();
+   snapshotRuntime();
+   coachModeId = 'hive';
++  if (openLevels('hive', opts)) return;
+   if (window.HGCoach) { bindCoachHost(); HGCoach.noteInput(); if (!gameCard) HGCoach.maybeAutoHowto('hive'); }
+ }
+ 
+@@ -5694,7 +5728,7 @@ function enterMarket() {
+   stockHiveShelf();
+   state = ST.MARKET;
+   pushNav('market');
+-  cue = KID_HINT.MARKET;
++  cue = window.HGLevelsE && !coachQuiet ? '' : KID_HINT.MARKET;
+   announce('Market');
+   AudioFX.ui();
+   snapshotRuntime();
+@@ -6216,6 +6250,7 @@ function drawMarketScene() {
+     const slotW = (W - 48) / 3;
+     for (let i = 0; i < 3; i++) {
+       const sx = 24 + i * slotW + slotW / 2;
++      if (window.HGLevelsE && HGLevelsE.drawSlot(['bouquet', 'jar', 'flower'][i], sx - slotW / 2 + 4, previewY - 6, slotW - 8, previewH + 8, slots[i].n)) continue;
+       const on = slots[i].n > 0;
+       slots[i].draw(sx - 18, previewY + previewH / 2, on ? 34 : 28);
+       drawMarketCountPill(sx + 22, previewY + previewH / 2, slots[i].n, on);
+@@ -6929,20 +6964,27 @@ function updateHive(dt) {
+       EX().honey = Math.min(12, (EX().honey | 0) + 1);
+       EX().bees = (EX().bees | 0) + 1;
+       noteBugFound('bee');
++      if (window.HGLevelsE) HGLevelsE.sync('hive');
+       AudioFX.plant();
+     } else if (ev.type === 'jar') {
++      const lvl = window.HGLevelsE && HGLevelsE.playing('hive'), was = hiveShelf.length;
++      if (lvl) { if (was < HIVE_KEEP) hiveShelf.push(1); HGLevelsE.sync('hive'); }
+       while (hiveShelf.length < ev.jars) hiveShelf.push(1);
++      // The full shelf counts once: when the fourth jar joins it, or a fourth in one go
++      const four = lvl ? was < HIVE_SHELF_MAX ? hiveShelf.length === HIVE_SHELF_MAX : ev.jars === HIVE_SHELF_MAX && was - ev.jars + 1 >= HIVE_SHELF_MAX : ev.jars >= HIVE_SHELF_MAX;
+       EX().jarsFull = hiveShelf.length;
+       EX().jarsEmpty = Math.max(0, HIVE_SHELF_MAX - hiveShelf.length);
+-      addFlowerPoints(ev.jars >= HIVE_SHELF_MAX ? 6 : 3);
+-      claimBadges(ev.jars >= HIVE_SHELF_MAX ? { jarFilled: 1, shelfFull: 1 } : { jarFilled: 1 });
++      addFlowerPoints(four ? 6 : 3);
++      claimBadges(four ? { jarFilled: 1, shelfFull: 1 } : { jarFilled: 1 });
+       AudioFX.pick(ev.jars);
+       showToast('Jar full!');
+       persist('hive-jar');
+     } else if (ev.type === 'done') {
+-      hiveWinOpen = 1;
++      const lvl = window.HGLevelsE && HGLevelsE.playing('hive');
++      hiveWinOpen = lvl ? 0 : 1;
+       EX().hiveWins = (EX().hiveWins | 0) + 1;
+       journeyMarkDone('hive');
++      if (lvl) HGLevelsE.finish('hive');
+       clearToasts();
+       AudioFX.ui();
+     }
+@@ -6988,7 +7030,7 @@ function drawHiveScene() {
+   hit.hiveSell = hit.hiveHomeBtn = hit.hiveAgain = null;
+   if (gameCard) { drawGameCard(); return; }
+   if (!hiveWinOpen) {
+-    drawGoalSigns('Goal: Fill the honey jars', KID_HINT.HIVE);
++    if (!(window.HGLevelsE && HGLevelsE.holds())) drawGoalSigns('Goal: Fill the honey jars', KID_HINT.HIVE);
+     // Ted redline: no pointing-finger hint — dashed arrow + bee glow only
+     drawModeCoach();
+     return;
+@@ -8719,6 +8761,7 @@ function cueStepDone(msg) {
+ }
+ 
+ function drawCue(text) {
++  if (window.HGLevelsE && HGLevelsE.holds()) return; // the level shows the goal as a picture
+   let msg = text || activeToastText();
+   if (!msg || isCounterCue(msg)) return;
+   // "Tap a pot to plant!" only when she really can: otherwise point at the next real job
+@@ -10333,10 +10376,12 @@ function drawGardenDoor() {
+     // Back inside — keep clear of top-right "?"
+     x = 12;
+     y = padT + 62;
++    if (W < 600 && window.HGLevelsE && HGLevelsE.playing('greenhouse')) y = padT + 108; // under the goal bar
+   } else {
+     // Bottom-left above the safe area — never under the watering can
+     x = 12;
+     y = contentBottom() - h - 18;
++    if (H < 520) { x = W - w - 10; y = padT + 106; } // sideways phone: off the first pot
+   }
+   drawUiChrome(x, y, w, h, 4, { fill: '#FFF8E7', alpha: 0.96, line: 2.2 });
+   cx.save();
+@@ -10460,6 +10505,7 @@ function undoHarvest() {
+     SAVE.beds[x.i] = x.bed;
+     const at = cut.lastIndexOf(spById(bedMix(x.bed)[0]).id);
+     if (at >= 0) cut.splice(at, 1);
++    if (window.HGLevelsE) HGLevelsE.event('greenhouse', ['any', spById(bedMix(x.bed)[0]).id], -1);
+   });
+   resetGardenCam(0);
+   harvestUndo = null;
+@@ -10710,7 +10756,8 @@ function drawRunnerScene() {
+ 
+ /** Bug catch — M12 big butterflies, net swoop, Discovery Card. */
+ function drawButterflyScene() {
+-  HGField.draw(cx, Assets, { x: (W - Math.min(W - 28, 360)) / 2 + 20, y: padT + 84, w: Math.min(W - 28, 360) - 40, h: 40 });
++  const lvBar = window.HGLevelsE && HGLevelsE.playing('butterflies') && HGLevelsE.bar();
++  HGField.draw(cx, Assets, lvBar || { x: (W - Math.min(W - 28, 360)) / 2 + 20, y: padT + 84, w: Math.min(W - 28, 360) - 40, h: 40 });
+   drawButterflyHud();
+   if (bugWinOpen) drawBugWinOverlay();
+   if (gameCard) drawGameCard();
+@@ -11535,10 +11582,10 @@ function drawGhStageDecor() {
+   const stage = Math.max(1, EX().ghExpandStage | 0 || syncGhExpandStage());
+   if (stage < 2) return;
+   const spark = 0.5 + 0.5 * Math.sin(loopGuidePulse * 3.2);
+-  const sx = 10;
++  const sx = H < 520 ? W - 63 : 10; // sideways phone: under the door on the right
+   const trayBot = (hit.seedTray && hit.seedTray.y + hit.seedTray.h) || (padT + 96);
+   const goalBot = (hit.ghGoalStrip && hit.ghGoalStrip.y + hit.ghGoalStrip.h) || (padT + 76);
+-  const sy = Math.max(trayBot, goalBot) + 10;
++  const sy = H < 520 ? padT + 156 : Math.max(trayBot, goalBot) + 10;
+   drawUiChrome(sx, sy, 54, 48, 4, { fill: '#d8c4a0', alpha: 0.82, line: 1.6 });
+   hit.ghWaterShelf = { x: sx, y: sy, w: 54, h: 48 };
+   const can = Assets.get('wateringCan');
+@@ -11795,6 +11842,7 @@ function cbnCleanGalleryPages() {
+ /** One small picture-led goal strip: bloomed flowers toward level goal (absolute count). */
+ function drawGhProgressHud() {
+   hit.ghGoalStrip = null;
++  if (window.HGLevelsE && HGLevelsE.playing('greenhouse')) return; // the level's goal bar is up
+   const info = ghLevelInfo();
+   // Absolute blooms / level goal — matches plant checks kids see (not a confusing 0/band).
+   const have = Math.min(info.goal, info.blooms | 0);
+@@ -13425,6 +13473,14 @@ function onDown(e) {
+   e.preventDefault();
+   AudioFX.ensure();
+   const p = ptr(e);
++  if (window.HGLevelsE && !trophyCeleb) {
++    if (HGLevelsE.active()) {
++      pointerId = p.id; lastPtr = p; dragging = 0;
++      if (!handleNavTap(p)) HGLevelsE.press(p);
++      return;
++    }
++    if (HGLevelsE.quickTap(p) || inRect(p, hit.coachHelp) && HGLevelsE.help()) { pointerId = p.id; lastPtr = p; dragging = 0; return; }
++  }
+   // Coach overlays (goal / how-to / ?) eat taps first — except trophy celebrations
+   if (!trophyCeleb && window.HGCoach && (HGCoach.active() || (HGCoach.peek().help && inRect(p, HGCoach.peek().help)))) {
+     pointerId = p.id; lastPtr = p; dragging = 0;
+@@ -13869,7 +13925,9 @@ function onDown(e) {
+   }
+   if (state === ST.MARKET) {
+     const m = hit.market || {};
++    if (window.HGLevelsE && HGLevelsE.marketTap(p)) return;
+     if (m.sellAll && inRect(p, m.sellAll) && m.sellAll.on) {
++      const inBq = (EX().marketBouquets || []).reduce((q, b) => q + ((b && b.kinds) || []).length, 0);
+       const hadBq = ((EX().marketBouquets || []).length | 0) > 0;
+       const r = HGLoop.sellAll(EX(), bouquet, hiveShelf.length, (n) => {
+         while (hiveShelf.length > n) hiveShelf.pop();
+@@ -13889,6 +13947,7 @@ function onDown(e) {
+         persist('market');
+         journeyMarkDone('market');
+         if (hadBq || (r.bouquets | 0) > 0) claimBadges({ bouquetSold: Math.max(1, r.bouquets | 0) });
++        if (window.HGLevelsE) HGLevelsE.sold({ flowers: r.flowers, jars: r.jars, bouquets: r.bouquets, inBouquets: inBq });
+       }
+       return;
+     }
+@@ -13910,7 +13969,7 @@ function onDown(e) {
+     if (handleCoachTap(p)) return;
+     if (homeCard) {
+       if (inRect(p, hit.homeCardNext)) { homeCard = 0; startButterflyChase({ card: 1 }); }
+-      else if (inRect(p, hit.homeCardStay)) { homeCard = 0; AudioFX.ui(); }
++      else if (inRect(p, hit.homeCardStay)) { homeCard = 0; AudioFX.ui(); if (window.HGLevelsE) HGLevelsE.open('greenhouse'); }
+       return;
+     }
+     if (carriedButterflies().length) {
+@@ -14064,6 +14123,8 @@ function handleGreenhouseTap(p) {
+     AudioFX.ui();
+     return;
+   }
++  // Flowers in her arms go in the bed, also when she still holds the can (the tap used to be lost)
++  if (nurseryMode === 'water' && gardenCam.outdoor && cutFlowers().length) { nurseryMode = 'look'; wateringHeld = 0; }
+   if (nurseryMode === 'water') {
+     waterPtr = { x: p.x, y: p.y };
+     const outdoor = gardenCam.outdoor ? 1 : 0;
+@@ -14541,6 +14602,7 @@ function resumeGreenhouseFromSave(outdoor) {
+   resetGardenCam(wantOut ? 1 : 0);
+   syncReleasedGreenhouseButterflies();
+   setCue(wantOut ? '' : (hasPlantableSource() ? KID_HINT.GREENHOUSE : ''));
++  if (window.HGLevelsE && !carriedButterflies().length) HGLevelsE.resume('greenhouse');
+   announce('Welcome back');
+   return true;
+ }
+@@ -14587,6 +14649,7 @@ function tryResumeFromSave() {
+     // Mid plant/water/grow stays on the saved yard (almost always inside)
+     resetGardenCam(SAVE.gardenOutdoor ? 1 : 0);
+     syncReleasedGreenhouseButterflies();
++    if (window.HGLevelsE && !carriedButterflies().length) HGLevelsE.resume('greenhouse');
+     announce('Welcome back');
+     return true;
+   }
+@@ -14699,7 +14762,7 @@ function frame(now) {
+   last = now;
+   hit = {};
+   if (trophyCelebQueue.length) advanceTrophyCelebration(); // trophies held back during a run
+-  try { update(dt); } catch (err) {
++  try { if (!(window.HGLevelsE && HGLevelsE.update(dt))) update(dt); } catch (err) {
+     try { console.warn('[Haven] update', err); } catch (e0) {}
+   }
+   // Runner fills to the bottom; avoid sky-blue clear / page-bg flashing as a seam
+@@ -14760,6 +14823,7 @@ function frame(now) {
+     try { console.warn('[Haven] draw', err); } catch (e0) {}
+   }
+   try {
++    if (window.HGLevelsE) HGLevelsE.draw();
+     // Color Book gets the same Back / Home chrome as How to play
+     if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS) drawChrome();
+     if (state === ST.CBN || state === ST.CBNMAP) {
+@@ -15305,6 +15369,44 @@ function roundRect(ctx, x, y, w, h, r) {
+   ctx.closePath();
+ }
+ 
++/* ---------- Level 1, 2, 3 inside a game: js/levels-*-e.js draws and counts; this is all it needs from here ---------- */
++/** Sells one thing from the Market table, with the same prices, coins and prizes as Sell all. */
++function sellOne(kind, r) {
++  const b = (EX().marketBouquets || [])[0], n = b ? (b.kinds || []).length : 0;
++  const res = kind === 'bouquet' ? HGLoop.sellBouquet(EX(), addFlowerPoints)
++    : kind === 'jar' ? HGLoop.sellJar(EX(), hiveShelf.length, (k) => { while (hiveShelf.length > k) hiveShelf.pop(); EX().jarsFull = hiveShelf.length; }, addFlowerPoints)
++      : HGLoop.sellFlower(EX(), bouquet, addFlowerPoints);
++  if (!res || !res.ok) return;
++  SAVE.bouquet = bouquet.slice();
++  burstCoinFly(r.x + r.w / 2, r.y, Math.min(12, 3 + res.gained));
++  showToast('+' + res.gained + (res.gained === 1 ? ' coin!' : ' coins!'));
++  AudioFX.pick(3);
++  persist('market');
++  journeyMarkDone('market');
++  if (kind === 'bouquet') claimBadges({ bouquetSold: 1 });
++  HGLevelsE.sold({ flowers: kind === 'flower' ? 1 : 0, jars: kind === 'jar' ? 1 : 0, bouquets: kind === 'bouquet' ? 1 : 0, inBouquets: kind === 'bouquet' ? n : 0 });
++}
++if (window.HGLevelsE) {
++  HGLevelsE.bind({
++    cx, view: () => ({ W, H, padT, padB }), ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
++    scene: () => ({ [ST.GREENHOUSE]: 'greenhouse', [ST.MARKET]: 'market', [ST.HIVE]: 'hive', [ST.BUTTERFLY]: 'butterflies', [ST.PAUSED]: prevState === ST.BUTTERFLY ? 'butterflies' : '', [ST.MENU]: 'menu' })[state] || '',
++    busy: () => !!(trophyCeleb || plantAnim || growAnim || placesOpen || cascadeFx),
++    go: (id) => { if (id === 'hive') enterHive({ card: 1 }); else if (id === 'greenhouse') { if (carriedButterflies().length) finishBugNetRelease(); else goPlantHome(); } else if (id === 'market') enterMarket(); else goTitleHome(); },
++    tap: () => AudioFX.ui(), no: () => AudioFX.rustle(), win: () => { clearToasts(); setCue(''); AudioFX.grow(); burstButterflies(quiet ? 6 : 10, W / 2, H * 0.4, { life: 1.7 }); },
++    trophies: () => { const got = trophyCelebQueue.filter((q) => q && !q.unlock); trophyCelebQueue = trophyCelebQueue.filter((q) => q && q.unlock); return got; },
++    medal: (m, x, y, w, h) => drawStorybookBadgeMedal(x, y, w, h, m.tier, 1, 1, 1, ({ flower: 'run', seed: 'nursery', butterfly: 'butter', color: 'color', bouquet: 'market', honey: 'hive', bug: 'bugs' })[m.icon] || 'run', { hideCount: 1 }),
++    finger: (...a) => HGCoach.drawFinger(...a),
++    begun: (id) => { if (id === 'butterflies') { netPaid = HGField.caught.length; netSwings = 0; netOverT = 0; newButterfly = null; } coinsBefore = flowerPoints(); },
++    outside: () => !!gardenCam.outdoor,
++    inside: () => { if (!gardenCam.outdoor) return; resetGardenCam(0); nurseryMode = canStartPlant() ? 'plant' : 'look'; },
++    // Every pot watered: the seeds come back, so the next flower can be planted
++    plantNext: () => { if (!wateringHeld && !gardenCam.outdoor && (nurseryMode === 'water' || (HGLevelsE.unmet().length && canStartPlant() && nurseryMode !== 'plant')) && !bedsNeedWaterJob()) { nurseryMode = canStartPlant() ? 'plant' : 'look'; SAVE.step = nurseryMode === 'plant' ? 'plant' : 'ready'; } },
++    growing: (id) => (SAVE.beds || []).filter((b) => bedMix(b).length && spById(bedMix(b)[0]).id === id).length,
++    seeds: (n) => { EX().seeds = Math.max(EX().seeds | 0, n); }, seedSpots: () => hit.seedlings || [],
++    stock: () => ({ flower: bouquet.length, bouquet: (EX().marketBouquets || []).length, jar: hiveShelf.length }), sellOne
++  });
++}
++
+ boot();
+ window.HavensGarden = {
+   VER, applyShot, snapshotRuntime, getState: () => state, SAVE,
+diff --git a/arcade/havens-garden/js/hive.js b/arcade/havens-garden/js/hive.js
+index a415890..ba23a93 100644
+--- a/arcade/havens-garden/js/hive.js
++++ b/arcade/havens-garden/js/hive.js
+@@ -7,7 +7,7 @@
+ const HGHive = (() => {
+   const PW = 720, PH = 1280;
+   const PER_JAR = 3, JARS = 4, BEES = 5;
+-  let perJar = PER_JAR, lively = 0;   // later levels: more pollen for each jar, quicker bees
++  let need = JARS, perJar = PER_JAR, lively = 0;   // later levels: more pollen for each jar, quicker bees
+   const DOOR = { x: 284, y: 838 };
+   const BLOSSOMS = [{ x: 105, y: 318 }, { x: 362, y: 400 }, { x: 70, y: 540 }, { x: 60, y: 800 }, { x: 520, y: 470 }, { x: 215, y: 560 }, { x: 420, y: 620 }];
+   const GLASS = [[464, 700, 528, 752], [535, 706, 602, 758], [464, 800, 529, 855], [536, 807, 603, 865]];
+@@ -35,9 +35,11 @@ const HGHive = (() => {
+     return seen.length >= 3 ? seen : [{ x: 150, y: 700 }, { x: 370, y: 650 }, { x: 110, y: 830 }].concat(seen);
+   }
+ 
+-  function start(full, lv) {
++  /** want: jars to fill this time. pre: bees already home for the next jar. */
++  function start(full, lv, want, pre) {
++    need = want || JARS;
+     lv = Math.max(1, lv | 0); perJar = lv >= 5 ? 5 : lv >= 2 ? 4 : PER_JAR; lively = Math.min(0.6, (lv - 1) * 0.12);
+-    jars = Math.min(JARS, full | 0); drops = 0; level = 0; held = null; done = jars >= JARS ? 1 : 0; doneT = 0;
++    jars = Math.min(need, full | 0); drops = Math.min(perJar - 1, pre | 0); level = 0; held = null; done = jars >= need ? 1 : 0; doneT = 0;
+     clock = 0; drip = 0; puffs = []; stars = []; medalT = 0; medalsWere = -1; rested = 0; guided = null;
+     bees = [];
+     const at = places();
+@@ -107,10 +109,10 @@ const HGHive = (() => {
+       if (Math.abs(b.vx) > 18) b.face = b.vx > 0 ? 1 : -1;
+       if (home && d < 20) {
+         b.mode = 'in'; b.t = 0.7; b.pollen = 0;
+-        if (jars < JARS) {
++        if (jars < need) {
+           drops += 1; drip = 0.8;
+           ev.push({ type: 'honey' });
+-          if (drops >= perJar) { drops = 0; jars += 1; ev.push({ type: 'jar', jars }); jarStars(jars - 1); if (jars >= JARS) doneT = 1.6; }
++          if (drops >= perJar) { drops = 0; jars += 1; ev.push({ type: 'jar', jars }); jarStars(jars - 1); if (jars >= need) doneT = 1.6; }
+         }
+       } else if (b.mode === 'fly' && d < 34) { b.mode = 'visit'; b.t = b.pollen ? 3 + Math.random() * 3 : 0.7 + Math.random() * 0.8; }
+       else if (b.mode === 'visit') {
+@@ -214,7 +216,7 @@ const HGHive = (() => {
+     if (plate) cx.drawImage(plate, ox, oy, PW * k, PH * k);
+     else { cx.fillStyle = '#d9c56a'; cx.fillRect(0, 0, W, H); }
+     drawJars(cx, A);
+-    drawMedals(cx);
++    if (!(window.HGLevelsE && HGLevelsE.on('hive'))) drawMedals(cx);   // a level shows its own goal
+     puffs.forEach((p) => {
+       const u = p.t / 0.7;
+       for (let i = 0; i < 6; i++) {
+@@ -322,7 +324,7 @@ const HGHive = (() => {
+ 
+   return {
+     PER_JAR, JARS, drawBee, drawWay, setView, start, press, drag, release, update, draw, helpSpot,
+-    medals, get jars() { return jars; }, get done() { return !!done; }, get filling() { return doneT > 0; },
++    medals, get jars() { return jars; }, get drops() { return drops; }, get done() { return !!done; }, get filling() { return doneT > 0; },
+     peek: () => ({ arrow: (() => { const g = guide(); return g ? { x: g.x, y: g.y } : null; })(), jars, drops, done: !!done, bees: bees.map((b) => ({ x: b.x, y: b.y, pollen: b.pollen, mode: b.mode })), door: { x: px(DOOR.x), y: py(DOOR.y) },
+       jarBoxes: GLASS.map((g) => ({ x: px(g[0]), y: py(g[1]), w: (g[2] - g[0]) * k, h: (g[3] - g[1]) * k })),
+       medals: medalsBox() })

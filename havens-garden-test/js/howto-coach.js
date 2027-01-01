@@ -368,6 +368,7 @@ const HGCoach = (function () {
     } else if (modeId === 'greenhouse') {
       x = W - s - 12;
       y = (view.top || 40) + (window.HGLevelsE && HGLevelsE.playing('greenhouse') ? (H < 520 ? 24 : 74) : 8);
+      y = Math.max(y, (view.banner || 0) + 6); // never behind the banner (Claude J 190)
     } else if (modeId === 'hive' && W > H * 1.1 && H < 520) {
       x = W - s - 16;
       y = H - s - 74 - (view.safeBot || 0); // Haven stands in the left corner sideways, so it sits above Home
