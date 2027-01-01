@@ -208,10 +208,49 @@ const HGLevelsE = (() => {
     cx.fillStyle = LINE; cx.beginPath(); cx.arc(x, y + r * 0.45, r * 0.17, 0, 7); cx.fill(); cx.fillRect(x - r * 0.07, y + r * 0.45, r * 0.14, r * 0.38);
     cx.restore();
   }
+  /** Ted 212: irregular carved wood / crate silhouette — no perfect roundRect boxes. */
+  function woodPlank(cx, x, y, w, h, tint) {
+    const wob = Math.max(2.5, Math.min(7, h * 0.1));
+    const path = () => {
+      cx.beginPath();
+      cx.moveTo(x + wob * 0.6, y + 1);
+      cx.quadraticCurveTo(x + w * 0.22, y - wob * 0.65, x + w * 0.5, y + 0.5);
+      cx.quadraticCurveTo(x + w * 0.78, y + wob * 0.8, x + w - wob * 0.4, y + 1);
+      cx.quadraticCurveTo(x + w + wob * 0.3, y + h * 0.45, x + w - 1, y + h - wob * 0.3);
+      cx.quadraticCurveTo(x + w * 0.68, y + h + wob * 0.55, x + w * 0.35, y + h - 0.5);
+      cx.quadraticCurveTo(x + w * 0.12, y + h + wob * 0.3, x + wob * 0.4, y + h - 1);
+      cx.quadraticCurveTo(x - wob * 0.35, y + h * 0.55, x + wob * 0.6, y + 1);
+      cx.closePath();
+    };
+    const wood = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
+    wood.addColorStop(0, '#c08a50'); wood.addColorStop(0.45, '#a06a34'); wood.addColorStop(1, '#7a4a22');
+    cx.fillStyle = wood; path(); cx.fill();
+    cx.save(); path(); cx.clip();
+    cx.strokeStyle = 'rgba(40,18,6,0.35)'; cx.lineWidth = 1.4;
+    for (let i = 0; i < 5; i++) {
+      const gy = y + 4 + i * ((h - 6) / 4);
+      cx.beginPath(); cx.moveTo(x + 2, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2 : -2), x + w - 2, gy); cx.stroke();
+    }
+    // Vertical slats so level picks read as crates/boards
+    cx.strokeStyle = 'rgba(30,12,4,0.22)';
+    cx.beginPath();
+    cx.moveTo(x + w * 0.33, y + 3); cx.lineTo(x + w * 0.33, y + h - 3);
+    cx.moveTo(x + w * 0.66, y + 3); cx.lineTo(x + w * 0.66, y + h - 3);
+    cx.stroke();
+    if (tint) { cx.fillStyle = tint; cx.fillRect(x + 2, y + 2, w - 4, h - 4); }
+    cx.fillStyle = 'rgba(255,220,160,0.2)'; cx.fillRect(x + 3, y + 2, w - 6, Math.max(4, h * 0.22));
+    cx.restore();
+    cx.strokeStyle = LINE; cx.lineWidth = 2.8; path(); cx.stroke();
+  }
   function button(cx, id, label, x, y, w, h, fill, size, extra) {
     const b = 1 + (id !== 'levels' && id !== 'place' && id !== 'market' ? 0.012 * Math.sin(clock * 5) : 0);
     cx.save(); cx.translate(x + w / 2, y + h / 2); cx.scale(b, b); cx.translate(-x - w / 2, -y - h / 2);
-    box(cx, x, y, w, h, 12, fill, LINE, 3);
+    // Market (and shared cards): wood plank; green tint for Play / next
+    const tint = fill === GREEN ? 'rgba(70,160,70,0.28)'
+      : fill === '#ffe08a' ? 'rgba(255,200,80,0.22)'
+      : fill === '#ffd3a8' ? 'rgba(255,160,90,0.2)'
+      : 'rgba(255,240,210,0.12)';
+    woodPlank(cx, x, y, w, h, tint);
     if (extra) extra(x, y, w, h); else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
     cx.restore();
     hits.push({ id, x, y, w, h });
@@ -239,7 +278,7 @@ const HGLevelsE = (() => {
   /** One to three large pictures that show how it goes, and one short line. */
   function drawDemo(cx, g, x, y, w, h) {
     const G = GAMES[g], lh = Math.min(38, h * 0.24);
-    box(cx, x, y, w, h, 14, CREAM, LINE, 3);
+    woodPlank(cx, x, y, w, h, 'rgba(255,248,230,0.3)');
     text(cx, typeof G.line === 'function' ? G.line(t) : G.line, x + w / 2, y + h - lh * 0.62, Math.min(26, lh * 0.72), INK, w - 20);
     G.demo(cx, x + 10, y + 8, w - 20, h - lh - 10, t, { pic: (n, a, b, c, d) => draw1(cx, n, a, b, c, d), finger: host.finger, tick: (a, b, r) => tick(cx, a, b, r), arrow: (a, b, r) => arrow(cx, a, b, r) });
   }
@@ -291,11 +330,13 @@ const HGLevelsE = (() => {
     cx.translate(x + w / 2 + (tell ? Math.sin(lockedT * 40) * Math.max(0, lockedT - 2.2) * 14 : 0), y + h / 2); cx.scale(beat, beat); cx.translate(-x - w / 2, -y - h / 2);
     if (glow || first) {
       const a = 0.5 + 0.5 * Math.sin(clock * 4);
-      cx.save(); cx.shadowColor = 'rgba(255,176,32,0.95)'; cx.shadowBlur = 16 + 14 * a; box(cx, x, y, w, h, 16, '#ffb020'); cx.restore();
+      cx.save(); cx.shadowColor = 'rgba(255,176,32,0.95)'; cx.shadowBlur = 16 + 14 * a; box(cx, x, y, w, h, 10, '#ffb020'); cx.restore();
     }
-    box(cx, x, y, w, h, 16, opened ? TILE[n - 1] : '#e9e2d3', glow ? '#e08a10' : LINE, glow ? 5 : 3);
+    // Ted 211: level picks are painted wood crates/boards, not flat rounded tiles
+    woodPlank(cx, x, y, w, h, opened ? 'rgba(255,240,200,0.1)' : 'rgba(80,60,40,0.18)');
+    if (glow) { cx.strokeStyle = '#e08a10'; cx.lineWidth = 4; cx.beginPath(); cx.roundRect(x + 2, y + 2, w - 4, h - 4, 8); cx.stroke(); }
     const s = tall ? Math.min(w * 0.42, h * 0.32) : Math.min(h * 0.72, w * 0.24), nx = tall ? x + 10 : x + 14, ny = tall ? y + 10 : y + (h - s) / 2;
-    box(cx, nx, ny, s, s, 12, CREAM, LINE, 3);
+    woodPlank(cx, nx, ny, s, s, 'rgba(255,248,230,0.35)');
     text(cx, '' + (tell ? done(shown) + 1 : n), nx + s / 2, ny + s / 2 + s * 0.04, s * 0.78, INK);
     const mr = Math.max(13, s * 0.2), mw = tall ? 0 : mr * 2 + 16;
     const ax = tall ? x + 10 : nx + s + 12, ay = tall ? ny + s + 8 : y + 12, aw = tall ? w - 20 : x + w - ax - 12 - mw, ah = tall ? y + h - ay - 12 : h - 24;
@@ -331,7 +372,8 @@ const HGLevelsE = (() => {
   }
   function drawBar(cx, v) {
     const b = barBox(v), g = cur.game, list = barList(g, cur.level);
-    box(cx, b.x, b.y, b.w, b.h, 10, CREAM, LINE, 2.6);
+    // Ted 211: goal strip is a wood plank sign, not a cream chip
+    woodPlank(cx, b.x, b.y, b.w, b.h, 'rgba(255,248,230,0.22)');
     tokens(cx, list, b.x + 8, b.y + 3, b.w - 16, b.h - 6, list.map((k) => stripOf(g, cur.run, k)), list.map((k) => haveOf(g, cur.run, k)));
   }
 
@@ -341,7 +383,8 @@ const HGLevelsE = (() => {
     const top = v.padT + 8, room = v.H - v.padB - top - 8, side = room < 430 && v.W > 640;
     const w = Math.min(v.W - 24, side ? 704 : 520), h = Math.min(room, side ? 320 : helping ? 420 : 560), x = (v.W - w) / 2, y = top + (room - h) / 2;
     const rise = Math.min(1, t / 0.25); cx.save(); cx.translate(0, (1 - rise) * 30); cx.globalAlpha = rise;
-    box(cx, x, y, w, h, 16, CREAM, LINE, 4);
+    // Ted 211: finish/help card is a wood board (painted object), not a cream rectangle
+    woodPlank(cx, x, y, w, h, 'rgba(255,248,230,0.35)');
     const bh = Math.min(72, h * 0.2), pad = 18;
     if (helping) {
       const L = faces(shown, cur.level);
@@ -529,21 +572,26 @@ const HGLevelsE = (() => {
   /** One kind on the selling table: how many she has, or the way to get some. True when drawn here. */
   function drawSlot(kind, x, y, w, h, n) {
     if (!cur || cur.game !== 'market') return false;
-    const cx = host.cx, want = wanted()[kind], a = 0.5 + 0.5 * Math.sin(clock * 4), k = Math.min(h - 8, 96);
-    cx.save();
-    box(cx, x, y, w, h, 10, want === 'sell' ? '#ffe89a' : want ? '#d6f0c4' : n ? '#fff3d2' : '#efe8da', want ? '#e08a10' : n ? LINE : '#b9ae9a', want ? 3 + 1.6 * a : 2.2);
-    if (want === 'fetch') {                                 // none left: a picture of where they come from
-      const pw = Math.min(k * 1.1, w * 0.46);
-      draw1(cx, kind === 'jar' ? 'hive' : 'greenhouse', x + 6, y + 4, pw, h - 8);
-      arrow(cx, x + 6 + pw + 12, y + h / 2, 9);
-      draw1(cx, KIND[kind], x + pw + 30, y + 6, w - pw - 36, h - 12);
-    } else {
-      if (!n) cx.globalAlpha = 0.45;
-      const pw = Math.min(k, w * 0.52), nw = Math.min(40, w * 0.36), l = x + (w - pw - nw - 4) / 2;
-      draw1(cx, KIND[kind], l, y + 4, pw, h - 8);
-      text(cx, '' + n, l + pw + 4 + nw / 2, y + h / 2 + 1, Math.min(34, h * 0.5), INK, nw);
+    const want = wanted()[kind];
+    // Ted 211: host paints Concept-1 crates (big picture + chalkboard count)
+    if (host.marketCrate) host.marketCrate(kind, x, y, w, h, n, want);
+    else {
+      const cx = host.cx, a = 0.5 + 0.5 * Math.sin(clock * 4), k = Math.min(h - 8, 96);
+      cx.save();
+      box(cx, x, y, w, h, 10, want === 'sell' ? '#ffe89a' : want ? '#d6f0c4' : n ? '#fff3d2' : '#efe8da', want ? '#e08a10' : n ? LINE : '#b9ae9a', want ? 3 + 1.6 * a : 2.2);
+      if (want === 'fetch') {
+        const pw = Math.min(k * 1.1, w * 0.46);
+        draw1(cx, kind === 'jar' ? 'hive' : 'greenhouse', x + 6, y + 4, pw, h - 8);
+        arrow(cx, x + 6 + pw + 12, y + h / 2, 9);
+        draw1(cx, KIND[kind], x + pw + 30, y + 6, w - pw - 36, h - 12);
+      } else {
+        if (!n) cx.globalAlpha = 0.45;
+        const pw = Math.min(k, w * 0.52), nw = Math.min(40, w * 0.36), l = x + (w - pw - nw - 4) / 2;
+        draw1(cx, KIND[kind], l, y + 4, pw, h - 8);
+        text(cx, '' + n, l + pw + 4 + nw / 2, y + h / 2 + 1, Math.min(34, h * 0.5), INK, nw);
+      }
+      cx.restore();
     }
-    cx.restore();
     slots = slots.filter((s) => s.kind !== kind); slots.push({ kind, x, y, w, h, n, want });
     return true;
   }
