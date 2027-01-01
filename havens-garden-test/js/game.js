@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.230-howto';
+const VER = 'v0.1.231-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -16073,7 +16073,7 @@ function drawHowTo() {
   const big = Math.min(W, H) >= 700;
   const steps = [
     { t: 'Run and pick!', d: ['Swipe left or right for flowers.', 'Swipe up to hop, down to duck.'] },
-    { t: "Don't get tickled!", d: ['Keep picking flowers,', 'and the spider stays behind you.'] },
+    { t: "Don't get tickled!", d: ['Keep picking flowers,', 'and Eek stays behind you.'] },
     { t: 'Grow flowers!', d: ['Plant them and water them.', 'Pick them when they bloom.'] },
     { t: 'Make bouquets!', d: ['Put six flowers in a bed.', 'Then sell them at the Market.'] },
     { t: 'Catch butterflies!', d: ['Hold your finger to run.', 'Let them go in your greenhouse.'] },
@@ -16365,7 +16365,7 @@ function drawProblems() {
 /**
  * Ted-approved opening title (before Home / name). Layered meadow presentation:
  * meadow + greenhouse, wordmark (all letters same style), Haven, bees, butterflies,
- * swaying flowers, coral spider, hanging wooden Play! signpost (Ted 230) —
+ * swaying flowers, coral spider, bottom painted Play band (Ted 231) —
  * motion respects quiet/reduced-motion.
  */
 function drawTitlePresentation() {
@@ -16490,7 +16490,89 @@ function drawTitlePresentation() {
     }
   }
 
-  // Foreground flowers — gentle sway
+  // Ted 231: simple full-width Play band pinned to the very bottom (above safe area).
+  // Soft painted grass/cream — matches banner palette. No wood, rope, arrow, or flat box.
+  // Drawn under Eek/flowers so 230 placements stay put and stay visible (esp. landscape).
+  {
+    const safe = Math.max(0, padB | 0);
+    const bh = wide ? 74 : (landscape ? 60 : (tallPhone ? 70 : 68));
+    const by = H - safe - bh;
+    const bx = 0;
+    const bw = W;
+    // Soft meadow wash with cream highlight (banner A cousins: mint grass + warm cream)
+    const g = cx.createLinearGradient(0, by, 0, by + bh);
+    g.addColorStop(0, 'rgba(232, 246, 196, 0.92)');
+    g.addColorStop(0.22, 'rgba(168, 214, 112, 0.96)');
+    g.addColorStop(0.7, 'rgba(126, 186, 78, 0.98)');
+    g.addColorStop(1, 'rgba(92, 150, 58, 0.98)');
+    cx.fillStyle = g;
+    cx.fillRect(bx, by, bw, bh + safe + 2);
+    // Soft painted top edge (feather into the meadow — not a hard box rule)
+    const feather = Math.min(18, Math.round(bh * 0.28));
+    for (let i = 0; i < feather; i++) {
+      const a = 0.1 * (1 - i / feather);
+      cx.fillStyle = 'rgba(255, 248, 230, ' + a.toFixed(3) + ')';
+      cx.fillRect(0, by + i, W, 1);
+    }
+    // Gentle grass flecks (painted, not UI chrome)
+    cx.save();
+    cx.beginPath();
+    cx.rect(0, by + feather * 0.4, W, bh);
+    cx.clip();
+    for (let i = 0; i < Math.max(18, Math.round(W / 28)); i++) {
+      const fx = ((i * 97) % W) + (i % 3) * 3;
+      const fy = by + feather + 6 + ((i * 53) % Math.max(8, bh - feather - 14));
+      cx.strokeStyle = i % 2 ? 'rgba(70, 120, 40, 0.28)' : 'rgba(255, 250, 220, 0.35)';
+      cx.lineWidth = 1.4;
+      cx.beginPath();
+      cx.moveTo(fx, fy + 6);
+      cx.quadraticCurveTo(fx + 2, fy + 1, fx + 1, fy - 4);
+      cx.stroke();
+    }
+    cx.restore();
+    // Soft cream lip along the top (storybook, not a flat border)
+    cx.strokeStyle = 'rgba(255, 248, 230, 0.55)';
+    cx.lineWidth = 2.2;
+    cx.beginPath();
+    cx.moveTo(0, by + 1.5);
+    cx.quadraticCurveTo(W * 0.5, by - 1.5, W, by + 1.5);
+    cx.stroke();
+
+    // Daisy + Play (game font). Whole band is the tap target.
+    const label = 'Play';
+    const fontPx = Math.max(26, Math.min(wide ? 36 : 32, Math.round(bh * 0.48)));
+    cx.save();
+    cx.textAlign = 'left';
+    cx.textBaseline = 'middle';
+    cx.font = '800 ' + fontPx + 'px Fredoka, system-ui, sans-serif';
+    const tw = cx.measureText(label).width;
+    const daisy = Assets.get && Assets.get('flowerDaisy');
+    const ds = Math.min(bh * 0.62, fontPx * 1.15);
+    const gap = Math.max(10, Math.round(fontPx * 0.28));
+    const cluster = (daisy && daisy.width ? ds + gap : 0) + tw;
+    const cx0 = W / 2 - cluster / 2;
+    const cy0 = by + bh * 0.52;
+    if (daisy && daisy.width) {
+      cx.drawImage(daisy, cx0, cy0 - ds / 2, ds, ds);
+    } else {
+      drawPaintedBtnIcon('flower', cx0, cy0 - ds / 2, ds);
+    }
+    const tx = cx0 + (daisy && daisy.width ? ds + gap : ds * 0.15);
+    cx.lineJoin = 'round';
+    cx.strokeStyle = 'rgba(46, 90, 36, 0.55)';
+    cx.lineWidth = Math.max(4, fontPx * 0.14);
+    cx.strokeText(label, tx, cy0 + 1);
+    cx.strokeStyle = '#FFF8F0';
+    cx.lineWidth = Math.max(3, fontPx * 0.1);
+    cx.strokeText(label, tx, cy0);
+    cx.fillStyle = '#F0789A';
+    cx.fillText(label, tx, cy0);
+    cx.restore();
+
+    hit.titlePlay = { x: bx, y: by, w: bw, h: bh + safe };
+  }
+
+  // Foreground flowers — gentle sway (same 230 anchors; drawn above the Play band)
   {
     const fl = [
       { key: 'flowerTulip', x: 0.08, y: 0.78, s: 0.16, phase: 0.2 },
@@ -16512,7 +16594,7 @@ function drawTitlePresentation() {
     });
   }
 
-  // Coral spider — bottom-left beside the flowers
+  // Coral spider — bottom-left beside the flowers (230 placement; above the Play band)
   {
     const spider = Assets.get && Assets.get('titleCoralSpider');
     const sh = Math.min(H * 0.18, wide ? 150 : 120);
@@ -16522,27 +16604,6 @@ function drawTitlePresentation() {
       const sy = H * 0.72 + Math.sin(t * 1.5) * 4 * motion;
       cx.drawImage(spider, sx, sy, sw, sh);
     }
-  }
-
-  // Ted 230: hanging wooden Play! signpost (223 language) — big kid tap target, never a green box
-  {
-    const bw = Math.min(wide ? 260 : (landscape ? 220 : 210), W - 36);
-    const bh = wide ? 72 : (landscape ? 58 : 66);
-    const bx = wide ? (W - bw - 36) : (W - bw) / 2;
-    const by = Math.min(H - padB - bh - 22, H * (landscape ? 0.82 : 0.86));
-    const pulse = 1 + 0.012 * Math.sin(t * 3) * motion;
-    cx.save();
-    cx.translate(bx + bw / 2, by + bh / 2);
-    cx.scale(pulse, pulse);
-    cx.translate(-(bx + bw / 2), -(by + bh / 2));
-    if (window.HGPaintCards && HGPaintCards.drawHangSign) {
-      hit.titlePlay = HGPaintCards.drawHangSign(cx, bx, by, bw, bh, 'Play!', { arrow: true });
-    } else {
-      // Fallback painted plank (still not a flat green box)
-      drawPaintedStoryBtn(bx, by, bw, bh, 'Play!', 'go', { icon: 'flower' });
-      hit.titlePlay = { x: bx, y: by, w: bw, h: bh };
-    }
-    cx.restore();
   }
 
   // Soft fade-in

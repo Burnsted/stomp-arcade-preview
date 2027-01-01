@@ -1,0 +1,142 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "id": "phone-on-title",
+      "pass": true,
+      "detail": "state=TITLE"
+    },
+    {
+      "id": "phone-play-hit",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":746,\"w\":390,\"h\":98}"
+    },
+    {
+      "id": "phone-band-height",
+      "pass": true,
+      "detail": "visualH=70 totalH=98"
+    },
+    {
+      "id": "phone-band-bottom",
+      "pass": true,
+      "detail": "bottom=844 H=844"
+    },
+    {
+      "id": "phone-full-width",
+      "pass": true,
+      "detail": "w=390"
+    },
+    {
+      "id": "phone-haven-size",
+      "pass": true,
+      "detail": "havenH=360"
+    },
+    {
+      "id": "phone-spider-clear",
+      "pass": true,
+      "detail": "spiderBottom=727.68 bandY=746"
+    },
+    {
+      "id": "phone-landscape-on-title",
+      "pass": true,
+      "detail": "state=TITLE"
+    },
+    {
+      "id": "phone-landscape-play-hit",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":302,\"w\":844,\"h\":88}"
+    },
+    {
+      "id": "phone-landscape-band-height",
+      "pass": true,
+      "detail": "visualH=60 totalH=88"
+    },
+    {
+      "id": "phone-landscape-band-bottom",
+      "pass": true,
+      "detail": "bottom=390 H=390"
+    },
+    {
+      "id": "phone-landscape-full-width",
+      "pass": true,
+      "detail": "w=844"
+    },
+    {
+      "id": "phone-landscape-haven-size",
+      "pass": true,
+      "detail": "havenH=241.8"
+    },
+    {
+      "id": "tablet-on-title",
+      "pass": true,
+      "detail": "state=TITLE"
+    },
+    {
+      "id": "tablet-play-hit",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":928,\"w\":768,\"h\":96}"
+    },
+    {
+      "id": "tablet-band-height",
+      "pass": true,
+      "detail": "visualH=68 totalH=96"
+    },
+    {
+      "id": "tablet-band-bottom",
+      "pass": true,
+      "detail": "bottom=1024 H=1024"
+    },
+    {
+      "id": "tablet-full-width",
+      "pass": true,
+      "detail": "w=768"
+    },
+    {
+      "id": "tablet-haven-size",
+      "pass": true,
+      "detail": "havenH=360"
+    },
+    {
+      "id": "tablet-spider-clear",
+      "pass": true,
+      "detail": "spiderBottom=857.28 bandY=928"
+    },
+    {
+      "id": "tablet-landscape-on-title",
+      "pass": true,
+      "detail": "state=TITLE"
+    },
+    {
+      "id": "tablet-landscape-play-hit",
+      "pass": true,
+      "detail": "{\"x\":0,\"y\":666,\"w\":1024,\"h\":102}"
+    },
+    {
+      "id": "tablet-landscape-band-height",
+      "pass": true,
+      "detail": "visualH=74 totalH=102"
+    },
+    {
+      "id": "tablet-landscape-band-bottom",
+      "pass": true,
+      "detail": "bottom=768 H=768"
+    },
+    {
+      "id": "tablet-landscape-full-width",
+      "pass": true,
+      "detail": "w=1024"
+    },
+    {
+      "id": "tablet-landscape-haven-size",
+      "pass": true,
+      "detail": "havenH=420"
+    }
+  ],
+  "shots": [
+    "/opt/cursor/artifacts/ted-231-title-phone.png",
+    "/opt/cursor/artifacts/ted-231-title-phone-landscape.png",
+    "/opt/cursor/artifacts/ted-231-title-tablet.png",
+    "/opt/cursor/artifacts/ted-231-title-tablet-landscape.png"
+  ],
+  "errors": []
+}
