@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.221-howto';
+const VER = 'v0.1.222-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1507,10 +1507,8 @@ function drawTrophyCelebration() {
     });
   }
 
-  drawUiChrome(bx, by, btnW, btnH, 12, { fill: '#5ecf7a', alpha: 0.98, line: 2.4 });
-  drawUiText('Yay!', W / 2, by + btnH / 2 + 2, {
-    font: '800 ' + (short ? 20 : 22) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
-  });
+  // Ted 221: painted wood sign + flower (no flat green box)
+  drawPaintedStoryBtn(bx, by, btnW, btnH, 'Yay!', 'go', { icon: 'flower' });
   hit.trophyYay = { x: bx, y: by, w: btnW, h: btnH };
 }
 
@@ -1554,9 +1552,9 @@ function drawFinaleCard() {
   });
   const bw = (w - 56) / 2;
   hit.trophyYay = { x: x + 20, y: by, w: bw, h: bh }; hit.finaleColor = { x: x + 36 + bw, y: by, w: bw, h: bh };
-  box(x + 20, by, bw, bh, '#5ecf7a'); box(x + 36 + bw, by, bw, bh, '#ffe08a');
-  const f = { font: '800 ' + Math.round(bh * 0.42) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0, fit: bw - 30 };
-  drawUiText('Play again', x + 20 + bw / 2, by + bh * 0.56, f); drawUiText('Color', x + 36 + bw * 1.5, by + bh * 0.56, f);
+  // Ted 221: painted objects — wood sign + flower / paint palette (no green/yellow boxes)
+  drawPaintedStoryBtn(x + 20, by, bw, bh, 'Play again', 'go', { icon: 'flower' });
+  drawPaintedStoryBtn(x + 36 + bw, by, bw, bh, 'Color', 'color', { icon: 'palette' });
 }
 function drawCheckBadge(x, y, r) {
   cx.fillStyle = '#46a84a'; cx.strokeStyle = '#2b1a10'; cx.lineWidth = 2; cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); cx.stroke();
@@ -1591,11 +1589,10 @@ function drawUnlockCard(n) {
   const bw = w - 56 * k, bx = x + 28 * k;
   const playY = Math.min(y + 294 * k, y + h - 118 * k);
   const laterY = Math.min(y + 366 * k, y + h - 50 * k);
-  drawUiChrome(bx, playY, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
-  say('Play!', playY + 40 * k, short ? 24 : 28, '#1e1814');
+  // Ted 221: painted wood signs (no flat Play!/Later boxes)
+  drawPaintedStoryBtn(bx, playY, bw, 62 * k, 'Play!', 'go', { icon: 'flower' });
   hit.unlockPlay = { x: bx, y: playY, w: bw, h: 62 * k };
-  drawUiChrome(bx, laterY, bw, 42 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.4 });
-  say('Later', laterY + 28 * k, short ? 16 : 18, '#1e1814');
+  drawPaintedStoryBtn(bx, laterY, bw, 42 * k, 'Later', 'later');
   hit.trophyYay = { x: bx, y: laterY, w: bw, h: 42 * k };
 }
 
@@ -9575,8 +9572,14 @@ function drawCbnCheck(x, y, s) {
   cx.restore();
 }
 function drawCbnButton(b, label, fill, px) {
-  drawUiChrome(b.x, b.y, b.w, b.h, 8, { fill, alpha: 0.98, line: 2.6 });
-  drawUiText(label, b.x + b.w / 2, b.y + b.h / 2 + px * 0.35, { font: '800 ' + px + 'px Fredoka, system-ui, sans-serif', halo: 0 });
+  // Ted 221: wood storybook signs instead of flat fill boxes on finish / again cards
+  const kind = /again|color/i.test(label) ? 'color'
+    : /later|print|save|mine|picture/i.test(label) ? 'later'
+    : 'go';
+  const icon = /again|play|next|yay/i.test(label) ? 'flower'
+    : /color|crayon/i.test(label) ? 'palette'
+    : null;
+  drawPaintedStoryBtn(b.x, b.y, b.w, b.h, label, kind, icon ? { icon } : {});
   return b;
 }
 function drawCbnShelf() {
@@ -10478,16 +10481,60 @@ function drawPaintedParchment(x, y, w, h, rad) {
   rr(ix, iy, iw, ih, ir); cx.stroke();
 }
 
+/** Tiny painted daisy / palette icons for card buttons (Ted 221 — no flat box buttons). */
+function drawPaintedBtnIcon(kind, x, y, s) {
+  cx.save();
+  cx.translate(x + s / 2, y + s / 2);
+  if (kind === 'palette' || kind === 'crayon' || kind === 'color') {
+    // Paint palette disc + three paint blobs + a short brush
+    cx.fillStyle = '#e8c898';
+    cx.strokeStyle = '#5a3410';
+    cx.lineWidth = Math.max(1.6, s * 0.06);
+    cx.beginPath();
+    cx.ellipse(0, 0, s * 0.42, s * 0.34, -0.2, 0, 7);
+    cx.fill(); cx.stroke();
+    cx.fillStyle = '#fff8e7';
+    cx.beginPath(); cx.arc(-s * 0.12, s * 0.02, s * 0.12, 0, 7); cx.fill();
+    [['#ef6a5a', -0.22, -0.12], ['#5ecf7a', 0.06, -0.16], ['#5aa8ef', 0.2, 0.06], ['#ffd84a', -0.02, 0.16]].forEach((c) => {
+      cx.fillStyle = c[0];
+      cx.beginPath(); cx.arc(s * c[1], s * c[2], s * 0.09, 0, 7); cx.fill();
+    });
+    cx.strokeStyle = '#6a4018'; cx.lineWidth = Math.max(2, s * 0.08); cx.lineCap = 'round';
+    cx.beginPath(); cx.moveTo(s * 0.18, -s * 0.28); cx.lineTo(s * 0.42, -s * 0.48); cx.stroke();
+    cx.fillStyle = '#f4f0e4'; cx.beginPath(); cx.arc(s * 0.44, -s * 0.5, s * 0.07, 0, 7); cx.fill();
+  } else {
+    // Daisy (Play again / Yay / go)
+    const petals = kind === 'sun' ? 8 : 6;
+    for (let i = 0; i < petals; i++) {
+      const a = (i / petals) * Math.PI * 2;
+      cx.fillStyle = kind === 'sun' ? '#ffd84a' : '#fff8e7';
+      cx.strokeStyle = '#5a3410';
+      cx.lineWidth = Math.max(1.2, s * 0.05);
+      cx.beginPath();
+      cx.ellipse(Math.cos(a) * s * 0.22, Math.sin(a) * s * 0.22, s * 0.16, s * 0.1, a, 0, 7);
+      cx.fill(); cx.stroke();
+    }
+    cx.fillStyle = kind === 'sun' ? '#c87818' : '#ffd63c';
+    cx.strokeStyle = '#5a3410';
+    cx.lineWidth = Math.max(1.2, s * 0.05);
+    cx.beginPath(); cx.arc(0, 0, s * 0.16, 0, 7); cx.fill(); cx.stroke();
+  }
+  cx.restore();
+}
+
 /**
- * Ted 197: painted wood storybook sign button — plank texture + painted lettering
+ * Ted 197/221: painted wood storybook sign button — plank texture + painted lettering
  * (matches Home tiles / banner A). kind: 'go' | 'later' | 'run'
+ * opts.icon: 'flower' | 'palette' | 'crayon' | 'sun' — object cue beside the words.
  */
-function drawPaintedStoryBtn(x, y, w, h, label, kind) {
+function drawPaintedStoryBtn(x, y, w, h, label, kind, opts) {
+  opts = opts || {};
   const r = Math.min(5, h * 0.14); // squared sign corners — not pills
   const tint = {
     go: 'rgba(70, 140, 55, 0.22)',
     later: 'rgba(210, 150, 40, 0.22)',
-    run: 'rgba(70, 130, 190, 0.22)'
+    run: 'rgba(70, 130, 190, 0.22)',
+    color: 'rgba(210, 150, 40, 0.22)'
   }[kind] || 'rgba(70, 140, 55, 0.22)';
   // Wood plank body (dominant — not a flat colored fill)
   const wood = cx.createLinearGradient(x, y, x + w, y + h);
@@ -10538,12 +10585,17 @@ function drawPaintedStoryBtn(x, y, w, h, label, kind) {
   cx.strokeStyle = 'rgba(255, 205, 130, 0.5)';
   cx.lineWidth = 1.4;
   rr(x + 4, y + 4, w - 8, h - 8, Math.max(2, r - 1)); cx.stroke();
-  // Ted 198: big cream/white lettering + dark outline (readable on wood); Shop stays larger via taller btn
-  const fs = Math.floor(Math.min(kind === 'go' || kind === 'run' ? 26 : 20, h * (kind === 'later' ? 0.4 : 0.48)));
+  const icon = opts.icon || null;
+  const iconS = icon ? Math.min(h * 0.7, Math.max(22, w * 0.22)) : 0;
+  const iconPad = icon ? 8 : 0;
+  if (icon) drawPaintedBtnIcon(icon, x + iconPad, y + (h - iconS) / 2, iconS);
+  // Ted 198/221: cream lettering on wood; leave room for the object icon
+  const fs = Math.floor(Math.min(kind === 'go' || kind === 'run' ? 26 : 20, h * (kind === 'later' || kind === 'color' ? 0.4 : 0.48)));
   cx.font = '800 ' + fs + 'px Fredoka, sans-serif';
   cx.textAlign = 'center';
   cx.textBaseline = 'middle';
-  const lx = x + w / 2, ly = y + h / 2 + 1;
+  const textLeft = x + (icon ? iconPad + iconS + 4 : 0);
+  const lx = textLeft + (x + w - textLeft) / 2, ly = y + h / 2 + 1;
   cx.lineJoin = 'round';
   cx.miterLimit = 2;
   cx.strokeStyle = '#2a1808';
@@ -14696,6 +14748,32 @@ function drawHomeBadgeProgress(modeId, x, y, w) {
 }
 
 /** Soft cream home wallpaper: tiny pastel flowers / leaves / butterflies (no meadow scene). */
+/**
+ * Ted 221: each game's level picker gets its own lightly blurred painted scene
+ * (meadow path, greenhouse interior, market field, …) instead of pale confetti.
+ */
+function drawLevelPickerScene(gameId) {
+  const map = {
+    run: 'run', greenhouse: 'nursery', market: 'market',
+    butterflies: 'butter', hive: 'hive', night: 'night'
+  };
+  const kind = map[gameId] || 'run';
+  cx.save();
+  try {
+    if (typeof cx.filter === 'string') cx.filter = 'blur(5px)';
+  } catch (e0) {}
+  try {
+    drawPlaceStoryScene(kind, -12, -12, W + 24, H + 24);
+  } catch (e1) {
+    drawHomeCreamPattern();
+  }
+  try { cx.filter = 'none'; } catch (e2) {}
+  // Soft cream veil so hanging signs stay readable
+  cx.fillStyle = 'rgba(255, 248, 230, 0.34)';
+  cx.fillRect(0, 0, W, H);
+  cx.restore();
+}
+
 function drawHomeCreamPattern() {
   const g = cx.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, '#F7FBFF');
@@ -14816,10 +14894,30 @@ function bannerProbe() {
 }
 let homeMenuSpot = null; // where the menu button sits inside the Home banner
 
+/** Level 1-2-3 picker is up — always full banner A (Ted 221), never the slim strip. */
+function levelsPickerOpen() {
+  try {
+    return !!(window.HGLevelsE && HGLevelsE.peek && HGLevelsE.peek().phase === 'levels');
+  } catch (e) { return false; }
+}
+/** Same slim rule as drawHomeStoryBanner — keep padT math in lockstep. */
+function bannerUsesSlimRow(landscape) {
+  if (levelsPickerOpen()) return false;
+  return !!((landscape && H < 700) || isRunnerChrome());
+}
+
 /** Every page but Home starts its layout under the banner. (Titles and score signs used to hide behind it.) */
 function fitUnderBanner() {
   // Play fields keep padT=12 so the painted banner overlays without shifting geometry
   // (Ted 184/185 Flower Run locks upright playTop to padT+56 = 68).
+  // Ted 221: level pickers need the full banner height reserved (not slim overlay).
+  if (levelsPickerOpen()) {
+    const landscape = W > H * 1.05, wide = W >= 900;
+    const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10), bw = W - pad * 2;
+    const bh = bw * (wide || W >= 700 ? 132 / 1000 : 112 / 370);
+    padT = Math.max(12, Math.round(14 + bh + 6 - 56 + 22));
+    return;
+  }
   if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS || state === ST.MENU
     || isRunnerChrome()
     || state === ST.BUTTERFLY || state === ST.HIVE || state === ST.FIREFLY
@@ -14831,7 +14929,7 @@ function fitUnderBanner() {
   const landscape = W > H * 1.05, wide = W >= 900;                          // same sums as drawHomeStoryBanner
   const pad = landscape ? (wide ? 18 : 10) : (wide ? 16 : 10), bw = W - pad * 2;
   // Match drawHomeStoryBanner: runner/landscape-slim uses the short counters row.
-  const slim = (landscape && H < 700) || isRunnerChrome();
+  const slim = bannerUsesSlimRow(landscape);
   const bh = slim
     ? Math.min(44, Math.max(38, Math.round(H * 0.11)))
     : bw * (wide || W >= 700 ? 132 / 1000 : 112 / 370);
@@ -14933,7 +15031,8 @@ function drawHomeStoryBanner(opts) {
 
   // Ted 185: during Flower Run / results, always use the slim counters row so the
   // Goal HUD at playTop+4 stays fully visible under the banner (177 playfield lock).
-  const slim = (landscape && H < 700) || isRunnerChrome();
+  // Ted 221: level picker screens keep the full Home banner A (never the thin strip).
+  const slim = bannerUsesSlimRow(landscape);
   // Banner stays pinned near the top; padT may grow under it on menu pages (Claude J).
   // Play fields keep padT=12 so by === padT+2 — Flower Run / GH / Market geometry unchanged.
   const by = 14;
@@ -19102,6 +19201,7 @@ if (window.HGLevelsE) {
         homeR: W > H * 1.1 && H < 700 ? homeS + 14 : 0
       };
     }, ex: EX, persist, coins: flowerPoints, pattern: drawHomeCreamPattern,
+    levelScene: drawLevelPickerScene,
     scene: () => {
       // Ted 199: visiting Shop mid-Market must not wipe the active Market level
       if (state === ST.SHOP && window.HGLevelsE && HGLevelsE.playing && HGLevelsE.playing('market')) return 'market';

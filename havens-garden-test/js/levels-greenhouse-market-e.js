@@ -251,7 +251,22 @@ const HGLevelsE = (() => {
       : fill === '#ffd3a8' ? 'rgba(255,160,90,0.2)'
       : 'rgba(255,240,210,0.12)';
     woodPlank(cx, x, y, w, h, tint);
-    if (extra) extra(x, y, w, h); else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
+    // Ted 221: flower cue on Play / again primary buttons (painted object, not a box)
+    const flowerCue = !extra && label && /^(Play|Play again|Try again|Start over)/i.test(label);
+    if (flowerCue) {
+      const s = Math.min(h * 0.62, 36);
+      const ix = x + 10, iy = y + (h - s) / 2;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3;
+        cx.fillStyle = '#fff8e7'; cx.strokeStyle = LINE; cx.lineWidth = 1.2;
+        cx.beginPath();
+        cx.ellipse(ix + s / 2 + Math.cos(a) * s * 0.22, iy + s / 2 + Math.sin(a) * s * 0.22, s * 0.15, s * 0.09, a, 0, 7);
+        cx.fill(); cx.stroke();
+      }
+      cx.fillStyle = '#ffd63c'; cx.beginPath(); cx.arc(ix + s / 2, iy + s / 2, s * 0.14, 0, 7); cx.fill();
+      text(cx, label, x + 10 + s + (w - 10 - s) / 2, y + h / 2 + 1, size, INK, w - 20 - s);
+    } else if (extra) extra(x, y, w, h);
+    else text(cx, label, x + w / 2, y + h / 2 + 1, size, INK, w - 16);
     cx.restore();
     hits.push({ id, x, y, w, h });
   }
@@ -291,7 +306,8 @@ const HGLevelsE = (() => {
     // padT already clears the shared Home+menu banner A (Ted 3:01 — no play triangle)
     const G = GAMES[shown], top = v.padT + 8, bot = v.H - v.padB - 10, wide = v.W > v.H * 1.1, big = Math.min(v.W, v.H) >= 700;
     const m = big ? 28 : 14, th = wide && !big ? 34 : big ? 58 : 44;
-    host.pattern();
+    // Ted 221: painted scene behind the signs (blurred meadow / GH / market / …)
+    if (host.levelScene) host.levelScene(shown); else host.pattern();
     text(cx, G.title, v.W / 2, top + th / 2, big ? 40 : th * 0.7, INK, v.W - 130);
     const q = big ? 54 : 44, qx = v.W - q - 12, qy = top + (th - q) / 2 + 2;
     cx.beginPath(); cx.arc(qx + q / 2, qy + q / 2, q / 2, 0, 7); cx.fillStyle = demo ? '#ffe89a' : CREAM; cx.fill(); cx.strokeStyle = LINE; cx.lineWidth = 2.4; cx.stroke();
