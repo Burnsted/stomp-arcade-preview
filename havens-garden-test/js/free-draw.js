@@ -1,13 +1,15 @@
 'use strict';
 /**
- * Haven's Garden — Free Draw art studio (v0.1.202).
- * Full-screen paper under banner A, wax crayon + kid tools, pan/scroll, My Drawings.
+ * Haven's Garden — Free Draw art studio (v0.1.206).
+ * Full-screen paper under banner A; painted slim tuckable tray (storybook art).
+ * After scroll/pan, one finger draws again under the finger at the new pan.
  * Trace / Color-by-Numbers stay in color-studio.js / cbn.js — untouched here.
  */
 const HGFreeDraw = (() => {
   const MAX_GALLERY = 10;
   const PAPER_SCALE = 2; // paper is 2× viewport each way
   const MAX_PIXELS = 2.2e6;
+  const DRAW_TOOLS = { crayon: 1, marker: 1, brush: 1, glitter: 1, rainbow: 1, eraser: 1 };
   const COLORS = [
     { id: 'red', hex: '#E53935' }, { id: 'orange', hex: '#FB8C00' }, { id: 'yellow', hex: '#FDD835' },
     { id: 'lime', hex: '#C0CA33' }, { id: 'green', hex: '#43A047' }, { id: 'teal', hex: '#26A69A' },
@@ -44,8 +46,9 @@ const HGFreeDraw = (() => {
   let paperCss = { w: 100, h: 100 }; // world size in CSS px
   let pan = { x: 0, y: 0 }; // top-left of viewport on paper (CSS)
   let colorI = 0, sizeI = 1, tool = 'crayon';
+  let lastDrawTool = 'crayon'; // restore after Move-tool scroll so one finger draws again
   let paperI = 1; // cream default
-  let trayOpen = 1, drawer = null; // null | 'stickers' | 'paper' | 'gallery'
+  let trayOpen = 1, drawer = null; // null | 'stickers' | 'paper' | 'colors' | 'gallery'
   let stickers = []; // {id,key,x,y,s,rot} in paper CSS space
   let activeSticker = -1, stickerDrag = null, pinch = null;
   let undoStack = [], redoStack = [];
@@ -55,6 +58,8 @@ const HGFreeDraw = (() => {
   let hits = {};
   let dirty = 0, draftId = null;
   let grain = null; // cached noise tile for crayon
+  let strokeCount = 0; // uncapped draw counter (undo stack caps at 12)
+  let didScroll = 0; // show minimap only after she pans
 
   function contentTop() { return view.padT + 8; }
   function setView(W, H, padT, padB) {
@@ -93,17 +98,18 @@ const HGFreeDraw = (() => {
   function viewportRect() {
     const base = paperBase();
     const sideTray = view.W > view.H * 1.05;
+    // Paper fills the content plane; tray overlays so the sheet reads edge-to-edge.
     if (sideTray) {
-      const tw = trayOpen ? Math.min(176, view.W * 0.30) : 48;
+      const tw = trayOpen ? Math.min(118, Math.max(96, view.W * 0.20)) : 44;
       return {
-        x: base.x, y: base.y, w: Math.max(120, base.w - tw), h: base.h,
-        tray: { side: 1, x: view.W - tw, y: base.y, w: tw, h: base.h }
+        x: base.x, y: base.y, w: base.w, h: base.h,
+        tray: { side: 1, x: view.W - tw, y: base.y + 6, w: tw, h: Math.max(160, base.h - 12) }
       };
     }
-    // Portrait: compact tray tall enough for tools + crayons + actions (no overlap)
-    const trayH = trayOpen ? Math.min(248, Math.max(168, view.H * 0.30)) : 44;
+    // Portrait: slim tray with readable action labels (~14% height)
+    const trayH = trayOpen ? Math.min(128, Math.max(108, view.H * 0.145)) : 42;
     return {
-      x: base.x, y: base.y, w: base.w, h: Math.max(100, base.h - trayH),
+      x: base.x, y: base.y, w: base.w, h: base.h,
       tray: { side: 0, x: 0, y: view.H - view.padB - trayH, w: view.W, h: trayH }
     };
   }
@@ -154,7 +160,11 @@ const HGFreeDraw = (() => {
 
   function inViewport(x, y) {
     const vp = viewportRect();
-    return x >= vp.x && x <= vp.x + vp.w && y >= vp.y && y <= vp.y + vp.h;
+    if (x < vp.x || x > vp.x + vp.w || y < vp.y || y > vp.y + vp.h) return false;
+    // Tray overlays paper — taps on the tray are UI, not drawing
+    const T = vp.tray;
+    if (T && x >= T.x && x <= T.x + T.w && y >= T.y && y <= T.y + T.h) return false;
+    return true;
   }
 
   function clampPan() {
@@ -450,11 +460,12 @@ const HGFreeDraw = (() => {
   }
 
   function start() {
-    tool = 'crayon'; colorI = 0; sizeI = 1; paperI = 1;
+    tool = 'crayon'; lastDrawTool = 'crayon'; colorI = 0; sizeI = 1; paperI = 1;
     trayOpen = 1; drawer = null; galleryOpen = 0;
     clearAsk = 0; newAsk = 0; drawing = 0; activePtr = null;
     pointers.clear(); panDrag = null; stickerDrag = null; pinch = null;
     activeSticker = -1; rainbowT = 0;
+    strokeCount = 0; didScroll = 0;
     hits = {};
     const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
       || (typeof EX === 'function' ? EX() : null);
@@ -470,10 +481,32 @@ const HGFreeDraw = (() => {
       if (window.Assets && Assets.loadKeys) {
         const keys = STICKERS.map((s) => s.key)
           .concat(STICKERS.map((s) => s.alt).filter(Boolean))
-          .concat(['kitBflyYellowComposite', 'flowerTulip', 'flowerSunflower', 'havenFront']);
+          .concat([
+            'kitBflyYellowComposite', 'flowerTulip', 'flowerSunflower', 'havenFront',
+            'fdToolCrayon', 'fdToolCrayon2', 'fdToolGlitter', 'fdToolRainbow',
+            'fdToolCrayonGold', 'fdToolCrayonStars', 'fdToolCrayonBox', 'bhShopItemCrayon'
+          ]);
         Assets.loadKeys(keys);
       }
     } catch (e) {}
+  }
+
+  function toolSprite(keys) {
+    const A = window.Assets;
+    if (!A || !A.get) return null;
+    for (const k of keys) {
+      const im = A.get(k);
+      if (im && im.width) return im;
+    }
+    return null;
+  }
+
+  function drawSpriteFit(cx, img, x, y, w, h) {
+    if (!img || !img.width) return false;
+    const sc = Math.min(w / img.width, h / img.height);
+    const dw = img.width * sc, dh = img.height * sc;
+    cx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    return true;
   }
 
   function rbox(cx, x, y, w, h, r) {
@@ -482,291 +515,647 @@ const HGFreeDraw = (() => {
     else cx.rect(x, y, w, h);
   }
 
-  function drawArrowIcon(cx, x, y, s, dir) {
+  /** Painted wood plate — matches Shop 197/198 story buttons (not flat white boxes). */
+  function drawWoodPlate(cx, x, y, w, h, rad, tint) {
+    const r = Math.min(rad != null ? rad : 6, w / 2, h / 2);
+    const wood = cx.createLinearGradient(x, y, x + w, y + h);
+    wood.addColorStop(0, '#a06a38');
+    wood.addColorStop(0.35, '#c08a50');
+    wood.addColorStop(0.7, '#956030');
+    wood.addColorStop(1, '#6e421c');
+    cx.fillStyle = wood;
+    rbox(cx, x, y, w, h, r); cx.fill();
+    cx.save();
+    rbox(cx, x, y, w, h, r); cx.clip();
+    cx.strokeStyle = 'rgba(45, 22, 8, 0.32)';
+    cx.lineWidth = 1.2;
+    for (let i = 0; i < 5; i++) {
+      const gy = y + 3 + i * ((h - 4) / 4);
+      cx.beginPath();
+      cx.moveTo(x + 2, gy);
+      cx.quadraticCurveTo(x + w * 0.45, gy + (i % 2 ? 2.2 : -2), x + w - 2, gy + (i % 2 ? -1 : 1.2));
+      cx.stroke();
+    }
+    if (tint) {
+      cx.fillStyle = tint;
+      rbox(cx, x + 2, y + 2, w - 4, h - 4, Math.max(2, r - 1)); cx.fill();
+    }
+    cx.fillStyle = 'rgba(255, 230, 180, 0.26)';
+    rbox(cx, x + 2, y + 2, w - 4, Math.max(3, h * 0.22), Math.max(2, r - 1)); cx.fill();
+    cx.restore();
+    cx.strokeStyle = '#2e1808';
+    cx.lineWidth = 2.4;
+    rbox(cx, x + 0.8, y + 0.8, w - 1.6, h - 1.6, r); cx.stroke();
+    cx.strokeStyle = 'rgba(255, 205, 130, 0.45)';
+    cx.lineWidth = 1.2;
+    rbox(cx, x + 2.5, y + 2.5, w - 5, h - 5, Math.max(2, r - 1)); cx.stroke();
+  }
+
+  function drawParchmentPlate(cx, x, y, w, h, rad) {
+    const r = Math.min(rad != null ? rad : 8, w / 2, h / 2);
+    // Outer wood frame
+    const wood = cx.createLinearGradient(x, y, x + w * 0.2, y + h);
+    wood.addColorStop(0, '#7a4a22');
+    wood.addColorStop(0.5, '#a86a34');
+    wood.addColorStop(1, '#5e3818');
+    cx.fillStyle = wood;
+    rbox(cx, x, y, w, h, r); cx.fill();
+    const pad = Math.max(5, Math.min(10, w * 0.04));
+    const ix = x + pad, iy = y + pad, iw = w - pad * 2, ih = h - pad * 2;
+    const ir = Math.max(3, r - 2);
+    const parch = cx.createLinearGradient(ix, iy, ix, iy + ih);
+    parch.addColorStop(0, '#f0dcb6');
+    parch.addColorStop(0.5, '#e6c99a');
+    parch.addColorStop(1, '#d4b078');
+    cx.fillStyle = parch;
+    rbox(cx, ix, iy, iw, ih, ir); cx.fill();
+    cx.save();
+    rbox(cx, ix, iy, iw, ih, ir); cx.clip();
+    cx.strokeStyle = 'rgba(140, 100, 50, 0.16)';
+    cx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      const gy = iy + 5 + i * ((ih - 8) / 4);
+      cx.beginPath(); cx.moveTo(ix + 3, gy); cx.lineTo(ix + iw - 3, gy + (i % 2 ? 1 : -1)); cx.stroke();
+    }
+    cx.restore();
+    cx.strokeStyle = '#3a200e';
+    cx.lineWidth = 2.6;
+    rbox(cx, x + 1, y + 1, w - 2, h - 2, r); cx.stroke();
+  }
+
+  function drawPaintedArrow(cx, x, y, s, dir) {
     cx.save();
     cx.translate(x + s / 2, y + s / 2);
     if (dir < 0) cx.scale(-1, 1);
-    cx.fillStyle = '#5a4030';
+    // Carved wood arrow with paint fill
+    const g = cx.createLinearGradient(-s * 0.35, -s * 0.2, s * 0.3, s * 0.2);
+    g.addColorStop(0, '#c07838');
+    g.addColorStop(1, '#7a4218');
+    cx.fillStyle = g;
+    cx.strokeStyle = '#2e1808';
+    cx.lineWidth = 1.8;
     cx.beginPath();
-    cx.moveTo(s * 0.28, 0);
-    cx.lineTo(-s * 0.22, -s * 0.28);
-    cx.lineTo(-s * 0.22, -s * 0.1);
+    cx.moveTo(s * 0.30, 0);
+    cx.lineTo(-s * 0.18, -s * 0.28);
+    cx.lineTo(-s * 0.18, -s * 0.1);
     cx.lineTo(-s * 0.38, -s * 0.1);
     cx.lineTo(-s * 0.38, s * 0.1);
-    cx.lineTo(-s * 0.22, s * 0.1);
-    cx.lineTo(-s * 0.22, s * 0.28);
+    cx.lineTo(-s * 0.18, s * 0.1);
+    cx.lineTo(-s * 0.18, s * 0.28);
+    cx.closePath();
+    cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(255, 220, 140, 0.35)';
+    cx.beginPath();
+    cx.moveTo(s * 0.18, -s * 0.04);
+    cx.lineTo(-s * 0.12, -s * 0.18);
+    cx.lineTo(-s * 0.12, -s * 0.04);
     cx.closePath();
     cx.fill();
     cx.restore();
   }
 
+  /** Wax crayon with grain — keep box colors, painted texture. */
   function drawCrayonLift(cx, x, y, w, h, hex, on) {
-    const lift = on ? 10 : 0;
+    const lift = on ? 8 : 0;
     cx.save();
     cx.translate(0, -lift);
-    const tip = w * 0.55;
+    const tip = w * 0.52;
     cx.lineJoin = 'round';
-    cx.strokeStyle = '#4a2e1b';
-    cx.lineWidth = on ? 2.8 : 2;
-    cx.fillStyle = hex;
-    if (on) { cx.shadowColor = 'rgba(255,200,80,0.55)'; cx.shadowBlur = 10; }
+    cx.strokeStyle = '#3a2010';
+    cx.lineWidth = on ? 2.6 : 2;
+    const tipG = cx.createLinearGradient(x, y, x + w, y + tip);
+    tipG.addColorStop(0, hex);
+    tipG.addColorStop(1, shadeHex(hex, -28));
+    cx.fillStyle = tipG;
+    if (on) { cx.shadowColor = 'rgba(255,190,70,0.5)'; cx.shadowBlur = 8; }
     cx.beginPath();
-    cx.moveTo(x + w * 0.2, y + tip);
-    cx.lineTo(x + w * 0.5, y + 2);
-    cx.lineTo(x + w * 0.8, y + tip);
+    cx.moveTo(x + w * 0.18, y + tip);
+    cx.lineTo(x + w * 0.38, y + 2);
+    cx.lineTo(x + w * 0.62, y + 2);
+    cx.lineTo(x + w * 0.82, y + tip);
     cx.closePath();
     cx.fill(); cx.stroke();
+    const bodyG = cx.createLinearGradient(x, y + tip, x + w, y + h);
+    bodyG.addColorStop(0, shadeHex(hex, 18));
+    bodyG.addColorStop(0.45, hex);
+    bodyG.addColorStop(1, shadeHex(hex, -22));
+    cx.fillStyle = bodyG;
     rbox(cx, x + w * 0.08, y + tip, w * 0.84, h - tip, 5);
     cx.fill(); cx.shadowBlur = 0; cx.stroke();
-    cx.fillStyle = 'rgba(255,255,255,0.35)';
-    cx.fillRect(x + w * 0.18, y + tip + 4, w * 0.12, h - tip - 10);
+    // Wax highlight + paper wrap bands
+    cx.fillStyle = 'rgba(255,255,255,0.32)';
+    cx.fillRect(x + w * 0.18, y + tip + 3, w * 0.12, Math.max(4, h - tip - 10));
+    cx.fillStyle = hex === '#212121' ? 'rgba(255,255,255,0.22)' : 'rgba(40,24,10,0.22)';
+    cx.fillRect(x + w * 0.1, y + tip + (h - tip) * 0.22, w * 0.8, 2.5);
+    cx.fillRect(x + w * 0.1, y + tip + (h - tip) * 0.7, w * 0.8, 2.5);
+    // Soft wax grain
+    cx.globalAlpha = 0.18;
+    const gr = ensureGrain();
+    cx.drawImage(gr, x + w * 0.1, y + tip + 2, w * 0.8, Math.max(4, h - tip - 6));
+    cx.globalAlpha = 1;
     cx.restore();
+  }
+
+  function shadeHex(hex, delta) {
+    const n = parseInt((hex || '#888888').slice(1), 16);
+    const clamp = (v) => Math.max(0, Math.min(255, v + delta));
+    const r = clamp((n >> 16) & 255), g = clamp((n >> 8) & 255), b = clamp(n & 255);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  /** Storybook painted tool glyphs — wax / wood / pigment, never flat emoji. */
+  function drawPaintedTool(cx, id, x, y, s, on) {
+    const pad = s * 0.06;
+    const ix = x + pad, iy = y + pad, is = s - pad * 2;
+    const col = COLORS[colorI].hex;
+    cx.save();
+    cx.lineJoin = 'round';
+    cx.lineCap = 'round';
+    if (id === 'crayon') {
+      const spr = toolSprite(['fdToolCrayon', 'fdToolCrayonGold', 'fdToolCrayon2']);
+      if (!drawSpriteFit(cx, spr, ix, iy, is, is)) {
+        drawCrayonLift(cx, ix + is * 0.18, iy + is * 0.04, is * 0.64, is * 0.92, col, on);
+      } else {
+        // Current-color tip chip so the painted crayon still shows her pick
+        drawPaintBlob(cx, ix + is * 0.78, iy + is * 0.18, is * 0.12, col, 1);
+      }
+    } else if (id === 'marker') {
+      // Fat painted marker — barrel, soft highlight, felt tip
+      const bx = ix + is * 0.28, by = iy + is * 0.08, bw = is * 0.44, bh = is * 0.78;
+      const g = cx.createLinearGradient(bx, by, bx + bw, by);
+      g.addColorStop(0, shadeHex(col, -45));
+      g.addColorStop(0.35, shadeHex(col, 35));
+      g.addColorStop(0.7, col);
+      g.addColorStop(1, shadeHex(col, -30));
+      cx.fillStyle = g;
+      rbox(cx, bx, by + is * 0.2, bw, bh - is * 0.2, 5); cx.fill();
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 2; cx.stroke();
+      // Cap with seam
+      const cg = cx.createLinearGradient(bx - 3, by, bx + bw + 3, by + is * 0.22);
+      cg.addColorStop(0, shadeHex(col, 20)); cg.addColorStop(1, shadeHex(col, -50));
+      cx.fillStyle = cg;
+      rbox(cx, bx - 3, by, bw + 6, is * 0.22, 4); cx.fill(); cx.stroke();
+      cx.strokeStyle = 'rgba(40,20,8,0.35)'; cx.lineWidth = 1;
+      cx.beginPath(); cx.moveTo(bx - 1, by + is * 0.11); cx.lineTo(bx + bw + 1, by + is * 0.11); cx.stroke();
+      // Felt tip
+      cx.fillStyle = shadeHex(col, -15);
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.6;
+      cx.beginPath();
+      cx.moveTo(bx + 4, by + is * 0.2);
+      cx.lineTo(bx + bw * 0.5, by + 1);
+      cx.lineTo(bx + bw - 4, by + is * 0.2);
+      cx.closePath(); cx.fill(); cx.stroke();
+      cx.fillStyle = 'rgba(255,255,255,0.4)';
+      cx.fillRect(bx + 5, by + is * 0.32, 4, bh * 0.4);
+      // Speckle grain
+      cx.globalAlpha = 0.2;
+      cx.drawImage(ensureGrain(), bx, by + is * 0.22, bw, bh * 0.55);
+      cx.globalAlpha = 1;
+    } else if (id === 'brush') {
+      // Storybook paintbrush — tapered wood handle, brass ferrule, wet bristles
+      const hx = ix + is * 0.4, hy = iy + is * 0.4, hw = is * 0.2, hh = is * 0.5;
+      const hg = cx.createLinearGradient(hx, hy, hx + hw, hy + hh);
+      hg.addColorStop(0, '#e0b878'); hg.addColorStop(0.5, '#a06830'); hg.addColorStop(1, '#5a3010');
+      cx.fillStyle = hg;
+      cx.beginPath();
+      cx.moveTo(hx + hw * 0.2, hy);
+      cx.lineTo(hx + hw * 0.8, hy);
+      cx.lineTo(hx + hw, hy + hh);
+      cx.lineTo(hx, hy + hh);
+      cx.closePath(); cx.fill();
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.8; cx.stroke();
+      // Ferrule bands
+      cx.fillStyle = '#d4b878';
+      rbox(cx, hx - 3, hy - 4, hw + 6, 10, 2); cx.fill(); cx.stroke();
+      cx.strokeStyle = 'rgba(80,50,10,0.45)';
+      cx.beginPath(); cx.moveTo(hx - 2, hy + 1); cx.lineTo(hx + hw + 2, hy + 1); cx.stroke();
+      // Wet bristle tuft with pigment drip
+      const tip = col;
+      const tg = cx.createRadialGradient(ix + is * 0.5, iy + is * 0.18, 1, ix + is * 0.5, iy + is * 0.28, is * 0.32);
+      tg.addColorStop(0, '#fff6e0');
+      tg.addColorStop(0.35, shadeHex(tip, 25));
+      tg.addColorStop(0.75, tip);
+      tg.addColorStop(1, shadeHex(tip, -45));
+      cx.fillStyle = tg;
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.8;
+      cx.beginPath();
+      cx.moveTo(ix + is * 0.26, iy + is * 0.4);
+      cx.bezierCurveTo(ix + is * 0.3, iy + is * 0.08, ix + is * 0.7, iy + is * 0.08, ix + is * 0.74, iy + is * 0.4);
+      cx.quadraticCurveTo(ix + is * 0.55, iy + is * 0.5, ix + is * 0.26, iy + is * 0.4);
+      cx.fill(); cx.stroke();
+      cx.fillStyle = shadeHex(tip, -20);
+      cx.beginPath();
+      cx.ellipse(ix + is * 0.5, iy + is * 0.42, is * 0.07, is * 0.05, 0, 0, 7);
+      cx.fill();
+    } else if (id === 'glitter') {
+      const spr = toolSprite(['fdToolGlitter', 'fdToolCrayonStars']);
+      if (drawSpriteFit(cx, spr, ix, iy, is, is)) { cx.restore(); return; }
+      // Painted glitter wand — tapered stick, gem, spark trails
+      const sg = cx.createLinearGradient(ix + is * 0.2, iy + is * 0.8, ix + is * 0.65, iy + is * 0.2);
+      sg.addColorStop(0, '#6a3810'); sg.addColorStop(0.5, '#c08848'); sg.addColorStop(1, '#8a5020');
+      cx.strokeStyle = sg;
+      cx.lineWidth = Math.max(4, is * 0.12);
+      cx.beginPath();
+      cx.moveTo(ix + is * 0.22, iy + is * 0.82);
+      cx.quadraticCurveTo(ix + is * 0.4, iy + is * 0.55, ix + is * 0.58, iy + is * 0.3);
+      cx.stroke();
+      cx.strokeStyle = 'rgba(255,230,160,0.35)';
+      cx.lineWidth = Math.max(1.5, is * 0.04);
+      cx.beginPath();
+      cx.moveTo(ix + is * 0.26, iy + is * 0.78);
+      cx.lineTo(ix + is * 0.55, iy + is * 0.34);
+      cx.stroke();
+      const jx = ix + is * 0.68, jy = iy + is * 0.2;
+      const jg = cx.createRadialGradient(jx - 2, jy - 2, 1, jx, jy, is * 0.2);
+      jg.addColorStop(0, '#fff8d0');
+      jg.addColorStop(0.35, '#ff8ec8');
+      jg.addColorStop(0.7, '#EC407A');
+      jg.addColorStop(1, '#6a1b9a');
+      cx.fillStyle = jg;
+      cx.beginPath();
+      // Faceted gem (not a flat circle)
+      for (let k = 0; k < 6; k++) {
+        const a = -Math.PI / 2 + k * Math.PI / 3;
+        const r = is * (k % 2 ? 0.14 : 0.2);
+        const px = jx + Math.cos(a) * r, py = jy + Math.sin(a) * r;
+        if (k === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+      }
+      cx.closePath(); cx.fill();
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.6; cx.stroke();
+      [[0.38, 0.12], [0.86, 0.28], [0.5, 0.38], [0.78, 0.08], [0.9, 0.16]].forEach(([px, py], k) => {
+        const sx = ix + is * px, sy = iy + is * py, r = 1.8 + (k % 3);
+        cx.fillStyle = k % 2 ? '#FFE082' : '#FFF8E7';
+        cx.beginPath();
+        cx.moveTo(sx, sy - r);
+        cx.lineTo(sx + r * 0.3, sy - r * 0.3); cx.lineTo(sx + r, sy);
+        cx.lineTo(sx + r * 0.3, sy + r * 0.3); cx.lineTo(sx, sy + r);
+        cx.lineTo(sx - r * 0.3, sy + r * 0.3); cx.lineTo(sx - r, sy);
+        cx.lineTo(sx - r * 0.3, sy - r * 0.3);
+        cx.closePath(); cx.fill();
+      });
+    } else if (id === 'rainbow') {
+      const spr = toolSprite(['fdToolRainbow']);
+      if (drawSpriteFit(cx, spr, ix, iy, is, is)) { cx.restore(); return; }
+      // Thick painted rainbow crayon with visible wax bands wrapping the stick
+      drawCrayonLift(cx, ix + is * 0.18, iy + is * 0.06, is * 0.64, is * 0.88, '#FDD835', on);
+      const bands = ['#E53935', '#FB8C00', '#FDD835', '#43A047', '#1E88E5', '#8E24AA'];
+      cx.save();
+      cx.beginPath();
+      rbox(cx, ix + is * 0.26, iy + is * 0.4, is * 0.48, is * 0.42, 3); cx.clip();
+      bands.forEach((c, k) => {
+        const yy = iy + is * (0.4 + k * 0.07);
+        const bg = cx.createLinearGradient(ix + is * 0.26, yy, ix + is * 0.74, yy);
+        bg.addColorStop(0, shadeHex(c, -25));
+        bg.addColorStop(0.4, shadeHex(c, 20));
+        bg.addColorStop(1, shadeHex(c, -15));
+        cx.fillStyle = bg;
+        cx.fillRect(ix + is * 0.26, yy, is * 0.48, is * 0.065);
+      });
+      cx.restore();
+    } else if (id === 'eraser') {
+      // Chunky painted rubber eraser with wood sleeve + soft bevel
+      const eg = cx.createLinearGradient(ix + is * 0.15, iy + is * 0.2, ix + is * 0.85, iy + is * 0.75);
+      eg.addColorStop(0, '#ffe0ea');
+      eg.addColorStop(0.4, '#F48FB1');
+      eg.addColorStop(0.75, '#e06090');
+      eg.addColorStop(1, '#a03860');
+      cx.fillStyle = eg;
+      cx.strokeStyle = '#2e1808'; cx.lineWidth = 2;
+      cx.beginPath();
+      cx.moveTo(ix + is * 0.14, iy + is * 0.48);
+      cx.lineTo(ix + is * 0.48, iy + is * 0.16);
+      cx.lineTo(ix + is * 0.86, iy + is * 0.36);
+      cx.lineTo(ix + is * 0.52, iy + is * 0.78);
+      cx.closePath();
+      cx.fill(); cx.stroke();
+      // Wood sleeve
+      const wg = cx.createLinearGradient(ix + is * 0.1, iy + is * 0.45, ix + is * 0.5, iy + is * 0.8);
+      wg.addColorStop(0, '#e0b878'); wg.addColorStop(1, '#7a4820');
+      cx.fillStyle = wg;
+      cx.beginPath();
+      cx.moveTo(ix + is * 0.14, iy + is * 0.48);
+      cx.lineTo(ix + is * 0.52, iy + is * 0.78);
+      cx.lineTo(ix + is * 0.44, iy + is * 0.86);
+      cx.lineTo(ix + is * 0.06, iy + is * 0.56);
+      cx.closePath();
+      cx.fill(); cx.stroke();
+      // Soft rubber sheen
+      cx.fillStyle = 'rgba(255,255,255,0.4)';
+      cx.beginPath();
+      cx.moveTo(ix + is * 0.28, iy + is * 0.42);
+      cx.lineTo(ix + is * 0.48, iy + is * 0.26);
+      cx.lineTo(ix + is * 0.54, iy + is * 0.3);
+      cx.lineTo(ix + is * 0.34, iy + is * 0.46);
+      cx.closePath(); cx.fill();
+      cx.globalAlpha = 0.15;
+      cx.drawImage(ensureGrain(), ix + is * 0.2, iy + is * 0.25, is * 0.5, is * 0.4);
+      cx.globalAlpha = 1;
+    } else if (id === 'move') {
+      // Twin carved scroll arrows on a little parchment oval
+      cx.fillStyle = 'rgba(240, 220, 180, 0.35)';
+      cx.beginPath();
+      cx.ellipse(ix + is * 0.5, iy + is * 0.52, is * 0.4, is * 0.28, 0, 0, 7);
+      cx.fill();
+      drawPaintedArrow(cx, ix - 2, iy + is * 0.2, is * 0.55, -1);
+      drawPaintedArrow(cx, ix + is * 0.42, iy + is * 0.2, is * 0.55, 1);
+    }
+    cx.restore();
+  }
+
+  function drawPaintBlob(cx, cx0, cy0, r, hex, on) {
+    const g = cx.createRadialGradient(cx0 - r * 0.3, cy0 - r * 0.35, 1, cx0, cy0, r);
+    g.addColorStop(0, shadeHex(hex, 40));
+    g.addColorStop(0.55, hex);
+    g.addColorStop(1, shadeHex(hex, -35));
+    cx.fillStyle = g;
+    cx.beginPath();
+    cx.moveTo(cx0 + r * 0.9, cy0);
+    cx.bezierCurveTo(cx0 + r, cy0 - r * 0.7, cx0 + r * 0.3, cy0 - r * 1.05, cx0, cy0 - r * 0.85);
+    cx.bezierCurveTo(cx0 - r * 0.4, cy0 - r * 1.1, cx0 - r * 1.05, cy0 - r * 0.4, cx0 - r * 0.9, cy0);
+    cx.bezierCurveTo(cx0 - r * 1.05, cy0 + r * 0.55, cx0 - r * 0.35, cy0 + r * 0.95, cx0, cy0 + r * 0.8);
+    cx.bezierCurveTo(cx0 + r * 0.4, cy0 + r * 1.0, cx0 + r * 1.0, cy0 + r * 0.45, cx0 + r * 0.9, cy0);
+    cx.closePath();
+    cx.fill();
+    cx.strokeStyle = '#2e1808';
+    cx.lineWidth = on ? 2.4 : 1.6;
+    cx.stroke();
+    cx.fillStyle = 'rgba(255,255,255,0.35)';
+    cx.beginPath();
+    cx.ellipse(cx0 - r * 0.25, cy0 - r * 0.35, r * 0.28, r * 0.16, -0.4, 0, 7);
+    cx.fill();
   }
 
   function drawMinimap(cx, vp) {
-    const mw = Math.min(72, vp.w * 0.18), mh = mw * (paperCss.h / paperCss.w);
-    const mx = vp.x + vp.w - mw - 8, my = vp.y + 8;
+    // Hide until she scrolls — empty parchment box reads as clutter at start
+    hits.minimap = null;
+    if (!didScroll) return;
+    const trayReserve = vp.tray ? (vp.tray.side ? 8 : vp.tray.h + 6) : 8;
+    const mw = Math.min(72, vp.w * 0.18);
+    const mh = Math.max(44, mw * (paperCss.h / Math.max(1, paperCss.w)));
+    const mx = vp.x + 10;
+    const my = vp.y + vp.h - trayReserve - mh - 8;
     cx.save();
-    cx.globalAlpha = 0.82;
-    rbox(cx, mx, my, mw, mh, 6);
+    // Painted parchment thumbnail of the whole page
+    drawParchmentPlate(cx, mx - 4, my - 4, mw + 8, mh + 8, 7);
+    const pad = 7;
+    const ix = mx + pad - 4, iy = my + pad - 4, iw = mw - (pad - 4) * 2, ih = mh - (pad - 4) * 2;
     cx.fillStyle = PAPERS[paperI].hex;
-    cx.fill();
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 1.6;
-    cx.stroke();
-    // viewport rect
-    const rx = mx + (pan.x / paperCss.w) * mw;
-    const ry = my + (pan.y / paperCss.h) * mh;
-    const rw = (vp.w / paperCss.w) * mw;
-    const rh = (vp.h / paperCss.h) * mh;
+    rbox(cx, ix, iy, iw, ih, 3); cx.fill();
+    if (paper) {
+      cx.save();
+      rbox(cx, ix, iy, iw, ih, 3); cx.clip();
+      cx.imageSmoothingEnabled = true;
+      cx.drawImage(paper, 0, 0, paper.width, paper.height, ix, iy, iw, ih);
+      // Live stickers so the thumbnail isn't a blank sheet
+      stickers.forEach((s) => {
+        const Assets = window.Assets;
+        const img = Assets && (Assets.get(s.key) || (s.alt && Assets.get(s.alt)));
+        if (!img || !img.width) return;
+        const sx = ix + (s.x / paperCss.w) * iw;
+        const sy = iy + (s.y / paperCss.h) * ih;
+        const hh = Math.max(4, (s.s / paperCss.h) * ih);
+        const ww = hh * (img.width / img.height);
+        cx.drawImage(img, sx - ww / 2, sy - hh / 2, ww, hh);
+      });
+      cx.restore();
+    }
+    const visW = vp.w, visH = Math.max(40, vp.h - (vp.tray && !vp.tray.side ? vp.tray.h : 0));
+    const rx = ix + (pan.x / paperCss.w) * iw;
+    const ry = iy + (pan.y / paperCss.h) * ih;
+    const rw = Math.max(8, (visW / paperCss.w) * iw);
+    const rh = Math.max(8, (visH / paperCss.h) * ih);
     cx.strokeStyle = '#E07820';
-    cx.lineWidth = 2;
-    rbox(cx, rx, ry, rw, rh, 2);
-    cx.stroke();
+    cx.lineWidth = 2.4;
+    rbox(cx, rx, ry, rw, rh, 2); cx.stroke();
+    cx.fillStyle = 'rgba(224,120,32,0.22)';
+    rbox(cx, rx, ry, rw, rh, 2); cx.fill();
     cx.restore();
-    hits.minimap = { x: mx, y: my, w: mw, h: mh };
+    hits.minimap = { x: mx - 4, y: my - 4, w: mw + 8, h: mh + 8 };
+  }
+
+  /** Tiny painted picture-frame glyph for My Drawings chip. */
+  function drawFrameGlyph(cx, x, y, s) {
+    cx.save();
+    const g = cx.createLinearGradient(x, y, x + s, y + s);
+    g.addColorStop(0, '#c48848');
+    g.addColorStop(1, '#7a4218');
+    cx.fillStyle = g;
+    cx.strokeStyle = '#2e1808';
+    cx.lineWidth = 1.4;
+    rbox(cx, x, y, s, s, 3); cx.fill(); cx.stroke();
+    cx.fillStyle = '#f2dfb8';
+    rbox(cx, x + s * 0.18, y + s * 0.18, s * 0.64, s * 0.64, 2); cx.fill();
+    cx.fillStyle = '#6a9e4a';
+    cx.beginPath();
+    cx.moveTo(x + s * 0.22, y + s * 0.72);
+    cx.lineTo(x + s * 0.42, y + s * 0.48);
+    cx.lineTo(x + s * 0.55, y + s * 0.58);
+    cx.lineTo(x + s * 0.78, y + s * 0.32);
+    cx.lineTo(x + s * 0.78, y + s * 0.72);
+    cx.closePath();
+    cx.fill();
+    cx.fillStyle = '#e07820';
+    cx.beginPath();
+    cx.arc(x + s * 0.62, y + s * 0.36, s * 0.08, 0, Math.PI * 2);
+    cx.fill();
+    cx.restore();
   }
 
   function drawTray(cx, vp) {
     const T = vp.tray;
     hits.tray = T;
     cx.save();
-    // Painted wood tray
-    const g = cx.createLinearGradient(T.x, T.y, T.x, T.y + T.h);
-    g.addColorStop(0, '#E8C48A');
-    g.addColorStop(1, '#C48A48');
-    cx.fillStyle = g;
-    rbox(cx, T.x, T.y, T.w, T.h, T.side ? 12 : 14);
-    cx.fill();
-    cx.strokeStyle = '#5a3418';
-    cx.lineWidth = 2.2;
-    cx.stroke();
+    // Painted wood tray body
+    drawWoodPlate(cx, T.x, T.y, T.w, T.h, T.side ? 10 : 12, 'rgba(90, 140, 70, 0.08)');
 
-    // Toggle tuck arrow
+    // Painted tuck tab (parchment + carved chevron)
     const tuck = T.side
-      ? { x: T.x + 6, y: T.y + T.h / 2 - 18, w: 36, h: 36 }
-      : { x: T.x + T.w / 2 - 22, y: T.y + 4, w: 44, h: 28 };
-    rbox(cx, tuck.x, tuck.y, tuck.w, tuck.h, 8);
-    cx.fillStyle = '#FFF8E7';
-    cx.fill();
-    cx.strokeStyle = '#5a4030';
-    cx.stroke();
-    drawArrowIcon(cx, tuck.x, tuck.y, Math.min(tuck.w, tuck.h), T.side ? (trayOpen ? 1 : -1) : 0);
-    // vertical tuck uses up/down chevron
-    if (!T.side) {
-      cx.fillStyle = '#5a4030';
-      cx.beginPath();
-      if (trayOpen) {
-        cx.moveTo(tuck.x + tuck.w / 2, tuck.y + tuck.h * 0.65);
-        cx.lineTo(tuck.x + tuck.w * 0.28, tuck.y + tuck.h * 0.35);
-        cx.lineTo(tuck.x + tuck.w * 0.72, tuck.y + tuck.h * 0.35);
+      ? { x: T.x + 5, y: T.y + T.h / 2 - 20, w: 34, h: 40 }
+      : { x: T.x + T.w / 2 - 28, y: T.y + 3, w: 56, h: 26 };
+    drawParchmentPlate(cx, tuck.x, tuck.y, tuck.w, tuck.h, 7);
+    cx.fillStyle = '#5a3418';
+    cx.beginPath();
+    if (T.side) {
+      const open = trayOpen;
+      const cx0 = tuck.x + tuck.w * 0.55, cy0 = tuck.y + tuck.h / 2;
+      if (open) {
+        cx.moveTo(cx0 - 6, cy0); cx.lineTo(cx0 + 6, cy0 - 9); cx.lineTo(cx0 + 6, cy0 + 9);
       } else {
-        cx.moveTo(tuck.x + tuck.w / 2, tuck.y + tuck.h * 0.35);
-        cx.lineTo(tuck.x + tuck.w * 0.28, tuck.y + tuck.h * 0.65);
-        cx.lineTo(tuck.x + tuck.w * 0.72, tuck.y + tuck.h * 0.65);
+        cx.moveTo(cx0 + 6, cy0); cx.lineTo(cx0 - 6, cy0 - 9); cx.lineTo(cx0 - 6, cy0 + 9);
       }
-      cx.closePath();
-      cx.fill();
+    } else if (trayOpen) {
+      cx.moveTo(tuck.x + tuck.w / 2, tuck.y + tuck.h * 0.68);
+      cx.lineTo(tuck.x + tuck.w * 0.28, tuck.y + tuck.h * 0.38);
+      cx.lineTo(tuck.x + tuck.w * 0.72, tuck.y + tuck.h * 0.38);
+    } else {
+      cx.moveTo(tuck.x + tuck.w / 2, tuck.y + tuck.h * 0.32);
+      cx.lineTo(tuck.x + tuck.w * 0.28, tuck.y + tuck.h * 0.62);
+      cx.lineTo(tuck.x + tuck.w * 0.72, tuck.y + tuck.h * 0.62);
     }
+    cx.closePath();
+    cx.fill();
     hits.tuck = tuck;
     if (!trayOpen) { cx.restore(); return; }
 
-    let x = T.x + 8;
-    let y = T.y + (T.side ? 10 : 34);
-
-    // Tools row — big tap targets
     hits.tools = [];
-    const toolW = T.side
-      ? Math.min(52, (T.w - 28) / 2)
-      : Math.min(48, (T.w - 16) / TOOLS.length - 4);
-    TOOLS.forEach((id, i) => {
-      const bx = T.side ? T.x + 10 + (i % 2) * (toolW + 8) : x + i * (toolW + 4);
-      const by = T.side ? y + ((i / 2) | 0) * (toolW + 6) : y;
-      const on = tool === id;
-      rbox(cx, bx, by, toolW, toolW, 10);
-      cx.fillStyle = on ? '#FFE082' : '#FFF8E7';
-      cx.fill();
-      cx.strokeStyle = '#5a4030';
-      cx.lineWidth = on ? 3 : 1.8;
-      cx.stroke();
-      if (id === 'crayon') {
-        cx.fillStyle = COLORS[colorI].hex;
-        cx.fillRect(bx + toolW * 0.35, by + toolW * 0.2, toolW * 0.3, toolW * 0.55);
-        cx.beginPath();
-        cx.moveTo(bx + toolW * 0.35, by + toolW * 0.2);
-        cx.lineTo(bx + toolW * 0.5, by + toolW * 0.08);
-        cx.lineTo(bx + toolW * 0.65, by + toolW * 0.2);
-        cx.fill();
-      } else if (id === 'marker') {
-        cx.fillStyle = '#1E88E5';
-        cx.fillRect(bx + toolW * 0.38, by + toolW * 0.15, toolW * 0.24, toolW * 0.6);
-        cx.fillRect(bx + toolW * 0.32, by + toolW * 0.12, toolW * 0.36, toolW * 0.12);
-      } else if (id === 'brush') {
-        cx.fillStyle = '#8D5524';
-        cx.fillRect(bx + toolW * 0.45, by + toolW * 0.35, toolW * 0.1, toolW * 0.4);
-        cx.fillStyle = '#43A047';
-        cx.beginPath(); cx.ellipse(bx + toolW * 0.5, by + toolW * 0.28, toolW * 0.18, toolW * 0.14, 0, 0, 7); cx.fill();
-      } else if (id === 'glitter') {
-        cx.fillStyle = '#EC407A';
-        cx.beginPath(); cx.arc(bx + toolW * 0.5, by + toolW * 0.5, toolW * 0.22, 0, 7); cx.fill();
-        cx.fillStyle = '#FFF8E7';
-        for (let k = 0; k < 4; k++) {
-          cx.beginPath();
-          cx.arc(bx + toolW * (0.35 + (k % 2) * 0.3), by + toolW * (0.35 + ((k / 2) | 0) * 0.28), 2, 0, 7);
-          cx.fill();
-        }
-      } else if (id === 'rainbow') {
-        ['#E53935', '#FB8C00', '#FDD835', '#43A047', '#1E88E5', '#8E24AA'].forEach((c, k) => {
-          cx.strokeStyle = c; cx.lineWidth = 2;
-          cx.beginPath();
-          cx.arc(bx + toolW * 0.5, by + toolW * 0.55, toolW * (0.12 + k * 0.04), Math.PI, 0);
-          cx.stroke();
-        });
-      } else if (id === 'eraser') {
-        cx.fillStyle = '#F48FB1';
-        rbox(cx, bx + toolW * 0.22, by + toolW * 0.3, toolW * 0.56, toolW * 0.36, 4);
-        cx.fill();
-      } else if (id === 'move') {
-        drawArrowIcon(cx, bx + 2, by + toolW * 0.28, toolW * 0.45, 1);
-        drawArrowIcon(cx, bx + toolW * 0.5, by + toolW * 0.28, toolW * 0.45, -1);
-      }
-      hits.tools.push({ id, x: bx, y: by, w: toolW, h: toolW });
-    });
-
-    y = T.side ? y + Math.ceil(TOOLS.length / 2) * (toolW + 6) + 6 : y + toolW + 6;
-
-    // Sizes + Undo/Redo on one painted row
     hits.sizes = [];
-    SIZES.forEach((sz, i) => {
-      const bx = T.side ? T.x + 12 + i * 48 : x + i * 42;
-      const by = y;
-      const on = sizeI === i;
-      const r = 7 + i * 4;
-      cx.beginPath();
-      cx.arc(bx + 18, by + 18, r, 0, 7);
-      cx.fillStyle = on ? COLORS[colorI].hex : '#c9b79c';
-      cx.fill();
-      cx.strokeStyle = '#5a4030';
-      cx.lineWidth = on ? 2.6 : 1.6;
-      cx.stroke();
-      hits.sizes.push({ i, x: bx, y: by, w: 40, h: 40 });
-    });
-    const ux = T.side ? T.x + 12 : x + 140;
-    const uy = y;
-    [['undo', -1], ['redo', 1]].forEach(([id, dir], i) => {
-      const bx = ux + i * 46, by = uy;
-      rbox(cx, bx, by, 42, 38, 8);
-      cx.fillStyle = '#FFF8E7';
-      cx.fill();
-      cx.strokeStyle = '#5a4030';
-      cx.stroke();
-      const disabled = id === 'undo' ? !undoStack.length : !redoStack.length;
-      cx.globalAlpha = disabled ? 0.4 : 1;
-      drawArrowIcon(cx, bx, by, 42, dir);
-      cx.globalAlpha = 1;
-      hits[id] = { x: bx, y: by, w: 42, h: 38 };
-    });
-
-    y += T.side ? 48 : 44;
-
-    // Painted crayon box — compact grid, selected crayon lifts
-    hits.crayons = [];
-    const cols = T.side ? 4 : 10;
-    const cw = Math.min(T.side ? 32 : 30, (T.w - 20) / cols - 2);
-    const ch = T.side ? 36 : 40;
-    // box plate
-    const rows = Math.ceil(COLORS.length / cols);
-    const boxH = rows * (ch + 2) + 8;
-    rbox(cx, T.x + 6, y - 4, T.w - 12, boxH, 10);
-    cx.fillStyle = '#8B5A2B';
-    cx.fill();
-    cx.strokeStyle = '#4a2e1b';
-    cx.lineWidth = 2;
-    cx.stroke();
-    COLORS.forEach((c, i) => {
-      const col = i % cols, row = (i / cols) | 0;
-      const bx = T.x + 12 + col * (cw + 2);
-      const by = y + row * (ch + 2);
-      drawCrayonLift(cx, bx, by, cw, ch - 4, c.hex, i === colorI && tool !== 'eraser' && tool !== 'move');
-      hits.crayons.push({ i, x: bx - 2, y: by - 10, w: cw + 4, h: ch + 10 });
-    });
-    y += boxH + 4;
-
-    // Actions: Stickers / Paper / My Drawings / New / Done
-    const actions = [
-      { id: 'stickers', label: 'Stickers' },
-      { id: 'paper', label: 'Paper' },
-      { id: 'gallery', label: 'My Drawings' },
-      { id: 'new', label: 'New' },
-      { id: 'done', label: 'Done' }
-    ];
     hits.actions = [];
-    const aw = Math.min(74, (T.w - 16) / (T.side ? 1 : actions.length) - 3);
-    actions.forEach((a, i) => {
-      const bx = T.side ? T.x + 10 : T.x + 8 + i * (aw + 3);
-      const by = T.side ? Math.min(y + i * 38, T.y + T.h - 40 - (actions.length - 1 - i) * 38) : Math.min(y, T.y + T.h - 40);
-      rbox(cx, bx, by, T.side ? T.w - 20 : aw, 34, 8);
-      cx.fillStyle = a.id === 'done' ? '#5ecf7a' : (drawer === a.id || (a.id === 'gallery' && galleryOpen) ? '#FFE082' : '#FFF8E7');
-      cx.fill();
-      cx.strokeStyle = '#5a4030';
-      cx.lineWidth = 1.8;
-      cx.stroke();
-      cx.fillStyle = '#3a2a18';
-      cx.font = '700 11px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.textBaseline = 'middle';
-      cx.fillText(a.label, bx + (T.side ? (T.w - 20) : aw) / 2, by + 18);
-      hits.actions.push({ id: a.id, x: bx, y: by, w: T.side ? T.w - 20 : aw, h: 34 });
-    });
+    hits.crayons = [];
+
+    if (T.side) {
+      // Landscape: two columns of big tools, then blobs + arrows, then action chips
+      let y = T.y + 10;
+      const toolW = Math.min(48, (T.w - 24) / 2);
+      TOOLS.forEach((id, i) => {
+        const bx = T.x + 8 + (i % 2) * (toolW + 6);
+        const by = y + ((i / 2) | 0) * (toolW + 5);
+        const on = tool === id;
+        drawWoodPlate(cx, bx, by, toolW, toolW, 7, on ? 'rgba(255, 200, 80, 0.28)' : 'rgba(240, 220, 170, 0.12)');
+        drawPaintedTool(cx, id, bx, by, toolW, on);
+        hits.tools.push({ id, x: bx, y: by, w: toolW, h: toolW });
+      });
+      y += Math.ceil(TOOLS.length / 2) * (toolW + 5) + 4;
+      SIZES.forEach((_, i) => {
+        const bx = T.x + 10 + i * 34, by = y, on = sizeI === i;
+        drawPaintBlob(cx, bx + 14, by + 14, 6 + i * 3.2, on ? COLORS[colorI].hex : '#b8956a', on);
+        hits.sizes.push({ i, x: bx, y: by, w: 30, h: 30 });
+      });
+      y += 34;
+      [['undo', -1], ['redo', 1]].forEach(([id, dir], i) => {
+        const bx = T.x + 10 + i * 46, by = y;
+        drawWoodPlate(cx, bx, by, 42, 34, 6, null);
+        const disabled = id === 'undo' ? !undoStack.length : !redoStack.length;
+        cx.globalAlpha = disabled ? 0.4 : 1;
+        drawPaintedArrow(cx, bx, by - 2, 42, dir);
+        cx.globalAlpha = 1;
+        hits[id] = { x: bx, y: by, w: 42, h: 34 };
+      });
+      y += 40;
+      const actions = [
+        { id: 'stickers', label: 'Stickers' },
+        { id: 'paper', label: 'Paper' },
+        { id: 'colors', label: 'Colors' },
+        { id: 'gallery', label: 'My Art', frame: 1 },
+        { id: 'new', label: 'New' },
+        { id: 'done', label: 'Done' }
+      ];
+      actions.forEach((a, i) => {
+        const bx = T.x + 8, by = Math.min(y + i * 38, T.y + T.h - 36 - (actions.length - 1 - i) * 34);
+        const on = drawer === a.id || (a.id === 'gallery' && galleryOpen) || (a.id === 'colors' && drawer === 'colors');
+        drawWoodPlate(cx, bx, by, T.w - 16, 34, 5,
+          a.id === 'done' ? 'rgba(70, 150, 55, 0.35)' : (on ? 'rgba(255, 200, 80, 0.28)' : null));
+        const labelX = a.frame ? bx + (T.w - 16) / 2 + 10 : bx + (T.w - 16) / 2;
+        if (a.frame) drawFrameGlyph(cx, bx + 8, by + 7, 20);
+        cx.font = '700 14px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'center';
+        cx.textBaseline = 'middle';
+        cx.fillStyle = 'rgba(255, 236, 200, 0.9)';
+        cx.fillText(a.label, labelX + 0.5, by + 17.5);
+        cx.fillStyle = '#2a1808';
+        cx.fillText(a.label, labelX, by + 17);
+        hits.actions.push({ id: a.id, x: bx, y: by, w: T.w - 16, h: 34 });
+      });
+    } else {
+      // Portrait: row 1 tools · row 2 sizes + undo/redo + big action chips
+      // Colors opens via Colors chip OR second tap on a draw tool
+      const topPad = 28;
+      const row1H = Math.min(50, T.h - topPad - 40);
+      const toolGap = 3;
+      const toolW = Math.min(row1H, (T.w - 12 - toolGap * (TOOLS.length - 1)) / TOOLS.length);
+      const toolsW = TOOLS.length * toolW + toolGap * (TOOLS.length - 1);
+      const x0 = T.x + (T.w - toolsW) / 2;
+      const y1 = T.y + topPad;
+      TOOLS.forEach((id, i) => {
+        const bx = x0 + i * (toolW + toolGap), by = y1;
+        const on = tool === id;
+        drawWoodPlate(cx, bx, by, toolW, toolW, 6, on ? 'rgba(255, 200, 80, 0.3)' : 'rgba(240, 220, 170, 0.1)');
+        drawPaintedTool(cx, id, bx, by, toolW, on);
+        hits.tools.push({ id, x: bx, y: by, w: toolW, h: toolW });
+      });
+
+      const y2 = y1 + toolW + 4;
+      const rowH = Math.max(34, Math.min(40, T.y + T.h - y2 - 4));
+      // Short readable labels — gallery uses painted frame + "My Art"
+      const actions = [
+        { id: 'stickers', label: 'Stickers' },
+        { id: 'paper', label: 'Paper' },
+        { id: 'colors', label: 'Colors' },
+        { id: 'gallery', label: 'My Art', frame: 1 },
+        { id: 'new', label: 'New' },
+        { id: 'done', label: 'Done' }
+      ];
+      // Left cluster: size blobs + undo/redo; right: action chips — share width
+      const pad = 5;
+      const blobN = SIZES.length;
+      const blobSlot = Math.min(26, 24 + (T.w > 420 ? 4 : 0));
+      const arrowW = Math.min(28, rowH - 2);
+      const leftCluster = blobN * blobSlot + 4 + 2 * (arrowW + 2);
+      const actGap = 3;
+      const actAvail = Math.max(160, T.w - pad * 2 - leftCluster - 2);
+      const aw = (actAvail - actGap * (actions.length - 1)) / actions.length;
+
+      SIZES.forEach((_, i) => {
+        const bx = T.x + pad + i * blobSlot, by = y2, on = sizeI === i;
+        drawPaintBlob(cx, bx + blobSlot / 2, by + rowH / 2, 4.5 + i * 2.8, on ? COLORS[colorI].hex : '#b8956a', on);
+        hits.sizes.push({ i, x: bx, y: by, w: blobSlot, h: rowH });
+      });
+      [['undo', -1], ['redo', 1]].forEach(([id, dir], i) => {
+        const bx = T.x + pad + blobN * blobSlot + 4 + i * (arrowW + 2), by = y2;
+        drawWoodPlate(cx, bx, by, arrowW, rowH, 5, null);
+        const disabled = id === 'undo' ? !undoStack.length : !redoStack.length;
+        cx.globalAlpha = disabled ? 0.4 : 1;
+        drawPaintedArrow(cx, bx - 1, by - 1, Math.min(arrowW + 2, rowH + 2), dir);
+        cx.globalAlpha = 1;
+        hits[id] = { x: bx, y: by, w: arrowW, h: rowH };
+      });
+      const actX0 = T.x + pad + leftCluster + 2;
+      actions.forEach((a, i) => {
+        const bx = actX0 + i * (aw + actGap), by = y2;
+        const on = drawer === a.id || (a.id === 'gallery' && galleryOpen);
+        // Squared wood chip (not a pill) — green wash on Done only
+        drawWoodPlate(cx, bx, by, aw, rowH, a.id === 'done' ? 3 : 5,
+          a.id === 'done' ? 'rgba(70, 150, 55, 0.38)' : (on ? 'rgba(255, 200, 80, 0.28)' : null));
+        const hasFrame = !!a.frame && aw >= 40;
+        const fs = Math.max(11, Math.min(15, aw * (hasFrame ? 0.22 : 0.30)));
+        const labelX = hasFrame ? bx + aw / 2 + 7 : bx + aw / 2;
+        if (hasFrame) drawFrameGlyph(cx, bx + 4, by + (rowH - 16) / 2, 16);
+        cx.font = '700 ' + fs + 'px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'center';
+        cx.textBaseline = 'middle';
+        cx.fillStyle = 'rgba(255, 236, 200, 0.9)';
+        cx.fillText(a.label, labelX + 0.5, by + rowH / 2 + 0.5);
+        cx.fillStyle = '#2a1808';
+        cx.fillText(a.label, labelX, by + rowH / 2);
+        hits.actions.push({ id: a.id, x: bx, y: by, w: aw, h: rowH });
+      });
+    }
     cx.restore();
   }
 
   function drawDrawer(cx, vp) {
     if (!drawer && !galleryOpen) return;
     const kind = galleryOpen ? 'gallery' : drawer;
-    const bw = Math.min(view.W - 24, 340);
-    const bh = Math.min(view.H * 0.48, kind === 'gallery' ? 320 : 220);
-    const bx = (view.W - bw) / 2, by = Math.max(vp.y + 20, (view.H - bh) / 2 - 20);
-    cx.fillStyle = 'rgba(30,24,18,0.35)';
+    const bw = Math.min(view.W - 24, kind === 'colors' ? 360 : 340);
+    const bh = Math.min(view.H * 0.52, kind === 'gallery' ? 320 : kind === 'colors' ? 260 : 220);
+    const bx = (view.W - bw) / 2, by = Math.max(vp.y + 16, (view.H - bh) / 2 - 24);
+    cx.fillStyle = 'rgba(30,24,18,0.38)';
     cx.fillRect(0, 0, view.W, view.H);
-    rbox(cx, bx, by, bw, bh, 14);
-    cx.fillStyle = '#FFF8E7';
-    cx.fill();
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.4;
-    cx.stroke();
-    cx.fillStyle = '#3a2a18';
+    drawParchmentPlate(cx, bx, by, bw, bh, 12);
+    cx.fillStyle = '#2a1808';
     cx.font = '800 18px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText(kind === 'stickers' ? 'Stickers' : kind === 'paper' ? 'Paper' : 'My Drawings', bx + bw / 2, by + 28);
+    const title = kind === 'stickers' ? 'Stickers'
+      : kind === 'paper' ? 'Paper'
+        : kind === 'colors' ? 'Crayon Box'
+          : 'My Drawings';
+    cx.fillStyle = 'rgba(255, 236, 200, 0.7)';
+    cx.fillText(title, bx + bw / 2 + 0.8, by + 30 + 0.8);
+    cx.fillStyle = '#2a1808';
+    cx.fillText(title, bx + bw / 2, by + 30);
 
-    hits.drawerClose = { x: bx + bw - 44, y: by + 10, w: 34, h: 34 };
-    rbox(cx, hits.drawerClose.x, hits.drawerClose.y, 34, 34, 8);
-    cx.fillStyle = '#FFE3C2';
-    cx.fill();
-    cx.stroke();
-    // X as two strokes (not emoji)
-    cx.strokeStyle = '#5a4030';
+    hits.drawerClose = { x: bx + bw - 44, y: by + 12, w: 34, h: 34 };
+    drawWoodPlate(cx, hits.drawerClose.x, hits.drawerClose.y, 34, 34, 6, null);
+    cx.strokeStyle = '#2a1808';
     cx.lineWidth = 3;
     cx.beginPath();
     cx.moveTo(hits.drawerClose.x + 10, hits.drawerClose.y + 10);
@@ -781,11 +1170,7 @@ const HGFreeDraw = (() => {
         const cell = 64, gap = 10, cols = Math.floor((bw - 24) / (cell + gap));
         const col = i % cols, row = (i / cols) | 0;
         const x = bx + 16 + col * (cell + gap), y = by + 48 + row * (cell + gap);
-        rbox(cx, x, y, cell, cell, 10);
-        cx.fillStyle = '#fff';
-        cx.fill();
-        cx.strokeStyle = '#5a4030';
-        cx.stroke();
+        drawWoodPlate(cx, x, y, cell, cell, 8, 'rgba(255,248,230,0.2)');
         const Assets = window.Assets;
         const img = Assets && (Assets.get(s.key) || (s.alt && Assets.get(s.alt)));
         if (img && img.width) {
@@ -800,35 +1185,45 @@ const HGFreeDraw = (() => {
       PAPERS.forEach((p, i) => {
         const cell = 56, gap = 12;
         const x = bx + 24 + i * (cell + gap), y = by + 70;
-        rbox(cx, x, y, cell, cell, 10);
+        drawWoodPlate(cx, x - 4, y - 4, cell + 8, cell + 8, 8, i === paperI ? 'rgba(255,180,60,0.3)' : null);
+        rbox(cx, x, y, cell, cell, 6);
         cx.fillStyle = p.hex;
         cx.fill();
-        cx.strokeStyle = i === paperI ? '#E07820' : '#5a4030';
-        cx.lineWidth = i === paperI ? 3.5 : 1.8;
+        cx.strokeStyle = '#2e1808';
+        cx.lineWidth = i === paperI ? 3 : 1.6;
         cx.stroke();
-        hits.papers.push({ i, x, y, w: cell, h: cell });
+        hits.papers.push({ i, x: x - 4, y: y - 4, w: cell + 8, h: cell + 8 });
+      });
+    } else if (kind === 'colors') {
+      // Painted crayon box — keep colors, wax texture
+      hits.crayons = [];
+      const cols = 10;
+      const cw = Math.min(28, (bw - 36) / cols - 2);
+      const ch = 48;
+      const boxX = bx + 14, boxY = by + 52;
+      const rows = Math.ceil(COLORS.length / cols);
+      const boxH = rows * (ch + 6) + 16;
+      drawWoodPlate(cx, boxX, boxY, bw - 28, boxH, 10, 'rgba(80, 45, 18, 0.15)');
+      COLORS.forEach((c, i) => {
+        const col = i % cols, row = (i / cols) | 0;
+        const x = boxX + 10 + col * (cw + 2);
+        const y = boxY + 10 + row * (ch + 6);
+        drawCrayonLift(cx, x, y, cw, ch - 4, c.hex, i === colorI && tool !== 'eraser' && tool !== 'move');
+        hits.crayons.push({ i, x: x - 2, y: y - 8, w: cw + 4, h: ch + 10 });
       });
     } else if (kind === 'gallery') {
       hits.gallery = [];
       const list = galleryList();
       if (!list.length) {
-        // Empty painted page icon
-        rbox(cx, bx + bw / 2 - 40, by + 90, 80, 100, 8);
-        cx.fillStyle = '#fff';
-        cx.fill();
-        cx.strokeStyle = '#5a4030';
-        cx.stroke();
+        drawParchmentPlate(cx, bx + bw / 2 - 40, by + 90, 80, 100, 8);
       }
       list.slice(0, 6).forEach((d, i) => {
         const cellW = (bw - 40) / 3 - 8, cellH = cellW * 0.85;
         const col = i % 3, row = (i / 3) | 0;
         const x = bx + 16 + col * (cellW + 10), y = by + 50 + row * (cellH + 12);
-        rbox(cx, x, y, cellW, cellH, 8);
-        cx.fillStyle = '#fff';
-        cx.fill();
-        cx.stroke();
+        drawWoodPlate(cx, x, y, cellW, cellH, 8, 'rgba(255,248,230,0.15)');
         if (d.thumbImg && d.thumbImg.complete) {
-          cx.drawImage(d.thumbImg, x + 2, y + 2, cellW - 4, cellH - 4);
+          cx.drawImage(d.thumbImg, x + 4, y + 4, cellW - 8, cellH - 8);
         } else if (d.data) {
           const img = new Image();
           img.onload = () => { d.thumbImg = img; };
@@ -916,15 +1311,15 @@ const HGFreeDraw = (() => {
     drawDrawer(cx, vp);
     drawConfirm(cx);
 
-    // Move-tool hint arrows at edges (painted)
+    // Move-tool hint arrows at edges (painted wood)
     if (tool === 'move') {
       cx.save();
-      cx.globalAlpha = 0.55;
-      [[vp.x + 8, vp.y + vp.h / 2 - 16, -1], [vp.x + vp.w - 40, vp.y + vp.h / 2 - 16, 1]].forEach(([x, y, d]) => {
-        rbox(cx, x, y, 32, 32, 8);
-        cx.fillStyle = '#FFF8E7';
-        cx.fill();
-        drawArrowIcon(cx, x, y, 32, d);
+      cx.globalAlpha = 0.7;
+      const trayCut = vp.tray && !vp.tray.side ? vp.tray.h : 0;
+      const midY = vp.y + (vp.h - trayCut) / 2 - 18;
+      [[vp.x + 8, midY, -1], [vp.x + vp.w - 44, midY, 1]].forEach(([x, y, d]) => {
+        drawWoodPlate(cx, x, y, 36, 36, 7, null);
+        drawPaintedArrow(cx, x, y, 36, d);
       });
       cx.restore();
     }
@@ -990,7 +1385,6 @@ const HGFreeDraw = (() => {
         if (s) {
           pushUndo();
           paperI = s.i;
-          // recolor background under art: draw paper then previous content with multiply? simpler: fill then redraw jpeg snapshot
           const snap = document.createElement('canvas');
           snap.width = paper.width; snap.height = paper.height;
           snap.getContext('2d').drawImage(paper, 0, 0);
@@ -1001,6 +1395,16 @@ const HGFreeDraw = (() => {
           g.drawImage(snap, 0, 0);
           drawer = null;
           dirty = 1;
+          return { type: 'ui' };
+        }
+      }
+      if (drawer === 'colors') {
+        const c = (hits.crayons || []).find((r) => inHit(p, r));
+        if (c) {
+          colorI = c.i;
+          if (tool === 'eraser' || tool === 'move') tool = lastDrawTool || 'crayon';
+          if (DRAW_TOOLS[tool]) lastDrawTool = tool;
+          drawer = null;
           return { type: 'ui' };
         }
       }
@@ -1022,7 +1426,10 @@ const HGFreeDraw = (() => {
     // Two-finger pan starts when second pointer lands
     if (pointers.size >= 2) {
       const pts = [...pointers.values()];
-      panDrag = { x0: (pts[0].x + pts[1].x) / 2, y0: (pts[0].y + pts[1].y) / 2, panX: pan.x, panY: pan.y };
+      panDrag = {
+        x0: (pts[0].x + pts[1].x) / 2, y0: (pts[0].y + pts[1].y) / 2,
+        panX: pan.x, panY: pan.y, moved: 0
+      };
       drawing = 0;
       return { type: 'pan' };
     }
@@ -1034,15 +1441,32 @@ const HGFreeDraw = (() => {
     if (hits.undo && inHit(p, hits.undo)) { undo(); return { type: 'ui' }; }
     if (hits.redo && inHit(p, hits.redo)) { redo(); return { type: 'ui' }; }
     const t = (hits.tools || []).find((r) => inHit(p, r));
-    if (t) { tool = t.id; activeSticker = -1; return { type: 'ui' }; }
+    if (t) {
+      // Second tap on crayon/marker/brush/glitter/rainbow opens the crayon box
+      if (t.id === tool && (t.id === 'crayon' || t.id === 'marker' || t.id === 'brush' || t.id === 'glitter' || t.id === 'rainbow')) {
+        drawer = 'colors'; galleryOpen = 0;
+      } else {
+        tool = t.id;
+        if (DRAW_TOOLS[t.id]) lastDrawTool = t.id;
+      }
+      activeSticker = -1;
+      return { type: 'ui' };
+    }
     const sz = (hits.sizes || []).find((r) => inHit(p, r));
     if (sz) { sizeI = sz.i; return { type: 'ui' }; }
     const cr = (hits.crayons || []).find((r) => inHit(p, r));
-    if (cr) { colorI = cr.i; if (tool === 'eraser' || tool === 'move') tool = 'crayon'; return { type: 'ui' }; }
+    if (cr) {
+      colorI = cr.i;
+      if (tool === 'eraser' || tool === 'move') tool = lastDrawTool || 'crayon';
+      if (DRAW_TOOLS[tool]) lastDrawTool = tool;
+      if (drawer === 'colors') drawer = null;
+      return { type: 'ui' };
+    }
     const act = (hits.actions || []).find((r) => inHit(p, r));
     if (act) {
       if (act.id === 'stickers') { drawer = 'stickers'; galleryOpen = 0; }
       else if (act.id === 'paper') { drawer = 'paper'; galleryOpen = 0; }
+      else if (act.id === 'colors') { drawer = 'colors'; galleryOpen = 0; }
       else if (act.id === 'gallery') { galleryOpen = 1; drawer = null; persistDraft(1); }
       else if (act.id === 'new') { newAsk = 1; }
       else if (act.id === 'done') {
@@ -1059,30 +1483,33 @@ const HGFreeDraw = (() => {
       pan.x = ((x - m.x) / m.w) * paperCss.w - vp.w / 2;
       pan.y = ((y - m.y) / m.h) * paperCss.h - vp.h / 2;
       clampPan();
+      didScroll = 1;
       return { type: 'pan' };
     }
 
     if (!inViewport(x, y)) return null;
 
-    // Sticker interact
     const pp = screenToPaper(x, y);
-    const si = hitStickerAt(pp.x, pp.y);
-    if (si >= 0 && tool !== 'eraser') {
-      activeSticker = si;
-      stickerDrag = { i: si, ox: pp.x - stickers[si].x, oy: pp.y - stickers[si].y };
-      return { type: 'sticker' };
-    }
 
     if (tool === 'move') {
-      panDrag = { x0: x, y0: y, panX: pan.x, panY: pan.y, single: 1 };
+      // Move tool: drag stickers, or pan the page
+      const si = hitStickerAt(pp.x, pp.y);
+      if (si >= 0) {
+        activeSticker = si;
+        stickerDrag = { i: si, ox: pp.x - stickers[si].x, oy: pp.y - stickers[si].y };
+        return { type: 'sticker' };
+      }
+      panDrag = { x0: x, y0: y, panX: pan.x, panY: pan.y, single: 1, moved: 0 };
       return { type: 'pan' };
     }
 
-    // Draw — stickers stay editable until she draws over them
+    // Draw tools: paint under the finger. Stickers flatten when she draws over them
+    // (never steal the stroke — that broke draw-after-scroll when a sticker sat under the finger).
     if (hitStickerAt(pp.x, pp.y) >= 0) flattenStickersOntoPaper();
     activePtr = ptrId == null ? 1 : ptrId;
     drawing = 1;
     pushUndo();
+    strokeCount += 1;
     last = pp;
     strokeSegment(pp.x, pp.y, pp.x, pp.y, 0);
     scribbleSound(0);
@@ -1115,9 +1542,13 @@ const HGFreeDraw = (() => {
           cx0 = (pts[0].x + pts[1].x) / 2;
           cy0 = (pts[0].y + pts[1].y) / 2;
         }
-        pan.x = panDrag.panX - (cx0 - panDrag.x0);
-        pan.y = panDrag.panY - (cy0 - panDrag.y0);
+        const nx = panDrag.panX - (cx0 - panDrag.x0);
+        const ny = panDrag.panY - (cy0 - panDrag.y0);
+        if (Math.hypot(nx - pan.x, ny - pan.y) > 1.5) panDrag.moved = 1;
+        pan.x = nx;
+        pan.y = ny;
         clampPan();
+        if (panDrag.moved) didScroll = 1;
         return { type: 'pan' };
       }
     }
@@ -1147,6 +1578,11 @@ const HGFreeDraw = (() => {
     pointers.delete(id);
     if (pointers.size < 2) pinch = null;
     if (pointers.size === 0) {
+      // After a Move-tool scroll, snap back to the last draw tool so one finger draws again
+      if (panDrag && panDrag.moved && tool === 'move') {
+        tool = DRAW_TOOLS[lastDrawTool] ? lastDrawTool : 'crayon';
+        activeSticker = -1;
+      }
       panDrag = null;
       stickerDrag = null;
       drawing = 0;
@@ -1155,7 +1591,10 @@ const HGFreeDraw = (() => {
       persistDraft(0);
     } else if (panDrag && pointers.size === 1) {
       const pts = [...pointers.values()];
-      panDrag = { x0: pts[0].x, y0: pts[0].y, panX: pan.x, panY: pan.y, single: tool === 'move' ? 1 : 0 };
+      panDrag = {
+        x0: pts[0].x, y0: pts[0].y, panX: pan.x, panY: pan.y,
+        single: tool === 'move' ? 1 : 0, moved: panDrag.moved || 0
+      };
     }
   }
 
@@ -1171,7 +1610,9 @@ const HGFreeDraw = (() => {
       pan: { ...pan }, paperCss: { ...paperCss },
       stickers: stickers.length, undo: undoStack.length, redo: redoStack.length,
       hits: JSON.parse(JSON.stringify(hits)),
-      marks: undoStack.length + stickers.length
+      // Uncapped stroke count — undo stack caps at 12 and was falsely failing drawAfterScroll
+      marks: strokeCount + stickers.length,
+      strokeCount, didScroll, lastDrawTool
     };
   }
 
