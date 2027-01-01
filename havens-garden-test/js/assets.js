@@ -407,6 +407,11 @@ const AssetPaths = Object.assign({
   butterfly02: 'assets/props/butterfly-02.png',
   butterfly03: 'assets/bugs/butterfly.png',
   butterfly04: 'assets/props/butterfly-01.png',
+  // Free Draw stickers — moths & fireflies (approved painted game art)
+  moth1: 'assets/world3/moth-1.webp',
+  moth2: 'assets/world3/moth-2.webp',
+  firefly1: 'assets/runner/firefly-1.webp',
+  firefly2: 'assets/runner/firefly-2.webp',
   // M3 hand-painted storybook sidelines + market
   sbBarnRed: 'assets/storybook/barn-red.png',
   sbBarnHoney: 'assets/storybook/barn-honey.png',

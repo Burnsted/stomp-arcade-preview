@@ -216,6 +216,19 @@ const AudioFX = (() => {
       tone(880, 0.04, 'sine', 0.03);
       setTimeout(() => tone(990, 0.04, 'triangle', 0.025), 40);
     },
+    /** Soft crayon scribble while Free Draw strokes (respects mute). */
+    scribble(speed) {
+      const s = Math.max(0, Math.min(1.5, (speed || 200) / 600));
+      noiseBurst(0.045 + s * 0.02, 0.018 + s * 0.01, 900 + s * 500);
+      tone(180 + s * 40, 0.03, 'triangle', 0.012);
+    },
+    /** Tiny sparkle when a sticker lands. */
+    sparkle() {
+      tone(988, 0.05, 'sine', 0.05);
+      setTimeout(() => tone(1319, 0.06, 'triangle', 0.04), 35);
+      setTimeout(() => tone(1568, 0.05, 'sine', 0.03), 70);
+      noiseBurst(0.04, 0.015, 2400);
+    },
     suspend() { try { ac && ac.suspend(); } catch (e) {} },
     resume() { try { ac && ac.resume(); } catch (e) {} }
   };

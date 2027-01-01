@@ -145,6 +145,10 @@ const HGSystems = (() => {
     Object.keys(artKeep).forEach((k) => { e.cbnArtStickers[k] = 1; });
     if (!Array.isArray(e.kidArtGallery)) e.kidArtGallery = [];
     e.kidArtGallery = e.kidArtGallery.filter((it) => it && it.id && it.thumb).slice(0, 12);
+    // Free Draw studio draft + My Drawings gallery (v0.1.202)
+    if (e.freeDrawDraft && typeof e.freeDrawDraft === 'object' && !e.freeDrawDraft.data) e.freeDrawDraft = null;
+    if (!Array.isArray(e.freeDrawGallery)) e.freeDrawGallery = [];
+    e.freeDrawGallery = e.freeDrawGallery.filter((it) => it && it.id && it.data).slice(0, 10);
     if (!Array.isArray(e.cbnGalleryWall)) e.cbnGalleryWall = e.cbnDone.slice();
     else {
       e.cbnGalleryWall = e.cbnGalleryWall.filter((id) => {

@@ -47,6 +47,7 @@ const HGColorStudio = (() => {
 
   function setView(W, H, padT, padB) {
     view = { W: W | 0, H: H | 0, padT: padT | 0, padB: padB | 0 };
+    if (mode === 'free' && window.HGFreeDraw) HGFreeDraw.setView(W, H, padT, padB);
   }
 
   /** One sheet of paper per picture: it is cut once and never again, so turning the tablet keeps her drawing. */
@@ -500,6 +501,7 @@ const HGColorStudio = (() => {
   }
 
   function exportThumb() {
+    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.exportThumb();
     const out = document.createElement('canvas');
     out.width = 256; out.height = 220;
     const g = out.getContext('2d');
@@ -525,10 +527,16 @@ const HGColorStudio = (() => {
     mode = 'free'; title = 'Free Draw'; clearAsk = 0; cheerT = 0; flyT = 0;
     crayon = 0; brushI = 1; erasing = 0; bucket = 0;
     page = null; drawing = 0; activePtr = null; nudgeT = 0;
-    layoutPage();
-    paint.getContext('2d').clearRect(0, 0, paint.width, paint.height);
-    ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
-    strokes = [];
+    // Ted 202: Free Draw studio lives in HGFreeDraw (fullscreen paper, crayon tools, pan)
+    if (window.HGFreeDraw) {
+      HGFreeDraw.setView(view.W, view.H, view.padT, view.padB);
+      HGFreeDraw.start();
+    } else {
+      layoutPage();
+      paint.getContext('2d').clearRect(0, 0, paint.width, paint.height);
+      ink.getContext('2d').clearRect(0, 0, ink.width, ink.height);
+      strokes = [];
+    }
   }
   function startTracePick() {
     mode = 'trace-pick'; title = 'Trace & Color'; clearAsk = 0; flyT = 0;
@@ -1203,6 +1211,10 @@ const HGColorStudio = (() => {
     else if (mode === 'trace-pick') {
       if (!help.bgDrawn) { cx.fillStyle = '#FFF6E5'; cx.fillRect(0, 0, W, H); }
       drawTracePick(cx, W, H, padT, padB);
+    } else if (mode === 'free' && window.HGFreeDraw) {
+      // Meadow/cream already painted by host; studio fills edge-to-edge under banner
+      HGFreeDraw.setView(W, H, padT, padB);
+      HGFreeDraw.draw(cx);
     } else drawStudio(cx, W, H, padT, padB, help);
   }
 
@@ -1211,6 +1223,7 @@ const HGColorStudio = (() => {
   }
 
   function press(x, y, ptrId) {
+    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.press(x, y, ptrId);
     const p = { x, y };
     if (clearAsk) {
       if (inHit(p, hits.clearYes)) { clearPage(); clearAsk = 0; return { type: 'cleared' }; }
@@ -1288,6 +1301,7 @@ const HGColorStudio = (() => {
   }
 
   function move(x, y, ptrId) {
+    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.move(x, y, ptrId);
     if (mode === 'trace-pick' && pickDrag) {
       const dy = pickDrag.y0 - y;
       if (Math.abs(dy) > 6) pickDrag.moved = 1;
@@ -1314,6 +1328,7 @@ const HGColorStudio = (() => {
   }
 
   function release(ptrId) {
+    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.release(ptrId);
     if (mode === 'trace-pick' && pickDrag) {
       const pic = pickDrag.pic;
       const moved = pickDrag.moved;
@@ -1329,6 +1344,7 @@ const HGColorStudio = (() => {
   }
 
   function tick(dt) {
+    if (mode === 'free' && window.HGFreeDraw) return HGFreeDraw.tick(dt);
     if (nudgeT > 0) nudgeT = Math.max(0, nudgeT - dt);
     if (cheerT > 0) cheerT = Math.max(0, cheerT - dt);
     if (flyT > 0) {
@@ -1349,6 +1365,16 @@ const HGColorStudio = (() => {
   }
 
   function peek() {
+    if (mode === 'free' && window.HGFreeDraw) {
+      const p = HGFreeDraw.peek();
+      return Object.assign({
+        crayon: 0, brushI: 1, erasing: 0, bucket: 0, clearAsk: 0, cheerT: 0, flyT: 0,
+        pageBox: { x: 0, y: 0, w: view.W, h: view.H },
+        outlineId, outlineLevel, title, pickScroll, svgReady,
+        tracePathI: 0, tracePathCount: 0, traceProg: [],
+        outlines: catalog().map((o) => o.id)
+      }, p);
+    }
     return {
       mode, marks, crayon, brushI, erasing, bucket, clearAsk, cheerT, flyT, pageBox,
       outlineId, outlineLevel, title, pickScroll, svgReady,

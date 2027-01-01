@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.201-howto';
+const VER = 'v0.1.202-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5144,6 +5144,9 @@ function bankFinishedRun(res) {
 
 function goTitleHome() {
   bankRunIfLeaving();
+  if (state === ST.COLOR_STUDIO && window.HGFreeDraw && window.HGColorStudio && HGColorStudio.mode === 'free') {
+    try { HGFreeDraw.persistDraft(1); } catch (e) {}
+  }
   placesOpen = 0;
   menuScrollY = 0;
   menuDragOrigin = null;
@@ -5233,6 +5236,9 @@ function goBackNav() {
   if (state === ST.CBN) { enterCbnMap(); return; }
   if (state === ST.CBNMAP) { enterColorHub(); return; }
   if (state === ST.COLOR_STUDIO) {
+    if (window.HGFreeDraw && window.HGColorStudio && HGColorStudio.mode === 'free') {
+      try { HGFreeDraw.persistDraft(1); } catch (e) {}
+    }
     if (window.HGColorStudio && HGColorStudio.mode === 'trace') {
       HGColorStudio.startTracePick();
       AudioFX.ui();
@@ -15602,7 +15608,10 @@ function ptr(e) {
   const r = cv.getBoundingClientRect();
   const sx = r.width ? W / r.width : 1;
   const sy = r.height ? H / r.height : 1;
-  return { x: (t.clientX - r.left) * sx, y: (t.clientY - r.top) * sy, id: t.identifier != null ? t.identifier : 'm' };
+  // Prefer pointerId (Pointer Events) so Free Draw can pinch / two-finger pan
+  const id = t.pointerId != null ? t.pointerId
+    : (t.identifier != null ? t.identifier : 'm');
+  return { x: (t.clientX - r.left) * sx, y: (t.clientY - r.top) * sy, id };
 }
 function inRect(p, r) { return r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
 
