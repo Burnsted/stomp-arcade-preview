@@ -47,6 +47,7 @@ const HGCbn = (() => {
   let onReward = null;
   let onPersist = null;
   let getSave = null;
+  let onWrong = null;
 
   const pointers = new Map();
   const labelCache = Object.create(null);
@@ -55,6 +56,7 @@ const HGCbn = (() => {
     onReward = h.onReward || null;
     onPersist = h.onPersist || null;
     getSave = h.getSave || null;
+    onWrong = h.onWrong || null;
   }
 
   function getProbe() {
@@ -472,9 +474,10 @@ const HGCbn = (() => {
     if (i < 0 || !pic || fills[i]) return false;
     const need = pic.r[i][0];
     if (need !== selected) {
-      wiggle = { i, t: 0.35 };
+      wiggle = { i, t: 0.45 };
       toast = 'Try color ' + need;
-      toastT = 1.1;
+      toastT = 1.4;
+      if (typeof onWrong === 'function') { try { onWrong(need); } catch (e) {} }
       return false;
     }
     undoStack.push(i);
@@ -532,7 +535,8 @@ const HGCbn = (() => {
 
   function spawnButterflies() {
     butterflies = [];
-    const cols = ['#FF6BA8', '#FFD400', '#4DB7FF', '#A56BFF', '#FF6B4A', '#3DBE5A', '#FF9ECD', '#FFF56A'];
+    // Ted L: no dress-pink butterflies
+    const cols = ['#FFD400', '#4DB7FF', '#A56BFF', '#FF8A3A', '#2EC4B6', '#3DBE5A', '#6B8CFF', '#FFF56A'];
     const n = 8 + ((Math.random() * 5) | 0);
     for (let i = 0; i < n; i++) {
       butterflies.push({

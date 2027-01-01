@@ -6,7 +6,7 @@
 const HGName = (() => {
   const MAX = 12;
   const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'];
-  let el = null, letters = '', opts = {}, asking = false;
+  let el = null, letters = '', opts = {};
 
   const CSS = `
 #nameAsk{position:fixed;inset:0;z-index:8;background:#FEF9E9;color:#4A2E1B;font-family:Fredoka,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;padding:max(14px,env(safe-area-inset-top)) 8px max(18px,env(safe-area-inset-bottom));box-sizing:border-box;text-align:center;touch-action:manipulation}
@@ -30,7 +30,6 @@ const HGName = (() => {
   function name() { return pretty(letters.replace(/ +/g, ' ').trim()); }
 
   function press(k) {
-    if (asking) return;
     if (k === 'DEL') letters = letters.slice(0, -1);
     else if (k === ' ') { if (letters && !letters.endsWith(' ') && letters.length < MAX) letters += ' '; }
     else if (letters.length < MAX) letters += k;
@@ -55,33 +54,32 @@ const HGName = (() => {
     a.textContent = h; c.textContent = p; d.append(a, c); return d;
   }
   function typing() {
-    asking = false; el.textContent = '';
+    el.textContent = '';
     const box = document.createElement('div'); box.id = 'nameBox'; box.setAttribute('aria-live', 'polite');
     const keys = document.createElement('div'); keys.id = 'nameKeys';
     ROWS.forEach((r) => { const d = document.createElement('div'); for (const ch of r) d.append(btn(ch, '', () => press(ch))); keys.append(d); });
     const row = document.createElement('div'); row.id = 'nameRow';
-    row.append(btn('Erase', 'big no', () => press('DEL')), btn('Space', 'big', () => press(' ')), btn('Done!', 'big go', confirm));
+    row.append(btn('Erase', 'big no', () => press('DEL')), btn('Space', 'big', () => press(' ')), btn('Done!', 'big go', finish));
     el.append(head('What is your name?', 'Tap the letters to spell it.'), box, keys, row);
     paintName();
   }
-  function confirm() {
+  /** Ted 195: Done! / Enter saves and closes right away — no spell-check confirm card. */
+  function finish() {
     const n = name(); if (n.length < 2) return;
     if (opts.onKey) opts.onKey();
-    asking = true; el.textContent = '';
-    const row = document.createElement('div'); row.id = 'nameRow';
-    row.append(btn('Fix it', 'big no', typing), btn("Yes, let's play!", 'big go', () => { close(); opts.onDone(n); }));
-    el.append(head('Hi, ' + n + '!', 'Did you spell it right?'), row);
+    close();
+    if (opts.onDone) opts.onDone(n);
   }
   function onKeyDown(e) {
     if (!el) return;
     e.stopImmediatePropagation();
     if (e.key === 'Escape' && opts.canClose) { close(); return; }
-    if (e.key === 'Enter') { if (e.target && e.target.tagName === 'BUTTON') return; e.preventDefault(); if (!asking) confirm(); return; }
+    if (e.key === 'Enter') { if (e.target && e.target.tagName === 'BUTTON') return; e.preventDefault(); finish(); return; }
     if (e.key === 'Backspace') { e.preventDefault(); press('DEL'); return; }
     if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key.toUpperCase()); }
   }
   function close() {
-    if (el) el.remove(); el = null; asking = false;
+    if (el) el.remove(); el = null;
     window.removeEventListener('keydown', onKeyDown, true);
   }
   function open(o) {

@@ -342,6 +342,62 @@ const HGNursery = (() => {
     };
   }
 
+  /**
+   * Layouts drawn for one picture each: the wide greenhouse, and the yard with two big beds.
+   * spots: [x, y] roots in picture units; box: tap area around a root; signs: middle of each row's box front.
+   */
+  function makeLayout(o) {
+    const [pw, ph] = o.plateSize;
+    const slots = o.spots.map((p, i) => ({
+      i, id: o.key + '_' + i, bedId: i, planter: o.planter(i), slot: i, grid: o.rows ? { row: (i / 4) | 0, col: i % 4 } : null,
+      active: !o.rows || i < o.rows * 4,
+      nx: p[0] / pw, ny: p[1] / ph, rootX: p[0], rootY: p[1],
+      hitX: p[0] - o.box[0] / 2, hitY: p[1] - o.box[1] + 22, hitW: o.box[0], hitH: o.box[1],
+      hitNx: (p[0] - o.box[0] / 2) / pw, hitNy: (p[1] - o.box[1] + 22) / ph, hitNw: o.box[0] / pw, hitNh: o.box[1] / ph,
+      plantScale: typeof o.scale === 'function' ? o.scale(i) : o.scale, drawOrder: p[1], revealPanScreenPx: null
+    }));
+    const n = slots.filter((s) => s.active).length;
+    return {
+      id: o.id, key: o.key, kind: o.kind, plateSize: o.plateSize, phoneScale: 1, plate: o.plate, plateNoLip: o.plate,
+      layers: { soilDry: null, soilWet: null, frontLip: null }, planterCount: o.signs.length, slotsPerPlanter: n / o.signs.length,
+      slotCount: slots.length, activeCount: n, capacityTarget: n, overlapPairs: [], routing: 'exclusive-rect',
+      // Smaller than any screen, so the picture always just fills the width
+      view: { nativeToScreenScale: 0.4, uniformZoomOverFit: 1, defaultPanScreenPx: { x: 0, y: 0 } },
+      planters: o.beds || [], slots, signs: o.signs, girl: o.girl, wide: o.wide ? 1 : 0, kit: 1, raw: null
+    };
+  }
+  const WIDE = [1180, 900];
+  function wideSize(key) {
+    const rows = rowsForKey(key), spots = [];
+    // Front left, front right, back left, back right: the same row order as the tall greenhouse
+    [[34, 742, 462], [684, 742, 462], [60, 533, 442], [678, 533, 442]].forEach(([x, y, w]) => {
+      for (let c = 0; c < 4; c++) spots.push([x + 26 + (w - 52) * (c + 0.5) / 4, y]);
+    });
+    return makeLayout({
+      id: { small: 'S', medium: 'M', large: 'L' }[key], key, kind: 'greenhouse-wide', plateSize: WIDE, wide: 1, rows, spots,
+      plate: TIERS + 'wide-' + (rows - 1) + '.webp', planter: (i) => (i / 4) | 0, box: [100, 164], scale: (i) => (i < 8 ? 0.62 : 0.54),
+      signs: [[265, 820], [915, 820], [281, 596], [899, 596]], girl: { x: 590, y: 706, h: 236 }
+    });
+  }
+  function bouquetBeds(wide) {
+    const beds = wide ? [[96, 590, 440, 210], [644, 590, 440, 210]] : [[8, 580, 182, 156], [200, 580, 182, 156]];
+    const back = wide ? 636 : 612, front = wide ? 682 : 640, spots = [];
+    beds.forEach(([x, , w]) => {
+      [0.19, 0.48, 0.77].forEach((u) => spots.push([x + w * u, back]));
+      [0.29, 0.58, 0.84].forEach((u) => spots.push([x + w * u, front]));
+    });
+    return makeLayout({
+      id: 'O', key: 'outdoor', kind: 'bouquet-beds', plateSize: wide ? WIDE : [390, 844], wide, spots, planter: (i) => (i / 6) | 0,
+      plate: BASE + 'plates/beds-' + (wide ? 'wide' : 'tall') + '.webp', box: wide ? [120, 46] : [50, 28], scale: wide ? 0.92 : 0.44,
+      beds: beds.map(([x, y, w, h], i) => ({ id: i, bedId: i, x, y, w, h })),
+      signs: beds.map(([x, y, w, h]) => [x + w / 2, y + h - (wide ? 52 : 36)]),
+      girl: wide ? { x: 590, y: 690, h: 240 } : { x: 195, y: 568, h: 176 }
+    });
+  }
+  let wide = 0;
+  /** Tablets held sideways and computers get the wide pictures. */
+  function setWide(on) { wide = on ? 1 : 0; }
+
   function loadImg(src) {
     if (!src) return Promise.resolve(null);
     if (imgCache[src]) return Promise.resolve(imgCache[src]);
@@ -435,6 +491,12 @@ const HGNursery = (() => {
         outdoor: normalizeSize(outdoor, 'outdoor'),
         kit: useKit ? 1 : 0
       };
+      if (useKit) {
+        // Haven stands on the floor in front of the doors, clear of the back row's sign
+        [['small', 520, 196], ['medium', 470, 180], ['large', 412, 164]].forEach(([k, y, h]) => { map.sizes[k].girl = { x: 195, y, h }; });
+        map.wide = { small: wideSize('small'), medium: wideSize('medium'), large: wideSize('large') };
+        map.beds = [bouquetBeds(0), bouquetBeds(1)];
+      }
       growth = normalizeGrowth(growthRaw, root);
       // greenhouse-tiers: keep species growth sprites (daisy/tulip/sunflower/bluebell)
       // so each row can read as a distinct flower — Ted's approved still. Empty pots
@@ -490,7 +552,7 @@ const HGNursery = (() => {
   function sizeForGh(ghSize) {
     if (!map) return null;
     // Tier plates: which rows are built (not legacy S/M/L fill counts)
-    if (map.kit) return map.sizes[SIZE_KEYS[tier - 1]];
+    if (map.kit) return (wide ? map.wide : map.sizes)[SIZE_KEYS[tier - 1]];
     return map.sizes[SIZE_KEYS[Math.min(2, ghSize | 0)]];
   }
 
@@ -526,7 +588,7 @@ const HGNursery = (() => {
   }
 
   function outdoorDef() {
-    return map ? map.outdoor : null;
+    return map ? (map.beds ? map.beds[wide] : map.outdoor) : null;
   }
 
   function ghInfo(ghSize) {
@@ -747,7 +809,7 @@ const HGNursery = (() => {
   function kitEmptyPot() { return img(KIT_POTS + 'pot-empty.png'); }
 
   return {
-    load, setTier, plateForTier, ready, getMap, getGrowth, sizeForGh, slotCount, activeSlotIndices, isSlotActive,
+    load, setWide, setTier, plateForTier, ready, getMap, getGrowth, sizeForGh, slotCount, activeSlotIndices, isSlotActive,
     slotDef, planters, outdoorDef, ghInfo, migrateBedsArray, migrateBedsArrayLegacy,
     layerImages, growthStage,
     growthImg, warmImages, loadImg, nearestRootIndex, exclusiveHitIndex, measureExclusiveHits,

@@ -9,25 +9,26 @@
   // Metal-looking medal discs (Bronze / Silver / Gold must read clearly)
   const TIER_COLOR = { bronze: '#b87333', silver: '#c5cdd8', gold: '#e8b923' };
 
-  /** One row per mode — kid-short titles + goals. */
+  /** One row per mode: the same job each time, with a bigger number. */
   const MODES = [
     {
       id: 'runner',
-      title: 'Flower Runner',
+      title: 'Flower Run',
       icon: 'flower',
       modeKey: 'run',
-      bronze: { goal: 20, label: 'Pick 20 flowers in one run', unit: 'flowers' },
-      silver: { goal: 3, label: 'Fill 3 full baskets', unit: 'baskets' },
-      gold: { goal: 1, label: 'Bring a lost chick home', unit: 'chicks', altGoal: 10, altLabel: 'Fill 10 full baskets' }
+      // Journey map v1: Bronze 20 flowers in one run, Silver 3 baskets, Gold 10 baskets
+      bronze: { goal: 20, label: 'Pick 20 flowers in one run', unit: 'runFlowers' },
+      silver: { goal: 3, label: 'Fill 3 baskets', unit: 'baskets' },
+      gold: { goal: 10, label: 'Fill 10 baskets', unit: 'baskets' }
     },
     {
       id: 'greenhouse',
       title: 'Master Grower',
       icon: 'seed',
       modeKey: 'greenhouse',
-      bronze: { goal: 5, label: 'Grow 5 flowers', unit: 'grown' },
-      silver: { goal: 3, label: 'Finish all 3 seed levels', unit: 'levels' },
-      gold: { goal: 4, label: 'Grow every flower type', unit: 'types' }
+      bronze: { goal: 3, label: 'Grow 3 flowers', unit: 'grown' },
+      silver: { goal: 10, label: 'Grow 10 flowers', unit: 'grown' },
+      gold: { goal: 25, label: 'Grow 25 flowers', unit: 'grown' }
     },
     {
       id: 'butterfly',
@@ -36,7 +37,7 @@
       modeKey: 'butterflies',
       bronze: { goal: 5, label: 'Catch 5 butterflies', unit: 'caught' },
       silver: { goal: 20, label: 'Catch 20 butterflies', unit: 'caught' },
-      gold: { goal: 4, label: 'Find every butterfly kind', unit: 'kinds' }
+      gold: { goal: 40, label: 'Catch 40 butterflies', unit: 'caught' }
     },
     {
       id: 'cbn',
@@ -53,32 +54,39 @@
       icon: 'bouquet',
       modeKey: 'market',
       bronze: { goal: 1, label: 'Sell 1 bouquet', unit: 'sales' },
-      silver: { goal: 10, label: 'Sell 10 bouquets', unit: 'sales' },
-      gold: { goal: 25, label: 'Sell 25 bouquets', unit: 'sales' }
+      silver: { goal: 5, label: 'Sell 5 bouquets', unit: 'sales' },
+      gold: { goal: 15, label: 'Sell 15 bouquets', unit: 'sales' }
     },
     {
       id: 'hive',
       title: 'Honey Bee',
       icon: 'honey',
       modeKey: 'hive',
-      bronze: { goal: 1, label: 'Bring home 1 bee', unit: 'bees' },
-      silver: { goal: 1, label: 'Fill the honey shelf', unit: 'shelf' },
-      gold: { goal: 5, label: 'Fill the shelf 5 times', unit: 'shelfFills' }
+      bronze: { goal: 4, label: 'Fill 4 honey jars', unit: 'jars' },
+      silver: { goal: 12, label: 'Fill 12 honey jars', unit: 'jars' },
+      gold: { goal: 24, label: 'Fill 24 honey jars', unit: 'jars' }
     },
     {
       id: 'bugbook',
       title: 'Garden Explorer',
       icon: 'bug',
       modeKey: 'bugbook',
-      bronze: { goal: 5, label: 'Find 5 bugs', unit: 'bugs' },
-      silver: { goal: 0.5, label: 'Fill half the book', unit: 'bookFrac' },
-      gold: { goal: 1, label: 'Fill the whole book', unit: 'bookFrac' }
+      // Journey map v1: World 1 bugs N / 12 — gate opens when all found
+      bronze: { goal: 5, label: 'Find 5 World 1 bugs', unit: 'bugs' },
+      silver: { goal: 8, label: 'Find 8 World 1 bugs', unit: 'bugs' },
+      gold: { goal: 12, label: 'Find all 12 World 1 bugs', unit: 'bugs' }
     }
   ];
 
-  const BUG_BOOK_KINDS = ['ladybug', 'grasshopper', 'butterfly', 'bee'];
+  /** World 1 Bug Book goal (approved journey map v1). */
+  const WORLD1_BUG_GOAL = 12;
+  /** Crawlers + every World 1 butterfly kind counted toward the book. */
+  const BUG_BOOK_KINDS = ['ladybug', 'bee', 'grasshopper'];
   const FLOWER_TYPES = ['daisy', 'tulip', 'sunflower', 'bluebell'];
-  const BUTTERFLY_KINDS = ['monarch', 'morpho', 'swallowtail', 'meadow'];
+  const BUTTERFLY_KINDS = [
+    'monarch', 'morpho', 'swallowtail', 'meadow',
+    'copper', 'cloud', 'lilac', 'dusk', 'ember'
+  ];
 
   function freshBadgeState() {
     const earned = {};
@@ -104,6 +112,7 @@
         beesHome: 0,
         shelfFullOnce: 0,
         shelfFills: 0,
+        jarsFilled: 0,
         bugsFound: 0
       },
       celebrated: {}
@@ -204,13 +213,20 @@
       ex.shelfFills = Math.max(ex.shelfFills | 0, c.shelfFills | 0);
     }
     if ((c.shelfFills | 0) > 0) c.shelfFullOnce = 1;
+    if (runtime.jarFilled) c.jarsFilled = (c.jarsFilled | 0) + (runtime.jarFilled | 0);
+    // Older saves only counted full shelves (4 jars each)
+    c.jarsFilled = Math.max(c.jarsFilled | 0, (c.shelfFills | 0) * 4);
 
-    // Bugs found: unique kinds in extras.bugs
+    // Bugs found: one for each picture filled in the Bug Book
     let found = 0;
-    BUG_BOOK_KINDS.forEach((k) => { if ((bugs[k] | 0) > 0) found++; });
+    if (typeof HGBugs1 !== 'undefined' && HGBugs1 && HGBugs1.count) {
+      found = HGBugs1.count(ex);
+    } else {
+      BUG_BOOK_KINDS.forEach((k) => { if ((bugs[k] | 0) > 0) found++; });
+      const seen = ex.discoveredButterflies || {};
+      BUTTERFLY_KINDS.forEach((k) => { if (seen[k]) found++; });
+    }
     c.bugsFound = Math.max(c.bugsFound | 0, found);
-    if (save && Array.isArray(save.baskets)) { /* noop */ }
-    c.fullBaskets = Math.max(c.fullBaskets | 0, (save && save.baskets) | 0);
 
     return b;
   }
@@ -221,42 +237,23 @@
     const t = def[tier];
     const c = counters || {};
     let have = 0;
-    let need = t.goal;
+    const need = t.goal;
     switch (t.unit) {
-      case 'flowers': have = c.bestRunFlowers | 0; break;
-      case 'baskets': have = c.fullBaskets | 0; break;
-      case 'chicks':
-        have = Math.max(c.chicksHome | 0, c.fullBaskets >= (t.altGoal || 10) ? 1 : 0);
-        need = 1;
+      case 'baskets':
+        have = c.fullBaskets | 0;
+        // Journey map: Gold also opens if a lost chick was brought home
+        if (mode === 'runner' && tier === 'gold' && (c.chicksHome | 0) > 0) have = Math.max(have, need);
         break;
+      case 'runFlowers': have = c.bestRunFlowers | 0; break;
       case 'grown': have = c.flowersGrown | 0; break;
-      case 'levels': have = c.seedLevelsDone | 0; break;
-      case 'types':
-        have = Object.keys(c.grownTypes || {}).filter((k) => FLOWER_TYPES.indexOf(k) >= 0).length;
-        need = FLOWER_TYPES.length;
-        break;
       case 'caught': have = c.butterfliesCaught | 0; break;
-      case 'kinds':
-        have = Object.keys(c.butterflyKinds || {}).length;
-        // Fallback: butterfly bug count counts as kinds progress proxy
-        if (have < 1 && (c.butterfliesCaught | 0) > 0) have = Math.min(need, 1);
-        need = BUTTERFLY_KINDS.length;
-        break;
       case 'pics': have = c.cbnDone | 0; break;
       case 'sales': have = c.bouquetsSold | 0; break;
-      case 'bees': have = c.beesHome | 0; break;
-      case 'shelf': have = c.shelfFullOnce | 0; need = 1; break;
-      case 'shelfFills': have = c.shelfFills | 0; break;
+      case 'jars': have = c.jarsFilled | 0; break;
       case 'bugs': have = c.bugsFound | 0; break;
-      case 'bookFrac': {
-        const total = BUG_BOOK_KINDS.length;
-        have = c.bugsFound | 0;
-        need = Math.max(1, Math.ceil(total * t.goal));
-        break;
-      }
       default: have = 0;
     }
-    return { have: Math.min(have, need * 4), need, label: t.label, unit: t.unit };
+    return { have: Math.min(have, need), need, label: t.label, unit: t.unit };
   }
 
   /** Evaluate & claim newly earned badges. Returns list of {mode,tier,title}. */
@@ -267,12 +264,7 @@
       TIERS.forEach((tier) => {
         if (b.earned[m.id][tier]) return;
         const p = progressFor(m.id, tier, b.counters);
-        let ok = p.have >= p.need;
-        // Gold Flower Runner: chick OR 10 baskets
-        if (m.id === 'runner' && tier === 'gold') {
-          ok = (b.counters.chicksHome | 0) >= 1 || (b.counters.fullBaskets | 0) >= 10;
-        }
-        if (ok) {
+        if (p.have >= p.need) {
           b.earned[m.id][tier] = 1;
           newly.push({
             mode: m.id,
@@ -335,6 +327,7 @@
           earned,
           have: p.have,
           need: p.need,
+          unit: p.unit,
           label: p.label
         };
       });
@@ -349,11 +342,13 @@
     });
   }
 
-  /** Master Grower expansion stage: 1 starter, 2 sunny (bronze/silver), 3 grand (gold). */
+  /** Master Grower expansion stage: 1 starter, 2 sunny (bronze/silver), 3 grand (gold).
+   *  Journey map v1: completing World 1 Bug Book (world1BugGate) also opens stage 3 —
+   *  Butterfly Botanical House. */
   function greenhouseExpandStage(ex) {
     const b = ensureOnExtras(ex);
     const e = b.earned.greenhouse || {};
-    if (e.gold) return 3;
+    if (ex.world1BugGate || e.gold) return 3;
     if (e.silver || e.bronze) return 2;
     return 1;
   }
@@ -363,7 +358,7 @@
     if (s >= 3) {
       return {
         stage: 3,
-        name: 'Grand Butterfly Botanical House',
+        name: 'Butterfly Botanical House',
         beds: 16,
         blurb: 'All four rows of pots!'
       };
@@ -399,6 +394,7 @@
 
   window.HGBadges = {
     TIERS, TIER_LABEL, TIER_COLOR, MODES, BUG_BOOK_KINDS, FLOWER_TYPES, BUTTERFLY_KINDS,
+    WORLD1_BUG_GOAL,
     freshBadgeState, migrateBadges, ensureOnExtras, syncCounters,
     progressFor, evaluate, nextBadge, boardRows,
     greenhouseExpandStage, expandMeta, modeIdForPlace

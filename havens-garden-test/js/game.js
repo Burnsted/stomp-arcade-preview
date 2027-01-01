@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.194-howto';
+const VER = 'v0.1.195-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -5169,8 +5169,7 @@ function goTitleHome() {
   }
   // Ted: "House ready!" lives as a brief Home toast — never a Greenhouse banner
   maybeToastHouseReady();
-  // Fresh path: keep pointing at Flower Run while Greenhouse is locked
-  if (!journeyStopDone('run')) hintPickFlowersFirst();
+  // Ted 195: Home's painted Next badge is the only guide — no auto dashed arrow / mini thumbnail
 }
 
 function goBackNav() {
@@ -6376,10 +6375,17 @@ function handleWorldPlayEvents(evs) {
       persistWorldSave(n);
       // Star jobs for this world's games (Leaf / Starlight routes)
       if (ev.game === 'vines') noteStars('vines', 1);
-      else if (ev.game === 'moths') noteStars('moths', 1);
+      if (ev.game === 'moths') {
+        noteStars('moths', ev.count | 0);
+        noteStars('moths', ev.count | 0, { one: 1 });
+      }
       if (ev.game === 'canopy') { noteStars('canopy', ev.count | 0); noteStars('canopy', ev.count | 0, { one: 1 }); }
       if (ev.game === 'orchids') { noteStars('orchids', ev.count | 0); noteStars('orchids', ev.count | 0, { one: 1 }); }
-      if (ev.game === 'lanterns') noteStars('lanterns', ev.count | 0);
+      if (ev.game === 'lanterns') {
+        noteStars('lanterns', ev.count | 0);
+        noteStars('lanterns', ev.count | 0, { one: 1 });
+        noteStars('fireflies', ev.count | 0);
+      }
       if (ev.game === 'planter') { noteStars('lilies', ev.count | 0); noteStars('lilies', ev.count | 0, { one: 1 }); }
       if (ev.game === 'hive' && n === 3) noteStars('moonjars', ev.count | 0);
       if (ev.coins) addFlowerPoints(ev.coins | 0);
@@ -14283,56 +14289,11 @@ function drawMenu() {
   syncJourneyLevelPick(journeyFocusStop().id);
   hit.journeyLevels = [];
   hit.navBack = hit.navHome = null;
-  // Locked-tile hint: bouncing arrow from locked stop → Next (picture-led)
+  // Ted 195: locked-tile tap may still pulse, but never draw a second thumbnail
+  // or dashed arrow over the painted Next badge / tile label
   if (homeLockHint) {
     homeLockHint.t = (homeLockHint.t || 0) + 1 / 60;
     if (homeLockHint.t >= homeLockHint.life) homeLockHint = null;
-    else {
-      const nextRect = hit.menuPlaces.find((r) => r.next);
-      const fromRect = hit.menuPlaces.find((r) => r.id === homeLockHint.fromId);
-      if (nextRect) {
-        const bounce = Math.sin(homeLockHint.t * 10) * 6;
-        const x1 = nextRect.x + nextRect.w / 2;
-        const y1 = nextRect.y + 18 + bounce;
-        const x0 = fromRect ? fromRect.x + fromRect.w / 2 : x1;
-        const y0 = fromRect ? fromRect.y + fromRect.h * 0.35 : y1 - 40;
-        // Mini arc toward Next
-        cx.save();
-        cx.strokeStyle = '#E8B923';
-        cx.lineWidth = 5;
-        cx.setLineDash([10, 6]);
-        cx.beginPath();
-        cx.moveTo(x0, y0);
-        cx.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 30, x1, y1 + 20);
-        cx.stroke();
-        cx.setLineDash([]);
-        cx.fillStyle = '#E8B923';
-        cx.beginPath();
-        cx.moveTo(x1, y1 + 28);
-        cx.lineTo(x1 - 12, y1 + 8);
-        cx.lineTo(x1 + 12, y1 + 8);
-        cx.closePath();
-        cx.fill();
-        // Tiny picture of the Next stop
-        cx.beginPath();
-        cx.arc(x1, y1 - 10, 18, 0, 7);
-        cx.fillStyle = '#FFF8E7';
-        cx.fill();
-        cx.strokeStyle = '#2A2218';
-        cx.lineWidth = 2;
-        cx.stroke();
-        const nStop = JOURNEY_STOPS[journeyNextIndex()];
-        if (nStop) {
-          cx.save();
-          cx.beginPath();
-          cx.arc(x1, y1 - 10, 16, 0, 7);
-          cx.clip();
-          drawPlaceStoryScene(nStop.icon, x1 - 16, y1 - 26, 32, 32);
-          cx.restore();
-        }
-        cx.restore();
-      }
-    }
   }
   drawModeCoach();
   drawCue();

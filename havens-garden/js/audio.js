@@ -77,7 +77,61 @@ const AudioFX = (() => {
     }
   }
 
+  /* ---------- Flower Run music ----------
+     A bouncy little loop, played a note ahead. It only sounds while the run
+     keeps calling runMusic(), so pausing or leaving stops it by itself. */
+  const MEL = [
+    [523, 0, 659, 784, 0, 659, 523, 0], [587, 0, 698, 880, 0, 698, 587, 0],
+    [523, 659, 784, 1047, 0, 784, 659, 0], [587, 698, 587, 494, 523, 0, 0, 0]
+  ];
+  const BASS = [131, 147, 131, 98];
+  let nextNote = 0;
+  let noteIx = 0;
+  function musicNote(freq, at, dur, type, vol) {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g);
+    g.connect(master);
+    o.start(at);
+    o.stop(at + dur + 0.02);
+  }
+  function runMusic(pace, close) {
+    if (muted || !ensure() || ac.state !== 'running') return;
+    const now = ac.currentTime;
+    if (nextNote < now - 0.3) { nextNote = now + 0.05; noteIx = 0; }
+    const step = 0.2 - 0.055 * (pace || 0); // eighth notes: speeds up with the run
+    while (nextNote < now + 0.12) {
+      const bar = (noteIx >> 3) % 4;
+      const i = noteIx % 8;
+      const f = MEL[bar][i];
+      if (f) musicNote(f, nextNote, step * 1.5, 'triangle', 0.16);
+      if (i % 4 === 0) musicNote(BASS[bar], nextNote, step * 1.8, 'sine', 0.3);
+      if (i % 4 === 2) musicNote(BASS[bar] * 1.5, nextNote, step * 1.2, 'sine', 0.18);
+      if (close && i % 2 === 1) musicNote(BASS[bar] * 4, nextNote, 0.05, 'square', 0.035);
+      nextNote += step;
+      noteIx++;
+    }
+  }
+
   return {
+    runMusic,
+    hop() { tone(420, 0.13, 'sine', 0.08, 760); },
+    spiderHello() {
+      tone(330, 0.1, 'triangle', 0.1, 440);
+      setTimeout(() => tone(440, 0.1, 'triangle', 0.1, 587), 130);
+      setTimeout(() => tone(587, 0.16, 'triangle', 0.1, 784), 260);
+    },
+    spiderClose() {
+      [0, 90, 180, 270].forEach((ms, i) => setTimeout(() => tone(i % 2 ? 392 : 330, 0.07, 'triangle', 0.08), ms));
+    },
+    giggle() {
+      [880, 1047, 932, 1109, 988, 1175].forEach((f, i) => setTimeout(() => tone(f, 0.08, 'sine', 0.1, f * 1.18), i * 105));
+    },
     ensure,
     setMuted,
     isMuted: () => muted,

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Source: https://openclipart.org/detail/170521/eco-green-watering-icon | Author: @dominiquechappard | License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/) | Modified into black outlines with white fills. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:ns1="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:ns2="http://www.inkscape.org/namespaces/inkscape" id="svg2" ns1:docname="eco_green_wattering.svg" viewBox="19.7824 38.3047 559.5551 559.5551" version="1.1" ns2:version="0.47 r22583" width="1200" height="1200">
+  <ns1:namedview id="base" ns2:zoom="0.35000001" borderopacity="1.0" ns2:current-layer="layer4" ns2:cx="405.4435" guidetolerance="10" ns2:window-maximized="0" showgrid="true" ns2:guide-bbox="true" showguides="true" bordercolor="#666666" ns2:window-x="0" ns2:window-y="0" objecttolerance="1" ns2:window-width="1680" ns2:pageopacity="0.0" ns2:pageshadow="2" pagecolor="#ffffff" gridtolerance="3" ns2:cy="471.85733" ns2:document-units="px" ns2:window-height="1025">
+    <ns1:guide id="guide4755" position="5,715" orientation="1,0" />
+    <ns1:guide id="guide4757" position="605,835" orientation="1,0" />
+    <ns1:guide id="guide4761" position="889.89361,890.40123" orientation="0,1" />
+    <ns2:grid id="grid5833" enabled="true" visible="true" snapvisiblegridlinesonly="true" type="xygrid" empspacing="50" />
+    <ns1:guide id="guide5835" position="550,117.14285" orientation="1,0" />
+    <ns1:guide id="guide5842" position="728.57141,550" orientation="0,1" />
+    <ns1:guide id="guide5844" position="127.27922,607.10166" orientation="0,1" />
+    <ns1:guide id="guide5846" position="405,5" orientation="0,1" />
+    <ns1:guide id="guide5848" position="50,200" orientation="1,0" />
+    <ns1:guide id="guide5850" position="400,550" orientation="0,1" />
+    <ns1:guide id="guide5852" position="550,250" orientation="1,0" />
+    <ns1:guide id="guide5854" position="450,50" orientation="0,1" />
+    <ns1:guide id="guide3218" position="-409.2857,296.42856" orientation="1,0" />
+  </ns1:namedview>
+  <g id="layer4" ns2:label="square" ns2:groupmode="layer" transform="translate(5 -397.36)">
+    <path id="path2888" ns1:nodetypes="cscccccccccccccccccccccccz" d="m354.24 511.51c49.121-23.108 133.58-21.301 168.96 88.666 10.235 31.811 3.3989 54.969-0.0316 70.206-0.5107 2.1148-7.5468 18.819-7.9958 22.08-0.46748 3.395 23.528 55.36 26.46 61.968 5.6746 13.579 1.389 16.001-2.8252 18.942l-146.5 76.633c-7.3779 3.8589-11.124-3.1053-13.797-9.1104l-27.938-66.827c-2.1734-3.5271-9.4816-7.1163-12.907-9.9884-42.468-21.798-68.618-32.903-145.24-70.225l-41.369 30.537c-5.3586 4.0736-28.073-60.822-4.2076-80.811l48.043 26.741 71.919 26.435 39.495-20.889-16.763-39.256c-1.02-65.81 27.13-106.23 64.71-125.1zm8.004 13.505c-42.076 24.838-45.15 46.489-53.749 84.447 0.66647 5.9888-1.057 13.356 14.238 4.4309l116.4-62.402c6.2855-3.368 13.06-1.106 19.555 13.528l36.32 81.8c7.4685-4.1277 22.128 0.11403 12.35-43.349-23.72-91.14-103.03-103.3-145.11-78.46z" fill="#ffffff" stroke="#000000" stroke-width="7.686195784348708" stroke-linejoin="round" stroke-linecap="round" />
+    <path id="path3220" ns1:nodetypes="czc" d="m103.14 846.79c-10.974 17.523-9.4789 92.467-25.063 83.704-15.585-8.7628 7.0103-61.956 25.063-83.704z" stroke="#000000" stroke-width="7.686195784348708" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round" />
+    <path id="path3220-6" ns1:nodetypes="czc" d="m103.16 767.06c-16.159 9.2957-50.622 72.421-57.616 57.605-6.9936-14.816 34.39-48.206 57.616-57.605z" stroke="#000000" stroke-width="7.686195784348708" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round" />
+    <path id="path3220-9" d="m114.51 685.44c-15.664 5.67-41.27 45.9-51.447 36.12-10.178-9.79 28.217-30.54 51.447-36.12z" ns1:nodetypes="czc" ns2:transform-center-y="-19.075959" ns2:transform-center-x="7.0533683" stroke="#000000" stroke-width="7.686195784348708" fill="#ffffff" stroke-linejoin="round" stroke-linecap="round" />
+  </g>
+  </svg>

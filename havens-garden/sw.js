@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.91-water-tip';
+const CACHE = 'havens-garden-consolidated-v0.1.195-howto';
 /**
  * Shell + Home-tile CORE art — always precached so first paint / Home work offline.
  * Full play art (greenhouse-tiers, haven-kit, runner, CBN, …) comes from
@@ -12,6 +12,10 @@ const PRECACHE = [
   './robots.txt',
   './sw.js',
   './js/assets.js',
+  './js/dresses-h.js',
+  './assets/batch-g/how/hint-win-coins.svg',
+  './assets/batch-g/how/hint-find-bugs.svg',
+  './assets/batch-g/how/hint-finish-path.svg',
   './js/audio.js',
   './js/systems.js',
   './js/nursery.js',
@@ -20,8 +24,29 @@ const PRECACHE = [
   './js/problems.js',
   './js/runner.js',
   './js/cbn.js',
+  './js/coloring-catalog.js',
+  './js/color-studio.js',
   './js/loop.js',
   './js/badges.js',
+  './js/butterfly-field.js',
+  './js/home-butterflies.js',
+  './js/hive.js',
+  './js/fireflies.js',
+  './js/drying.js',
+  './js/howto-coach.js',
+  './js/unlocks.js',
+  './js/cbn-easy.js',
+  './js/my-pictures.js',
+  './js/name.js',
+  './js/bugbook-w1.js',
+  './js/dresses.js',
+  './js/stars.js',
+  './js/worlds.js',
+  './js/levels-greenhouse-market-e.js',
+  './js/levels-butterflies-bees-e.js',
+  './js/levels-run-fireflies-f.js',
+  './js/achievements-e.js',
+  './js/feedback-f.js',
   './js/game.js',
   './assets/offline-manifest.json',
   './assets/asset-layout.json',
@@ -71,12 +96,24 @@ const PRECACHE = [
   './assets/bugs/ladybug.png',
   './assets/bugs/bee.png',
   './assets/hive/jar-full.png',
+  './assets/cbn-franz/04-butterfly/colored.png', // Colors tile on Home; the rest of cbn-franz is import source
   './assets/storybook/market-cart-clean.png',
   './assets/storybook/market-ladybug-keeper.png',
   './assets/brand/sunshine-toybox/sunshine-toybox-wordmark.svg',
   './assets/brand/sunshine-toybox/layers/layer-1-box-base.webp',
   './assets/brand/sunshine-toybox/layers/layer-2-sunburst-rays.webp',
-  './assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp'
+  './assets/brand/sunshine-toybox/layers/layer-3-lid-open.webp',
+  // Ted 194 Batch K — boost flaps, Home Badge/Bug tiles, Sound, Worlds/Share pills
+  './assets/batch-k/boost/haven-boost-multi-1.webp',
+  './assets/batch-k/boost/haven-boost-multi-2.webp',
+  './assets/batch-k/boost/haven-boost-multi-3.webp',
+  './assets/batch-k/boost/haven-boost-multi-4.webp',
+  './assets/batch-k/home/tile-badges.png',
+  './assets/batch-k/home/tile-bugbook.png',
+  './assets/batch-k/home/tile-worlds.png',
+  './assets/batch-k/home/tile-share.png',
+  './assets/batch-k/sound/sound-on.png',
+  './assets/batch-k/sound/sound-off.png'
 ];
 
 const OWN = (k) => k.indexOf('havens-garden-') === 0;

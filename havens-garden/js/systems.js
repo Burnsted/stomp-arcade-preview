@@ -3,10 +3,14 @@
    CBN: 8 extra-easy + 12 easy + 12 hard (32). Masks RGB-packed 16-bit IDs. */
 
 const HGSystems = (() => {
+  /** Kid shop — prices reachable in ~2–4 Market trips (~16 coins per 8 flowers). */
   const SHOP = [
-    { id: 'greenhouse', label: 'Bigger greenhouse', cost: 50, desc: 'More beds to plant' },
-    { id: 'shovel', label: 'Shovel', cost: 10, desc: 'Faster planting' },
-    { id: 'sparkle', label: 'Multi-pick basket', cost: 15, desc: 'Pick 2 flowers at once' }
+    { id: 'dressSky', label: 'Ladybug Dress', cost: 12, desc: 'Red with black spots', kind: 'dress', tint: '#6EB5FF' },
+    { id: 'dressSunny', label: 'Caterpillar Dress', cost: 16, desc: 'Green stripes', kind: 'dress', tint: '#FFD45A' },
+    { id: 'bigNet', label: 'Big Net', cost: 20, desc: 'Catch butterflies easier', kind: 'net' },
+    { id: 'crayonSpecial', label: 'Special Crayons', cost: 24, desc: 'Glitter colors', kind: 'crayon' },
+    { id: 'shovel', label: 'Shovel', cost: 10, desc: 'Faster planting', kind: 'tool' },
+    { id: 'sparkle', label: 'Sparkle Basket', cost: 15, desc: 'Pick 2 at once', kind: 'tool' }
   ];
 
   const CBN_COLOR_HEX = {
@@ -95,6 +99,7 @@ const HGSystems = (() => {
       badges: null,
       ghExpandStage: 1,
       cbnHowtoSeen: 0,
+      howtoSeen: {},
       shelfFills: 0,
       discoveredButterflies: {}
     };
@@ -110,7 +115,13 @@ const HGSystems = (() => {
     e.bugs.ladybug = Math.max(0, e.bugs.ladybug | 0);
     e.bugs.grasshopper = Math.max(0, e.bugs.grasshopper | 0);
     e.bugs.butterfly = Math.max(0, e.bugs.butterfly | 0);
-    if (!e.owned || typeof e.owned !== 'object') e.owned = { greenhouse: 0, shovel: 0, sparkle: 0 };
+    if (!e.owned || typeof e.owned !== 'object') {
+      e.owned = { greenhouse: 0, shovel: 0, sparkle: 0, dressSky: 0, dressSunny: 0, bigNet: 0, crayonSpecial: 0 };
+    }
+    ['dressSky', 'dressSunny', 'bigNet', 'crayonSpecial', 'shovel', 'sparkle', 'greenhouse'].forEach((k) => {
+      if (e.owned[k] == null) e.owned[k] = 0;
+    });
+    if (!e.wornDress) e.wornDress = '';
     // Alias prior id names → current owned flags
     if (src.owned && src.owned.multiPick) e.owned.sparkle = src.owned.multiPick | e.owned.sparkle | 0;
     if (src.multiPickBasket) e.owned.sparkle = 1;
@@ -122,6 +133,33 @@ const HGSystems = (() => {
     const known = Object.create(null);
     CBN_PAGES.forEach((p) => { known[p.id] = 1; });
     e.cbnDone = e.cbnDone.filter((id) => known[id]);
+    // Ted CBN ladder: preserve finished pictures; migrate art / wall / dress / daily
+    if (!e.cbnArtStickers || typeof e.cbnArtStickers !== 'object') e.cbnArtStickers = {};
+    e.cbnDone.forEach((id) => { if (known[id]) e.cbnArtStickers[id] = 1; });
+    // Keep Free Draw / Trace art stickers + kid gallery thumbs (not CBN page ids)
+    const artKeep = Object.create(null);
+    ['free-draw', 'trace'].forEach((k) => { if (e.cbnArtStickers[k]) artKeep[k] = 1; });
+    Object.keys(e.cbnArtStickers).forEach((k) => {
+      if (!known[k] && !artKeep[k]) delete e.cbnArtStickers[k];
+    });
+    Object.keys(artKeep).forEach((k) => { e.cbnArtStickers[k] = 1; });
+    if (!Array.isArray(e.kidArtGallery)) e.kidArtGallery = [];
+    e.kidArtGallery = e.kidArtGallery.filter((it) => it && it.id && it.thumb).slice(0, 12);
+    if (!Array.isArray(e.cbnGalleryWall)) e.cbnGalleryWall = e.cbnDone.slice();
+    else {
+      e.cbnGalleryWall = e.cbnGalleryWall.filter((id) => {
+        if (known[id]) return true;
+        if (typeof id === 'string' && id.indexOf('kid:') === 0) {
+          const kidId = id.slice(4);
+          return e.kidArtGallery.some((it) => it.id === kidId);
+        }
+        return false;
+      });
+    }
+    if (!e.dressPatterns || typeof e.dressPatterns !== 'object') {
+      e.dressPatterns = { flowers: 0, bugs: 0, garden: 0 };
+    }
+    if (!e.cbnDaily || typeof e.cbnDaily !== 'object') e.cbnDaily = {};
     // Preserve coins / jars / honey / bees — never floor to zero on bad NaN
     e.flowerPoints = Math.max(0, (e.flowerPoints | 0) || (src.points | 0) || (src.coins | 0) || 0);
     e.bees = Math.max(0, e.bees | 0);
@@ -139,6 +177,7 @@ const HGSystems = (() => {
     e.ghSeedCursor = Math.max(0, e.ghSeedCursor | 0);
     e.ghExpandStage = Math.max(1, Math.min(3, (e.ghExpandStage | 0) || 1));
     e.cbnHowtoSeen = e.cbnHowtoSeen ? 1 : 0;
+    if (!e.howtoSeen || typeof e.howtoSeen !== 'object') e.howtoSeen = {};
     e.shelfFills = Math.max(0, e.shelfFills | 0);
     if (!e.discoveredButterflies || typeof e.discoveredButterflies !== 'object') {
       e.discoveredButterflies = {};
