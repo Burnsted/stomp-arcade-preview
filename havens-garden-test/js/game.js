@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.196-howto';
+const VER = 'v0.1.197-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -247,10 +247,10 @@ function drawKidHint(forceMsg) {
   if (state === ST.BOOT || state === ST.TITLE || state === ST.BACKUPS) return;
   // Badge Board owns its own title + subtitle — never stack a second banner
   if (state === ST.BADGES && !forceMsg) return;
-  // Runner already has sun timer + world banner — keep hint compact below chrome
+  // Ted 197: sit under banner A so butterfly/coin counters stay visible (Market plaque was covering them)
   const y = (state === ST.RUNNER || (state === ST.PAUSED && prevState === ST.RUNNER))
-    ? padT + 52
-    : padT + 54;
+    ? belowBanner(4)
+    : belowBanner(6);
   cx.save();
   cx.font = '800 20px Fredoka, system-ui, sans-serif';
   const tw = Math.min(W - 28, Math.max(140, cx.measureText(msg).width + 28));
@@ -7153,7 +7153,8 @@ function drawMarketSpendPrompt() {
 
   cx.fillStyle = 'rgba(24, 18, 12, 0.52)';
   cx.fillRect(0, 0, W, H);
-  drawUiChrome(x, y, w, h, 4, { fill: '#FFF8E7', alpha: 1, line: 3 });
+  // Ted 197: painted parchment/wood frame — not a plain cream box
+  drawPaintedParchment(x, y, w, h, 10);
 
   const say = (str, ty, size, color) => drawUiText(str, W / 2, ty, {
     font: '800 ' + Math.round(size * k) + 'px Fredoka, system-ui, sans-serif', color: color, halo: 0
@@ -7175,36 +7176,30 @@ function drawMarketSpendPrompt() {
   const s = Math.min(170 * k * pulse, picMax);
   const px = W / 2 - s / 2;
   const py = y + Math.min(170 * k, 84 * k + picMax / 2) - s / 2;
-  drawUiChrome(px - 6, py - 6, s + 12, s + 12, 4, { fill: '#efe3cc', alpha: 1, line: 2.2 });
+  drawPaintedParchment(px - 8, py - 8, s + 16, s + 16, 8);
   if (item) {
     drawShopItemArt(item, px, py, s, !canBuy);
   } else if (window.HGRunner && HGRunner.drawCoin) {
     HGRunner.drawCoin(cx, W / 2, py + s / 2, Math.max(18, s * 0.22));
   }
-  cx.strokeStyle = '#5a4030';
-  cx.lineWidth = 3;
-  cx.strokeRect(px - 6, py - 6, s + 12, s + 12);
 
   const bw = w - 56 * k, bx = x + 28 * k;
   if (canBuy) {
     const shopY = Math.min(y + 278 * k, y + h - 118 * k);
     const laterY = Math.min(y + 350 * k, y + h - 50 * k);
-    drawUiChrome(bx, shopY, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
-    say('Shop', shopY + 40 * k, short ? 24 : 28, '#1e1814');
+    // Ted 197: painted storybook buttons (Home tiles / banner A) — no flat fills, no pills
+    drawPaintedStoryBtn(bx, shopY, bw, 62 * k, 'Shop', 'go');
     hit.market.spendCart = { x: bx, y: shopY, w: bw, h: 62 * k };
-    drawUiChrome(bx, laterY, bw, 42 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.4 });
-    say('Later', laterY + 28 * k, short ? 16 : 18, '#1e1814');
+    drawPaintedStoryBtn(bx, laterY, bw, 42 * k, 'Later', 'later');
     hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 42 * k };
   } else {
     // Can't buy yet — send her back to Flower Run (never a dead end)
     const runY = Math.min(y + 278 * k, y + h - 70 * k);
-    drawUiChrome(bx, runY, bw, 62 * k, 4, { fill: '#5ecf7a', alpha: 1, line: 2.8 });
-    say('Flower Run', runY + 40 * k, short ? 22 : 26, '#1e1814');
+    drawPaintedStoryBtn(bx, runY, bw, 62 * k, 'Flower Run', 'run');
     hit.market.spendRun = { x: bx, y: runY, w: bw, h: 62 * k };
     const laterY = Math.min(runY + 72 * k, y + h - 48 * k);
     if (laterY + 40 * k <= y + h - 8) {
-      drawUiChrome(bx, laterY, bw, 40 * k, 4, { fill: '#ffe08a', alpha: 1, line: 2.2 });
-      say('Later', laterY + 27 * k, short ? 15 : 17, '#1e1814');
+      drawPaintedStoryBtn(bx, laterY, bw, 40 * k, 'Later', 'later');
       hit.market.spendLater = { x: bx, y: laterY, w: bw, h: 40 * k };
     }
   }
@@ -8254,21 +8249,26 @@ function drawSubmenuPlaceTitle(title, subtitle) {
 function drawShopScene() {
   const topY = belowBanner(6);
   const botY = contentBottom();
+  const homeR = floatingHomeRect();
+  // Ted 197: keep every shelf card above the floating Home button (no clip under it)
+  const safeBot = homeR ? Math.min(botY - 4, homeR.y - 18) : botY - 16;
   const landscape = W > H * 1.05;
-  let shelfY = null, roofY = 0;
+  let shelfY = null, roofY = 0, stallTop = topY;
   const stall = landscape
     ? (H < 520 && Assets.get('bhShopStallPhoneWide') || Assets.get('bhShopStallTabletWide') || Assets.get('bhShopStallTablet') || Assets.get('bhShopStallPhone'))
     : (W >= 700
       ? (Assets.get('bhShopStallTablet') || Assets.get('bhShopStallPhone'))
       : (Assets.get('bhShopStallPhone') || Assets.get('bhShopStallTablet')));
   if (stall && stall.width) {
-    // The whole stall: striped roof on top, three shelves for the goods, counter at the bottom
-    const scale = Math.max(W / stall.width, (H - topY) / stall.height);
+    // Ted 197: contain-fit the whole stall above Home — never cover-crop the bottom shelf
+    const availH = Math.max(180, safeBot - topY);
+    const scale = Math.min(W / stall.width, availH / stall.height);
     const dw = stall.width * scale, dh = stall.height * scale, sx0 = (W - dw) / 2;
-    cx.drawImage(stall, sx0, topY, dw, dh);
+    stallTop = topY + Math.max(0, (availH - dh) * 0.08);
+    cx.drawImage(stall, sx0, stallTop, dw, dh);
     const rows = stall.width === 780 ? [640, 1060, 1555] : stall.width === 1000 ? [606, 968, 1340] : stall.width === 1480 ? [492, 872] : [676];
-    shelfY = rows.map((y) => topY + y * scale);
-    roofY = topY + stall.height * (stall.width > stall.height ? 0.155 : 0.112) * scale;
+    shelfY = rows.map((y) => stallTop + y * scale);
+    roofY = stallTop + stall.height * (stall.width > stall.height ? 0.155 : 0.112) * scale;
   } else {
     const sky = cx.createLinearGradient(0, topY, 0, H);
     sky.addColorStop(0, '#9fd6f5');
@@ -8279,9 +8279,10 @@ function drawShopScene() {
   }
 
   if (shelfY) {
-    const tw = 150, th = 44, ty = topY + 10;
-    drawUiChrome((W - tw) / 2, ty, tw, th, 6, { fill: '#FFF8E7', alpha: 1, line: 2.4 });
-    drawUiText(shopFlash || 'Shop', W / 2, ty + 31, { fit: tw - 12, font: '800 26px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0 });
+    // Ted 197: painted "Shop" sign — "Yours!" lives only on owned item cards
+    const tw = 150, th = 44, ty = stallTop + 10;
+    drawPaintedParchment((W - tw) / 2, ty, tw, th, 8);
+    drawUiText('Shop', W / 2, ty + 31, { fit: tw - 12, font: '800 26px Fredoka, system-ui, sans-serif', color: '#3a2a18', halo: 0 });
   } else drawSubmenuPlaceTitle('Shop', 'Pick one!');
 
   hit.shopItems = [];
@@ -8289,12 +8290,14 @@ function drawShopScene() {
   const bob = Math.sin(performance.now() / 500) * 2.5;
   const cols = shelfY && shelfY.length === 1 ? items.length : landscape ? 3 : 2;
   const gap = 10;
-  const top = shelfY ? Math.max(roofY, topY + 58) + 6 : padT + 112;
+  const top = shelfY ? Math.max(roofY, stallTop + 58) + 6 : padT + 112;
   // Let the grid breathe — no empty brown counter bar stealing the lower third
-  const bot = botY - (landscape ? 18 : 28);
+  const bot = safeBot - (landscape ? 8 : 12);
   const cellW = (W - 28 - gap * (cols - 1)) / cols;
   const rows = Math.ceil(items.length / cols);
-  const cellHOf = (r) => shelfY ? Math.min(shelfY[r], botY + (H < 520 ? -4 : 14)) - (r ? shelfY[r - 1] + 22 : top) : Math.min(168, (bot - top - gap * (rows - 1)) / rows);
+  const cellHOf = (r) => shelfY
+    ? Math.min(shelfY[r], safeBot) - (r ? shelfY[r - 1] + 22 : top)
+    : Math.min(168, (bot - top - gap * (rows - 1)) / rows);
   const cellY = (r) => shelfY ? (r ? shelfY[r - 1] + 22 : top) : top + r * (cellHOf(0) + gap);
 
   items.forEach((it, i) => {
@@ -8377,7 +8380,8 @@ function drawShopScene() {
   // Ladybug keeper — small, off the grid (stall may already paint one)
   if (!shelfY) try { drawLadybugShopkeeper(W * 0.1, botY - 4, Math.min(56, H * 0.07)); } catch (e) {}
 
-  if (shopFlash && !shelfY) {
+  // Ted 197: never float a global "Yours!" — owned cards already say it; header stays Shop
+  if (shopFlash && shopFlash !== 'Yours!' && shopFlash !== 'Wearing!' && !shelfY) {
     drawUiText(shopFlash, W / 2, top - 8, {
       font: '800 16px Fredoka, system-ui, sans-serif', color: '#a05010', halo: 4
     });
@@ -9543,6 +9547,138 @@ function drawUiChrome(x, y, w, h, rad, opts) {
   cx.strokeStyle = stroke;
   cx.lineWidth = lw;
   rr(x, y, w, h, rad); cx.stroke();
+}
+
+/** Ted 197: painted parchment / wood storybook card (no flat cream box). */
+function drawPaintedParchment(x, y, w, h, rad) {
+  const r = Math.min(rad != null ? rad : 8, w / 2, h / 2);
+  // Thick outer warm wood frame (reads as a wooden sign board)
+  const wood = cx.createLinearGradient(x, y, x + w * 0.15, y + h);
+  wood.addColorStop(0, '#7a4a22');
+  wood.addColorStop(0.4, '#a86a34');
+  wood.addColorStop(0.75, '#8b5528');
+  wood.addColorStop(1, '#5e3818');
+  cx.fillStyle = wood;
+  rr(x, y, w, h, r); cx.fill();
+  cx.save();
+  rr(x, y, w, h, r); cx.clip();
+  // Strong grain on the frame
+  cx.strokeStyle = 'rgba(40, 20, 8, 0.32)';
+  cx.lineWidth = 1.4;
+  for (let i = 0; i < 9; i++) {
+    const gy = y + 4 + i * ((h - 8) / 8);
+    cx.beginPath();
+    cx.moveTo(x + 2, gy);
+    cx.quadraticCurveTo(x + w * 0.55, gy + (i % 2 ? 3 : -3), x + w - 2, gy + (i % 2 ? -1.5 : 1.5));
+    cx.stroke();
+  }
+  cx.fillStyle = 'rgba(30, 14, 6, 0.2)';
+  for (let i = 0; i < 5; i++) {
+    cx.beginPath();
+    cx.ellipse(x + 18 + (i * 53) % Math.max(24, w - 30), y + 10 + (i * 29) % Math.max(16, h - 20), 4, 2.4, 0.3, 0, 7);
+    cx.fill();
+  }
+  cx.restore();
+  // Inner parchment (narrower pad so wood frame is clearly visible)
+  const pad = Math.max(9, Math.min(16, w * 0.045));
+  const ix = x + pad, iy = y + pad, iw = w - pad * 2, ih = h - pad * 2;
+  const ir = Math.max(3, r - 2);
+  const parch = cx.createLinearGradient(ix, iy, ix + iw * 0.2, iy + ih);
+  parch.addColorStop(0, '#f0dcb6');
+  parch.addColorStop(0.45, '#e6c99a');
+  parch.addColorStop(1, '#d4b078');
+  cx.fillStyle = parch;
+  rr(ix, iy, iw, ih, ir); cx.fill();
+  // Parchment fiber streaks
+  cx.save();
+  rr(ix, iy, iw, ih, ir); cx.clip();
+  cx.strokeStyle = 'rgba(140, 100, 50, 0.18)';
+  cx.lineWidth = 1;
+  for (let i = 0; i < 6; i++) {
+    const gy = iy + 6 + i * ((ih - 10) / 5);
+    cx.beginPath();
+    cx.moveTo(ix + 4, gy);
+    cx.lineTo(ix + iw - 4, gy + (i % 2 ? 1.5 : -1));
+    cx.stroke();
+  }
+  cx.fillStyle = 'rgba(255, 240, 200, 0.25)';
+  rr(ix + 3, iy + 3, iw - 6, Math.max(10, ih * 0.22), ir); cx.fill();
+  cx.restore();
+  cx.strokeStyle = '#3a200e';
+  cx.lineWidth = 3;
+  rr(x + 1, y + 1, w - 2, h - 2, r); cx.stroke();
+  cx.strokeStyle = 'rgba(255, 210, 140, 0.4)';
+  cx.lineWidth = 1.5;
+  rr(ix, iy, iw, ih, ir); cx.stroke();
+}
+
+/**
+ * Ted 197: painted wood storybook sign button — plank texture + painted lettering
+ * (matches Home tiles / banner A). kind: 'go' | 'later' | 'run'
+ */
+function drawPaintedStoryBtn(x, y, w, h, label, kind) {
+  const r = Math.min(5, h * 0.14); // squared sign corners — not pills
+  const ink = { go: '#1f5a28', later: '#6a3e10', run: '#1e3f6a' }[kind] || '#1f5a28';
+  const tint = {
+    go: 'rgba(70, 140, 55, 0.22)',
+    later: 'rgba(210, 150, 40, 0.22)',
+    run: 'rgba(70, 130, 190, 0.22)'
+  }[kind] || 'rgba(70, 140, 55, 0.22)';
+  // Wood plank body (dominant — not a flat colored fill)
+  const wood = cx.createLinearGradient(x, y, x + w, y + h);
+  wood.addColorStop(0, '#a06a38');
+  wood.addColorStop(0.3, '#c08a50');
+  wood.addColorStop(0.65, '#956030');
+  wood.addColorStop(1, '#6e421c');
+  cx.fillStyle = wood;
+  rr(x, y, w, h, r); cx.fill();
+  cx.save();
+  rr(x, y, w, h, r); cx.clip();
+  // Heavy plank grain
+  cx.strokeStyle = 'rgba(45, 22, 8, 0.35)';
+  cx.lineWidth = 1.5;
+  for (let i = 0; i < 6; i++) {
+    const gy = y + 4 + i * ((h - 6) / 5);
+    cx.beginPath();
+    cx.moveTo(x + 2, gy);
+    cx.quadraticCurveTo(x + w * 0.4, gy + (i % 2 ? 3 : -2.5), x + w - 2, gy + (i % 2 ? -1 : 1.5));
+    cx.stroke();
+  }
+  // Vertical plank seam
+  cx.strokeStyle = 'rgba(40, 18, 6, 0.22)';
+  cx.beginPath();
+  cx.moveTo(x + w * 0.33, y + 2);
+  cx.lineTo(x + w * 0.33 + 1, y + h - 2);
+  cx.moveTo(x + w * 0.66, y + 2);
+  cx.lineTo(x + w * 0.66 - 1, y + h - 2);
+  cx.stroke();
+  // Knots
+  cx.fillStyle = 'rgba(35, 16, 6, 0.22)';
+  for (let i = 0; i < 3; i++) {
+    cx.beginPath();
+    cx.ellipse(x + 20 + i * (w * 0.28), y + h * (0.35 + (i % 2) * 0.25), 5, 3, 0.2, 0, 7);
+    cx.fill();
+  }
+  // Light tint wash only — wood must stay readable
+  cx.fillStyle = tint;
+  rr(x + 2, y + 2, w - 4, h - 4, Math.max(2, r - 1)); cx.fill();
+  // Top bevel highlight
+  cx.fillStyle = 'rgba(255, 230, 180, 0.28)';
+  rr(x + 3, y + 2, w - 6, Math.max(4, h * 0.22), Math.max(2, r - 1)); cx.fill();
+  cx.restore();
+  // Warm outline
+  cx.strokeStyle = '#2e1808';
+  cx.lineWidth = 3;
+  rr(x + 1, y + 1, w - 2, h - 2, r); cx.stroke();
+  cx.strokeStyle = 'rgba(255, 205, 130, 0.5)';
+  cx.lineWidth = 1.4;
+  rr(x + 4, y + 4, w - 8, h - 8, Math.max(2, r - 1)); cx.stroke();
+  // Painted lettering on the wood
+  cx.fillStyle = ink;
+  cx.font = 'bold ' + Math.floor(Math.min(22, h * 0.42)) + 'px Fredoka, sans-serif';
+  cx.textAlign = 'center';
+  cx.textBaseline = 'middle';
+  cx.fillText(label, x + w / 2, y + h / 2 + 1);
 }
 /** A tablet sits further from her eyes than a phone, so no words on it are smaller than this. */
 function tabletFont(font) {
@@ -17579,6 +17715,9 @@ window.HavensGarden = {
   sceneHavenH,
   bannerProbe,
   bannerBottom: () => bannerBottomY(),
+  floatingHomeRect: () => floatingHomeRect(),
+  /** Test helper: set shopFlash without buying (Ted 197 header must stay Shop). */
+  __setShopFlash: (t) => { shopFlash = String(t || ''); },
   startMeadow, startRunner, finishRunnerToNursery, enterDrying, finishDryingToGreenhouse,
   applyRunnerResultsToBasket,
   /** Test helper: show the painted Go to Market prompt after a Flower Run goal. */
