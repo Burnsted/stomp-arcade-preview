@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.229-howto';
+const VER = 'v0.1.230-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -16365,11 +16365,13 @@ function drawProblems() {
 /**
  * Ted-approved opening title (before Home / name). Layered meadow presentation:
  * meadow + greenhouse, wordmark (all letters same style), Haven, bees, butterflies,
- * swaying flowers, coral spider, rectangular Play! — motion respects quiet/reduced-motion.
+ * swaying flowers, coral spider, hanging wooden Play! signpost (Ted 230) —
+ * motion respects quiet/reduced-motion.
  */
 function drawTitlePresentation() {
   hit.titlePlay = null;
   const wide = W >= 900;
+  const landscape = W > H * 1.05;
   const tallPhone = H > W && W < 700;
   const motion = quiet ? 0 : 1;
   const t = titleT;
@@ -16418,15 +16420,19 @@ function drawTitlePresentation() {
     cx.restore();
   }
 
-  // Haven — eye-level short pigtails + true pink dress (Ted K/M).
-  // Body sprite now; optional titleHavenHead overlays when approved face art ships (Ted O).
+  // Haven — Ted 230: approved clean standing pose only (home-stand).
+  // Do NOT use title-wave (malformed pasted arm). No homemade limb edits.
   {
-    const haven = (Assets.get && (Assets.get('titleHavenWave') || Assets.get('havenSkip') || Assets.get('havenThreeQuarter')));
+    const haven = (Assets.get && (
+      Assets.get('havenFront')
+      || Assets.get('havenThreeQuarter')
+      || Assets.get('titleHavenStand')
+    ));
     if (haven && haven.width) {
-      const hh = Math.min(H * (tallPhone ? 0.52 : 0.58), wide ? 420 : 360);
+      const hh = Math.min(H * (tallPhone ? 0.52 : (landscape ? 0.62 : 0.58)), wide ? 420 : 360);
       const hw = hh * (haven.width / haven.height);
-      const hx = W * (wide ? 0.34 : 0.38) - hw / 2;
-      const hy = H * (tallPhone ? 0.32 : 0.28) + Math.sin(t * 1.1) * 5 * motion;
+      const hx = W * (wide ? 0.34 : (landscape ? 0.36 : 0.38)) - hw / 2;
+      const hy = H * (tallPhone ? 0.32 : (landscape ? 0.22 : 0.28)) + Math.sin(t * 1.1) * 5 * motion;
       cx.drawImage(haven, hx, hy, hw, hh);
     }
   }
@@ -16518,28 +16524,25 @@ function drawTitlePresentation() {
     }
   }
 
-  // Rectangular Play! (no pills) — bottom-right / centered on phone
+  // Ted 230: hanging wooden Play! signpost (223 language) — big kid tap target, never a green box
   {
-    const bw = Math.min(wide ? 220 : 180, W - 40);
-    const bh = wide ? 64 : 56;
+    const bw = Math.min(wide ? 260 : (landscape ? 220 : 210), W - 36);
+    const bh = wide ? 72 : (landscape ? 58 : 66);
     const bx = wide ? (W - bw - 36) : (W - bw) / 2;
-    const by = Math.min(H - padB - bh - 18, H * 0.88);
-    const pulse = 1 + 0.015 * Math.sin(t * 3) * motion;
+    const by = Math.min(H - padB - bh - 22, H * (landscape ? 0.82 : 0.86));
+    const pulse = 1 + 0.012 * Math.sin(t * 3) * motion;
     cx.save();
     cx.translate(bx + bw / 2, by + bh / 2);
     cx.scale(pulse, pulse);
     cx.translate(-(bx + bw / 2), -(by + bh / 2));
-    cx.fillStyle = '#3DBA5A';
-    cx.fillRect(bx, by, bw, bh);
-    cx.strokeStyle = '#1E6A32';
-    cx.lineWidth = 4;
-    cx.strokeRect(bx + 1.5, by + 1.5, bw - 3, bh - 3);
-    drawUiText('Play!', bx + bw / 2, by + bh / 2 + 8, {
-      font: '800 ' + (wide ? 30 : 26) + 'px Fredoka, system-ui, sans-serif',
-      color: '#FFFDF8', halo: 0
-    });
+    if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+      hit.titlePlay = HGPaintCards.drawHangSign(cx, bx, by, bw, bh, 'Play!', { arrow: true });
+    } else {
+      // Fallback painted plank (still not a flat green box)
+      drawPaintedStoryBtn(bx, by, bw, bh, 'Play!', 'go', { icon: 'flower' });
+      hit.titlePlay = { x: bx, y: by, w: bw, h: bh };
+    }
     cx.restore();
-    hit.titlePlay = { x: bx, y: by, w: bw, h: bh };
   }
 
   // Soft fade-in
@@ -19891,6 +19894,7 @@ window.HavensGarden = {
   getAchieveWorlds: () => ((hit.achieveWorlds || []).map((r) => Object.assign({}, r))),
   getAchieveSeeTrophies: () => (hit.achieveSeeTrophies ? Object.assign({}, hit.achieveSeeTrophies) : null),
   getUnlockPlayHit: () => (hit.unlockPlay ? Object.assign({}, hit.unlockPlay) : null),
+  getTitlePlayHit: () => (hit.titlePlay ? Object.assign({}, hit.titlePlay) : null),
   getTrophyYayHit: () => (hit.trophyYay ? Object.assign({}, hit.trophyYay) : null),
   GIRL_SPEED, DT_CAP,
   getBoardScroll: () => ({ y: boardScrollY | 0, max: boardScrollMax | 0 }),

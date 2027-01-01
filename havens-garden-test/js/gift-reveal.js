@@ -1,12 +1,9 @@
 'use strict';
 /**
- * Ted 229/229b: Franz IN-APP gift reveal (1080×1920 webp, plaques baked in).
- * 229b tablet/landscape: Haven-free left strip pads (x0–480) + mirror + 40px feather.
- * Phone (unchanged from 228): contain the WHOLE frame — no side crop of
- * pigtails / butterflies / plaque ribbons. Cream sky/bottom letterbox only.
- * Tablet / landscape: Franz clean background plate (bg-clean.webp) cover-fills
- * the screen behind the centered frame — crisp (no blur stripes). Soft 40px
- * feather on the frame edges. Lid-pop + sparkles kept.
+ * Ted 230: Franz IN-APP gift reveal (1080×1920 webp, plaques baked in).
+ * Side pads (tablet/landscape): Haven-free left strip (x0–480) + mirror,
+ * uniform cover-crop (never non-uniform stretch), horizon-aligned, 40px feather.
+ * Phone portrait (228): contain whole frame + cream letterbox.
  */
 const HGGiftReveal = (() => {
   const ROOT = 'assets/gift-reveal/';
@@ -14,7 +11,8 @@ const HGGiftReveal = (() => {
     1: 'frame1-wrapped.webp',
     2: 'frame2-opening.webp',
     3: 'frame3-reveal.webp',
-    bg: 'bg-clean.webp'
+    bg: '../batch-q/gift/gift-side-left.webp',
+    bgR: '../batch-q/gift/gift-side-right.webp'
   };
   /** Built-in plaque band in Franz art (fractions of 1920h). */
   const PLAQUE_TOP = 0.845;
@@ -23,10 +21,8 @@ const HGGiftReveal = (() => {
   const PLAQUE_X1 = 0.92;
   /** Soft edge feather into the clean plate (tablet/landscape). */
   const EDGE_FEATHER = 40;
-  /** Haven-free left of Franz clean plate (sky/hills/meadow; no Haven/box). */
-  const SAFE_STRIP_W = 480;
   const imgs = { 1: null, 2: null, 3: null };
-  let bgIm = null;
+  let bgIm = null, bgImR = null;
   let loadP = null;
   let phase = 1;
   let openT = 0;
@@ -47,7 +43,7 @@ const HGGiftReveal = (() => {
       im.onload = () => resolve(im);
       im.onerror = () => resolve(null);
       const ver = (typeof ASSET_VER !== 'undefined' && ASSET_VER) ? ASSET_VER
-        : ((typeof VER !== 'undefined' && VER) ? VER : 'gift-229');
+        : ((typeof VER !== 'undefined' && VER) ? VER : 'gift-230');
       im.src = ROOT + src + '?v=' + encodeURIComponent(ver);
     });
   }
@@ -87,10 +83,11 @@ const HGGiftReveal = (() => {
   function ensure() {
     if (loadP) return loadP;
     loadP = Promise.all([
-      loadOne(FILES[1]), loadOne(FILES[2]), loadOne(FILES[3]), loadOne(FILES.bg)
-    ]).then(([a, b, c, bg]) => {
+      loadOne(FILES[1]), loadOne(FILES[2]), loadOne(FILES[3]), loadOne(FILES.bg), loadOne(FILES.bgR)
+    ]).then(([a, b, c, bg, bgR]) => {
       imgs[1] = a; imgs[2] = b; imgs[3] = c;
-      bgIm = bg;
+      bgIm = bg && bgR ? bg : null;
+      bgImR = bgR;
       edgePal = sampleEdgePalette(a) || edgePal;
       return !!(a && b && c);
     });
@@ -153,11 +150,7 @@ const HGGiftReveal = (() => {
   }
 
   /**
-   * Tablet/landscape 229b: side pads ONLY from Haven-free left strip
-   * (x 0..480 of 1080 — sky/hills/meadow; small butterfly OK).
-   * Left + mirrored right. Vertical scale matches the contained center
-   * frame so horizons line up. Never shows Haven, the gift box, or a
-   * giant butterfly crop from cover-filling the full plate.
+   * Tablet/landscape: Franz's meadow without the gift (assets/batch-q/gift), one piece made for each edge.
    */
   function drawHavenFreeSidePads(cx, W, H, fit) {
     const p = pal();
@@ -176,26 +169,22 @@ const HGGiftReveal = (() => {
       return;
     }
 
-    const srcW = Math.min(SAFE_STRIP_W, im.naturalWidth | 0);
-    const srcH = im.naturalHeight | 0;
-    cx.imageSmoothingEnabled = true;
-    cx.imageSmoothingQuality = 'high';
-
-    // Same vertical span as the contained Franz frame → horizons match.
-    const dy = fit.y;
-    const dh = fit.h;
-
-    if (fit.x > 0) {
-      cx.drawImage(im, 0, 0, srcW, srcH, 0, dy, fit.x, dh);
-    }
-    const rx = fit.x + fit.w;
-    const rw = W - rx;
-    if (rw > 0) {
-      cx.save();
-      cx.translate(rx + rw, dy);
-      cx.scale(-1, 1);
-      cx.drawImage(im, 0, 0, srcW, srcH, 0, 0, rw, dh);
-      cx.restore();
+    // Franz's meadow goes on from both edges of the gift picture at the same size, so no seam shows.
+    // On a very wide screen every other piece is turned around and meets its own edge.
+    cx.fillStyle = p.creamTop;
+    cx.fillRect(0, 0, W, H);
+    for (const side of [-1, 1]) {
+      const wing = side < 0 ? bgIm : bgImR;
+      const ww = fit.h * wing.naturalWidth / wing.naturalHeight;
+      const room = side < 0 ? fit.x : W - fit.x - fit.w;
+      for (let i = 0; i * ww < room; i++) {
+        cx.save();
+        cx.translate(side < 0 ? fit.x + 1 - i * ww : fit.x + fit.w - 1 + i * ww, fit.y);
+        if (side < 0) cx.scale(-1, 1);
+        if (i % 2) { cx.translate(ww, 0); cx.scale(-1, 1); }
+        cx.drawImage(wing, 0, 0, ww + 1, fit.h);
+        cx.restore();
+      }
     }
 
     if (fit.y > 1) {
