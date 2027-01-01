@@ -139,8 +139,8 @@ const HGWorld = (world) => {
     if (game) game.turned(fx, fy);
   }
   function stopAt(i) {
-    const p = STOPS[i].at[lay()], big = i === next();
-    return { x: p[0] * W, y: p[1] * H, r: (big ? 142 : 88) * u * (phone ? (big ? 0.92 : 1) : 1), big };
+    const p = STOPS[i].at[lay()], big = i === next(), r = (big ? 142 : 88) * u * (phone ? (big ? 0.92 : 1) : 1);
+    return { x: p[0] * W, y: Math.max(p[1] * H, clearTop() + (phone ? 17 : 26 * u) * 2.9 + 8 + r * 1.06), r, big };   // never under the name sign
   }
 
   /* ---------- what she has done ---------- */
@@ -159,6 +159,7 @@ const HGWorld = (world) => {
   const runs = (id) => save.runs[id] | 0;
   const next = () => { const i = STOPS.findIndex((s) => s.game && !runs(s.id)); return i < 0 ? STOPS.length - 1 : i; };
   const open = (i) => STOPS[i].game && (i <= next() || runs(STOPS[i].id) > 0);   // the path opens one stop at a time
+  const opens = (i) => 'Win ' + STOPS[i - 1].name + '!';                 // what opens a padlocked game
   const won3 = (id) => save.levels[id] | 0;                             // the hardest level she has finished
   const levelOf = (id) => Math.min(3, won3(id) + 1);
   const COINS = [0, 14, 21, 30];
@@ -340,7 +341,7 @@ const HGWorld = (world) => {
     const P = [4, 6, 8][level - 1], N = [6, 9, 12][level - 1], GROW = 3.4, beds = [];
     for (let i = 0; i < P; i++) beds.push({ state: 'empty', t: 0, kind: 1 + i % 3 });
     let got = 0, held = null, rest = 9, sent = 0, flying = [];
-    const home = () => ({ x: W * (wide ? 0.49 : 0.5), y: H - (phone ? 66 : 84 * u), s: u * (phone ? 1.3 : 1) });
+    const home = () => ({ x: W * (wide ? 0.49 : 0.5), y: H - (phone ? 102 : 156 * u), s: u * (phone ? 1.3 : 1) });
     const left = () => N - got - flying.length - beds.filter((b) => b.state !== 'empty').length - (held ? 1 : 0);
     const spot = (x, y, pad, want) => { let best = -1, far = pad; for (let i = 0; i < P; i++) { const p = padAt(i), d = Math.hypot(x - p.x, y - (p.y - 34 * p.s)); if (want(beds[i]) && d < far) { far = d; best = i; } } return best; };
     const reach = () => 118 * u * (phone ? 1.3 : 1), empty = (b) => b.state === 'empty', ripe = (b) => b.state === 'open';
@@ -393,11 +394,13 @@ const HGWorld = (world) => {
     const L = [4, 6, 8][level - 1], N = [6, 9, 12][level - 1], COLORS = level > 1 ? 3 : 2, LONG = level > 2 ? 2 : 1;
     const nap = new Array(L).fill(0), shy = new Array(L).fill(0), color = (i) => 1 + i % COLORS;
     let made = 0, home = 0, rest = 9, away = [], bee = null;
-    const at = () => ({ x: W * (wide ? 0.62 : 0.6), y: wide ? H * 0.29 : H * 0.265, s: u * (phone ? 1.15 : 1) });
+    // Wide screens: the bee asks from the left of the count sign and the hive hangs on its right, so nothing sits under the sign
+    const at = () => { const s = u * (phone ? 1.15 : 1), q = signR(), b = backR(); return wide ? { x: Math.max(W * 0.86, q.x + q.w + 104 * s), y: H * 0.29, s } : { x: W * (phone ? 0.82 : 0.6), y: Math.max(H * 0.265, b.y + b.h + 8 + 66 * s, q.y + q.h + 62 * s), s }; };
     const top1 = (i) => { const p = padAt(i); return { x: p.x, y: p.y - 74 * p.s }; };
     const ask = () => { const want = []; for (let i = 0; i < LONG; i++) want.push(1 + (made * 2 + i * (made % 2 ? 1 : 2) + (made / 3 | 0)) % COLORS); made++; bee = { want, x: at().x - 60 * u, y: at().y + 40 * u, ph: made, got: 0 }; };
     ask();
-    const seat = () => { const h = at(); return { x: h.x - 150 * h.s, y: h.y + 4 * h.s }; };
+    const asks = (h) => { const q = signR(), b = backR(); return wide ? Math.min(h.s, (q.x - b.x - b.w - 14) / 290) : h.s; };   // size of the bee and its bubble, so both fit beside the sign
+    const seat = () => { const h = at(), q = signR(); return wide ? { x: q.x - 52 * asks(h), y: q.y + q.h / 2 + 16 * h.s } : { x: h.x - 150 * h.s, y: h.y + 4 * h.s }; };
     return {
       total: N, get count() { return home; }, icon: 'bee', hint: 'Tap the lily the bee wants!', get showHint() { return !away.length && !home; },
       press(x, y) {
@@ -436,10 +439,10 @@ const HGWorld = (world) => {
         if (ok('hive')) cx.drawImage(ART.hive, h.x - 92 * h.s, h.y - 100 * h.s, 184 * h.s, 200 * h.s);
         away.forEach((b) => { if (b.drop) glow(cx, b.x, b.y + 20 * u, 40 * u, '255,226,122', 1); beePic(cx, b, h.s); });
         if (bee) {
-          beePic(cx, bee, h.s); const n = bee.want.length, w = (n * 84 + 26) * h.s, bh = 86 * h.s, bx = clamp(bee.x - w - 44 * h.s, 8, W), by = bee.y - 62 * h.s;
-          cx.fillStyle = '#fffaf0'; cx.strokeStyle = INK; cx.lineWidth = 2.6 * h.s; cx.beginPath(); cx.roundRect(bx, by, w, bh, 20 * h.s); cx.fill(); cx.stroke();
-          [[bx + w + 10 * h.s, by + 56 * h.s, 7], [bx + w + 25 * h.s, by + 62 * h.s, 4.5]].forEach(([x, y, r]) => { cx.beginPath(); cx.arc(x, y, r * h.s, 0, TAU); cx.fill(); cx.stroke(); });
-          bee.want.forEach((c, i) => { cx.globalAlpha = i < bee.got ? 0.3 : 1; pic(cx, 'lily-' + c, bx + (55 + i * 84) * h.s, by + 62 * h.s, 0.56 * h.s); cx.globalAlpha = 1; });
+          const z = asks(h); beePic(cx, bee, z); const n = bee.want.length, w = (n * 84 + 26) * z, bh = 86 * z, bx = clamp(bee.x - w - 44 * z, 8, W), by = bee.y - 62 * z;
+          cx.fillStyle = '#fffaf0'; cx.strokeStyle = INK; cx.lineWidth = 2.6 * z; cx.beginPath(); cx.roundRect(bx, by, w, bh, 20 * z); cx.fill(); cx.stroke();
+          [[bx + w + 10 * z, by + 56 * z, 7], [bx + w + 25 * z, by + 62 * z, 4.5]].forEach(([x, y, r]) => { cx.beginPath(); cx.arc(x, y, r * z, 0, TAU); cx.fill(); cx.stroke(); });
+          bee.want.forEach((c, i) => { cx.globalAlpha = i < bee.got ? 0.3 : 1; pic(cx, 'lily-' + c, bx + (55 + i * 84) * z, by + 62 * z, 0.56 * z); cx.globalAlpha = 1; });
           if (rest > 6) { const i = nap.findIndex((v, j) => v <= 0 && color(j) === bee.want[bee.got]); if (i >= 0) { const p = padAt(i); pic(cx, 'arrow', p.x, p.y - (130 + Math.sin(clock * 5) * 8) * p.s, 0.9 * u * (phone ? 1.2 : 1), Math.PI / 2); } }
         }
       },
@@ -597,7 +600,7 @@ const HGWorld = (world) => {
   const BEDS = [[[0.35, 0.74], [0.52, 0.9], [0.68, 0.72], [0.84, 0.88], [0.93, 0.68], [0.45, 0.62]], [[0.42, 0.56], [0.8, 0.54], [0.6, 0.7], [0.86, 0.76], [0.45, 0.84], [0.7, 0.92]], [[0.2, 0.52], [0.8, 0.5], [0.5, 0.6], [0.82, 0.7], [0.48, 0.77], [0.8, 0.88]]];
   function orchids(level) {
     const P = [4, 5, 6][level - 1], N = [4, 6, 8][level - 1], WAIT = [2.6, 3.4, 4.2][level - 1], nap = new Array(P).fill(0);
-    const home = () => ({ x: W * (wide ? 0.6 : 0.58), y: H * (wide ? 0.33 : 0.29), s: u * (phone ? 1.15 : 1) }), ps = () => u * (phone ? 1.12 : 0.92);
+    const home = () => { const s = u * (phone ? 1.15 : 1), q = signR(); return wide ? { x: Math.max(W * 0.8, q.x + q.w + 90 * s), y: H * 0.33, s } : { x: W * 0.58, y: Math.max(H * 0.29, q.y + q.h + 66 * s), s }; }, ps = () => u * (phone ? 1.12 : 0.92);
     const bed = (i) => { const p = BEDS[lay()][i]; return { x: p[0] * W, y: p[1] * H }; }, face = (i) => { const b = bed(i); return { x: b.x, y: b.y - 116 * ps() }; };
     const bee = { x: W * 0.5, y: H * 0.5, tx: W * 0.5, ty: H * 0.5, ph: 0, turn: 1 }, trail = [];
     let drops = [], fill = 0, full = 0, hold = 0, rest = 9, sent = [], pop = 0;
@@ -618,7 +621,7 @@ const HGWorld = (world) => {
         sent = sent.filter((q) => { q.t += dt * 1.9; if (q.t < 1) return true; if (++fill >= 3) { fill = 0; full++; pop = 0.5; out.push({ type: 'catch', n: full }); out.push({ type: 'light', n: full }); } return false; });
         return full >= N;
       },
-      jarAt() { const h = home(); return { x: h.x + 178 * h.s, y: h.y + 24 * h.s, s: h.s * 1.12 }; },
+      jarAt() { const h = home(); return { x: Math.min(h.x + 178 * h.s, W - 74 * h.s), y: h.y + 24 * h.s, s: h.s * 1.12 }; },
       draw(cx) {
         const h = home(), j = this.jarAt();
         [[7, INK], [4, '#d2a269']].forEach(([w, c]) => { cx.strokeStyle = c; cx.lineWidth = w * Math.max(0.7, u); cx.beginPath(); cx.moveTo(h.x, 0); cx.lineTo(h.x, h.y - 92 * h.s); cx.stroke(); });
@@ -658,6 +661,7 @@ const HGWorld = (world) => {
     save.runs[id] = n; save.levels[id] = Math.max(won3(id), won.level); if (won.bug) save.bugs.push(bug[0]);
     // Ted 194: all World 2 stops done → open Moonlily gate on this same visit (no re-enter needed)
     if (TWO && runs('vines') && runs('canopy') && runs('orchids')) gate = 1;
+    won.full = won.bug && save.bugs.length >= BOOK.length ? 1 : 0;           // the last missing bug: this world's Bug Book is full
     out.push({ type: 'finish', game: id, level: won.level, coins: won.coins, count: game.total });
     if (won.bug) out.push({ type: 'bug', id: bug[0], name: bug[1] });
     out.push({ type: 'change' }); mode = 'won'; t = 0;
@@ -733,11 +737,11 @@ const HGWorld = (world) => {
     const subPx = phone ? 11 : 15 * u;
     cx.font = '700 ' + Math.round(px) + FONT;
     const tw = Math.min(W - side * 2, Math.max(cx.measureText(title).width + px * 2.2, phone ? 168 : 240 * u));
-    const h = px * 2.55;
+    const h = px * 2.9;
     const x = (W - tw) / 2;
     wood(cx, x, y0, tw, h);
-    say(cx, title, x + tw / 2, y0 + h * 0.38, px, INK, tw * 0.9);
-    say(cx, sub || ('World ' + WORLD_N), x + tw / 2, y0 + h * 0.78, subPx, GREEN, tw * 0.9);
+    say(cx, title, x + tw / 2, y0 + h * 0.37, px, INK, tw * 0.88);
+    say(cx, sub || ('World ' + WORLD_N), x + tw / 2, y0 + h * 0.72, subPx, GREEN, tw * 0.8);
     return y0 + h + 4;
   }
   /** Bug Book chip — right side under banner, never on the title sign. */
@@ -754,9 +758,12 @@ const HGWorld = (world) => {
     say(cx, label, x + w * 0.62, y0 + h / 2, px, GREEN, w * 0.55);
     hits.book = { x, y: y0, w, h };
   }
+  function signR() {
+    const px = phone ? 21 : 36 * u, w = phone ? Math.min(W - 84, 288) : (TWO ? 570 : 500) * u;
+    return { px, x: phone ? 72 + (W - 84 - w) / 2 : (W - w) / 2, y: clearTop(), w, h: px * 2.15 };
+  }
   function top(cx, name, rest) {
-    const y = clearTop();
-    const px = phone ? 21 : 36 * u, h = px * 2.15, w = phone ? Math.min(W - 84, 288) : (TWO ? 570 : 500) * u, x = phone ? 72 + (W - 84 - w) / 2 : (W - w) / 2;
+    const { px, x, y, w, h } = signR();
     wood(cx, x, y, w, h); rest(x, y, w, h, px, name);
   }
   function drawMap(cx) {
@@ -764,7 +771,7 @@ const HGWorld = (world) => {
     const S = STOPS.map((s, i) => stopAt(i));
     for (let i = 0; i < 3; i++) { const a = HAVEN[lay()], x0 = (a[0] + (wide ? 0.2 : 0.3)) * W, y0 = a[4] * H - 6 * u, b = S[0], q = (i + 0.4) / 3.6; if (wide && !TWO) pic(cx, 'stone', x0 + (b.x - x0) * q, y0 + (b.y + b.r * 1.6 - y0) * q, (1.15 - i * 0.13) * u); }
     shore(cx);
-    hits.stops = [];
+    hits.stops = []; const notes = [];                                // the small words go on last, over the arrows
     STOPS.forEach((s, i) => {
       const p = S[i], beat = p.big ? 1 + Math.sin(clock * 3) * 0.018 : 1;
       if (p.big) glow(cx, p.x, p.y, p.r * 1.6, '255,207,106', 0.85);
@@ -772,9 +779,9 @@ const HGWorld = (world) => {
       pic(cx, 'stop-' + s.id, p.x, p.y, p.r / 100 * beat); cx.globalAlpha = 1;
       const px = nameSize(p.big), h = label(cx, s.game ? s.name : s.name, p.x, p.y + p.r * 0.8, px);
       if (!open(i)) {
-        // Ted 194: painted lock + Coming soon — never a broken / empty stop
+        // These games are ready: say which game opens this one ("Coming soon" sounded like it is not made yet)
         lock(cx, p.x + p.r * 0.72, p.y - p.r * 0.66, p.r * 0.3);
-        say(cx, 'Coming soon', p.x, p.y + p.r * 0.8 + h + px * 0.85, Math.max(11, px * 0.72), '#5a4030', p.r * 2.2);
+        notes.push(() => { const q = Math.max(12, px * 0.78), ty = p.y + p.r * 0.8 + h + q * 0.95; cx.font = '700 ' + Math.round(q) + FONT; const tw = cx.measureText(opens(i)).width / 2, tx = Math.min(p.x, W - 8 - tw - (ty > H - 84 ? 78 : 0)); cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineJoin = 'round'; cx.lineWidth = q * 0.3; cx.strokeStyle = INK; cx.strokeText(opens(i), tx, ty + q * 0.06); say(cx, opens(i), tx, ty, q, '#fff6dc'); });
       }
       if (runs(s.id)) pic(cx, 'done', p.x + p.r * 0.72, p.y - p.r * 0.72, p.r / (p.big ? 125 : 88));
       hits.stops.push({ x: p.x - p.r, y: p.y - p.r, w: p.r * 2, h: p.r * 1.8 + h });
@@ -785,6 +792,7 @@ const HGWorld = (world) => {
         const go = i === next(); pic(cx, 'arrow', ax + (go ? Math.cos(a) * Math.sin(clock * 4) * 5 * u : 0), ay + (go ? Math.sin(a) * Math.sin(clock * 4) * 5 * u : 0), (phone ? 0.72 : 1) * (go ? 1.15 : 1) * (phone ? 1 : u), a);
       }
     });
+    notes.forEach((f) => f());
     if (GATE) {
       const g = GATE[lay()], x = g[0] * W, y = g[1] * H, k = g[2] * u, o = S[S.length - 1], go = gate && next() === STOPS.length - 1 && runs(STOPS[STOPS.length - 1].id);
       if (gate) glow(cx, x, y - 90 * k, 190 * k, '255,246,190', 0.8);
@@ -822,12 +830,12 @@ const HGWorld = (world) => {
       glow(cx, mx, my, 100 * s, have ? '150,214,190' : '222,206,170', 0.75);
       if (have) { pic(cx, b[2], mx, my, s * (b[2] === 'glowworm' ? 0.78 : 1) * (1 + Math.sin(clock * 2 + i) * 0.015)); say(cx, b[1], mx, my + 92 * s, px, INK, cw * 0.94); }
       else if (!stopOpen) {
-        // Ted 195: painted Coming soon for bugs behind locked stops — never an impossible hunt
+        // A bug behind a padlocked game: say which game opens it
         cx.globalAlpha = 0.55;
         pic(cx, 'stop-' + b[3], mx, my - 8 * s, s * 0.72);
         cx.globalAlpha = 1;
         lock(cx, mx + 42 * s, my - 48 * s, 22 * s);
-        say(cx, 'Coming soon', mx, my + 78 * s, Math.min(px, 16 * Math.max(0.8, u)), '#5a4030', cw * 0.9);
+        say(cx, opens(stopIdx), mx, my + 78 * s, Math.min(px, 16 * Math.max(0.8, u)), '#5a4030', cw * 0.9);
       } else {
         // Silhouette "?" + stop name so she always knows where to look
         say(cx, '?', mx, my - 10 * s, 78 * s, '#c4a878');
@@ -842,16 +850,17 @@ const HGWorld = (world) => {
   }
   function drawCard(cx) {
     pond(cx); shore(cx, 1);
-    const s = STOPS[stop], x = wide ? W * 0.55 : W * 0.5, r = Math.min(wide ? 196 * u : W * 0.3, H * 0.24);
+    const s = STOPS[stop], x = wide ? W * 0.55 : W * 0.5, r0 = Math.min(wide ? 196 * u : W * 0.3, H * 0.24);
     const n = goalOf(s.id), lv = won3(s.id);
     // Ted 194: game name sign under banner + world line; stop art clears the title
-    const titleBot = worldTitleSign(cx, s.name, WORLD_NAME + ' · World ' + WORLD_N);
-    const y = Math.max(wide ? H * 0.43 : H * 0.36, titleBot + r * 0.55);
+    const titleBot = worldTitleSign(cx, s.name, 'World ' + WORLD_N);
+    const r = Math.min(r0, (H - titleBot - (phone ? 46 : 67 * u) - 36 - (phone ? 60 : 128 * u)) / 1.98);
+    const y = Math.max(wide ? H * 0.43 : H * 0.36, titleBot + 6 + r * 1.08);
     if (!TWO) pic(cx, wide ? 'pad-1' : 'pad-2', x, y + r * 1.32, r / 88);
     glow(cx, x, y, r * 1.5, '255,207,106', 0.6); pic(cx, 'stop-' + s.id, x, y, r / 100);
     const w = Math.min(W * 0.84, 380 * u * (phone ? 1.7 : 1)), px = phone ? 19 : 28 * u, h = px * 2.4, gy = y + r * 0.86;
     wood(cx, x - w / 2, gy, w, h); say(cx, GOAL[s.id](n), x, gy + h * 0.52, px, INK, w * 0.86);
-    const room = W - (wide ? HAVEN[0][0] * W + 230 * u : 0) - 24 * u, gap = 12 * Math.max(0.7, u), bw = Math.min((Math.min(room, W - 24) - gap * 2) / 3, 250 * u * (phone ? 1.5 : 1)), bh = clamp(bw * 0.62, 56, 150 * u + 30), by = gy + h + 16 * Math.max(0.8, u);
+    const room = W - (wide ? HAVEN[0][0] * W + 230 * u : 0) - 24 * u, gap = 12 * Math.max(0.7, u), bw = Math.min((Math.min(room, W - 24) - gap * 2) / 3, 250 * u * (phone ? 1.5 : 1)), by = gy + h + 16 * Math.max(0.8, u), bh = Math.min(clamp(bw * 0.62, 56, 150 * u + 30), H - by - 12);
     const mid = wide ? clamp(x, W - 12 * u - bw * 1.5 - gap - room * 0.5, W - 12 * u - bw * 1.5 - gap) : x;
     hits.levels = [];
     for (let i = 0; i < 3; i++) {
@@ -877,7 +886,8 @@ const HGWorld = (world) => {
     cx.fillStyle = 'rgba(16,20,56,' + Math.min(0.5, t * 1.2) + ')'; cx.fillRect(0, 0, W, H);
     const s = Math.min(1, t * 2.6), e = 1 - Math.pow(1 - s, 3), w = Math.min(W * 0.88, 560 * u * (phone ? 1.6 : 1)), h = w * (won.bug ? 0.98 : 0.74), x = (W - w) / 2, y = (H - h) / 2 + (1 - e) * 60, q = w / 560;
     cx.globalAlpha = e; wood(cx, x, y, w, h);
-    say(cx, { moths: 'Every moth is home!', hive: 'The hive is full of honey!', planter: 'Look at your lilies!', vines: 'What a lovely run!', canopy: 'They love playing with you!', orchids: 'So much sweet honey!' }[won.id] || 'The pond is glowing!', W / 2, y + 62 * q, 38 * q, GREEN, w * 0.86);
+    if (won.full) for (let i = 0; i < 14; i++) { const a = i * 0.449 + clock * 0.25; star(cx, W / 2 + Math.cos(a) * w * 0.57, y + h / 2 + Math.sin(a) * h * 0.58, (11 + (i % 3) * 5) * q, 1); }
+    say(cx, won.full ? 'You found every bug!' : { moths: 'Every moth is home!', hive: 'The hive is full of honey!', planter: 'Look at your lilies!', vines: 'What a lovely run!', canopy: 'They love playing with you!', orchids: 'So much sweet honey!' }[won.id] || 'The pond is glowing!', W / 2, y + 62 * q, 38 * q, GREEN, w * 0.86);
     for (let i = 0; i < 3; i++) { const p = i < won.level ? clamp((t - 0.3 - i * 0.22) * 4, 0, 1) : 1; star(cx, W / 2 + (i - 1) * 92 * q, y + 136 * q, 40 * q * (i < won.level ? 0.6 + 0.4 * p : 1), i < won.level && p > 0); }
     let yy = y + 214 * q;
     if (won.bug) {
@@ -885,7 +895,7 @@ const HGWorld = (world) => {
     }
     cx.fillStyle = '#f8c23c'; cx.strokeStyle = INK; cx.lineWidth = 2 * q; cx.beginPath(); cx.arc(W / 2 - 34 * q, yy + 14 * q, 17 * q, 0, TAU); cx.fill(); cx.stroke(); star(cx, W / 2 - 34 * q, yy + 15 * q, 9 * q, 1);
     say(cx, '+' + won.coins, W / 2 + 22 * q, yy + 15 * q, 30 * q);
-    hits.play = { x: W / 2 - 130 * q, y: y + h - 116 * q, w: 260 * q, h: 86 * q }; play(cx, hits.play, 'Map');
+    { const pw = won.full && TWO ? 470 : won.full ? 290 : 260; hits.play = { x: W / 2 - pw / 2 * q, y: y + h - 116 * q, w: pw * q, h: 86 * q }; play(cx, hits.play, !won.full ? 'Map' : TWO ? 'Moonlily Pond' : 'Worlds'); }
     cx.globalAlpha = 1;
   }
   function draw(cx) { cx.save(); hits.play = null; if (mode === 'map') drawMap(cx); else if (mode === 'card') drawCard(cx); else if (mode === 'book') drawBook(cx); else if (mode === 'won') drawWon(cx); else drawPlay(cx); cx.restore(); }
@@ -893,6 +903,7 @@ const HGWorld = (world) => {
   /* ---------- her finger ---------- */
   const on = (r, x, y, pad) => r && x >= r.x - (pad || 0) && x <= r.x + r.w + (pad || 0) && y >= r.y - (pad || 0) && y <= r.y + r.h + (pad || 0);
   function press(x, y) {
+    if (mode === 'map' && t < 0.4) return true;                         // a double tap on the last button must not fall through to a game
     if (on(hits.back, x, y, 10)) {
       out.push({ type: 'tap' });
       if (mode === 'map') out.push({ type: 'leave' }); else { mode = 'map'; game = null; t = 0; }
@@ -917,7 +928,7 @@ const HGWorld = (world) => {
       return true;
     }
     if (mode === 'card') { const r = (hits.levels || []).find((q) => q.open && on(q, x, y, 5)); if (r) { out.push({ type: 'tap' }); begin(STOPS[stop].id, r.level); } return true; }
-    if (mode === 'won') { if (t > 0.8 && on(hits.play, x, y, 12)) { out.push({ type: 'tap' }); mode = 'map'; game = null; t = 0; } return true; }
+    if (mode === 'won') { if (t > 0.8 && on(hits.play, x, y, 12)) { out.push({ type: 'tap' }); mode = 'map'; game = null; t = 0; if (won.full) out.push({ type: TWO ? 'gate' : 'leave' }); } return true; }   // a full book leads on: to the pond, or to all the worlds
     game.press(x, y); return true;
   }
   function drag(x, y) { if (mode === 'play') game.drag(x, y); }

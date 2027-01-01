@@ -164,7 +164,7 @@ const HGBugs1 = (() => {
     const bw = Math.min(150, (w - 48) / 3), bh = Math.max(44, h * 0.14);
     const by = y + h - bh - 18;
     const labels = [
-      { id: 'botanical', label: 'Botanical', fill: '#c8eca0' },
+      { id: 'botanical', label: 'World 2', fill: '#c8eca0' },
       { id: 'worlds', label: 'Worlds', fill: '#d8ecff' },
       { id: 'badges', label: 'Stars', fill: '#ffeab8' }
     ];
