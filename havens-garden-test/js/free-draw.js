@@ -29,21 +29,27 @@ const HGFreeDraw = (() => {
   ];
   const SIZES = [8, 16, 28];
   const BASE_TOOLS = ['crayon', 'marker', 'brush', 'eraser', 'move'];
-  /** Ted 216: glitter + rainbow only after Special Crayons from the Shop. */
-  function hasSpecialCrayons() {
+  /** Ted 216 / Claude P2: glitter + rainbow after Glitter Crayons; pastel row at crayonSet ≥ 3. */
+  function crayonStep() {
     try {
+      if (typeof window.tedCrayonSet === 'function') return window.tedCrayonSet() | 0;
       const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
         || (typeof EX === 'function' ? EX() : null);
-      return !!(ex && ex.owned && ex.owned.crayonSpecial);
-    } catch (e) { return false; }
+      return Math.max((ex && ex.owned && ex.owned.crayonSet) | 0, (ex && ex.owned && ex.owned.crayonSpecial) ? 1 : 0);
+    } catch (e) { return 0; }
   }
+  function hasSpecialCrayons() { return crayonStep() >= 1; }
   function toolsNow() {
     return hasSpecialCrayons()
       ? ['crayon', 'marker', 'brush', 'glitter', 'rainbow', 'eraser', 'move']
       : BASE_TOOLS.slice();
   }
   const TOOLS = ['crayon', 'marker', 'brush', 'glitter', 'rainbow', 'eraser', 'move']; // legacy export; UI uses toolsNow()
-  const STICKERS = [
+  const PASTEL = [
+    { id: 'pRose', hex: '#FFC9C9' }, { id: 'pPeach', hex: '#FFD8B8' }, { id: 'pButter', hex: '#FFF0B5' },
+    { id: 'pMint', hex: '#C4EBC8' }, { id: 'pSky', hex: '#C3E4FA' }, { id: 'pLilac', hex: '#DECBF7' }
+  ];
+  const BASE_STICKERS = [
     { id: 'bee', key: 'bee01' },
     { id: 'bfly', key: 'kitBflyOrangeComposite', alt: 'kitBflyYellowComposite' },
     { id: 'bfly2', key: 'kitBflyBlueComposite', alt: 'kitBflyYellowComposite' },
@@ -55,6 +61,30 @@ const HGFreeDraw = (() => {
     { id: 'moth', key: 'moth1', alt: 'moth2' },
     { id: 'fire', key: 'firefly1', alt: 'firefly2' }
   ];
+  // Garden / Glasshouse / Moonlight packs (Claude P2) — only once she owns the sticker pack step
+  const PACK_STICKERS = [
+    [{ id: 'stkChick', key: 'sbLostChick', alt: 'sbBunny' }, { id: 'stkHive', key: 'sbBeehive' }],
+    [{ id: 'stkPaper', key: 'kitBflyYellowComposite' }, { id: 'stkOrchid', key: 'flowerBluebell', alt: 'flowerTulip' }],
+    [{ id: 'stkMoon', key: 'moth2', alt: 'moth1' }, { id: 'stkGlow', key: 'firefly2', alt: 'firefly1' }]
+  ];
+  function stickerPackStep() {
+    try {
+      if (typeof window.tedStickerPack === 'function') return window.tedStickerPack() | 0;
+      const ex = (window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras())
+        || (typeof EX === 'function' ? EX() : null);
+      return (ex && ex.owned && ex.owned.stickerPack) | 0;
+    } catch (e) { return 0; }
+  }
+  function stickersNow() {
+    const out = BASE_STICKERS.slice();
+    const n = stickerPackStep();
+    for (let i = 0; i < n && i < PACK_STICKERS.length; i++) out.push.apply(out, PACK_STICKERS[i]);
+    return out;
+  }
+  function colorsNow() {
+    return crayonStep() >= 3 ? COLORS.concat(PASTEL) : COLORS;
+  }
+  const STICKERS = BASE_STICKERS; // legacy export; UI uses stickersNow()
 
   let view = { W: 390, H: 844, padT: 40, padB: 20 };
   let paper = null; // her drawing only — see-through where she has not drawn
@@ -302,7 +332,8 @@ const HGFreeDraw = (() => {
       const hue = (rainbowT * 40) % 360;
       return { hex: 'hsl(' + hue + ',85%,55%)', rgb: null, rainbow: 1 };
     }
-    return COLORS[Math.min(colorI, COLORS.length - 1)];
+    const list = colorsNow();
+    return list[Math.min(colorI, list.length - 1)];
   }
 
   function strokeSegment(x0, y0, x1, y1, speed) {
@@ -605,8 +636,9 @@ const HGFreeDraw = (() => {
     }
     try {
       if (window.Assets && Assets.loadKeys) {
-        const keys = STICKERS.map((s) => s.key)
-          .concat(STICKERS.map((s) => s.alt).filter(Boolean))
+        const pack = stickersNow();
+        const keys = pack.map((s) => s.key)
+          .concat(pack.map((s) => s.alt).filter(Boolean))
           .concat([
             'kitBflyYellowComposite', 'flowerTulip', 'flowerSunflower', 'havenFront',
             'fdToolCrayon', 'fdToolCrayon2', 'fdToolGlitter', 'fdToolRainbow',
@@ -1385,7 +1417,7 @@ const HGFreeDraw = (() => {
 
     if (kind === 'stickers') {
       hits.stickers = [];
-      STICKERS.forEach((s, i) => {
+      stickersNow().forEach((s, i) => {
         const cell = 64, gap = 10, cols = Math.floor((bw - 24) / (cell + gap));
         const col = i % cols, row = (i / cols) | 0;
         const x = bx + 16 + col * (cell + gap), y = by + 48 + row * (cell + gap);
@@ -1414,16 +1446,17 @@ const HGFreeDraw = (() => {
         hits.papers.push({ i, x: x - 4, y: y - 4, w: cell + 8, h: cell + 8 });
       });
     } else if (kind === 'colors') {
-      // Painted crayon box — keep colors, wax texture
+      // Painted crayon box — keep colors, wax texture (+ pastel row from Shop Pastel Crayons)
       hits.crayons = [];
+      const palette = colorsNow();
       const cols = 10;
       const cw = Math.min(28, (bw - 36) / cols - 2);
       const ch = 48;
       const boxX = bx + 14, boxY = by + 52;
-      const rows = Math.ceil(COLORS.length / cols);
+      const rows = Math.ceil(palette.length / cols);
       const boxH = rows * (ch + 6) + 16;
       drawWoodPlate(cx, boxX, boxY, bw - 28, boxH, 10, 'rgba(80, 45, 18, 0.15)');
-      COLORS.forEach((c, i) => {
+      palette.forEach((c, i) => {
         const col = i % cols, row = (i / cols) | 0;
         const x = boxX + 10 + col * (cw + 2);
         const y = boxY + 10 + row * (ch + 6);

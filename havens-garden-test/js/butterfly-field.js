@@ -51,7 +51,8 @@ const HGField = (() => {
   };
   const flySpan = () => Math.max(44, herHeight() * 0.3);   // small beside her, still easy to see, also on a phone held sideways
   let bigNet = 0; // Shop Big Net — longer reach + bigger drawn net
-  const reach = (y) => herHeight() * (bigNet ? 0.52 : 0.36) * size(y);
+  const reach = (y) => herHeight() * (typeof window.tedNetScale === 'function' ? (0.36 * window.tedNetScale()) : (bigNet ? 0.52 : 0.36)) * size(y);
+
   const pace = () => Math.max(1, W * 0.36 / HER_SPEED);  // a wide tablet field needs longer strides
   const say = (t) => { call = t; callT = 1.4; };
   const toField = (sx, sy) => ({ x: clamp(sx + camX, 40, width() - 40), y: clamp(sy, far(), near()) });

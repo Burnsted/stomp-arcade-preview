@@ -42,7 +42,9 @@ const HGFireflies = (() => {
   function paint(cx, name, x, y, w, h) { if (ART[name].naturalWidth) cx.drawImage(ART[name], x, y, w, h); }
 
   const unit = () => Math.max(0.62, Math.min(1.15, Math.min(W, H) / 760));
-  const jarW = () => 158 * unit(), jarH = () => 190 * unit(), flySize = () => 48 * unit();
+  // Firefly Jar from the Shop (Claude P2 jarWide) — wider catch jar
+  const jarScale = () => (typeof window.tedJarWide === 'function' ? Math.max(1, window.tedJarWide() || 1) : 1);
+  const jarW = () => 158 * unit() * jarScale(), jarH = () => 190 * unit() * jarScale(), flySize = () => 48 * unit();
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const post = (i) => ({ x: POSTS[i][0] * W, y: POSTS[i][1] * H, s: POSTS[i][2] * unit() * 1.15 });
   const flame = (i) => { const p = post(i); return { x: p.x, y: p.y - 41 * p.s }; };

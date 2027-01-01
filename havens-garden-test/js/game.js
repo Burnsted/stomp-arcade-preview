@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.219-howto';
+const VER = 'v0.1.220-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -47,7 +47,12 @@ const GH_LEVELS = [
 /** Ted redline: each plant needs its own taps — 2 waters to bloom (3 on Master Florist). */
 function ghSipsToBloom() {
   const info = ghLevelInfo();
-  return (info && info.level >= 3) ? 3 : 2;
+  let need = (info && info.level >= 3) ? 3 : 2;
+  // Watering Can (Claude P2 waterLess): fewer taps to bloom
+  try {
+    if (window.HGShopCatalog && HGShopCatalog.effects(EX()).waterFast) need = Math.max(1, need - 1);
+  } catch (e) {}
+  return need;
 }
 /** True when a planted pot still needs watering (not yet bloomed). */
 function ghPlantThirsty(b) {
@@ -1070,8 +1075,15 @@ function coinsEarnedTotal() {
 }
 function addFlowerPoints(n) {
   HGUnlocks.opened(EX()); // settle what was open before these coins
-  EX().flowerPoints = (EX().flowerPoints | 0) + n;
-  if (n > 0) EX().coinsEarnedTotal = coinsEarnedTotal() + n;
+  const gain = n | 0;
+  EX().flowerPoints = (EX().flowerPoints | 0) + gain;
+  if (gain > 0) {
+    EX().coinsEarned = (EX().coinsEarned | 0) + gain;
+    EX().coinsEarnedTotal = coinsEarnedTotal() + gain;
+    if (!EX().stats) EX().stats = {};
+    EX().stats.coinsEarned = Math.max(EX().stats.coinsEarned | 0, EX().coinsEarned | 0, EX().coinsEarnedTotal | 0);
+  }
+
   cheerPathReadyUnlocks();
 }
 
@@ -1247,11 +1259,55 @@ function drawLockedCover(id, x, y, w, h) {
     font: '800 ' + Math.round(bh * 0.66) + 'px Fredoka, system-ui, sans-serif', color: '#1e1814', halo: 0
   });
 }
-function shovelOwned() { return !!(EX().owned && EX().owned.shovel); }
-function bigNetOwned() { return !!(EX().owned && EX().owned.bigNet); }
-function specialCrayonsOwned() { return !!(EX().owned && EX().owned.crayonSpecial); }
+function shovelOwned() {
+  if (window.HGShopCatalog) return !!(HGShopCatalog.effects(EX()).plantFast) || !!(EX().owned && EX().owned.shovel);
+  return !!(EX().owned && EX().owned.shovel);
+}
+function bigNetOwned() {
+  if (window.HGShopCatalog) return (HGShopCatalog.effects(EX()).netScale || 1) > 1.01 || !!(EX().owned && EX().owned.bigNet);
+  return !!(EX().owned && EX().owned.bigNet);
+}
+function specialCrayonsOwned() {
+  if (window.HGShopCatalog) return (HGShopCatalog.effects(EX()).crayons | 0) >= 1 || !!(EX().owned && EX().owned.crayonSpecial);
+  return !!(EX().owned && EX().owned.crayonSpecial);
+}
+function tedNetScale() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).netScale || 1;
+  return (EX().owned && (EX().owned.bigNet | 0) >= 1) ? 1.25 : 1;
+}
+function tedBasketBonus() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).basketCoins | 0;
+  return 0;
+}
+function tedJarBonus() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).jarCoins | 0;
+  return 0;
+}
+/** Orchid / Moon Dipper win coins (Claude P2). */
+function tedWinCoinBonus() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).winCoins | 0;
+  return 0;
+}
+function tedJarWide() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).jarWide || 1;
+  return 1;
+}
+function tedBumpShort() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).bumpShort || 1;
+  return 1;
+}
+function tedStickerPack() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).stickers | 0;
+  return 0;
+}
+function tedCrayonSet() {
+  if (window.HGShopCatalog) return HGShopCatalog.effects(EX()).crayons | 0;
+  return specialCrayonsOwned() ? 1 : 0;
+}
+
 /** Multi-pick basket: permanent once unlocked in the Flower Market (also honors leftover timed buff). */
 function sparkleActive() {
+  if (window.HGShopCatalog && HGShopCatalog.effects(EX()).multiPick) return true;
   if (EX().owned && EX().owned.sparkle) return true;
   return Date.now() < (EX().sparkleUntil || 0);
 }
@@ -1270,7 +1326,8 @@ function claimBadges(runtime) {
   if (!window.HGBadges) return [];
   const newly = HGBadges.evaluate(EX(), SAVE, runtime || {});
   newly.forEach((n) => {
-    // Ted v0.1.84 Option A: big centered celebration card (replaces bottom toast)
+    const pay = (window.HGBadgePlank && HGBadgePlank.REWARD && HGBadgePlank.REWARD[n.tier]) || 0;
+    if (pay > 0) addFlowerPoints(pay);
     enqueueTrophyCelebration(n);
     AudioFX.grow && AudioFX.grow();
   });
@@ -6045,7 +6102,7 @@ function updateButterflyField(dt) {
     // Spider chase / wings boost live in Flower Run only — Catch no longer emits those events
     if (ev.type === 'over') { AudioFX.rustle(); netOverT = 1.5; }
     if (ev.type === 'full') {
-      addFlowerPoints(netBonus(window.HGLevelsE && HGLevelsE.playing('butterflies') ? netLevel() : HGField.level));
+      addFlowerPoints(netBonus(window.HGLevelsE && HGLevelsE.playing('butterflies') ? netLevel() : HGField.level) + tedWinCoinBonus());
       EX().netWins = (EX().netWins | 0) + 1;
       journeyMarkDone('butterflies');
       // Safe in her basket from here on, whatever she taps next
@@ -6530,6 +6587,38 @@ function handleWorldPlayEvents(evs) {
   });
 }
 
+/** Bind Franz Badge Board + Boutique hosts once (modular Ted O6). */
+let _tedBadgeShopBound = 0;
+function ensureTedBadgeShopBound() {
+  if (_tedBadgeShopBound) return;
+  _tedBadgeShopBound = 1;
+  const api = {
+    get cx() { return cx; },
+    ex: () => EX(),
+    view: () => ({ W, H, padT, padB }),
+    belowBanner,
+    text: (str, x, y, opt) => drawUiText(str, x, y, opt || {}),
+    ui: () => { try { AudioFX.ui(); } catch (e) {} },
+    buy: (id) => buyUpgrade(id),
+    go: (place) => {
+      const map = {
+        run: 'run', meadow: 'run', greenhouse: 'greenhouse', butterflies: 'butterflies',
+        hive: 'hive', market: 'market', color: 'color', night: 'night', firefly: 'night',
+        badges: 'badges', bugbook: 'bugbook', worlds: 'worlds', shop: 'shop'
+      };
+      choosePlace(map[place] || place);
+    },
+    drawHaven: (feetX, feetY, hh) => {
+      try { drawHavenPose('havenFront', feetX, feetY, hh); } catch (e) {
+        try { drawHavenPose('havenThreeQuarter', feetX, feetY, hh); } catch (e2) {}
+      }
+    },
+    havenH: (reserve) => sceneHavenH({ feetY: contentBottom() - 4, topClear: belowBanner(8), frac: 0.18, playH: reserve })
+  };
+  if (window.HGBadgePlank) HGBadgePlank.bind(api);
+  if (window.HGBoutique) HGBoutique.bind(api);
+}
+
 /** Batch E3: one level at a time in place of the wall of trophies. Tests may still ask for the wall. */
 function achieveView() { return !!(window.HGAchieveE && HGAchieveE.on() && !coachQuiet); }
 
@@ -6542,15 +6631,21 @@ function enterBadgeBoard() {
   syncGhExpandStage();
   state = ST.BADGES;
   pushNav('badges');
-  // Board draws its own title + subtitle — clear cue so nothing stacks
   cue = '';
   announce('Badge Board');
   AudioFX.ui();
   snapshotRuntime();
+  if (window.HGBadgePlank) {
+    ensureTedBadgeShopBound();
+    HGBadgePlank.open();
+    if (window.HGCoach && HGCoach.quiet) try { HGCoach.quiet(1); } catch (e) {}
+    return;
+  }
   if (achieveView()) { coachModeId = 'badges'; HGAchieveE.open(); return; }
   beginModeCoach('badges', { howtoOnly: 1 });
 }
 
+/** Boutique shelves + Dress Path (Ted O6 / Franz Concept 1). */
 /** Shop: spend coins on painted upgrades (Ted 196 post-sale prompt lands here). */
 /** Ted 208: permanent Shop from coin counter — only on calm places, never mid-game. */
 function shopCoinTapAllowed() {
@@ -6633,6 +6728,8 @@ function enterShop() {
   announce('Shop');
   AudioFX.ui();
   snapshotRuntime();
+  if (window.HGShopCatalog) HGShopCatalog.migrate(EX());
+  if (window.HGBoutique) { ensureTedBadgeShopBound(); HGBoutique.open(); }
 }
 
 /** Cheapest unowned shop good she can buy now, else cheapest still locked. */
@@ -6838,11 +6935,17 @@ function drawHavenDressPatterns(feetX, feetY, h) {
   const dressId = ex.wornDress || '';
   // Shop dress tint only in places where wearing is the point (Market/Shop/Home)
   if (dressId && !(window.HGDresses && HGDresses.has(dressId)) && (state === ST.SHOP || state === ST.MARKET || state === ST.MENU || state === ST.TITLE)) {
-    const shopItem = HGSystems.SHOP && HGSystems.SHOP.find((s) => s.id === dressId);
-    if (shopItem && shopItem.tint) {
+    const shopItem = (window.HGShopCatalog && HGShopCatalog.item(dressId))
+      || (HGSystems.SHOP && HGSystems.SHOP.find((s) => s.id === dressId));
+    const tint = (shopItem && shopItem.tint) || ({
+      dressHoneybee: '#F0C040', dressLeaf: '#6DB85A', dressKite: '#F5F5F0',
+      dressOrchid: '#C89AD4', dressStar: '#7AA0E8', dressMoth: '#A89878',
+      dressLily: '#E8F0D8', dressMoon: '#D8D0F0'
+    })[dressId];
+    if (tint) {
       cx.save();
       cx.globalAlpha = 0.38;
-      cx.fillStyle = shopItem.tint;
+      cx.fillStyle = tint;
       cx.beginPath();
       cx.ellipse(feetX, midY + h * 0.02, h * 0.16, h * 0.22, 0, 0, 7);
       cx.fill();
@@ -8506,6 +8609,20 @@ function shopCatalog() {
 }
 
 function buyUpgrade(id) {
+  if (window.HGShopCatalog && HGShopCatalog.purchase) {
+    if (!EX().owned) EX().owned = { greenhouse: 0, shovel: 0, sparkle: 0, dressSky: 0, dressSunny: 0, bigNet: 0, crayonSpecial: 0, dressPink: 1 };
+    if (!EX().ownedDresses) EX().ownedDresses = {};
+    if (EX().wornDress == null) EX().wornDress = '';
+    const r = HGShopCatalog.purchase(EX(), id);
+    shopFlash = (r && r.flash) || '';
+    if (r && r.ok) {
+      shopBuyFX = { t: 0, life: 1.6, id, label: shopFlash || 'Yours!' };
+      if (r.bought) startParty('upgrade');
+      persist(r.worn ? 'shop-wear' : 'shop-buy');
+      snapshotRuntime(r.worn ? 'wear' : 'buy');
+    }
+    return r;
+  }
   if (!EX().owned) EX().owned = { greenhouse: 0, shovel: 0, sparkle: 0, dressSky: 0, dressSunny: 0, bigNet: 0, crayonSpecial: 0 };
   if (!EX().ownedDresses) EX().ownedDresses = {};
   if (EX().wornDress == null) EX().wornDress = '';
@@ -8522,7 +8639,6 @@ function buyUpgrade(id) {
   const item = HGSystems.SHOP.find((s) => s.id === id);
   if (!item) return;
   const owned = !!(EX().owned[id]);
-  // Owned dress → wear / unequip
   if (owned && item.kind === 'dress') {
     EX().wornDress = (EX().wornDress === id) ? '' : id;
     shopFlash = EX().wornDress === id ? 'Wearing!' : 'Yours!';
@@ -8532,14 +8648,8 @@ function buyUpgrade(id) {
     snapshotRuntime('wear');
     return;
   }
-  if (owned) {
-    shopFlash = 'Yours!';
-    return;
-  }
-  if (flowerPoints() < item.cost) {
-    shopFlash = 'Need more ✿';
-    return;
-  }
+  if (owned) { shopFlash = 'Yours!'; return; }
+  if (flowerPoints() < item.cost) { shopFlash = 'Need more ✿'; return; }
   EX().flowerPoints -= item.cost;
   EX().owned[id] = 1;
   if (item.kind === 'dress') {
@@ -8581,7 +8691,7 @@ function updateHive(dt) {
       const four = lvl ? was < HIVE_SHELF_MAX ? hiveShelf.length === HIVE_SHELF_MAX : ev.jars === HIVE_SHELF_MAX && was - ev.jars + 1 >= HIVE_SHELF_MAX : ev.jars >= HIVE_SHELF_MAX;
       EX().jarsFull = hiveShelf.length;
       EX().jarsEmpty = Math.max(0, HIVE_SHELF_MAX - hiveShelf.length);
-      addFlowerPoints(four ? 6 : 3);
+      addFlowerPoints((four ? 6 : 3) + tedJarBonus());
       claimBadges(four ? { jarFilled: 1, shelfFull: 1 } : { jarFilled: 1 });
       noteStars('jars', 1);
       AudioFX.pick(ev.jars);
@@ -8944,8 +9054,20 @@ function drawSubmenuPlaceTitle(title, subtitle) {
 
 /** Shop PLACE: Batch H painted stall + Haven-in-dress / Home-tile props (no triangle placeholders). */
 function drawShopScene() {
-  // Ted 198: painted meadow behind the stall — same living field as Market (never flat blue)
-  drawMeadowBG('day');
+  if (window.HGBoutique) {
+    ensureTedBadgeShopBound();
+    HGBoutique.draw();
+    if (shopBuyFX && shopBuyFX.t < (shopBuyFX.life || 1.5)) {
+      const u = shopBuyFX.t / (shopBuyFX.life || 1.5);
+      cx.save();
+      cx.globalAlpha = 1 - u;
+      drawUiText(shopBuyFX.label || 'Yours!', W / 2, H * 0.4 - u * 30, {
+        font: '800 28px Fredoka, system-ui, sans-serif', color: '#E8A020', halo: 6
+      });
+      cx.restore();
+    }
+    return;
+  }
   const topY = belowBanner(6);
   const botY = contentBottom();
   const homeR = floatingHomeRect();
@@ -9093,25 +9215,51 @@ function drawShopScene() {
 
 }
 
-/** Ted 208: Shop Back chrome — painted after floating Home so hit.navBack survives drawChrome. */
+/** Lazy Franz go-arrow for Shop Back (no Assets key — path under franz-bs). */
+let _shopBackArrow = null;
+function shopBackArrowImg() {
+  if (_shopBackArrow && _shopBackArrow.complete && _shopBackArrow.naturalWidth) return _shopBackArrow;
+  if (!_shopBackArrow) {
+    _shopBackArrow = new Image();
+    _shopBackArrow.decoding = 'async';
+    _shopBackArrow.onerror = function () {
+      if (_shopBackArrow.dataset && _shopBackArrow.dataset.fb) return;
+      try { _shopBackArrow.dataset.fb = '1'; } catch (e) {}
+      _shopBackArrow.src = 'assets/franz-bs/badges/badge-17-go-arrow.png';
+    };
+    _shopBackArrow.src = 'assets/franz-bs/badges/badge-17-go-arrow.webp';
+  }
+  return (_shopBackArrow.complete && _shopBackArrow.naturalWidth) ? _shopBackArrow : null;
+}
+
+/** Shop Back — Franz go-arrow signpost with cream "Back" (no box plank). Home stone also works. */
 function drawShopBackChrome() {
   const landscape = W > H * 1.05;
   const z = homeSignZ();
-  const arrowW = (landscape ? 52 : 64) * z;
-  const arrowH = (landscape ? 28 : 34) * z;
-  const signW = (landscape ? 88 : 104) * z;
-  const backH = Math.max(48, arrowH + 12);
-  const totalW = arrowW + 8 + signW;
+  const arrow = shopBackArrowImg();
+  const size = Math.max(48, Math.min(landscape ? 64 : 72, Math.round(Math.min(W, H) * 0.12))) * Math.min(1.05, z);
   const homeR = floatingHomeRect();
-  let backX = 12;
-  let backY = Math.min(contentBottom() - backH, H - backH - 10);
+  let backX = 10;
+  let backY = Math.min(contentBottom() - size - 2, H - size - 10);
   if (homeR) {
-    backX = Math.max(8, Math.min(backX, homeR.x - totalW - 10));
-    if (backY + backH > homeR.y - 4) backY = Math.max(belowBanner(8), homeR.y - backH - 8);
+    backX = Math.max(8, Math.min(backX, homeR.x - size - 14));
+    if (backY + size > homeR.y - 4) backY = Math.max(belowBanner(8), homeR.y - size - 8);
   }
-  drawPaintedPageArrow(backX, backY + (backH - arrowH) / 2, arrowW, arrowH, -1);
-  drawWoodNameSign('Back', backX + arrowW + 8 + signW / 2, backY + (backH - signW * 0.24) / 2, signW);
-  hit.navBack = { x: backX - 6, y: backY - 4, w: totalW + 12, h: backH + 8 };
+  cx.save();
+  if (arrow) {
+    // Face left for Back
+    cx.translate(backX + size / 2, backY + size / 2);
+    cx.scale(-1, 1);
+    cx.drawImage(arrow, -size / 2, -size / 2, size, size);
+  } else {
+    drawPaintedPageArrow(backX, backY + size * 0.2, size * 0.9, size * 0.5, -1);
+  }
+  cx.restore();
+  drawUiText('Back', backX + size / 2, backY + size - 2, {
+    font: '800 ' + Math.max(12, Math.round(size * 0.22)) + 'px Fredoka, system-ui, sans-serif',
+    color: '#FFF8E7', halo: 3.5, haloColor: 'rgba(28,16,8,0.9)'
+  });
+  hit.navBack = { x: backX - 4, y: backY - 4, w: size + 8, h: size + 18 };
   hit.shopBack = hit.navBack;
 }
 
@@ -13496,6 +13644,15 @@ function drawStorybookBadgeMedal(x, y, w, h, tier, earned, have, need, iconKind,
 }
 
 function drawBadgeBoard() {
+  if (window.HGBadgePlank) {
+    drawMeadowBG('day');
+    ensureTedBadgeShopBound();
+    HGBadgePlank.draw();
+    const sc = HGBadgePlank.getScroll();
+    boardScrollY = sc.y | 0;
+    boardScrollMax = sc.max | 0;
+    return;
+  }
   drawMeadowBG('day');
   const wide = W >= 900;
   const sheetY = belowBanner(wide ? 4 : 8);
@@ -15467,6 +15624,7 @@ function drawMenu() {
 
   const mapTop = drawHomeStoryBanner({ wide, landscape, pad });
 
+
   const nextIdx = journeyNextIndex();
   if (!journeyFocusId || (nextIdx >= 0 && journeyStopDone(journeyFocusId))) {
     journeyFocusId = nextIdx >= 0 ? JOURNEY_STOPS[nextIdx].id : (journeyFocusId || JOURNEY_STOPS[0].id);
@@ -16340,7 +16498,7 @@ function update(dt) {
       if (done && state === ST.RUNNER && window.HGLevelsE && HGLevelsE.playing('run')) {
         // A level: her coins, flowers and trophies as always, then the level's own card
         if (done.banked) return;
-        if (done.winCoins) addFlowerPoints(done.winCoins);
+        if (done.winCoins) addFlowerPoints(done.winCoins | 0);
         claimBadges({ bestRunFlowers: done.total | 0, fullBasket: done.won ? 1 : 0 });
         bankFinishedRun(done);
         noteStars('run', 1);
@@ -16951,6 +17109,13 @@ function onDown(e) {
     return;
   }
 
+  if (state === ST.BADGES && window.HGBadgePlank) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    const sc = HGBadgePlank.getScroll();
+    menuDragOrigin = { y: p.y, scroll: sc.y | 0, placeId: null, moved: 0, board: 1, plank: 1 };
+    if (HGBadgePlank.press(p)) { AudioFX.ui(); return; }
+    return;
+  }
   if (state === ST.BADGES && achieveView()) { HGAchieveE.press(p); return; }
   if (state === ST.BADGES) {
     pointerId = p.id; lastPtr = p; dragging = 0;
@@ -17183,6 +17348,18 @@ function onDown(e) {
     return;
   }
   if (state === ST.SHOP) {
+    if (window.HGBoutique) {
+      pointerId = p.id; lastPtr = p; dragging = 0;
+      const sc = HGBoutique.getScroll();
+      menuDragOrigin = {
+        x: p.x, y: p.y,
+        scroll: sc.y | 0,
+        pathScroll: sc.pathX | 0,
+        placeId: null, moved: 0, board: 1, boutique: 1
+      };
+      if (HGBoutique.press(p)) { AudioFX.ui(); return; }
+      return;
+    }
     if (hit.shopBack && inRect(p, hit.shopBack)) { goBackNav(); return; }
     if (hit.navBack && inRect(p, hit.navBack)) { goBackNav(); return; }
     for (const it of (hit.shopItems || [])) {
@@ -17631,6 +17808,7 @@ function activateHomePlace(id, opts) {
     return;
   }
   if (id === 'badges') { enterBadgeBoard(); return; }
+  if (id === 'shop') { enterShop(); return; }
   if (id === 'share') { enterShareFriend(); return; }
   if (id === 'credits') { enterCredits(); return; }
   if (id === 'homescreen' || id === 'home-guide') { enterHomeGuide(); return; }
@@ -17678,13 +17856,23 @@ function onMove(e) {
   }
   if (pointerId == null || p.id !== pointerId || !lastPtr) return;
 
-  if ((state === ST.MENU || state === ST.ACHIEVE || state === ST.BADGES) && menuDragOrigin) {
+  if ((state === ST.MENU || state === ST.ACHIEVE || state === ST.BADGES || state === ST.SHOP) && menuDragOrigin) {
     const dy = p.y - menuDragOrigin.y;
     const dx = p.x - (menuDragOrigin.x != null ? menuDragOrigin.x : p.x);
     if (Math.abs(dy) > 8 || Math.abs(dx) > 8) menuDragOrigin.moved = 1;
-    if (menuDragOrigin.board) {
+    if (menuDragOrigin.boutique && window.HGBoutique) {
+      const sc = HGBoutique.getScroll();
+      // Prefer horizontal Dress Path scroll when the swipe is sideways
+      if (Math.abs(dx) > Math.abs(dy) && (sc.pathMax | 0) > 0) {
+        HGBoutique.setPathScroll((menuDragOrigin.pathScroll | 0) - dx);
+      } else {
+        boardScrollY = Math.max(0, Math.min(sc.max | 0, (menuDragOrigin.scroll | 0) - dy));
+        HGBoutique.setScroll(boardScrollY);
+      }
+    } else if (menuDragOrigin.board) {
       if (boardScrollMax > 0) {
         boardScrollY = Math.max(0, Math.min(boardScrollMax, menuDragOrigin.scroll - dy));
+        if (menuDragOrigin.plank && window.HGBadgePlank) HGBadgePlank.setScroll(boardScrollY);
       }
     } else if (menuScrollMax > 0) {
       menuScrollY = Math.max(0, Math.min(menuScrollMax, menuDragOrigin.scroll - dy));
@@ -18181,7 +18369,7 @@ function frame(now) {
     else if (sceneShimmer) drawPaintedSceneShimmer();
     else if (state === ST.TITLE) drawTitlePresentation();
     else if (state === ST.MENU) drawMenu();
-    else if (state === ST.BADGES) { if (achieveView()) HGAchieveE.draw(); else drawBadgeBoard(); }
+    else if (state === ST.BADGES) { if (window.HGBadgePlank) drawBadgeBoard(); else if (achieveView()) HGAchieveE.draw(); else drawBadgeBoard(); }
     else if (state === ST.HOWTO) drawHowTo();
     else if (state === ST.SETTINGS) drawSettings();
     else if (state === ST.SHARE) drawShareFriend();
@@ -18201,7 +18389,7 @@ function frame(now) {
         drawUiText('Drying…', W / 2, H * 0.45, { font: '800 22px Fredoka, system-ui, sans-serif' });
       }
     }
-    else if (state === ST.SHOP) drawShopScene();
+    else if (state === ST.SHOP) { if (window.HGBoutique && HGBoutique.tick) HGBoutique.tick(1/60); drawShopScene(); }
     else if (state === ST.MARKET) drawMarketScene();
     else if (state === ST.BUGBOOK) drawBugBookScene();
     else if (state === ST.ACHIEVE) drawAchievementsScene();
@@ -18868,6 +19056,21 @@ function sellOne(kind, r) {
     : kind === 'jar' ? HGLoop.sellJar(EX(), hiveShelf.length, (k) => { while (hiveShelf.length > k) hiveShelf.pop(); EX().jarsFull = hiveShelf.length; }, addFlowerPoints)
       : HGLoop.sellFlower(EX(), bouquet, addFlowerPoints);
   if (!res || !res.ok) return;
+  // Stall III + Ladybug dress bonuses (wired shop effects — never sell without a hook)
+  let bonus = 0;
+  if (window.HGShopCatalog) {
+    const fx = HGShopCatalog.effects(EX());
+    bonus += fx.saleBonus | 0;
+    if (fx.marketBonusEvery && kind === 'bouquet') {
+      // Ladybug dress: +1 every 5 bouquet sales
+      const sold = ((EX().badges && EX().badges.counters && EX().badges.counters.bouquetsSold) | 0) + 1;
+      if (sold % (fx.marketBonusEvery | 5) === 0) bonus += 1;
+    }
+  }
+  if (bonus > 0) {
+    addFlowerPoints(bonus);
+    res.gained = (res.gained | 0) + bonus;
+  }
   SAVE.bouquet = bouquet.slice();
   burstCoinFly(r.x + r.w / 2, r.y, Math.min(12, 3 + res.gained));
   beginMarketSaleFX(res.gained);
@@ -18973,6 +19176,15 @@ if (window.HGAchieveE) {
 }
 
 boot();
+window.tedNetScale = tedNetScale;
+window.tedBasketBonus = tedBasketBonus;
+window.tedJarBonus = tedJarBonus;
+window.tedWinCoinBonus = tedWinCoinBonus;
+window.tedJarWide = tedJarWide;
+window.tedBumpShort = tedBumpShort;
+window.tedStickerPack = tedStickerPack;
+window.tedCrayonSet = tedCrayonSet;
+window.tedJarBonus = tedJarBonus;
 window.HavensGarden = {
   VER, applyShot, snapshotRuntime, getState: () => state, SAVE,
   getBouquet: () => bouquet.slice(),
@@ -19232,6 +19444,7 @@ window.HavensGarden = {
   },
   peekPlantFly: () => (plantFly ? Object.assign({}, plantFly) : null),
   worldToScreen, screenToWorld,
+  tedNetScale, tedBasketBonus, tedJarBonus, tedWinCoinBonus, tedJarWide, tedBumpShort, tedStickerPack, tedCrayonSet,
   startButterflyChase, finishBugNetRelease, goTitleHome, goPlantHome, choosePlace, flowerPoints,
   getRunner: () => (window.HGRunner ? HGRunner.getState() : null),
   dismissRunIntro, showRunIntroAgain,
@@ -19584,7 +19797,7 @@ window.GameFlowAgentAPI = (function () {
       worlds: () => enterAchievements(),
       achieve: () => enterAchievements(),
       achievements: () => enterAchievements(),
-      shop: () => goTitleHome(), // shop removed (v0.1.73)
+      shop: () => enterShop(),
       share: () => enterShareFriend(),
       credits: () => enterCredits(),
       homescreen: () => enterHomeGuide(),

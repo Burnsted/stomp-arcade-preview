@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.219-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.220-howto';
 /**
  * Ted 205 FAST LOAD:
  * Install precaches only the shell + Home / banner / Flower Run start art.
@@ -27,6 +27,9 @@ const PRECACHE = [
   './js/free-draw.js',
   './js/loop.js',
   './js/badges.js',
+  './js/shop-catalog-o6.js',
+  './js/badge-board-plank.js',
+  './js/shop-boutique.js',
   './js/butterfly-field.js',
   './js/home-butterflies.js',
   './js/hive.js',
