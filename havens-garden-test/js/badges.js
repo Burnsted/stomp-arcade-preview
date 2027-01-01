@@ -126,7 +126,9 @@
         bugsFound: 0,
         nightsLit: 0
       },
-      celebrated: {}
+      celebrated: {},
+      // Ted 232: collection "New!" ribbon dismissed once she has viewed the medal
+      seen: {}
     };
   }
 
@@ -153,6 +155,9 @@
       };
       if (src.celebrated && src.celebrated[m.id]) {
         out.celebrated[m.id] = Object.assign({}, src.celebrated[m.id]);
+      }
+      if (src.seen && src.seen[m.id]) {
+        out.seen[m.id] = Object.assign({}, src.seen[m.id]);
       }
     });
     return out;
