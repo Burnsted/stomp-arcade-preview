@@ -332,20 +332,56 @@ const HGLevelsE = (() => {
     g.addColorStop(0, '#e2b878'); g.addColorStop(0.55, '#b07840'); g.addColorStop(1, '#6a3e18');
     cx.fillStyle = g; cx.beginPath(); cx.arc(cx0, cy0, r, 0, 7); cx.fill();
     cx.strokeStyle = '#4a2a12'; cx.lineWidth = Math.max(2, r * 0.12); cx.stroke();
-    cx.strokeStyle = 'rgba(255,230,180,0.45)'; cx.lineWidth = Math.max(1.2, r * 0.06);
+    // Inner carved ring
+    cx.strokeStyle = 'rgba(60,30,10,0.55)'; cx.lineWidth = Math.max(1.4, r * 0.08);
+    cx.beginPath(); cx.arc(cx0, cy0, r * 0.72, 0, 7); cx.stroke();
+    cx.strokeStyle = 'rgba(255,230,180,0.5)'; cx.lineWidth = Math.max(1.2, r * 0.06);
     cx.beginPath(); cx.arc(cx0, cy0, r * 0.78, -2.4, -0.4); cx.stroke();
     text(cx, '' + label, cx0, cy0 + r * 0.06, r * 1.15, '#2a1608');
     cx.restore();
   }
-  /** Rope loops that hang a garden sign plank. */
+  /** Hanging garden signpost plank — notched top for rope, bowed sides (Ted 219). */
+  function gardenSignPlank(cx, x, y, w, h, tint) {
+    const notch = Math.max(10, Math.min(18, w * 0.05));
+    const bow = Math.max(4, Math.min(10, h * 0.08));
+    const path = () => {
+      cx.beginPath();
+      cx.moveTo(x + notch, y + 3);
+      cx.quadraticCurveTo(x + w * 0.28, y - bow * 0.35, x + w * 0.5, y + 1);
+      cx.quadraticCurveTo(x + w * 0.72, y + bow * 0.4, x + w - notch, y + 3);
+      // right rope ear
+      cx.quadraticCurveTo(x + w - 1, y + 8, x + w - 2, y + notch + 2);
+      cx.quadraticCurveTo(x + w + bow * 0.45, y + h * 0.45, x + w - 3, y + h - bow);
+      cx.quadraticCurveTo(x + w * 0.7, y + h + bow * 0.55, x + w * 0.5, y + h - 1);
+      cx.quadraticCurveTo(x + w * 0.3, y + h + bow * 0.45, x + 3, y + h - bow);
+      cx.quadraticCurveTo(x - bow * 0.4, y + h * 0.5, x + 2, y + notch + 2);
+      cx.quadraticCurveTo(x + 1, y + 8, x + notch, y + 3);
+      cx.closePath();
+    };
+    const wood = cx.createLinearGradient(x, y, x + w * 0.18, y + h);
+    wood.addColorStop(0, '#d0a060'); wood.addColorStop(0.4, '#a87838'); wood.addColorStop(1, '#6e4218');
+    cx.fillStyle = wood; path(); cx.fill();
+    cx.save(); path(); cx.clip();
+    cx.strokeStyle = 'rgba(40,18,6,0.32)'; cx.lineWidth = 1.5;
+    for (let i = 0; i < 4; i++) {
+      const gy = y + 10 + i * ((h - 16) / 3.2);
+      cx.beginPath(); cx.moveTo(x + 6, gy); cx.quadraticCurveTo(x + w * 0.5, gy + (i % 2 ? 2.5 : -2.5), x + w - 6, gy); cx.stroke();
+    }
+    if (tint) { cx.fillStyle = tint; cx.fillRect(x + 3, y + 4, w - 6, h - 8); }
+    cx.fillStyle = 'rgba(255,225,170,0.22)'; cx.fillRect(x + 5, y + 4, w - 10, Math.max(5, h * 0.2));
+    cx.restore();
+    cx.strokeStyle = '#4a2a10'; cx.lineWidth = 2.8; path(); cx.stroke();
+  }
+  /** Rope loops that hang a garden sign plank from above. */
   function ropeHang(cx, x, y, w, inset) {
-    const ix = inset == null ? Math.max(14, w * 0.12) : inset;
-    const ly = y + 2, r = Math.max(5, Math.min(9, w * 0.03));
+    const ix = inset == null ? Math.max(16, w * 0.13) : inset;
+    const ly = y + 5, r = Math.max(5, Math.min(9, w * 0.028));
     [[x + ix, ly], [x + w - ix, ly]].forEach(([px, py]) => {
-      cx.strokeStyle = '#8a5a28'; cx.lineWidth = Math.max(2.2, r * 0.45); cx.lineCap = 'round';
-      cx.beginPath(); cx.moveTo(px, py - 6); cx.quadraticCurveTo(px - 4, py + 4, px, py + 10); cx.stroke();
-      cx.fillStyle = '#c08a48'; cx.strokeStyle = '#5a3410'; cx.lineWidth = 1.4;
-      cx.beginPath(); cx.arc(px, py + 2, r, 0, 7); cx.fill(); cx.stroke();
+      cx.strokeStyle = '#8a5a28'; cx.lineWidth = Math.max(2.4, r * 0.5); cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(px - 2, py - 14); cx.quadraticCurveTo(px + 5, py - 4, px, py + 8); cx.stroke();
+      cx.fillStyle = '#c08a48'; cx.strokeStyle = '#5a3410'; cx.lineWidth = 1.5;
+      cx.beginPath(); cx.arc(px, py + 3, r, 0, 7); cx.fill(); cx.stroke();
+      cx.fillStyle = '#6a4018'; cx.beginPath(); cx.arc(px, py + 3, r * 0.28, 0, 7); cx.fill();
     });
   }
   function drawLevel(cx, n, x, y, w, h, tall, glow) {
@@ -356,20 +392,21 @@ const HGLevelsE = (() => {
     // Soft ground shadow — no chrome box
     cx.fillStyle = 'rgba(40, 24, 10, 0.22)';
     cx.beginPath(); cx.ellipse(x + w * 0.5, y + h - 2, w * 0.42, Math.max(5, h * 0.06), 0, 0, 7); cx.fill();
+    const sx = x + 2, sy = y + 8, sw = w - 4, sh = h - 12;
     if (glow || first) {
       const a = 0.45 + 0.45 * Math.sin(clock * 4);
       cx.save();
       cx.shadowColor = 'rgba(255, 190, 60, ' + (0.55 + 0.35 * a) + ')';
       cx.shadowBlur = 18 + 10 * a;
-      woodPlank(cx, x + 2, y + 6, w - 4, h - 10, opened ? 'rgba(255,240,200,0.12)' : 'rgba(80,60,40,0.16)');
+      gardenSignPlank(cx, sx, sy, sw, sh, opened ? 'rgba(255,240,200,0.12)' : 'rgba(80,60,40,0.16)');
       cx.restore();
     } else {
-      woodPlank(cx, x + 2, y + 6, w - 4, h - 10, opened ? 'rgba(255,240,200,0.1)' : 'rgba(80,60,40,0.18)');
+      gardenSignPlank(cx, sx, sy, sw, sh, opened ? 'rgba(255,240,200,0.1)' : 'rgba(80,60,40,0.18)');
     }
-    ropeHang(cx, x + 2, y + 6, w - 4);
+    ropeHang(cx, sx, sy, sw);
     const medR = tall ? Math.min(w * 0.16, h * 0.16, 36) : Math.min(h * 0.34, w * 0.11, 40);
     const mx = tall ? x + w * 0.5 : x + 14 + medR;
-    const my = tall ? y + 18 + medR : y + h * 0.5;
+    const my = tall ? y + 20 + medR : y + h * 0.5;
     woodMedallion(cx, mx, my, medR, tell ? done(shown) + 1 : n);
     const mr = Math.max(13, medR * 0.42), mw = tall ? 0 : mr * 2 + 16;
     const ax = tall ? x + 12 : mx + medR + 12, ay = tall ? my + medR + 8 : y + 14;
