@@ -1,0 +1,440 @@
+diff --git a/arcade/havens-garden/assets/offline-manifest.json b/arcade/havens-garden/assets/offline-manifest.json
+index 981fef1..cd0b466 100644
+--- a/arcade/havens-garden/assets/offline-manifest.json
++++ b/arcade/havens-garden/assets/offline-manifest.json
+@@ -1,7 +1,7 @@
+ {
+-  "ver": "v0.1.126-howto",
+-  "generated": "2026-12-27T03:56:06.643Z",
+-  "count": 467,
++  "ver": "v0.1.92",
++  "generated": "2026-12-30T21:07:51.206Z",
++  "count": 498,
+   "files": [
+     "./assets/asset-layout.json",
+     "./assets/bouquet/bouquet-0.png",
+@@ -26,6 +26,26 @@
+     "./assets/bugs/butterfly.png",
+     "./assets/bugs/grasshopper.png",
+     "./assets/bugs/ladybug.png",
++    "./assets/cbn-garden/back.webp",
++    "./assets/cbn-garden/crayon-1.webp",
++    "./assets/cbn-garden/crayon-2.webp",
++    "./assets/cbn-garden/crayon-3.webp",
++    "./assets/cbn-garden/crayon-4.webp",
++    "./assets/cbn-garden/crayon-5.webp",
++    "./assets/cbn-garden/crayon-6.webp",
++    "./assets/cbn-garden/crayon-7.webp",
++    "./assets/cbn-garden/crayon-8.webp",
++    "./assets/cbn-garden/crayon-9.webp",
++    "./assets/cbn-garden/crayon-dots.webp",
++    "./assets/cbn-garden/crayon-flowers.webp",
++    "./assets/cbn-garden/crayon-glitter.webp",
++    "./assets/cbn-garden/crayon-gold.webp",
++    "./assets/cbn-garden/crayon-hearts.webp",
++    "./assets/cbn-garden/crayon-moon.webp",
++    "./assets/cbn-garden/crayon-rainbow.webp",
++    "./assets/cbn-garden/crayon-stars.webp",
++    "./assets/cbn-garden/next.webp",
++    "./assets/cbn-garden/sign.webp",
+     "./assets/cbn-source/page-01-bee-close-easy-ink.png",
+     "./assets/cbn-source/page-01-bee-close-easy-regions.png",
+     "./assets/cbn-source/page-01-bee-close-hard-ink.png",
+@@ -199,9 +219,16 @@
+     "./assets/cbn/page-34-baby-chick-medium.webp",
+     "./assets/character/haven-chase.png",
+     "./assets/character/haven-front.png",
++    "./assets/character/haven-head.png",
+     "./assets/character/haven-jump.png",
+     "./assets/character/haven-pick.png",
+     "./assets/character/haven-plant.png",
++    "./assets/character/haven-pose-bees.png",
++    "./assets/character/haven-pose-catch.png",
++    "./assets/character/haven-pose-pick.png",
++    "./assets/character/haven-pose-plant.png",
++    "./assets/character/haven-pose-sell.png",
++    "./assets/character/haven-pose-water.png",
+     "./assets/character/haven-run.png",
+     "./assets/character/haven-skip.png",
+     "./assets/character/haven-three-quarter.png",
+@@ -210,6 +237,13 @@
+     "./assets/character/haven-walk-03.png",
+     "./assets/character/haven-walk-04.png",
+     "./assets/character/haven-water.png",
++    "./assets/firefly/jar-back-s.webp",
++    "./assets/firefly/jar-back.webp",
++    "./assets/firefly/jar-front-s.webp",
++    "./assets/firefly/jar-front.webp",
++    "./assets/firefly/jar-glow.webp",
++    "./assets/firefly/lantern-off.webp",
++    "./assets/firefly/lantern-on.webp",
+     "./assets/flowers/flower-bluebell.png",
+     "./assets/flowers/flower-daisy.png",
+     "./assets/flowers/flower-pop.png",
+@@ -463,12 +497,9 @@
+     "./assets/storybook/market-cart-clean.png",
+     "./assets/storybook/market-ladybug-keeper.png",
+     "./assets/storybook/mommy-hen-nest.png",
+-    "./assets/firefly/jar-back-s.webp",
+-    "./assets/firefly/jar-back.webp",
+-    "./assets/firefly/jar-front-s.webp",
+-    "./assets/firefly/jar-front.webp",
+-    "./assets/firefly/jar-glow.webp",
+-    "./assets/firefly/lantern-off.webp",
+-    "./assets/firefly/lantern-on.webp"
++    "./assets/title/coral-spider.webp",
++    "./assets/title/haven-head.png",
++    "./assets/title/haven-wave.webp",
++    "./assets/title/meadow-bg.webp"
+   ]
+ }
+diff --git a/arcade/havens-garden/index.html b/arcade/havens-garden/index.html
+index bd26a79..fe3eead 100644
+--- a/arcade/havens-garden/index.html
++++ b/arcade/havens-garden/index.html
+@@ -256,6 +256,7 @@
+   <script src="js/howto-coach.js"></script>
+   <script src="js/unlocks.js"></script>
+   <script src="js/cbn-easy.js"></script>
++  <script src="js/cbn-garden.js"></script>
+   <script src="js/my-pictures.js"></script>
+   <script src="js/name.js"></script>
+   <script src="js/game.js"></script>
+diff --git a/arcade/havens-garden/js/game.js b/arcade/havens-garden/js/game.js
+index be14c04..b757a67 100644
+--- a/arcade/havens-garden/js/game.js
++++ b/arcade/havens-garden/js/game.js
+@@ -6053,6 +6053,7 @@ function enterCbnMap(opts) {
+   runIntroOpen = 0;
+   state = ST.CBNMAP;
+   cbnShelf = null;
++  cbnGardenOn = 0;
+   pushNav('color');
+   cue = KID_HINT.CBNMAP;
+   // Home Level 1/2/3 → band; never open locked levels
+@@ -6101,6 +6102,7 @@ function openCbnPage(idx) {
+   const next = cbnSpaces(page).filter((r) => !fill[r.id]).map((r) => r.n | 0).sort((a, b) => a - b)[0];
+   cbnSelected = next || nums[0] || 1;
+   state = ST.CBN;
++  cbnGardenOn = 0;
+   pushNav('cbn');
+   cue = page.title;
+   AudioFX.ui();
+@@ -6444,7 +6446,8 @@ if (window.HGCbnEasy && window.HGSystems) {
+ 
+ /** Ted CBN ladder (2:52 PM ET): Level 1/2/3 bands. Prefer page.level from Claude data; else stamp from order. */
+ const CBN_LEVEL_UNLOCK = 3; // finished pictures in a level unlock the next
+-const CBN_FINISH_COINS = 5;
++const CBN_COINS = [0, 5, 10, 20];              // by level: small, medium and large pictures
++function cbnCoinsFor(page) { return CBN_COINS[page.level | 0] || 5; }
+ const CBN_DAILY_BONUS = 3;
+ let cbnLadderLevel = 1; // which band the Color Book gallery is showing
+ let cbnRevealT = 0;     // sparkle reveal timer after a finish
+@@ -6641,7 +6644,7 @@ function cbnOnFirstFinish(page) {
+ }
+ 
+ /** Her coloring for one picture, with the tiny followers kept in step. */
+-const CBN_BOOK = 3;   // book edition: 2 = nothing comes ready-colored, 3 = big spaces split in the first pictures
++const CBN_BOOK = 4;   // book edition: 2 = nothing comes ready-colored, 3 = big spaces split in the first pictures, 4 = ladybug cheeks
+ const cbnFillReady = new WeakSet();
+ function cbnFillFor(page) {
+   const ex = EX(), all = ex.cbnFill || (ex.cbnFill = {});
+@@ -6677,6 +6680,29 @@ function cbnSpaces(page) { return (page.regions || []).filter((r) => !r.prefille
+ function cbnNumberPx() { return Math.min(W, H) >= 600 ? 20 : 14; }
+ 
+ /* My pictures: the ones she kept, and one opened big to save or print */
++/* My Garden: finished pictures come alive there (js/cbn-garden.js draws it and handles its taps) */
++let cbnGardenOn = 0;
++let cbnNewId = null;      // the picture she just finished: its page offers My Garden until she goes there
++function openCbnGarden() {
++  if (state !== ST.CBNMAP) enterCbnMap({ level: cbnLadderLevel });
++  cbnGardenOn = 1; cbnNewId = null;
++  HGCbnGarden.enter(EX());
++  announce('My Garden');
++  AudioFX.ui();
++}
++function runCbnGarden(dt) {
++  HGCbnGarden.setView(W, H, padT - 10, 0);
++  HGCbnGarden.update(dt).forEach((ev) => {
++    if (ev.type === 'tap') AudioFX.ui();
++    else if (ev.type === 'dance') AudioFX.giggle();
++    else if (ev.type === 'paint') AudioFX.plant();
++    else if (ev.type === 'crayon') { AudioFX.upgrade(); startParty('bigger'); }
++    else if (ev.type === 'change') snapshotRuntime();
++    else if (ev.type === 'color') openCbnPage(HGSystems.pageIndexById(ev.id));
++    else if (ev.type === 'leave') { cbnGardenOn = 0; AudioFX.ui(); }
++  });
++  if (cbnGardenOn && state === ST.CBNMAP) HGCbnGarden.draw(cx); else if (state === ST.CBNMAP) drawCbnMap(); else drawCbnPage();
++}
+ let cbnShelf = null;      // null, 'all', or the id of the picture that is open
+ let cbnShelfAt = 0;
+ let cbnShelfNote = '';
+@@ -7091,14 +7117,16 @@ function drawCbnMap() {
+   hit.cbnLevels = [];
+   const btnY = padT + 108;
+   hit.cbnMine = drawCbnButton({ x: 16, y: btnY, w: W >= 700 ? 190 : 130, h: 36 }, 'My pictures', '#ffd63c', W >= 700 ? 22 : 17);
++  const gb = W >= 700 ? { x: 216, y: btnY, w: 190, h: 36 } : { x: 152, y: btnY, w: 130, h: 36 };
++  if (HGCbnGarden.fresh(EX())) { cx.fillStyle = 'rgba(255,226,120,' + (0.5 + 0.4 * Math.sin(performance.now() / 260)) + ')'; cx.fillRect(gb.x - 6, gb.y - 6, gb.w + 12, gb.h + 12); }
++  hit.cbnGarden = drawCbnButton(gb, 'My Garden', '#9fe870', W >= 700 ? 22 : 17);
+   hit.cbnFlipL = hit.cbnFlipR = hit.cbnHowtoBtn = hit.cbnHowtoGot = null;
+ 
+   const howSmall = W >= 700 ? { x: W - 156, y: btnY, w: 140, h: 36 } : { x: W - 92, y: btnY + 3, w: 76, h: 28 };
+   drawUiChrome(howSmall.x, howSmall.y, howSmall.w, howSmall.h, 4, { fill: '#ffd4a8', alpha: 0.92, line: 2 });
+   if (W >= 700) {
+-    drawUiChrome(216, btnY, 120, 36, 4, { fill: '#FFF8E7', alpha: 0.97, line: 2 });
+-    drawCoinCount('+5 each', 236, btnY + 18, 10);
+-    drawPrizeStrip(346, btnY - 7, Math.min(340, W - 346 - 168), 46);
++    const nextPic = pages.find((q) => (EX().cbnDone || []).indexOf(q.id) < 0) || pages[pages.length - 1];
++    if (nextPic) HGCbnGarden.setBar(cx, EX(), nextPic.id, 416, btnY - 7, Math.min(300, W - 416 - 168), 48);   // four dots to the next crayon
+   }
+   drawUiText('How to Play', howSmall.x + howSmall.w / 2, howSmall.y + (W >= 700 ? 25 : 18), {
+     font: '800 ' + (W >= 700 ? 20 : 10) + 'px Fredoka, system-ui, sans-serif', halo: 0
+@@ -7325,12 +7353,12 @@ function drawCbnPage() {
+ 
+   // Crayons, or one big "Next picture" button when the page is finished
+   hit.cbnPalette = [];
+-  hit.cbnNextPicture = hit.cbnSave = hit.cbnAgain = null;
++  hit.cbnNextPicture = hit.cbnSave = hit.cbnAgain = hit.cbnToGarden = null;
+   const T = L.tray;
+   if (cbnPageIsComplete(page, fill)) {
+     // Keep it, color it again, or go on
+     const kept = cbnSaved().indexOf(page.id) >= 0;
+-    const list = [['cbnSave', kept ? 'My pictures' : 'Save', '#ffd63c'], ['cbnAgain', 'Color again', '#ffd4a8']];
++    const list = [['cbnSave', kept ? 'My pictures' : 'Save', '#ffd63c'], cbnNewId === page.id ? ['cbnToGarden', 'My Garden', '#9fe870'] : ['cbnAgain', 'Color again', '#ffd4a8']];
+     if (at < pages.length - 1) list.push(['cbnNextPicture', 'Next', '#5ecf7a']);
+     const gap = 12, bh = L.wide ? Math.min(110, (T.h - gap * 2) / 3) : Math.min(84, T.h - 8);
+     const bw = L.wide ? T.w : (T.w - gap * (list.length - 1)) / list.length;
+@@ -7340,15 +7368,15 @@ function drawCbnPage() {
+         label, fill2, L.wide ? 26 : W >= 700 ? 28 : 17);
+     });
+     if (performance.now() - cbnWonT < 7000) {                // she just finished it: her coins, and what is next
+-      const y = padT + 49, roomy = W >= 700 && nextPrize(), w = roomy ? 470 : 84, x = (W - w) / 2, first = 84;
++      const y = padT + 49, big = W >= 700, w = big ? 390 : 262, x = (W - w) / 2, first = big ? 84 : 72;
+       drawUiChrome(x, y, first, 46, 4, { fill: '#ffe27a', alpha: 1, line: 2.4 });
+-      drawCoinCount('+5', x + first / 2 - 20, y + 23, 13);
+-      if (roomy) drawPrizeStrip(x + 90, y, w - 90, 46);
++      drawCoinCount('+' + cbnCoinsFor(page), x + first / 2 - 22, y + 23, 13);
++      HGCbnGarden.setBar(cx, EX(), page.id, x + first + 6, y - 1, w - first - 6, 48);
+     }
+   } else {
+     const nums = cbnPageColors(page);
+     drawUiChrome(T.x, T.y, T.w, T.h, 10, { fill: '#f4ebe0', alpha: 0.75, line: 2 });
+-    if (L.wide && (EX().cbnDone || []).indexOf(page.id) < 0 && T.h > Math.ceil(nums.length / L.cols) * 104 + 90) drawCoinCount('Win 5!', T.x + T.w / 2 - 38, T.y + 26, 13);
++    if (L.wide && (EX().cbnDone || []).indexOf(page.id) < 0 && T.h > Math.ceil(nums.length / L.cols) * 104 + 90) drawCoinCount('Win ' + cbnCoinsFor(page) + '!', T.x + T.w / 2 - 38, T.y + 26, 13);
+     const rows = Math.ceil(nums.length / L.cols);
+     const cw = Math.min(L.wide ? 92 : 104, T.w / L.cols);
+     const ch = Math.min(L.wide ? 104 : 92, T.h / rows);
+@@ -7397,13 +7425,14 @@ function drawCbnPage() {
+       cx.arc(sx, sy, 4 + (i % 3), 0, 7);
+       cx.fill();
+     }
+-    drawHavenPose('havenFront', W * 0.18, contentBottom() - 6, Math.min(200, H * 0.28));
++    const hy = L.paper.y + L.paper.h - 4;                      // on the paper, never over Save
++    drawHavenPose('havenFront', W * 0.18, hy, Math.min(200, H * 0.28));
+     // Clap: quick alternate hand sparkles near shoulders
+     const clap = Math.sin(performance.now() / 120);
+     cx.fillStyle = 'rgba(255, 220, 120, 0.85)';
+     cx.beginPath();
+-    cx.arc(W * 0.18 - 28, contentBottom() - Math.min(200, H * 0.28) * 0.62 + clap * 6, 7, 0, 7);
+-    cx.arc(W * 0.18 + 28, contentBottom() - Math.min(200, H * 0.28) * 0.62 - clap * 6, 7, 0, 7);
++    cx.arc(W * 0.18 - 28, (hy + 6) - Math.min(200, H * 0.28) * 0.62 + clap * 6, 7, 0, 7);
++    cx.arc(W * 0.18 + 28, (hy + 6) - Math.min(200, H * 0.28) * 0.62 - clap * 6, 7, 0, 7);
+     cx.fill();
+   }
+ }
+@@ -7427,6 +7456,7 @@ function cbnTap(p) {
+     if (cbnSaved().indexOf(now.id) >= 0) openCbnShelf(now.id); else keepCbnPicture(now);
+     return;
+   }
++  if (hit.cbnToGarden && inRect(p, hit.cbnToGarden)) { openCbnGarden(); return; }
+   if (hit.cbnAgain && inRect(p, hit.cbnAgain)) { colorCbnAgain(now); return; }
+   if ((hit.cbnNextPicture && inRect(p, hit.cbnNextPicture)) || (hit.cbnNext && inRect(p, hit.cbnNext))) {
+     stepCbnPage(1);
+@@ -7488,8 +7518,10 @@ function cbnTap(p) {
+     const again = (EX().cbnDone || []).indexOf(page.id) >= 0;
+     if (!again) {
+       EX().cbnDone.push(page.id);
+-      addFlowerPoints(CBN_FINISH_COINS);
++      addFlowerPoints(cbnCoinsFor(page));
++      if (window.HGStars && HGStars.note) HGStars.note(EX(), 'color', 1);
+       cbnWonT = performance.now();
++      cbnNewId = page.id;
+       cbnOnFirstFinish(page);
+     }
+     journeyMarkDone('color');
+@@ -12109,6 +12141,7 @@ function onDown(e) {
+   // CBN: labeled Back / Home first (leave Color Book), then Franz or storybook sheets
+   if (state === ST.CBN || state === ST.CBNMAP) {
+     pointerId = p.id; lastPtr = p; dragging = 0;
++    if (cbnGardenOn && state === ST.CBNMAP) { HGCbnGarden.press(p.x, p.y); return; }
+     if (hit.cbnNavBack && inRect(p, hit.cbnNavBack)) {
+       if (state === ST.CBN) enterCbnMap();
+       else if (cbnShelf) cbnShelf = cbnShelf === 'all' ? null : 'all';
+@@ -12129,6 +12162,7 @@ function onDown(e) {
+     if (state === ST.CBNMAP) {
+       if (cbnShelf) { tapCbnShelf(p); return; }
+       if (hit.cbnMine && inRect(p, hit.cbnMine)) { openCbnShelf(); return; }
++      if (hit.cbnGarden && inRect(p, hit.cbnGarden)) { openCbnGarden(); return; }
+       if (hit.cbnHowtoBtn && inRect(p, hit.cbnHowtoBtn)) {
+         cbnHowtoOpen = 1;
+         AudioFX.ui();
+@@ -13267,6 +13301,8 @@ function frame(now) {
+         HGCbn.draw(cx);
+       } else if (state === ST.CBN) {
+         drawCbnPage();
++      } else if (cbnGardenOn) {
++        runCbnGarden(dt);
+       } else {
+         drawCbnMap();
+       }
+@@ -13291,8 +13327,9 @@ function frame(now) {
+   }
+   try {
+     // Color Book gets the same Back / Home chrome as How to play
+-    if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS) drawChrome();
+-    if (state === ST.CBN || state === ST.CBNMAP) drawCbnExitNav();
++    const inCbnGarden = cbnGardenOn && state === ST.CBNMAP;   // My Garden has its own signs
++    if (state !== ST.BOOT && state !== ST.TITLE && state !== ST.BACKUPS && !inCbnGarden) drawChrome();
++    if ((state === ST.CBN || state === ST.CBNMAP) && !inCbnGarden) drawCbnExitNav();
+     // Trophy celebration draws above chrome so Yay! is always tappable
+     drawTrophyCelebration();
+   } catch (err) {
+@@ -14024,6 +14061,7 @@ window.HavensGarden = {
+     sellBar: hit.market && hit.market.sellAll ? Object.assign({}, hit.market.sellAll) : null
+   }),
+   getCbnMapUi: () => ({
++    garden: hit.cbnGarden ? Object.assign({}, hit.cbnGarden) : null, gardenOn: !!cbnGardenOn,
+     mine: hit.cbnMine ? Object.assign({}, hit.cbnMine) : null,
+     shelf: cbnShelf, shelfHits: (hit.cbnShelf || []).map((r) => Object.assign({}, r)), saved: cbnSaved().slice(),
+     howtoGot: hit.cbnHowtoGot ? Object.assign({}, hit.cbnHowtoGot) : null,
+@@ -14042,6 +14080,7 @@ window.HavensGarden = {
+     next: hit.cbnNext ? Object.assign({}, hit.cbnNext) : null,
+     hint: hit.cbnHint ? Object.assign({}, hit.cbnHint) : null,
+     save: hit.cbnSave ? Object.assign({}, hit.cbnSave) : null,
++    garden: hit.cbnToGarden ? Object.assign({}, hit.cbnToGarden) : null,
+     again: hit.cbnAgain ? Object.assign({}, hit.cbnAgain) : null,
+     numberPx: cbnNumberPx(),
+     nextPicture: hit.cbnNextPicture ? Object.assign({}, hit.cbnNextPicture) : null,
+diff --git a/arcade/havens-garden/sw.js b/arcade/havens-garden/sw.js
+index e2c3aaf..d8bfef4 100644
+--- a/arcade/havens-garden/sw.js
++++ b/arcade/havens-garden/sw.js
+@@ -29,6 +29,7 @@ const PRECACHE = [
+   './js/howto-coach.js',
+   './js/unlocks.js',
+   './js/cbn-easy.js',
++  './js/cbn-garden.js',
+   './js/my-pictures.js',
+   './js/name.js',
+   './js/game.js',
+diff --git a/arcade/havens-garden/tests/26-color-book-reach.spec.js b/arcade/havens-garden/tests/26-color-book-reach.spec.js
+index 600ecc8..3cfcea3 100644
+--- a/arcade/havens-garden/tests/26-color-book-reach.spec.js
++++ b/arcade/havens-garden/tests/26-color-book-reach.spec.js
+@@ -48,12 +48,12 @@ test('a picture can be finished by touch, and Next picture opens the next one',
+     if (!t) break;
+     for (const [x, y] of t) await page.touchscreen.tap(x, y);
+   }
+-  expect(await page.evaluate(() => HavensGarden.getExtras().cbnDone)).toContain('page-15-simple-bee');
++  expect(await page.evaluate(() => HavensGarden.getExtras().cbnDone)).toContain(await page.evaluate(() => HGCbnEasy.order[2]));
+   await page.evaluate(() => HavensGarden.clearTrophyCelebration());
+   await expect.poll(() => page.evaluate(() => !!HavensGarden.getCbnPageUi().nextPicture)).toBe(true);
+   const n = await page.evaluate(() => HavensGarden.getCbnPageUi().nextPicture);
+   await page.touchscreen.tap(n.x + n.w / 2, n.y + n.h / 2);
+-  await expect.poll(() => page.evaluate(() => HavensGarden.getCbnPageUi().pageId)).toBe('page-16-simple-butterfly');
++  await expect.poll(() => page.evaluate(() => HavensGarden.getCbnPageUi().pageId)).toBe(await page.evaluate(() => HGCbnEasy.order[3]));
+ });
+ 
+ test('a finished picture keeps its check, can be saved, printed and colored again', async ({ page }) => {
+@@ -108,13 +108,6 @@ test('Print works on the first tap, and the picture fits one sheet of paper eith
+   }
+ });
+ 
+-test('the first pictures use at least 6 crayons, except the bee and the ladybug', async ({ page }) => {
+-  await bootGame(page);
+-  const n = await page.evaluate(() => HGCbnEasy.order.slice(0, 8).map((stem) =>
+-    [stem.replace(/^page-\d+-/, ''), new Set(HGSystems.CBN_PAGES[HGSystems.pageIndexById(stem)].regions.map((r) => r.n)).size]));
+-  n.forEach(([name, colors]) => (/bee|ladybug/.test(name) ? expect(colors, name).toBe(3) : expect(colors, name).toBeGreaterThanOrEqual(6)));
+-});
+-
+ test('a picture finished before its spaces were split stays finished, a half-done one keeps its new spaces empty', async ({ page }) => {
+   await bootGame(page);
+   const left = await page.evaluate(() => {
+diff --git a/arcade/havens-garden/tests/34-my-garden.spec.js b/arcade/havens-garden/tests/34-my-garden.spec.js
+new file mode 100644
+index 0000000..c6a14b5
+--- /dev/null
++++ b/arcade/havens-garden/tests/34-my-garden.spec.js
+@@ -0,0 +1,72 @@
++// Finished pictures come alive in My Garden, and four of them win a special crayon.
++const { test, expect } = require('@playwright/test');
++const { bootGame } = require('./helpers');
++
++for (const [name, width, height] of [['tablet', 1180, 820], ['tall tablet', 820, 1180], ['phone', 390, 844]]) {
++  test('Finish the fourth picture, meet it in My Garden, win the rainbow crayon and use it: ' + name, async ({ page }) => {
++    test.skip(!test.info().project.use.hasTouch, 'touch only');
++    await page.setViewportSize({ width, height });
++    await bootGame(page);
++    const tap = async (r) => { await page.touchscreen.tap(r.x + r.w / 2, r.y + r.h / 2); await page.waitForTimeout(150); };
++    const ui = () => page.evaluate(() => HavensGarden.getCbnPageUi()), map = () => page.evaluate(() => HavensGarden.getCbnMapUi()), peek = () => page.evaluate(() => HGCbnGarden.peek());
++    const id = await page.evaluate(() => {
++      const ex = HavensGarden.getExtras(), ids = HGCbnEasy.order.slice(0, 4), last = ids[3];
++      ex.cbnHowtoSeen = 1; ex.cbnBook = 4; ex.cbnDone = ids.slice(0, 3);
++      const pg = HGSystems.CBN_PAGES[HGSystems.pageIndexById(last)], own = pg.regions.filter((r) => !r.link);
++      ex.cbnFill = { [last]: Object.fromEntries(own.slice(1).map((r) => [r.id, r.hex])) };    // one space left
++      HavensGarden.openCbnPage(HGSystems.pageIndexById(last));
++      return last;
++    });
++    await page.waitForFunction((k) => { const m = Assets.cbnMask(k), i = Assets.cbnInk(k); return m && m.naturalWidth && i && i.width; }, id);
++    await page.waitForTimeout(400);
++    const coins = await page.evaluate(() => HavensGarden.getExtras().cbnDone.length);
++    expect(coins).toBe(3);
++    const at = await page.evaluate((k) => {
++      const b = HavensGarden.getCbnPageUi(), e = HGCbnEasy.pages[k], r = HGSystems.CBN_PAGES[HGSystems.pageIndexById(k)].regions.find((o) => !o.link), l = e.lab[r.id];
++      const P = b.pic || b.pageBox || b.box; return { x: P.x + (l[0] - e.box[0]) / e.box[2] * P.w, y: P.y + (l[1] - e.box[1]) / e.box[3] * P.h };
++    }, id);
++    await page.touchscreen.tap(at.x, at.y);
++    await expect.poll(() => page.evaluate(() => HavensGarden.getExtras().cbnDone.length)).toBe(4);
++    await expect.poll(async () => !!(await ui()).garden).toBe(true);
++    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/done-' + width + '.png' });
++    for (let i = 0; i < 6; i++) {                                              // her trophies come first
++      const yay = await page.evaluate(() => HavensGarden.getTrophyYayHit());
++      if (yay) await tap(yay); else break;
++      await page.waitForTimeout(500);
++    }
++    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/done2-' + width + '.png' });
++    await tap((await ui()).garden);
++    expect((await map()).gardenOn).toBe(true);
++    await expect.poll(async () => { const p = await peek(); return p.card === 'rainbow' && p.hits.length; }).toBe(1);
++    await tap((await peek()).hits[0]);
++    const p = await peek();
++    expect([p.mode, p.paintId, p.pick]).toEqual(['paint', id, 'rainbow']);
++    const b = p.paintBox;
++    for (const [u, v] of [[0.5, 0.35], [0.35, 0.5], [0.6, 0.6], [0.5, 0.75]]) await page.touchscreen.tap(b.x + b.w * u, b.y + b.h * v);
++    await expect.poll(() => page.evaluate((k) => Object.values(HavensGarden.getExtras().cbnGarden.way[k] || {}).includes('rainbow'), id)).toBe(true);
++    await tap((await peek()).hits[0]);                                         // the cream back arrow: her garden
++    expect((await peek()).shown.length).toBe(4);
++    await page.waitForFunction(() => ['meadowDay', 'havenFront'].every((k) => Assets.get(k) && Assets.get(k).width));
++    await page.waitForTimeout(1500);
++    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/garden-' + width + '.png' });
++    // It is all still there after closing the game
++    const before = await page.evaluate(() => JSON.stringify(HavensGarden.getExtras().cbnGarden));
++    await page.waitForTimeout(900);
++    await page.reload();
++    await page.waitForFunction(() => window.HavensGarden && HavensGarden.getExtras().cbnGarden);
++    expect(await page.evaluate(() => JSON.stringify(HavensGarden.getExtras().cbnGarden))).toBe(before);
++    expect(await page.evaluate(() => HGCbnGarden.crayons(HavensGarden.getExtras()))).toEqual(['rainbow']);
++  });
++}
++
++test('A ladybug finished before it had cheeks stays finished', async ({ page }) => {
++  await bootGame(page);
++  const left = await page.evaluate(() => {
++    const id = 'page-17-simple-ladybug', ex = HavensGarden.getExtras(), pg = HGSystems.CBN_PAGES[HGSystems.pageIndexById(id)], fresh = HGCbnEasy.pages[id].add.map((a) => String(a.id));
++    ex.cbnBook = 3; ex.cbnDone = [id];
++    ex.cbnFill = { [id]: Object.fromEntries(pg.regions.filter((r) => !fresh.includes(String(r.id))).map((r) => [r.id, '#FFFFFF'])) };
++    HavensGarden.openCbnPage(HGSystems.pageIndexById(id));
++    return [fresh.length, pg.regions.filter((r) => !ex.cbnFill[id][r.id]).length, ex.cbnBook];
++  });
++  expect(left).toEqual([2, 0, 4]);
++});

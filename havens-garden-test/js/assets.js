@@ -292,6 +292,14 @@ const AssetPaths = Object.assign({
   havenPoseBees: 'assets/haven-v2/bees.webp',
   havenColor: 'assets/haven-v2/color-crayon.webp',
   havenNight: 'assets/haven-v2/night-lantern.webp',
+  // Free Draw 204 — painted crayon sprites (cbn-garden); never Haven pose art as a tray tool
+  fdToolCrayon: 'assets/cbn-garden/crayon-1.webp',
+  fdToolCrayon2: 'assets/cbn-garden/crayon-2.webp',
+  fdToolGlitter: 'assets/cbn-garden/crayon-glitter.webp',
+  fdToolRainbow: 'assets/cbn-garden/crayon-rainbow.webp',
+  fdToolCrayonGold: 'assets/cbn-garden/crayon-gold.webp',
+  fdToolCrayonStars: 'assets/cbn-garden/crayon-stars.webp',
+  fdToolCrayonBox: 'assets/batch-h/shop/item-crayon-set.webp',
   // Batch H shop (claude/havens-garden-h) — painted stall + Haven-in-dress cards
   bhShopStallPhone: 'assets/batch-h/shop/stall-phone.webp',
   bhShopStallTablet: 'assets/batch-h/shop/stall-tablet.webp',
