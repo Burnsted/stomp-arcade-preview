@@ -11,7 +11,8 @@
  */
 const HGWorld = (world) => {
   const TWO = world === 2;
-  const INK = '#3b2417', GREEN = '#2f6e4c', BUGS = 12, FONT = 'px Fredoka, system-ui, sans-serif';
+  const INK = '#3b2417', GREEN = '#2f6e4c', FONT = 'px Fredoka, system-ui, sans-serif';
+  // Ted 195: never show an impossible N/12 — goal is bugs from stops she can play now
   const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a);
 
   /* ---------- pictures: name: [across, down, middle x, middle y] at size 1 ---------- */
@@ -161,6 +162,20 @@ const HGWorld = (world) => {
   const won3 = (id) => save.levels[id] | 0;                             // the hardest level she has finished
   const levelOf = (id) => Math.min(3, won3(id) + 1);
   const COINS = [0, 14, 21, 30];
+  /** Bugs from stops that are open (or already played) — Ted 195 no-dead-end goal. */
+  function reachableBugIds() {
+    const ids = [];
+    STOPS.forEach((s, i) => {
+      if (!s.game || !open(i)) return;
+      (BUG[s.id] || []).forEach((b) => { if (ids.indexOf(b[0]) < 0) ids.push(b[0]); });
+    });
+    return ids;
+  }
+  function bugsHave() {
+    const ok = reachableBugIds();
+    return save.bugs.filter((id) => ok.indexOf(id) >= 0).length;
+  }
+  function bugsGoal() { return Math.max(1, reachableBugIds().length); }
 
   let mode = 'map', stop = 0, clock = 0, t = 0, game = null, out = [], hits = {}, won = null, haven = { x: 0, y: 0, hop: 0 };
   function enter(at) { wake(); mode = 'map'; game = null; t = 0; hits = {}; if (at) { const i = STOPS.findIndex((s) => s.id === at); if (i >= 0 && open(i)) { stop = i; mode = 'card'; } } }
@@ -729,7 +744,7 @@ const HGWorld = (world) => {
   function bookChip(cx) {
     const y0 = clearTop();
     const px = phone ? 13 : 16 * u;
-    const label = save.bugs.length + ' / ' + BUGS;
+    const label = bugsHave() + ' / ' + bugsGoal();
     cx.font = '700 ' + Math.round(px) + FONT;
     const w = Math.min(W * 0.28, cx.measureText(label).width + px * 2.6);
     const h = px * 2.05;
@@ -800,11 +815,20 @@ const HGWorld = (world) => {
     hits.bugs = [];
     BOOK.slice(page * 6, page * 6 + 6).forEach((b, i) => {
       const mx = x + 20 * u + cw * (i % cols + 0.5), my = tp + 20 * u + ch * ((i / cols | 0) + 0.44), have = save.bugs.indexOf(b[0]) >= 0, s = Math.min(cw / 210, ch / 190);
-      const cell = { x: mx - cw * 0.45, y: my - ch * 0.4, w: cw * 0.9, h: ch * 0.82, stop: b[3], found: have };
+      const stopIdx = STOPS.findIndex((q) => q.id === b[3]);
+      const stopOpen = stopIdx >= 0 && open(stopIdx);
+      const cell = { x: mx - cw * 0.45, y: my - ch * 0.4, w: cw * 0.9, h: ch * 0.82, stop: b[3], found: have, soon: !have && !stopOpen };
       hits.bugs.push(cell);
       glow(cx, mx, my, 100 * s, have ? '150,214,190' : '222,206,170', 0.75);
       if (have) { pic(cx, b[2], mx, my, s * (b[2] === 'glowworm' ? 0.78 : 1) * (1 + Math.sin(clock * 2 + i) * 0.015)); say(cx, b[1], mx, my + 92 * s, px, INK, cw * 0.94); }
-      else {
+      else if (!stopOpen) {
+        // Ted 195: painted Coming soon for bugs behind locked stops — never an impossible hunt
+        cx.globalAlpha = 0.55;
+        pic(cx, 'stop-' + b[3], mx, my - 8 * s, s * 0.72);
+        cx.globalAlpha = 1;
+        lock(cx, mx + 42 * s, my - 48 * s, 22 * s);
+        say(cx, 'Coming soon', mx, my + 78 * s, Math.min(px, 16 * Math.max(0.8, u)), '#5a4030', cw * 0.9);
+      } else {
         // Silhouette "?" + stop name so she always knows where to look
         say(cx, '?', mx, my - 10 * s, 78 * s, '#c4a878');
         say(cx, b[4] || 'Look here!', mx, my + 78 * s, Math.min(px, 18 * Math.max(0.8, u)), INK, cw * 0.9);
@@ -813,7 +837,7 @@ const HGWorld = (world) => {
     const r = Math.max(28, 42 * u), y = H - foot / 2; hits.pages = [];
     [0, 1].forEach((i) => { if (i === page) return; const q = { x: W / 2 + (i ? 1 : -1) * r * 2.6 - r, y: y - r, w: r * 2, h: r * 2, page: i }; hits.pages.push(q); pic(cx, 'arrow', q.x + r, y, r / 34, i ? 0 : Math.PI); });
     [0, 1].forEach((i) => { cx.fillStyle = i === page ? '#ffe07a' : 'rgba(255,255,255,0.45)'; cx.beginPath(); cx.arc(W / 2 + (i - 0.5) * 28 * Math.max(0.7, u), y, 8 * Math.max(0.7, u), 0, TAU); cx.fill(); });
-    top(cx, 'Bug Book', (a, b, c, d, z, n) => { say(cx, n, a + c * 0.36, b + d / 2, z, INK, c * 0.56); say(cx, save.bugs.length + ' / ' + BUGS, a + c * 0.8, b + d / 2, z * 0.94, GREEN, c * 0.3); });
+    top(cx, 'Bug Book', (a, b, c, d, z, n) => { say(cx, n, a + c * 0.36, b + d / 2, z, INK, c * 0.56); say(cx, bugsHave() + ' / ' + bugsGoal(), a + c * 0.8, b + d / 2, z * 0.94, GREEN, c * 0.3); });
     backBtn(cx);
   }
   function drawCard(cx) {
@@ -900,9 +924,9 @@ const HGWorld = (world) => {
   function release() { if (game) game.release(); }
 
   return {
-    BUGS, wake, ready, load, save: () => ({ runs: Object.assign({}, save.runs), levels: Object.assign({}, save.levels), bugs: save.bugs.slice(), gate: gate ? 1 : 0 }),
+    BUGS: 12, bugsGoal, bugsHave, wake, ready, load, save: () => ({ runs: Object.assign({}, save.runs), levels: Object.assign({}, save.levels), bugs: save.bugs.slice(), gate: gate ? 1 : 0 }),
     enter, setView, update, draw, press, drag, release, book: () => BOOK.map((b) => ({ id: b[0], name: b[1] })),
-    peek: () => Object.assign({ mode, stop: STOPS[stop].id, count: game ? game.count : 0, total: game ? game.total : 0, stops: (hits.stops || []).map((r, i) => Object.assign({ id: STOPS[i].id, open: !!open(i) }, r)), back: hits.back, play: hits.play, book: hits.book, gate: hits.gate, gateOpen: !!gate, pages: mode === 'book' ? hits.pages : null, page, levels: mode === 'card' ? hits.levels : null, next: STOPS[next()].id }, game ? game.peek() : null)
+    peek: () => Object.assign({ mode, stop: STOPS[stop].id, count: game ? game.count : 0, total: game ? game.total : 0, bugsHave: bugsHave(), bugsGoal: bugsGoal(), stops: (hits.stops || []).map((r, i) => Object.assign({ id: STOPS[i].id, open: !!open(i) }, r)), back: hits.back, play: hits.play, book: hits.book, gate: hits.gate, gateOpen: !!gate, pages: mode === 'book' ? hits.pages : null, page, levels: mode === 'card' ? hits.levels : null, next: STOPS[next()].id }, game ? game.peek() : null)
   };
 };
 if (typeof window !== 'undefined') { window.HGWorld2 = HGWorld(2); window.HGWorld3 = HGWorld(3); }

@@ -42,17 +42,19 @@ const HGStars = (() => {
     { prize: chest(200), jobs: [['orchids', 24, 'Fill 24 orchid honey jars'], ['flowers', 150, 'Pick 150 flowers'], ['canopy', 14, 'Catch 14 butterflies in one game', 'one']] },
     { prize: { kind: 'dress', id: 'star', name: 'Starlight dress', opens: 3 }, jobs: [['vines', 8, 'Finish 8 Vine Runs'], ['orchids', 30, 'Fill 30 orchid honey jars'], ['color', 3, 'Finish 3 coloring pictures']] }
   ];
+  // Ted 195: World 3 jobs use moths + open World 1 play only — never lanterns/hive/planter
+  // while those stops still read Coming soon on the map (no dead-end Star path).
   const W3 = [
-    { prize: coins(80), jobs: [['moths', 8, 'Bring 8 moths home'], ['lanterns', 4, 'Light 4 pond lanterns'], ['color', 1, 'Finish a coloring picture']] },
-    { prize: color(2), jobs: [['moonjars', 6, 'Help 6 moon bees'], ['fireflies', 20, 'Catch 20 fireflies'], ['moths', 16, 'Bring 16 moths home']] },
-    { prize: chest(120), jobs: [['lilies', 6, 'Grow 6 water lilies'], ['flowers', 16, 'Pick 16 flowers in one run', 'one'], ['lanterns', 8, 'Light 8 pond lanterns']] },
-    { prize: bow('moon'), jobs: [['moths', 24, 'Bring 24 moths home'], ['moonjars', 14, 'Help 14 moon bees'], ['color', 2, 'Finish 2 coloring pictures']] },
-    { prize: chest(150), jobs: [['lilies', 9, 'Grow 9 lilies in one game', 'one'], ['fireflies', 50, 'Catch 50 fireflies'], ['flowers', 100, 'Pick 100 flowers']] },
-    { prize: { kind: 'shoes', id: 'moon' }, jobs: [['lanterns', 20, 'Light 20 pond lanterns'], ['moths', 12, 'Bring 12 moths home in one game', 'one'], ['moonjars', 24, 'Help 24 moon bees']] },
-    { prize: color(3), jobs: [['lilies', 24, 'Grow 24 water lilies'], ['jump', 60, 'Jump 60 times'], ['color', 2, 'Finish 2 coloring pictures']] },
-    { prize: power('glow'), jobs: [['moths', 48, 'Bring 48 moths home'], ['lanterns', 8, 'Light 8 lanterns in one game', 'one'], ['fireflies', 90, 'Catch 90 fireflies']] },
-    { prize: chest(300), jobs: [['moonjars', 40, 'Help 40 moon bees'], ['flowers', 18, 'Pick 18 flowers in one run', 'one'], ['lilies', 36, 'Grow 36 water lilies']] },
-    { prize: { kind: 'party', id: 'moon', name: 'Moon Party and crown' }, jobs: [['moths', 64, 'Bring 64 moths home'], ['lanterns', 32, 'Light 32 pond lanterns'], ['color', 3, 'Finish 3 coloring pictures']] }
+    { prize: coins(80), jobs: [['moths', 8, 'Bring 8 moths home'], ['color', 1, 'Finish a coloring picture'], ['flowers', 10, 'Pick 10 flowers']] },
+    { prize: color(2), jobs: [['moths', 16, 'Bring 16 moths home'], ['jump', 12, 'Jump 12 times'], ['flowers', 20, 'Pick 20 flowers']] },
+    { prize: chest(120), jobs: [['moths', 12, 'Bring 12 moths home in one game', 'one'], ['flowers', 16, 'Pick 16 flowers in one run', 'one'], ['color', 1, 'Finish a coloring picture']] },
+    { prize: bow('moon'), jobs: [['moths', 24, 'Bring 24 moths home'], ['jump', 25, 'Jump 25 times'], ['color', 2, 'Finish 2 coloring pictures']] },
+    { prize: chest(150), jobs: [['moths', 32, 'Bring 32 moths home'], ['flowers', 100, 'Pick 100 flowers'], ['jump', 40, 'Jump 40 times']] },
+    { prize: { kind: 'shoes', id: 'moon' }, jobs: [['moths', 12, 'Bring 12 moths home in one game', 'one'], ['color', 2, 'Finish 2 coloring pictures'], ['flowers', 18, 'Pick 18 flowers in one run', 'one']] },
+    { prize: color(3), jobs: [['moths', 40, 'Bring 40 moths home'], ['jump', 60, 'Jump 60 times'], ['color', 2, 'Finish 2 coloring pictures']] },
+    { prize: power('glow'), jobs: [['moths', 48, 'Bring 48 moths home'], ['flowers', 24, 'Pick 24 flowers in one run', 'one'], ['jump', 30, 'Jump 30 times']] },
+    { prize: chest(300), jobs: [['moths', 56, 'Bring 56 moths home'], ['flowers', 18, 'Pick 18 flowers in one run', 'one'], ['color', 3, 'Finish 3 coloring pictures']] },
+    { prize: { kind: 'party', id: 'moon', name: 'Moon Party and crown' }, jobs: [['moths', 64, 'Bring 64 moths home'], ['jump', 80, 'Jump 80 times'], ['color', 3, 'Finish 3 coloring pictures']] }
   ];
   const PATH = [W1, W2, W3], LAST = PATH.length * STEPS;
   /** The shop. Prices are a first guess, to tune once we see how fast she earns. */

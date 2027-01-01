@@ -8,6 +8,7 @@ const HGLoop = (() => {
   const FLOWER_PRICE = 2;
   const JAR_PRICE = 3;
   const CASCADE_HONEY = 1;
+  const CART_MAX = 12;
 
   const MILESTONES = [
     { id: 'first-sale', label: 'First sale', need: (ex) => (ex.stats && ex.stats.sales | 0) >= 1 },
@@ -30,9 +31,11 @@ const HGLoop = (() => {
     return ex;
   }
 
+  function cartFull(ex) { return ((ex && ex.marketBouquets) || []).length >= CART_MAX; }
+
   function pushBouquet(ex, kinds) {
     ensureExtras(ex);
-    if (ex.marketBouquets.length >= 12) return false;
+    if (cartFull(ex)) return false;
     ex.marketBouquets.push({
       kinds: (kinds && kinds.length) ? kinds.slice(0, 6) : ['daisy'],
       id: Math.random().toString(36).slice(2, 9)
@@ -53,15 +56,21 @@ const HGLoop = (() => {
     return { ok: true, paidHoney: first ? 0 : CASCADE_HONEY };
   }
 
+  /** Bigger bouquets, and ones with many kinds, are worth more. */
+  function bouquetPrice(b) {
+    const kinds = (b && b.kinds) || [];
+    return Math.max(BOUQUET_PRICE, kinds.length * 3 + (new Set(kinds).size - 1) * 2);
+  }
+
   function sellBouquet(ex, addPoints) {
     ensureExtras(ex);
     if (!ex.marketBouquets.length) return { ok: false };
-    ex.marketBouquets.shift();
-    addPoints(BOUQUET_PRICE);
+    const price = bouquetPrice(ex.marketBouquets.shift());
+    addPoints(price);
     ex.stats.sales = (ex.stats.sales | 0) + 1;
-    ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + BOUQUET_PRICE;
+    ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + price;
     claimMilestones(ex, addPoints);
-    return { ok: true, gained: BOUQUET_PRICE };
+    return { ok: true, gained: price };
   }
 
   function sellFlower(ex, bouquetArr, addPoints) {
@@ -88,6 +97,58 @@ const HGLoop = (() => {
     return { ok: true, gained: JAR_PRICE };
   }
 
+  /**
+   * One-tap sell: every cart bouquet, honey jar on the shelf, and loose flower
+   * in her hand — returns the total coins so the Market can celebrate once.
+   */
+  function sellAll(ex, bouquetArr, shelfCount, setShelf, addPoints) {
+    ensureExtras(ex);
+    let gained = 0;
+    let bouquets = 0;
+    let jars = 0;
+    let flowers = 0;
+    while (ex.marketBouquets.length) {
+      const price = bouquetPrice(ex.marketBouquets.shift());
+      gained += price;
+      bouquets++;
+      ex.stats.sales = (ex.stats.sales | 0) + 1;
+      ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + price;
+    }
+    let shelf = shelfCount | 0;
+    while (shelf > 0) {
+      shelf--;
+      gained += JAR_PRICE;
+      jars++;
+      ex.stats.sales = (ex.stats.sales | 0) + 1;
+      ex.stats.jarsSold = (ex.stats.jarsSold | 0) + 1;
+      ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + JAR_PRICE;
+    }
+    if (setShelf) setShelf(shelf);
+    while (bouquetArr && bouquetArr.length) {
+      bouquetArr.pop();
+      gained += FLOWER_PRICE;
+      flowers++;
+      ex.stats.sales = (ex.stats.sales | 0) + 1;
+      ex.stats.flowersSold = (ex.stats.flowersSold | 0) + 1;
+      ex.stats.coinsEarned = (ex.stats.coinsEarned | 0) + FLOWER_PRICE;
+    }
+    if (!gained) return { ok: false, gained: 0 };
+    // Award points once so unlock checks fire a single time
+    addPoints(gained);
+    claimMilestones(ex, addPoints);
+    return { ok: true, gained, bouquets, jars, flowers };
+  }
+
+  /** Preview total without selling — for the Sell all! button label. */
+  function sellAllPreview(ex, bouquetArr, shelfCount) {
+    ensureExtras(ex);
+    let total = 0;
+    (ex.marketBouquets || []).forEach((b) => { total += bouquetPrice(b); });
+    total += Math.max(0, shelfCount | 0) * JAR_PRICE;
+    total += Math.max(0, (bouquetArr && bouquetArr.length) | 0) * FLOWER_PRICE;
+    return total;
+  }
+
   function claimMilestones(ex, addPoints) {
     ensureExtras(ex);
     MILESTONES.forEach((m) => {
@@ -104,9 +165,9 @@ const HGLoop = (() => {
   }
 
   return {
-    BOUQUET_PRICE, FLOWER_PRICE, JAR_PRICE, CASCADE_HONEY, MILESTONES,
-    ensureExtras, bugTotal, pushBouquet, cascadeToMarket,
-    sellBouquet, sellFlower, sellJar, claimMilestones, stickerMeta
+    BOUQUET_PRICE, bouquetPrice, FLOWER_PRICE, JAR_PRICE, CASCADE_HONEY, MILESTONES,
+    ensureExtras, bugTotal, pushBouquet, cartFull, cascadeToMarket,
+    sellBouquet, sellFlower, sellJar, sellAll, sellAllPreview, claimMilestones, stickerMeta
   };
 })();
 

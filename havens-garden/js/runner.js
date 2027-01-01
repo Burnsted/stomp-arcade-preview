@@ -8,14 +8,28 @@
 const HGRunner = (() => {
   const LANES = 3;
   /** ~60–90s toddler run — dusk ends the outing; flower win gated until mid-run. */
-  const RUN_SEC = 80;
+  const RUN_SEC = 100;
   /** Scraped-knee cry hold — short so toddlers keep moving. */
-  const SCRAPE_DUR = 0.55;
-  /** Long blink after bump so a 5yo can recover. */
-  const INVULN_DUR = 3.3;
+  const SCRAPE_DUR = 0.4;
+  /** Short blink after a bump: long enough to recover, not long enough to coast. */
+  const INVULN_DUR = 1.6;
   const STUMBLE_LOCK = SCRAPE_DUR;
-  /** Slightly floaty jump — readable arc for little fingers. */
-  const JUMP_DUR = 0.62;
+  /** Ted U: 5 skinned knees — each spider tickle / obstacle hit costs one. */
+  const KNEES_MAX = 5;
+  const OH_NO_SEC = 0.55;
+  /** Lost-knee pop (scale + spark) so the row change is obvious. */
+  const KNEE_POP_SEC = 0.55;
+  /** Bandage icon size — Ted: ≥28px, clear under the goal bar. */
+  const KNEE_ICON = 30;
+  /**
+   * Jump arc tied to world scroll (Ted 7:58 PM / 191).
+   * A jump started at JUMP_REACT_Z clears the obstacle and lands just past it
+   * at base SCROLL0 — rocks/fences must not crawl under a finished float.
+   */
+  const JUMP_REACT_Z = 0.95;
+  const JUMP_LAND_PAST = 0.08;
+  // SCROLL0 is 125 — keep JUMP_DUR numeric here so pace dials stay readable.
+  const JUMP_DUR = (JUMP_REACT_Z + JUMP_LAND_PAST) / (125 * 0.01); // ≈ 0.824s
   const DUCK_DUR = 0.48;
   /** Late-jump grace after landing (coyote) — still clears jump obstacles. */
   const JUMP_COYOTE = 0.16;
@@ -31,27 +45,90 @@ const HGRunner = (() => {
    * Short post-up debounce so a single drag release cannot double-fire.
    */
   const SWIPE_LANE_DEBOUNCE_MS = 110;
-  /** Spaced beats — dodgeable logs/fences, not mid-run packing. */
-  const SPAWN_EVERY = 1.55;
-  const FLOWER_CHANCE = 0.78; // kept for debug/tests; pattern spawn prefers flowers
-  const OBS_CHANCE = 0.22;
-  /** Chance a clear-lane pickup is a bug/seed instead of a flower. */
-  const BUG_SEED_CHANCE = 0.22;
-  /** Toddler pace — ~17% calmer scroll; item flow stays readable for a 5yo. */
-  const SCROLL0 = 68;
-  const SCROLL_MAX = 94;
-  const SCROLL_RAMP = 0.26;
-  const MAX_LIVES = 5;
-  /** Soft-fail: bump drops this many flowers before touching a life. */
+  /**
+   * Things to jump or dodge come in rows. ROW_Z is the closest two rows get.
+   * EASE tables (Ted Dec 30: Flower Run a bit busier; Firefly Night keeps the gentler table).
+   * Running speed (SCROLL0/SCROLL_MAX) is NOT changed here — only obstacle density/ramp.
+   *   rowSec: seconds between rows        gate: chance of a fence right across the path
+   *   busy: chance a side lane is filled  restEvery: every so many rows is just flowers
+   *   creep: chaser's gain per second     bump: chaser's gain for each bump
+   */
+  /** Closest two rows get — slightly tighter so late levels can still densify (Ted 191). */
+  const ROW_Z = 1.0;
+  /** Firefly Night — prior shared gentle table (unchanged). */
+  const EASE_NIGHT = [
+    { rowSec: 2.8, gate: 0, busy: 0.12, restEvery: 3, creep: 0.02, bump: 0.1 },
+    { rowSec: 2.4, gate: 0.04, busy: 0.24, restEvery: 4, creep: 0.03, bump: 0.125 },
+    { rowSec: 2.1, gate: 0.07, busy: 0.34, restEvery: 5, creep: 0.036, bump: 0.145 },
+    { rowSec: 1.85, gate: 0.1, busy: 0.42, restEvery: 5, creep: 0.041, bump: 0.16 },
+    { rowSec: 1.6, gate: 0.13, busy: 0.5, restEvery: 6, creep: 0.045, bump: 0.17 },
+    { rowSec: 1.4, gate: 0.15, busy: 0.57, restEvery: 7, creep: 0.047, bump: 0.18 }
+  ];
+  /**
+   * Flower Run only — Ted 7:58 PM denser path (~30–40% more rows) while keeping
+   * restEvery fair so 20/30/40 goals stay reachable. Creep/bump (spider) unchanged.
+   */
+  const EASE_FLOWER = [
+    { rowSec: 1.7, gate: 0.05, busy: 0.34, restEvery: 3, creep: 0.028, bump: 0.12 },
+    { rowSec: 1.45, gate: 0.10, busy: 0.44, restEvery: 3, creep: 0.03, bump: 0.125 },
+    { rowSec: 1.2, gate: 0.14, busy: 0.56, restEvery: 4, creep: 0.036, bump: 0.145 },
+    { rowSec: 1.05, gate: 0.18, busy: 0.64, restEvery: 4, creep: 0.041, bump: 0.16 },
+    { rowSec: 0.9, gate: 0.22, busy: 0.72, restEvery: 5, creep: 0.045, bump: 0.17 },
+    { rowSec: 0.8, gate: 0.26, busy: 0.78, restEvery: 5, creep: 0.047, bump: 0.18 }
+  ];
+  /** Legacy export alias — Flower Run table (tests / debug). */
+  const EASE = EASE_FLOWER;
+  const ROW_SEC = EASE_FLOWER[EASE_FLOWER.length - 1].rowSec;
+  function ease() {
+    const table = isNight() ? EASE_NIGHT : EASE_FLOWER;
+    return table[Math.min(table.length, level) - 1];
+  }
+  /** Chance a pickup is a ladybug, bee or butterfly instead of a flower. */
+  const BUG_CHANCE = 0.1;
+  /**
+   * Run pace. Starts lively, holds for a short warm-up, then builds to full speed.
+   * These four numbers are the easy dials if the run should be quicker or calmer.
+   */
+  const SCROLL0 = 125;
+  const SCROLL_MAX = 185;
+  const WARMUP_SEC = 4;
+  const RAMP_SEC = 22;
+  /** Average speed gain per second across the ramp (kept for debug/tests). */
+  const SCROLL_RAMP = (SCROLL_MAX - SCROLL0) / RAMP_SEC;
+  /** After a bump she builds back up to speed instead of snapping to it. */
+  const BUMP_EASE_SEC = 1.8;
+  /** Dress-up flight: how long one costume lasts, and how much faster she goes. */
+  const COSTUME_SEC = 9;
+  const FLIGHT_BOOST = 1.3;
+  /** Each full basket makes that world a touch quicker, up to TOP_LEVEL. */
+  const TOP_LEVEL = 6;
+  const LEVEL_SPEED = 6;
+  /**
+   * Perspective strength: 0 = everything slides down at one flat rate,
+   * higher = things far away drift and things close by rush past.
+   */
+  const PERSP = 0.7;
+  /** Depth at the bottom edge of the screen, and depth range up to the horizon. */
+  const NEAR_Z = -0.4;
+  const DEPTH_Z = 4.2;
+  /** A bump drops this many flowers and lets the chaser gain. */
   const BUMP_DROP = 2;
   /** Per-run flower goal — clear, achievable target for a 5yo outing. */
-  const WIN_FLOWERS = 20;
-  /** Goal can complete as soon as the basket fills (celebration plays first). */
-  const WIN_MIN_SEC = 0;
+  // Ted 3:01: level goals are 20/30/40 from levels-run-fireflies-f.js; these are open-run fallbacks
+  const GOAL_STEPS = [20, 30, 40, 50, 70, 90];
+  /** Every so many flowers she wins coins and a burst of speed; a full basket wins more. */
+  const BOOST_EVERY = 10;
+  const BOOST_SEC = 2.4;
+  const BOOST_SPEED = 1.2;
+  const BOOST_COINS = 3;
+  const WIN_COINS = 10;
+  let winFlowers = GOAL_STEPS[0];
+  /** When set (daisy/tulip/sunflower), only that kind counts toward the level goal. */
+  let targetFlower = null;
   /** Combo window (seconds) between picks. */
   const COMBO_WINDOW = 1.6;
   /** Goal-complete celebration hold (butterflies, not confetti). */
-  const GOAL_CELEBRATE_SEC = 2.6;
+  const GOAL_CELEBRATE_SEC = 1.8;
   /**
    * Sideline farm props — sparse on purpose (Ted: ZERO overlap).
    * Fence is drawn continuously separately; these are buildings/animals only.
@@ -91,8 +168,11 @@ const HGRunner = (() => {
     duck: { key: 'sbChicken', hMul: 0.5, aspect: 0.950, cap: 70, building: 0 }
   };
 
-  /** Haven body ≈ 230px on 1266px-tall Franz reference screen. */
-  const HAVEN_H_RATIO = 230 / 1266;
+  /**
+   * Ted 194: ~15% smaller than the 177/186 0.32 ratio (feet stay on the path).
+   * Wings / boost art scale with havenH — path, fences, lanes unchanged.
+   */
+  const HAVEN_H_RATIO = 0.272;
   /** Shared Franz frame 256×320; draw by content body height, keep aspect. */
   const FRAME_W = 256;
   const FRAME_H = 320;
@@ -103,8 +183,11 @@ const HGRunner = (() => {
   const RUN_BOB_PX = 4.5;
 
   const SPECIES = ['daisy', 'tulip', 'sunflower', 'bluebell'];
-  const BUG_KINDS = ['ladybug', 'bee', 'butterfly'];
-  const OB_KINDS = ['hay', 'puddle', 'fence', 'rock', 'wheelbarrow', 'sprinkler', 'log'];
+  const BUG_KINDS = ['ladybug', 'bee', 'butterfly', 'grasshopper'];
+  /** Low things she hops, tall things she steps around, and the branch she ducks under. */
+  const HOPS = ['log', 'fence', 'puddle', 'log', 'puddle'];
+  const TALLS = ['hay', 'rock', 'wheelbarrow'];
+  const OB_KINDS = ['hay', 'puddle', 'fence', 'rock', 'wheelbarrow', 'branch', 'log'];
 
   const ART = {
     sky: (p) => 'sky-' + p,
@@ -121,7 +204,7 @@ const HGRunner = (() => {
     stumble: 'haven-stumble',
     pick: 'haven-pick',
     flower: (sp) => 'flower-' + sp,
-    bug: (k) => 'bug' + (k === 'ladybug' ? 'Ladybug' : (k === 'bee' ? 'Bee' : 'Butterfly')),
+    bug: (k) => 'bug' + (k === 'ladybug' ? 'Ladybug' : (k === 'bee' ? 'Bee' : (k === 'grasshopper' ? 'Grasshopper' : 'Butterfly'))),
     seed: 'flower-daisy',
     obs: (k) => 'obs-' + k,
     water: 'obs-sprinkler-water'
@@ -143,15 +226,20 @@ const HGRunner = (() => {
   let stumbleT = 0;
   let scrapeKneeT = 0;
   let invulnT = 0;
+  let kneesLeft = KNEES_MAX;
+  let ohNoT = 0;
+  let kneePopT = 0;
+  let kneePopSlot = -1;
+  let goalHudBottom = 0;
+  /** Bottom of the "Butterfly Meadow · Level N" chip — Oh no! draws below this. */
+  let worldLabelBottom = 0;
   let pickFlash = 0;
   let runPhase = 0;
-  let spawnAcc = 0;
   let seed = 1;
   let entities = [];
   let collected = {};
   let totalPicked = 0;
   let stumbles = 0;
-  let lives = MAX_LIVES;
   let ended = false;
   let results = null;
   let ptr = null;
@@ -173,17 +261,16 @@ const HGRunner = (() => {
   let patterns = { dirt: null, grass: null, dirtKey: null, grassKey: null };
   /** Decorative off-lane fence / flower clumps (not collectible). */
   let scenery = [];
-  /** Min |Δz| between any two props in the same lane (blocks flower-on-rock). */
-  const LANE_Z_SEP = 0.78;
+  /** Haven's own depth on the path: logs nearer than this draw in front of her. */
+  const FEET_Z = 0.12;
+  const FADE_IN_Z = NEAR_Z + DEPTH_Z;
+  /** Pickups are gathered as they reach her hands, not while still up the path. */
+  const PICK_FAR_Z = 0.46;
   /**
-   * M7: min |Δz| between ANY obstacle and ANY flower/pickup across ALL lanes
-   * so a log and a flower never share a depth band or visually overlap.
+   * Min |Δz| between an obstacle and a ground flower, so they never overlap.
+   * (A flower floating high over a log is a prize for jumping it.)
    */
-  const OB_PICKUP_Z_SEP = 0.95;
-  /** Flowers start this far ahead of a beat's obstacle z (breathing room). */
-  const FLOWER_AFTER_OB = 1.05;
-  /** Gap between flowers in a clear-lane line. */
-  const FLOWER_LINE_GAP = 0.34;
+  const OB_PICKUP_Z_SEP = 0.4;
   /** Collectible / obstacle height scale vs prior tiny props (~2× reads as ~1.5× vs Haven). */
   const PROP_SCALE = 2.0;
 
@@ -191,11 +278,30 @@ const HGRunner = (() => {
   let worldId = 'market';
   let magnetT = 0;
   let flightT = 0;
+  /** Garden dress-up: every world has its own wings. They fly her over the path. */
+  const COSTUMES = {
+    market: { kit: 'Orange', say: 'Monarch wings!', dot: '#ff9a3a' },
+    meadow: { kit: 'Blue', say: 'Sky wings!', dot: '#4db7ff' },
+    bee: { kit: 'Yellow', say: 'Sunny wings!', dot: '#ffd24a' },
+    greenhouse: { kit: 'Blue', say: 'Sky fairy wings!', dot: '#4db7ff' },
+    night: { kit: 'Yellow', say: 'Glow wings!', dot: '#ffe66a' }
+  };
+  let costumesWorn = 0;
+  let costumeNextBeat = 0;
+  let level = 1;
+  const DAY_SPEED = 12;   // Firefly Night runs at 22, one step faster
+  function levelSpeed() { return (Math.min(TOP_LEVEL, level) - 1) * LEVEL_SPEED + (theme().speed || DAY_SPEED); }
+  function isNight() { return worldId === 'night'; }
   let powersGrabbed = 0;
-  /** First-run-only "Butterfly wings!" label timer (Ted v0.1.84 Option B). */
-  let wingsIntroLabelT = 0;
+  let boostT = 0;
+  let boostsWon = 0;
+  let jumpCount = 0;
+  let coinsWon = 0;
+  let landSafeT = 0;
+  /** The goal card before a run: { prize } while it is showing, else null. */
+  let goalCard = null;
+  let goalCardT = 0;
   let logsCleared = 0;
-  let flowerTrails = [];
   let celeButterflies = [];
   /** Lost-chick rescue — carry up to 3; reunite at Mommy Hen nest. */
   const CHICK_CARRY_MAX = 3;
@@ -206,12 +312,56 @@ const HGRunner = (() => {
   let goalCelebrateT = 0;
   let goalReached = false;
   let goalPromptT = 3.2;
+  /** Ted 194: small painted L/R arrows beside Haven — Level 1 only, first ~3s. */
+  let swipeArrowT = 0;
+  const SWIPE_ARROW_SEC = 3;
   let cottageCooldownZ = 0;
+  /** Flowers flying into the basket (picked) or tumbling away (bumped). */
+  let flyPicks = [];
+  /** Flower peeking from the basket — level target so kids see what counts. */
+  let handFlower = null;
+  let shakeT = 0;
+  let bumpEaseT = 0;
+  let jumpHintT = 0;
+  let calloutT = 0;
+  let calloutText = '';
+  let speedStage = 0;
+
+  /**
+   * The friendly chasers. They want to tickle Haven, never to hurt her.
+   * gap: 1 = far behind, 0 = right at Haven's heels. Flowers and jumps push the
+   * chaser back; standing still, missing flowers and bumps let the chaser gain.
+   * At 0 Haven is caught, giggling, and the run is over.
+   */
+  const CHASERS = {
+    spider: {
+      id: 'tickle-spider', draw: drawTickleSpider, air: 0,
+      lines: { start: 'Tickle spider! Run!', close: 'Get flowers! Go!', caught: 'Tickle tickle!' }
+    },
+    mosquito: {
+      id: 'tickle-mosquito', draw: drawTickleMosquito, air: 0.42,
+      lines: { start: 'Buzzy is coming! Run!', close: 'Get fireflies! Go!', caught: 'Bzz! Tickle!' }
+    }
+  };
+  function chaser() { return CHASERS[theme().chaser || 'spider']; }
+  const CHASE_START_SEC = 3;
+  const CHASE_GAP0 = 0.62;
+  /** However well she runs, the chaser's face stays in view. */
+  const CHASE_GAP_MAX = 0.78;
+  /** Every flower, and everything she jumps or ducks, pushes the chaser back. Gains are in EASE. */
+  const CHASE_PICK = 0.05;
+  const CHASE_JUMP = 0.08;
+  const TICKLE_SEC = 1.25;
+  let chase = newChase();
+  function newChase() {
+    return { on: 0, gap: CHASE_GAP0, show: 1.7, x: 0, phase: 0, hopT: 0, tickleT: 0, caught: 0, warned: 0 };
+  }
 
   const WORLD_THEMES = {
     market: {
       name: 'Flower Market',
       accent: 'classic',
+      light: ['#fff0cf', '#f9d2b8', '#ffe6a8'],   // sun pool, edge of the light, drifting motes
       banner: 'pennants',
       // Storybook: barns + animals; cottage is rare (spawned sparsely, not both sides)
       farm: [
@@ -230,7 +380,9 @@ const HGRunner = (() => {
     },
     meadow: {
       name: 'Butterfly Meadow',
-      accent: 'butterfly',
+      // Ted: Haven's look is short pigtails + red ties only — no butterfly hair clip
+      accent: 'none',
+      light: ['#fff6d8', '#9fbfe6', '#ffffff'],   // sun pool, edge of the light, drifting motes
       banner: 'garland',
       // Storybook: sheep/bunnies; one sparse cottage on the right
       farm: [
@@ -249,7 +401,8 @@ const HGRunner = (() => {
     },
     bee: {
       name: 'Bee Garden',
-      accent: 'bee',
+      accent: 'none',
+      light: ['#fff3c8', '#eebf80', '#ffd75e'],   // sun pool, edge of the light, drifting motes
       banner: 'honey',
       // Storybook: honey barn + beehives + horses
       farm: [
@@ -267,7 +420,8 @@ const HGRunner = (() => {
     },
     greenhouse: {
       name: 'Greenhouse',
-      accent: 'daisy',
+      accent: 'none',
+      light: ['#fffbe6', '#93c4b4', '#ffffff'],   // sun pool, edge of the light, drifting motes
       banner: 'glass',
       // Storybook: chicks + tidy potted plants outside glasshouse
       farm: [
@@ -282,6 +436,28 @@ const HGRunner = (() => {
       hillDark: '#4A8860',
       dirt: '#B89868',
       horizon: 'glass'
+    },
+    /** Night: fireflies to catch, a mosquito behind her, and everything a step faster. */
+    night: {
+      name: 'Firefly Night',
+      accent: 'none',
+      banner: 'lanterns',
+      chaser: 'mosquito',
+      speed: 22,
+      winCoins: 25,
+      farm: [
+        { kind: 'barn', side: -1 }, { kind: 'bunny', side: -1 }, { kind: 'sheep', side: -1 },
+        { kind: 'bunny', side: 1 }, { kind: 'cottage', side: 1 }, { kind: 'sheep', side: 1 }
+      ],
+      cottageSide: 1,
+      skyTop: '#1b2358',
+      skyBot: '#5a5fa8',
+      grass: '#6ED05A',
+      grassDark: '#48B040',
+      hill: '#4d7f8c',
+      hillDark: '#2f5c70',
+      dirt: '#C8B080',
+      horizon: 'meadow'
     }
   };
 
@@ -291,15 +467,14 @@ const HGRunner = (() => {
 
   function rng() {
     seed = (seed * 1664525 + 1013904223) >>> 0;
-    return (seed & 0xffff) / 0xffff;
+    return (seed & 0xffff) / 0x10000; // never exactly 1, or a list lookup finds nothing and the run freezes
   }
 
   /** Sideline-only RNG — never steals rolls from flower/obstacle spawn (bot-play seed stability). */
   let scenerySeed = 1;
   function sceneryRng() {
     scenerySeed = (scenerySeed * 1664525 + 1013904223) >>> 0;
-    // Can return 1.0 when low 16 bits are 0xffff — callers must clamp array indexes.
-    return (scenerySeed & 0xffff) / 0xffff;
+    return (scenerySeed & 0xffff) / 0x10000;
   }
   /** Pick from list with one sceneryRng roll. Clamps when rng === 1 so index never equals length. */
   function sceneryPick(list) {
@@ -387,20 +562,37 @@ const HGRunner = (() => {
    * full-width meadow apron.
    */
   function footY() {
-    return Math.min(H - 2, Math.max(havenFootY() + 36, H * 0.96));
+    return Math.max(havenFootY() + 36, H);
   }
 
   function reset(opts) {
     opts = opts || {};
     active = true;
     ended = false;
+    worldId = (opts.worldId && WORLD_THEMES[opts.worldId]) ? opts.worldId : 'market';
     results = null;
     continueHit = null;
     tryAgainHit = null;
     goNurseryHit = null;
     t = 0;
     duskT = 0;
-    scroll = SCROLL0;
+    const wins = Math.max(0, opts.wins | 0);
+    level = Math.min(TOP_LEVEL, wins + 1);
+    scroll = SCROLL0 + levelSpeed();
+    winFlowers = opts.goal ? Math.max(1, opts.goal | 0) : GOAL_STEPS[Math.min(GOAL_STEPS.length - 1, wins)];
+    // Ted 195 / 186: day runs always name a target flower (Daisies / Tulips / Sunflowers)
+    if (opts.targetFlower && SPECIES.indexOf(opts.targetFlower) >= 0) targetFlower = opts.targetFlower;
+    else if ((opts.worldId || 'meadow') === 'night') targetFlower = null;
+    else targetFlower = SPECIES[Math.min(2, wins)] || 'daisy';
+    flyPicks = [];
+    handFlower = null;
+    shakeT = 0;
+    bumpEaseT = 0;
+    jumpHintT = 0;
+    calloutT = 0;
+    calloutText = '';
+    speedStage = 0;
+    chase = newChase();
     dist = 0;
     lane = 1;
     laneAnim = 0;
@@ -412,18 +604,22 @@ const HGRunner = (() => {
     stumbleT = 0;
     scrapeKneeT = 0;
     invulnT = 0;
+    kneesLeft = KNEES_MAX;
+    kneePopT = 0;
+    kneePopSlot = -1;
+    goalHudBottom = 0;
+    worldLabelBottom = 0;
+    ohNoT = 0;
     pickFlash = 0;
     runPhase = 0;
-    spawnAcc = 0.2;
     seed = (opts.seed != null ? opts.seed : ((Date.now() & 0xffff) ^ 0x9e37)) >>> 0;
     // Sideline decor RNG is independent so farm props never skew flower/obstacle rolls
     scenerySeed = (seed ^ 0xa5a5a5a5) >>> 0;
     entities = [];
     scenery = [];
-    collected = { daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 };
+    collected = freshBasket();
     totalPicked = 0;
     stumbles = 0;
-    lives = opts.lives != null ? (opts.lives | 0) : MAX_LIVES;
     combo = 0;
     comboT = 0;
     comboFlash = 0;
@@ -431,10 +627,17 @@ const HGRunner = (() => {
     runBestCombo = 0;
     magnetT = 0;
     flightT = 0;
+    costumesWorn = 0;
+    costumeNextBeat = 0;
     powersGrabbed = 0;
-    wingsIntroLabelT = 0;
+    boostT = 0;
+    boostsWon = 0;
+    jumpCount = 0;
+    coinsWon = 0;
+    landSafeT = 0;
+    goalCard = opts.card || null;
+    goalCardT = 0;
     logsCleared = 0;
-    flowerTrails = [];
     celeButterflies = [];
     chicksCarried = 0;
     chickFollowers = [];
@@ -443,16 +646,30 @@ const HGRunner = (() => {
     goalCelebrateT = 0;
     goalReached = false;
     goalPromptT = 3.2;
+    // Fresh Level 1 day run: brief side arrows (never a text card over Goal)
+    swipeArrowT = (level === 1 && worldId !== 'night' && !opts.card) ? SWIPE_ARROW_SEC : 0;
     cottageCooldownZ = 0;
-    worldId = (opts.worldId && WORLD_THEMES[opts.worldId]) ? opts.worldId : 'market';
     ptr = null;
     laneDebounceUntil = 0;
     const xs = laneXs();
     laneX = xs[1];
+    chase.x = laneX;
     patternStep = 0;
-    // Seed beats via farthest-entity placement so logs aren't starved by flower bands
-    for (let i = 0; i < 5; i++) spawnPatternBeat(null);
+    pathLane = 1;
+    nextRowZ = 1.9;
+    stockPath();
     seedScenery();
+    // Preload every wing kit color so Orange/Blue/Yellow/Pink flight all work
+    try {
+      if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
+      if (Assets && Assets.loadKeys) {
+        const keys = [];
+        ['Orange', 'Blue', 'Yellow', 'Pink'].forEach((c) => {
+          keys.push('kitBfly' + c + 'Left', 'kitBfly' + c + 'Right', 'kitBfly' + c + 'Composite');
+        });
+        Assets.loadKeys(keys);
+      }
+    } catch (e) {}
   }
 
   function burstSparks(x, y, n, color) {
@@ -470,6 +687,108 @@ const HGRunner = (() => {
     }
   }
 
+  /** Bumped flowers visibly tumble out behind her. */
+  function tumbleFlowers(n) {
+    for (let i = 0; i < n; i++) {
+      const dir = i % 2 ? 1 : -1;
+      flyPicks.push({
+        type: pickType(i + stumbles),
+        x: laneX, y: havenFootY() - H * 0.07, t: 0, life: 0.75,
+        vx: dir * (70 + i * 25), vy: -230
+      });
+    }
+  }
+
+  function tickledNow() { return chase.tickleT > 0 || goalCelebrateT > 0; }
+
+  function callout(text) { calloutText = text; calloutT = 1.5; }
+
+  /* ---------- The friendly chaser ---------- */
+  /** Good running pushes her back. */
+  function chaseBack(by) { chase.gap = Math.min(CHASE_GAP_MAX, chase.gap + by); }
+
+  /** Where she is on screen; also runs during a bump, so she visibly gains. */
+  function moveChaser(dt) {
+    if (!chase.on) return;
+    chase.phase += dt * (7 + scroll / 16);
+    const want = chase.tickleT > 0 ? 0 : chase.gap;
+    // Lunges forward fast, drops back gently
+    chase.show += (want - chase.show) * Math.min(1, dt * (want < chase.show ? 5 : 1.8));
+    chase.x += (laneX - chase.x) * Math.min(1, dt * 4.5);
+    if (chase.hopT > 0) chase.hopT = Math.max(0, chase.hopT - dt);
+  }
+
+  function updateChase(dt) {
+    if (chase.off) return;
+    if (!chase.on) {
+      if (duskT < CHASE_START_SEC) return;
+      chase.on = 1;
+      chase.x = laneX;
+      callout(chaser().lines.start);
+      chaseEvent('chaseStart');
+    }
+    moveChaser(dt);
+    if (chase.tickleT > 0) { chase.tickleT = Math.max(0, chase.tickleT - dt); return; }
+    if (flightT > 0 || boostT > 0) chaseBack(0.2 * dt);
+    else chase.gap -= ease().creep * dt;
+    if (chase.gap <= 0) { startTickle(); return; }
+    if (chase.gap <= 0.32 && !chase.warned) {
+      chase.warned = 1;
+      callout(chaser().lines.close);
+      chaseEvent('chaseClose');
+    } else if (chase.gap > 0.55) chase.warned = 0;
+    // She hops the logs too
+    if (chase.hopT <= 0 && !chaser().air && entities.some((e) => e.kind === 'ob' && e.z < 0.02 && e.z > -0.2
+      && Math.abs(laneXs()[e.lane] - chase.x) < W * 0.12)) chase.hopT = 0.42;
+  }
+
+  /**
+   * Ted U: spider/mosquito catch costs one skinned knee + short "Oh no!" bounce.
+   * At 0 knees she gets a gentle Try again card (keeps flowers she picked).
+   */
+  function loseKnee(reason) {
+    if (ended || kneesLeft <= 0) return false;
+    if (invulnT > 0.35 && reason === 'ob') return false;
+    kneePopSlot = Math.max(0, kneesLeft - 1); // the bandage that just went empty
+    kneesLeft = Math.max(0, kneesLeft - 1);
+    kneePopT = KNEE_POP_SEC;
+    ohNoT = OH_NO_SEC;
+    scrapeKneeT = Math.max(scrapeKneeT, SCRAPE_DUR);
+    invulnT = Math.max(invulnT, INVULN_DUR);
+    jumpT = 0; duckT = 0; jumpCoyoteT = 0;
+    stumbleT = Math.max(stumbleT, STUMBLE_LOCK);
+    // Oh no! is drawn under the world-name chip in drawKneesHud (not callout — avoids overlap)
+    burstSparks(laneX, havenFootY() - H * 0.15, 8, '#ffb0c0');
+    chaseEvent(reason === 'tickle' ? 'tickle' : 'knee');
+    if (kneesLeft <= 0) {
+      chase.caught = 1;
+      chase.tickleT = Math.max(chase.tickleT, 0.45);
+      chase.gap = 0;
+      return false;
+    }
+    return true;
+  }
+
+  /** Spider catch: lose a knee and bounce free — not an instant game-over. */
+  function startTickle() {
+    if (chase.tickleT > 0 || invulnT > 0.2) return;
+    const ok = loseKnee('tickle');
+    chase.tickleT = ok ? OH_NO_SEC : Math.max(0.45, chase.tickleT);
+    if (ok) {
+      // Give her space again after the bounce
+      chase.caught = 0;
+      chase.gap = Math.min(CHASE_GAP_MAX, Math.max(CHASE_GAP0 * 0.72, chase.gap + 0.28));
+      chase.show = chase.gap;
+      chase.warned = 0;
+    }
+    spawnCeleButterflies(laneX, havenFootY() - H * 0.2, 4);
+  }
+
+  function chaseEvent(type) {
+    if (typeof onPickCb !== 'function') return;
+    try { onPickCb({ type: type, total: totalPicked }); } catch (e) {}
+  }
+
   /** Celebration butterflies (never confetti). */
   function spawnCeleButterflies(x, y, n) {
     for (let i = 0; i < (n || 4); i++) {
@@ -479,7 +798,7 @@ const HGRunner = (() => {
         phase: rng() * 6,
         t: 0,
         life: 0.9 + rng() * 0.6,
-        color: ['#FF6BA8', '#FFD400', '#4DB7FF', '#A56BFF'][(rng() * 4) | 0]
+        color: ['#FFD400', '#4DB7FF', '#FF8A3A', '#A56BFF', '#2EC4B6'][(rng() * 5) | 0]
       });
     }
   }
@@ -487,7 +806,7 @@ const HGRunner = (() => {
   function dropFlowers(n) {
     let left = Math.min(n | 0, totalPicked);
     if (left <= 0) return 0;
-    const order = SPECIES.slice().sort((a, b) => (collected[b] | 0) - (collected[a] | 0));
+    const order = Object.keys(collected).sort((a, b) => (collected[b] | 0) - (collected[a] | 0));
     let dropped = 0;
     for (let i = 0; i < order.length && left > 0; i++) {
       const id = order[i];
@@ -507,12 +826,34 @@ const HGRunner = (() => {
     else combo = 1;
     comboT = COMBO_WINDOW;
     comboFlash = 0.55;
+    chaseBack(CHASE_PICK);
+    if (totalPicked < winFlowers && totalPicked >= (boostsWon + 1) * BOOST_EVERY) startBoost();
     if (combo > runBestCombo) runBestCombo = combo;
     pickFlash = 0.32;
     burstSparks(worldX != null ? worldX : laneX, worldY != null ? worldY : havenFootY() - H * 0.2, 8 + Math.min(10, combo), '#fff3a0');
     if (typeof onPickCb === 'function') {
       try { onPickCb({ type: type, total: totalPicked, combo: combo }); } catch (e) {}
     }
+  }
+
+  /** Ten more flowers: coins, a burst of speed, and the chaser falls back. */
+  function startBoost() {
+    boostsWon++;
+    boostT = BOOST_SEC;
+    winCoins(BOOST_COINS);
+    chaseBack(0.12);
+    burstSparks(laneX, havenFootY() - H * 0.12, 14, '#ffd24a');
+    callout('Speed boost!');
+  }
+
+  /** Fireflies cannot be sold at the Market, so a full jar pays more. */
+  function winCoinsHere() { return theme().winCoins || WIN_COINS; }
+
+  function winCoins(n) {
+    coinsWon += n;
+    flyPicks.push({ coin: 1, x: laneX, y: havenFootY() - H * 0.2, t: 0, life: 0.9, n: n });
+    if (typeof onPickCb !== 'function') return;
+    try { onPickCb({ type: 'coins', coins: n, total: totalPicked }); } catch (e) {}
   }
 
   /** True if another sideline prop already sits on this side near z. */
@@ -670,49 +1011,16 @@ const HGRunner = (() => {
     return null;
   }
 
-  function setViewport(w, h, top, bot) {
+  function setViewport(w, h, top, bot, clearY) {
     _havenRefScale = 0; _havenRefH = 0;
     W = w; H = h;
     playTop = top; playBot = bot;
+    hudClearY = (clearY != null && clearY > 0) ? clearY : 0;
     if (!laneX) laneX = laneXs()[lane];
-  }
-
-  /** True if another live prop already sits in this lane near z. */
-  function laneBlocked(L, z, sep) {
-    const s = sep == null ? LANE_Z_SEP : sep;
-    for (let i = 0; i < entities.length; i++) {
-      const e = entities[i];
-      if (e.taken || e.hit) continue;
-      if (e.lane !== L) continue;
-      if (Math.abs(e.z - z) < s) return true;
-    }
-    return false;
   }
 
   function isPickupKind(kind) {
     return kind === 'flower' || kind === 'bug' || kind === 'seed' || kind === 'power' || kind === 'chick';
-  }
-
-  /** True if any obstacle sits within OB_PICKUP_Z_SEP of z (any lane). */
-  function pickupBlockedByObstacle(z, sep) {
-    const s = sep == null ? OB_PICKUP_Z_SEP : sep;
-    for (let i = 0; i < entities.length; i++) {
-      const e = entities[i];
-      if (e.hit || e.kind !== 'ob') continue;
-      if (Math.abs(e.z - z) < s) return true;
-    }
-    return false;
-  }
-
-  /** True if any flower/pickup sits within OB_PICKUP_Z_SEP of z (any lane). */
-  function obstacleBlockedByPickup(z, sep) {
-    const s = sep == null ? OB_PICKUP_Z_SEP : sep;
-    for (let i = 0; i < entities.length; i++) {
-      const e = entities[i];
-      if (e.taken || !isPickupKind(e.kind)) continue;
-      if (Math.abs(e.z - z) < s) return true;
-    }
-    return false;
   }
 
   /** Min |Δz| between every live obstacle and every live flower/pickup. */
@@ -723,7 +1031,7 @@ const HGRunner = (() => {
       if (a.hit || a.kind !== 'ob') continue;
       for (let j = 0; j < entities.length; j++) {
         const b = entities[j];
-        if (b.taken || !isPickupKind(b.kind)) continue;
+        if (b.taken || b.high || !isPickupKind(b.kind)) continue;
         const d = Math.abs(a.z - b.z);
         if (d < min) min = d;
       }
@@ -731,151 +1039,179 @@ const HGRunner = (() => {
     return min === Infinity ? OB_PICKUP_Z_SEP : min;
   }
 
-  /** Pick a lane that is clear at z; falls back to null if none. */
-  function pickClearLane(z) {
-    const order = [0, 1, 2];
-    // shuffle
-    for (let i = order.length - 1; i > 0; i--) {
-      const j = (rng() * (i + 1)) | 0;
-      const tmp = order[i]; order[i] = order[j]; order[j] = tmp;
+  let patternStep = 0;
+  /** Where the next row goes, and the lane that is always passable there. */
+  let nextRowZ = 0;
+  let pathLane = 1;
+
+  /** Keep the path stocked by distance, not by a timer, so it never runs empty at speed. */
+  const STOCK_Z = 7;
+  function stockPath() {
+    let guard = 0;
+    while (nextRowZ < STOCK_Z && guard++ < 12) {
+      const step = Math.max(ROW_Z, scroll * 0.01 * ease().rowSec);
+      spawnRow(nextRowZ, step);
+      nextRowZ += step;
     }
-    for (let i = 0; i < order.length; i++) {
-      if (!laneBlocked(order[i], z)) return order[i];
-    }
-    return null;
   }
 
-  let patternStep = 0;
+  function oneOf(list) { return list[(rng() * list.length) | 0]; }
 
-  /** Farthest live entity z — used so new beats never land inside existing flower bands. */
-  function farthestEntityZ() {
-    let far = 0;
-    for (let i = 0; i < entities.length; i++) {
-      const e = entities[i];
-      if (e.taken || e.hit) continue;
-      if (e.z > far) far = e.z;
-    }
-    return far;
+  function putObstacle(laneIdx, z, type) {
+    const mode = type === 'branch' ? 'duck' : (TALLS.indexOf(type) >= 0 ? 'block' : 'jump');
+    entities.push({ kind: 'ob', type: type, mode: mode, lane: laneIdx, z: z, hit: 0 });
+  }
+
+  /** hop: jump it. dodge: change lanes. gate: a fence right across. duck: under the branch. */
+  function pickRow() {
+    if (patternStep <= 5) return ['rest', 'hop', 'dodge', 'rest', 'hop'][patternStep - 1];
+    if (patternStep % ease().restEvery === 0) return 'rest';
+    const r = rng();
+    const duck = level >= 2 ? 0.12 : 0;
+    if (r < duck) return 'duck';
+    if (r < duck + ease().gate) return 'gate';
+    return r < 0.6 ? 'dodge' : 'hop';
   }
 
   /**
-   * Toddler pattern: ONE log/obstacle + flowers well ahead on the clear lane.
-   * M8: place beat ahead of all live entities so OB_PICKUP_Z_SEP never starves logs.
+   * One row across the path, then a flower or two on the way to the next row.
+   * From any lane, her own lane or a neighbor is always passable.
    */
-  function spawnPatternBeat(preferredZ) {
+  function spawnRow(z, step) {
     patternStep++;
-    const clearLane = patternStep % 3;
-    const obsLanes = [0, 1, 2].filter((L) => L !== clearLane);
-    const early = patternStep < 8;
-    const mid = patternStep < 20;
-    // Reliable logs: every other beat from the start (was 1-in-5 early → starved)
-    const wantObs = (patternStep % 2 === 0) || (!early && patternStep % 3 === 0);
-    let z0 = preferredZ != null ? preferredZ : 3.15;
-    const far = farthestEntityZ();
-    if (z0 < far + OB_PICKUP_Z_SEP + 0.12) z0 = far + OB_PICKUP_Z_SEP + 0.18;
-    // Nudge forward until the obstacle band is clear of pickups
-    let guard = 0;
-    while (obstacleBlockedByPickup(z0) && guard < 12) {
-      z0 += 0.28;
-      guard++;
-    }
-    let placedObs = 0;
-    if (wantObs) {
-      for (let i = 0; i < obsLanes.length; i++) {
-        const L = obsLanes[i];
-        if (laneBlocked(L, z0, 0.55)) continue;
-        // Strongly prefer readable logs (Ted: logs must return)
-        const ob = (rng() < 0.82) ? 'log' : ((rng() < 0.55) ? 'fence' : (rng() < 0.5 ? 'puddle' : 'sprinkler'));
-        let mode = 'jump';
-        if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
-        entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z0, hit: 0 });
-        placedObs++;
-        break; // one obstacle per beat — fair lane always open
+    const row = pickRow();
+    const from = pathLane;
+    let floated = false;
+    if (row === 'gate') {
+      for (let L = 0; L < LANES; L++) putObstacle(L, z, 'fence');
+    } else if (row === 'dodge') {
+      pathLane = from === 1 ? (rng() < 0.5 ? 0 : 2) : 1;
+      putObstacle(from, z, oneOf(TALLS));
+      const other = 3 - from - pathLane;
+      const r = rng();
+      if (pathLane === 1 && level >= 2 && r < 0.45) putObstacle(other, z, oneOf(TALLS));
+      else if (r < 0.7) putObstacle(other, z, oneOf(HOPS));
+    } else if (row === 'hop' || row === 'duck') {
+      putObstacle(from, z, row === 'duck' ? 'branch' : oneOf(HOPS));
+      for (let L = 0; L < LANES; L++) {
+        if (L === from) continue;
+        const r = rng();
+        if (r < ease().busy / 2) putObstacle(L, z, oneOf(HOPS));
+        else if (r < ease().busy && patternStep >= 8) putObstacle(L, z, oneOf(TALLS));
       }
     }
-    // Flowers well ahead of the log — never in the same depth band
-    const lineLen = early ? 3 : 2;
-    const flowerBase = placedObs > 0 ? (z0 + FLOWER_AFTER_OB) : (z0 + 0.4);
-    for (let i = 0; i < lineLen; i++) {
-      const zf = flowerBase + i * FLOWER_LINE_GAP;
-      if (laneBlocked(clearLane, zf, 0.28)) continue;
-      if (pickupBlockedByObstacle(zf)) continue;
-      pushPickup(clearLane, zf, patternStep + i);
+    if ((row === 'gate' || row === 'hop') && patternStep > 2 && rng() < 0.45) {
+      floated = true;
+      pushPickup(pathLane, z, patternStep, 1);
     }
-    if (patternStep % 3 === 0) {
-      const side = (clearLane + 1) % 3;
-      const zf = flowerBase + lineLen * FLOWER_LINE_GAP + 0.28;
-      if (!laneBlocked(side, zf, 0.3) && !pickupBlockedByObstacle(zf)) {
-        pushPickup(side, zf, patternStep + side);
+    if (row === 'rest') {
+      pushPickup(pathLane, z, patternStep, 0);
+      // A lost chick waits where the path is clear
+      if (patternStep > 3 && chicksCarried < CHICK_CARRY_MAX && !isNight()) {
+        entities.push({ kind: 'chick', type: 'lost', lane: (pathLane + 1) % 3, z: z, high: 0, taken: 0 });
       }
     }
-    // Lost chick appears during play — earlier & a bit more often (Gold Runner path)
-    if (patternStep > 3 && patternStep % 5 === 0 && chicksCarried < CHICK_CARRY_MAX) {
-      const zc = flowerBase + 0.18;
-      if (!laneBlocked(clearLane, zc, 0.45) && !pickupBlockedByObstacle(zc)) {
-        entities.push({ kind: 'chick', type: 'lost', lane: clearLane, z: zc, high: 0, taken: 0 });
-      }
+    // Flowers lead the way to the next row, about one a second however far apart the rows are
+    const n = Math.max(1, Math.floor(step / 0.95));
+    for (let i = 0; i < n; i++) {
+      if (i === 0 && rng() > (floated ? 0.6 : 0.92)) continue;
+      pushPickup(pathLane, z + step * (i + 1) / (n + 1), patternStep + i, 0);
     }
   }
 
-  function pushPickup(laneIdx, z, salt) {
-    const roll = rng();
-    // Kid-friendly power-ups: watering-can magnet + butterfly flight
-    if (roll < 0.07 && patternStep > 2) {
-      const ptype = (salt + patternStep) % 2 === 0 ? 'magnet' : 'flight';
-      entities.push({ kind: 'power', type: ptype, lane: laneIdx, z: z, high: 0, taken: 0 });
+  function pushPickup(laneIdx, z, salt, high) {
+    // The glowing butterfly comes once she has about a third of her flowers. If she misses it, it comes back.
+    if (!high && flightT <= 0 && costumesWorn < 2 && patternStep >= costumeNextBeat
+      && totalPicked >= winFlowers * (costumesWorn ? 0.75 : 0.3)
+      && !entities.some((e) => e.kind === 'power' && e.type === 'flight' && !e.taken)) {
+      entities.push({ kind: 'power', type: 'flight', lane: laneIdx, z: z, high: 0, taken: 0 });
+      costumeNextBeat = patternStep + 5;
       return;
     }
-    if (roll < BUG_SEED_CHANCE * 0.55) {
-      const bk = BUG_KINDS[(salt + (rng() * 3) | 0) % BUG_KINDS.length];
+    const roll = rng();
+    if (!high && roll < 0.03 && patternStep > 6) {
+      entities.push({ kind: 'power', type: 'magnet', lane: laneIdx, z: z, high: 0, taken: 0 });
+    } else if (!high && !isNight() && roll < 0.03 + BUG_CHANCE) {
+      const bk = BUG_KINDS[(salt + (rng() * BUG_KINDS.length) | 0) % BUG_KINDS.length];
       entities.push({ kind: 'bug', type: bk, lane: laneIdx, z: z, high: 0, taken: 0 });
-    } else if (roll < BUG_SEED_CHANCE) {
-      entities.push({ kind: 'seed', type: 'seed', lane: laneIdx, z: z, high: 0, taken: 0 });
     } else {
-      const sp = SPECIES[(salt) % SPECIES.length];
-      entities.push({ kind: 'flower', type: sp, lane: laneIdx, z: z, high: 0, taken: 0 });
+      // Ted 186: high/air pickups are always the level target (×n reads on what counts).
+      const type = (high && targetFlower) ? targetFlower : pickType(salt);
+      entities.push({ kind: 'flower', type: type, lane: laneIdx, z: z, high: high ? 1 : 0, taken: 0 });
     }
   }
 
-  function spawnOne(z) {
-    // Legacy single-roll spawn kept for tests; prefer pattern beat in update()
-    const L = pickClearLane(z);
-    if (L == null) return;
-    const roll = rng();
-    if (roll < FLOWER_CHANCE) {
-      if (pickupBlockedByObstacle(z)) return;
-      const sp = SPECIES[(rng() * SPECIES.length) | 0];
-      entities.push({ kind: 'flower', type: sp, lane: L, z: z, high: 0, taken: 0 });
-    } else if (roll < FLOWER_CHANCE + OBS_CHANCE) {
-      if (obstacleBlockedByPickup(z)) return;
-      const ob = (rng() < 0.65) ? (rng() < 0.5 ? 'log' : 'fence') : OB_KINDS[(rng() * OB_KINDS.length) | 0];
-      let mode = 'block';
-      if (ob === 'fence' || ob === 'log') mode = 'jump';
-      else if (ob === 'puddle' || ob === 'sprinkler') mode = 'duck';
-      entities.push({ kind: 'ob', type: ob, mode: mode, lane: L, z: z, hit: 0 });
+  /** Kid-facing plural for goal HUD / celebration (Daisy → Daisies). */
+  function flowerPlural(kind) {
+    if (!kind) return 'Flowers';
+    if (kind === 'daisy') return 'Daisies';
+    if (kind === 'bluebell') return 'Bluebells';
+    return kind.charAt(0).toUpperCase() + kind.slice(1) + 's';
+  }
+
+  function pickType(i) {
+    if (isNight()) return 'firefly';
+    // Ted 186: target is the common path flower; other kinds appear less often.
+    // Deterministic — never consume obstacle RNG (kept fence/log spawn = 177).
+    if (!targetFlower) return SPECIES[i % SPECIES.length];
+    if (((i * 7 + 3) % 20) < 18) return targetFlower; // ~90% target
+    const others = SPECIES.filter((s) => s !== targetFlower);
+    return others[((i * 3) + 1) % others.length];
+  }
+
+  /** Puts her wings on and lays a long ribbon of flowers in the air, winding from lane to lane. */
+  function startFlight() {
+    flightT = COSTUME_SEC;
+    costumesWorn++;
+    costumeNextBeat = patternStep + 8;
+    callout(COSTUMES[worldId].say);
+    celeButterflies = []; // keep wing center clean — no tiny butterflies on top
+    entities = entities.filter((e) => e.z < 1.2 || e.kind === 'ob' || e.kind === 'chick');
+    const len = Math.min(22, COSTUME_SEC * (SCROLL_MAX + levelSpeed()) * FLIGHT_BOOST * 0.01 * 0.8);
+    for (let z = 1.5, i = 0; z < len; z += 0.75, i++) {
+      const L = Math.max(0, Math.min(2, Math.round(1 + Math.sin(i / 2.6) * 1.2)));
+      // Ted 186: air ribbon is all target flowers so ×n / high picks match the goal
+      const type = targetFlower || pickType((i / 3) | 0);
+      entities.push({ kind: 'flower', type: type, lane: L, z: z, high: 1, taken: 0 });
     }
   }
 
   function changeLane(dir) {
-    if (stumbleT > 0.15) return false;
+    if (stumbleT > 0.15 || goalCard || chase.caught) return false;
     const next = Math.max(0, Math.min(LANES - 1, lane + dir));
     if (next !== lane) {
       lane = next;
       laneAnim = dir < 0 ? -1.15 : 1.15;
       // Juice: quick spark burst at feet when the lane latch fires
       burstSparks(laneXs()[lane], havenFootY() - H * 0.08, 5, '#fff8d0');
+      if (swipeArrowT > 0) swipeArrowT = 0; // first real swipe — hint done
       return true;
     }
     return false;
   }
 
+  /** Replay / first-run pulse for the painted L/R pair (host + ? help). */
+  function pulseSwipeHint() {
+    if (ended || goalCard) return;
+    if (level !== 1 || worldId === 'night') return;
+    swipeArrowT = SWIPE_ARROW_SEC;
+  }
+
   function tryJump() {
+    if (goalCard) {
+      if (goalCardT >= 0.35) {
+        goalCard = null;
+        if (level === 1 && worldId !== 'night') swipeArrowT = SWIPE_ARROW_SEC;
+      }
+      return;
+    }
     if (stumbleT > 0.2) return;
     if (jumpT > 0) { jumpBufferT = 0.18; return; }
     if (duckT > 0.1) { jumpBufferT = 0.18; return; }
     jumpT = JUMP_DUR;
     jumpCoyoteT = 0;
     duckT = 0;
+    jumpCount++;
     laneX = laneXs()[lane]; // lock to lane center for the whole arc
   }
 
@@ -939,6 +1275,14 @@ const HGRunner = (() => {
       }
       return null;
     }
+    if (goalCard) {
+      if (goalCardT < 0.35) return null; // the tap that opened the run
+      goalCard = null;
+      ptr = null;
+      // Ted 194: Level 1 Go → brief L/R arrows beside Haven (not a text card)
+      if (level === 1 && worldId !== 'night') swipeArrowT = SWIPE_ARROW_SEC;
+      return 'go';
+    }
     ptr = {
       x0: x, y0: y, x: x, y: y, t0: performance.now(),
       fired: 0, vertFired: 0, laneFired: 0, commitX: null, commitY: null
@@ -976,48 +1320,60 @@ const HGRunner = (() => {
 
   function stumble(hitType) {
     if (stumbleT > 0 || scrapeKneeT > 0 || invulnT > 0 || ended) return false;
-    stumbleT = STUMBLE_LOCK;
-    scrapeKneeT = SCRAPE_DUR;
-    invulnT = INVULN_DUR;
-    jumpT = 0;
-    duckT = 0;
-    jumpCoyoteT = 0;
     stumbles++;
     combo = 0;
     comboT = 0;
-    // Soft-fail: drop flowers first; only spend a life when basket is empty
+    shakeT = 0.28;
+    bumpEaseT = BUMP_EASE_SEC;
+    jumpHintT = 7;
+    chase.gap = Math.max(0, chase.gap - ease().bump);
     const dropped = dropFlowers(BUMP_DROP);
-    if (dropped <= 0) lives = Math.max(0, lives - 1);
+    tumbleFlowers(dropped);
     lastHitType = hitType || lastHitType || 'ob';
-    burstSparks(laneX, havenFootY() - H * 0.15, 6, '#ffb0c0');
+    loseKnee('ob');
     if (typeof onHitCb === 'function') {
-      try { onHitCb({ type: lastHitType, lives: lives, stumbles: stumbles, dropped: dropped }); } catch (e) {}
+      try { onHitCb({ type: lastHitType, stumbles: stumbles, dropped: dropped, knees: kneesLeft }); } catch (e) {}
     }
     return true;
+  }
+
+  /** Hand over what she has picked so far (once), when she leaves partway. */
+  function freshBasket() { return isNight() ? { firefly: 0 } : { daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 }; }
+
+  function takeCollected() {
+    const got = collected;
+    collected = freshBasket();
+    return got;
   }
 
   function finish(opts) {
     if (ended) return results;
     ended = true;
     active = false;
-    const gameOver = !!(opts && opts.gameOver);
-    const won = !!(opts && opts.won) || (!gameOver && totalPicked >= WIN_FLOWERS);
+    const gameOver = !!(opts && opts.gameOver); // caught by the chaser
+    const won = !gameOver && totalPicked >= winFlowers;
+    const prize = won ? winCoinsHere() : 0;
+    coinsWon += prize;
     results = {
+      banked: 0,
       total: totalPicked,
       byColor: Object.assign({}, collected),
       stumbles: stumbles,
+      level: level,
+      coins: coinsWon,
+      winCoins: prize,
       dist: Math.round(dist),
       dusk: gameOver ? duskFactor() : 1,
       gameOver: gameOver ? 1 : 0,
       won: won ? 1 : 0,
-      lives: lives,
-      winFlowers: WIN_FLOWERS,
+      winFlowers: winFlowers,
       bestCombo: runBestCombo,
       powers: powersGrabbed,
       logsCleared: logsCleared,
       worldId: worldId,
       chicksRescued: chicksRescuedRun,
-      chicksCarried: chicksCarried
+      chicksCarried: chicksCarried,
+      jumps: jumpCount | 0
     };
     return results;
   }
@@ -1025,6 +1381,7 @@ const HGRunner = (() => {
   function update(dt) {
     if (ended) return results;
     if (!active) return null;
+    if (goalCard) { goalCardT += dt; return null; }
     t += dt;
 
     const jumpWas = jumpT;
@@ -1035,6 +1392,14 @@ const HGRunner = (() => {
       burstSparks(laneX, havenFootY() - 6, 4, '#fff8d0');
     }
     if (landSquashT > 0) landSquashT = Math.max(0, landSquashT - dt);
+    if (shakeT > 0) shakeT = Math.max(0, shakeT - dt);
+    if (calloutT > 0) calloutT = Math.max(0, calloutT - dt);
+    if (jumpHintT > 0) jumpHintT = Math.max(0, jumpHintT - dt);
+    if (swipeArrowT > 0) swipeArrowT = Math.max(0, swipeArrowT - dt);
+    if (flyPicks.length) {
+      flyPicks.forEach((f) => { f.t += dt; });
+      flyPicks = flyPicks.filter((f) => f.t < f.life);
+    }
     if (duckT > 0) duckT = Math.max(0, duckT - dt);
     if (jumpCoyoteT > 0) jumpCoyoteT = Math.max(0, jumpCoyoteT - dt);
     if (jumpBufferT > 0) jumpBufferT = Math.max(0, jumpBufferT - dt);
@@ -1044,6 +1409,8 @@ const HGRunner = (() => {
     }
     if (stumbleT > 0) stumbleT = Math.max(0, stumbleT - dt);
     if (scrapeKneeT > 0) scrapeKneeT = Math.max(0, scrapeKneeT - dt);
+    if (ohNoT > 0) ohNoT = Math.max(0, ohNoT - dt);
+    if (kneePopT > 0) kneePopT = Math.max(0, kneePopT - dt);
     if (invulnT > 0) invulnT = Math.max(0, invulnT - dt);
     if (pickFlash > 0) pickFlash = Math.max(0, pickFlash - dt);
     if (comboT > 0) {
@@ -1052,7 +1419,12 @@ const HGRunner = (() => {
     }
     if (comboFlash > 0) comboFlash = Math.max(0, comboFlash - dt);
     if (magnetT > 0) magnetT = Math.max(0, magnetT - dt);
-    if (flightT > 0) flightT = Math.max(0, flightT - dt);
+    if (boostT > 0) boostT = Math.max(0, boostT - dt);
+    if (landSafeT > 0) landSafeT = Math.max(0, landSafeT - dt);
+    if (flightT > 0) {
+      flightT = Math.max(0, flightT - dt);
+      if (flightT <= 0) landSafeT = 1; // never land on a log
+    }
     if (sparks.length) {
       sparks.forEach((s) => {
         s.life -= dt;
@@ -1061,14 +1433,6 @@ const HGRunner = (() => {
         s.vy += 220 * dt;
       });
       sparks = sparks.filter((s) => s.life > 0);
-    }
-    if (flowerTrails.length) {
-      flowerTrails.forEach((f) => {
-        f.life -= dt;
-        f.y += 18 * dt;
-        f.x += f.vx * dt;
-      });
-      flowerTrails = flowerTrails.filter((f) => f.life > 0);
     }
     if (celeButterflies.length) {
       celeButterflies.forEach((b) => {
@@ -1085,29 +1449,43 @@ const HGRunner = (() => {
       if (Math.sign(laneAnim) !== s) laneAnim = 0;
     }
 
-    // Scraped-knee beat: freeze scroll; end run after cry if out of lives
+    // Scraped-knee beat: freeze scroll while the chaser gains
     if (scrapeKneeT > 0) {
-      if (lives <= 0 && scrapeKneeT <= 0.02) return finish({ gameOver: 1 });
+      moveChaser(dt);
       return null;
     }
-    if (lives <= 0) return finish({ gameOver: 1 });
+    if (chase.caught && chase.tickleT <= 0) return finish({ gameOver: 1 });
 
     // Goal celebrate: freeze the path, keep butterflies flying
     if (goalCelebrateT > 0) {
       if (goalPromptT > 0) goalPromptT = Math.max(0, goalPromptT - dt);
       goalCelebrateT = Math.max(0, goalCelebrateT - dt);
+      chase.phase += dt * 9;
       if (goalCelebrateT <= 0) return finish({ won: 1 });
       return null;
     }
     if (goalPromptT > 0) goalPromptT = Math.max(0, goalPromptT - dt);
 
     duskT += dt;
-    scroll = SCROLL0 + Math.min(SCROLL_MAX - SCROLL0, duskT * SCROLL_RAMP);
+    const ramp = Math.max(0, Math.min(1, (duskT - WARMUP_SEC) / RAMP_SEC));
+    scroll = SCROLL0 + (SCROLL_MAX - SCROLL0) * ramp + levelSpeed();
+    if (speedStage < 1 && ramp >= 0.4) { speedStage = 1; callout('Faster!'); }
+    if (speedStage < 2 && ramp >= 1) { speedStage = 2; callout('Super fast!'); }
+    if (bumpEaseT > 0) {
+      bumpEaseT = Math.max(0, bumpEaseT - dt);
+      scroll *= 1 - 0.45 * (bumpEaseT / BUMP_EASE_SEC);
+    }
+    if (flightT > 0) scroll *= FLIGHT_BOOST;
+    else if (boostT > 0) scroll *= BOOST_SPEED;
+    if (chase.tickleT > 0) scroll *= 0.22;
     dist += scroll * dt;
 
-    if (jumpT <= 0 && duckT <= 0 && stumbleT <= 0) {
-      runPhase += dt / RUN_FRAME_DT;
+    // Ted: while jetpack-flying, freeze the run cycle (no dangling run legs)
+    if (flightT <= 0 && jumpT <= 0 && duckT <= 0 && stumbleT <= 0) {
+      // Feet track ground speed 1:1 with SCROLL0 (boost/chase scroll speeds the stride together)
+      runPhase += (dt / RUN_FRAME_DT) * Math.min(2.05, Math.max(0.55, scroll / SCROLL0));
     }
+    updateChase(dt);
 
     const xs = laneXs();
     const target = xs[lane]; // exact dirt-lane center at Haven's feet
@@ -1120,6 +1498,7 @@ const HGRunner = (() => {
 
     const speed = scroll;
     entities.forEach((e) => { e.z -= speed * dt * 0.01; });
+    nextRowZ -= speed * dt * 0.01;
     scenery.forEach((s) => { s.z -= speed * dt * 0.01; });
     if (mommyHen) {
       mommyHen.z -= speed * dt * 0.01;
@@ -1168,16 +1547,17 @@ const HGRunner = (() => {
     maybeSpawnCottage(false);
 
     const jumping = jumpT > 0 || jumpCoyoteT > 0 || flightT > 0;
+    let wantFlight = false;
     entities.forEach((e) => {
       if ((e.kind === 'flower' || e.kind === 'bug' || e.kind === 'seed' || e.kind === 'power' || e.kind === 'chick') && !e.taken) {
         // Extra-generous pickup window for 5–7yos
-        if (e.z > 0.92 || e.z < -0.55) return;
+        if (e.z > PICK_FAR_Z || e.z < -0.35) return;
         // Lane magnet: same lane, or visual X still sliding onto that lane
         // Watering-can power pulls nearby-lane pickups
         const xsNow = laneXs();
         const magnetR = magnetT > 0 ? Math.max(70, W * 0.22) : Math.max(28, W * 0.09);
         const nearLane = Math.abs(laneX - xsNow[e.lane]) < magnetR;
-        const magnetLane = magnetT > 0 && Math.abs(e.lane - lane) <= 1;
+        const magnetLane = (magnetT > 0 || flightT > 0) && Math.abs(e.lane - lane) <= 1;
         if (e.lane !== lane && !nearLane && !magnetLane) return;
         const needJump = !!e.high;
         if (needJump && !jumping) return;
@@ -1206,46 +1586,61 @@ const HGRunner = (() => {
         if (e.kind === 'power') {
           powersGrabbed++;
           if (e.type === 'magnet') magnetT = Math.max(magnetT, 6.5);
-          else flightT = Math.max(flightT, 5.5);
+          else wantFlight = true;
+          chaseBack(0.3);
           pickFlash = Math.max(pickFlash, 0.5);
-          burstSparks(laneX, havenFootY() - H * 0.2, 12, e.type === 'magnet' ? '#7ec8ff' : '#f078be');
+          burstSparks(laneX, havenFootY() - H * 0.2, 12, e.type === 'magnet' ? '#7ec8ff' : COSTUMES[worldId].dot);
           spawnCeleButterflies(laneX, havenFootY() - H * 0.25, 5);
           if (typeof onPickCb === 'function') {
             try { onPickCb({ type: 'power', power: e.type, total: totalPicked, combo: combo }); } catch (err) {}
           }
         } else if (e.kind === 'flower') {
           collected[e.type] = (collected[e.type] | 0) + 1;
-          totalPicked++;
-          notePick(e.type);
-          // Flower trail behind Haven
-          flowerTrails.push({
-            type: e.type,
-            x: laneX + (rng() - 0.5) * 18,
-            y: havenFootY() - 20,
-            vx: (rng() - 0.5) * 20,
-            life: 0.7 + rng() * 0.4
-          });
+          // Level target flower only counts toward the goal
+          const counts = !targetFlower || e.type === targetFlower;
+          if (counts) {
+            totalPicked++;
+            notePick(e.type);
+            handFlower = e.type;
+            // The flower hops into her basket, so a pick reads as a pick
+            flyPicks.push({ type: e.type, x: laneCentersAt(zToY(e.z))[e.lane], y: zToY(e.z), t: 0, life: 0.26, into: 1 });
+          } else {
+            // Ted 186: non-target sparkles only — basket/hand stays the goal flower
+            pickFlash = Math.max(pickFlash, 0.35);
+            burstSparks(laneX, havenFootY() - H * 0.18, 5, '#ffe08a');
+          }
         } else {
-          // Bugs & seeds: juice + outing count, never enter flower basket byColor
-          totalPicked++;
-          notePick(e.kind === 'bug' ? 'daisy' : 'sunflower');
+          // Bugs & seeds: juice; never enter flower basket byColor.
+          // When a level names a target flower, bugs/seeds do not count toward that goal.
+          if (!targetFlower) {
+            totalPicked++;
+            notePick(e.kind === 'bug' ? 'daisy' : 'sunflower');
+          }
           pickFlash = Math.max(pickFlash, 0.45);
           burstSparks(laneX, havenFootY() - H * 0.18, 7, e.kind === 'bug' ? '#FF6BA8' : '#FFD400');
           if (e.kind === 'bug') spawnCeleButterflies(laneX, havenFootY() - H * 0.22, 3);
+          if (e.kind === 'bug' && typeof onPickCb === 'function') {
+            try { onPickCb({ type: 'bug', bug: e.type, total: totalPicked, combo: combo }); } catch (err) {}
+          }
         }
       } else if (e.kind === 'ob' && !e.hit) {
-        // Tighter obstacle hit window (more forgiving)
-        if (e.z > 0.32 || e.z < -0.08) return;
+        // Only what really reaches her feet counts
+        if (e.z > 0.22 || e.z < -0.02) return;
         if (e.lane !== lane) return;
-        if (invulnT > 0 || scrapeKneeT > 0) return;
+        if (invulnT > 0 || scrapeKneeT > 0 || landSafeT > 0 || chase.caught) return;
         let clear = false;
         if (e.mode === 'jump' && jumping) clear = true;
         if (e.mode === 'duck' && duckT > 0) clear = true;
         if (flightT > 0) clear = true;
         // Near-miss while sliding into another lane — forgive
         if (!clear && Math.abs(laneX - laneXs()[e.lane]) > W * 0.06) clear = true;
-        if (clear && e.mode === 'jump' && (e.type === 'log' || e.type === 'fence')) {
+        if (clear && !e.cleared && e.mode === 'jump' && jumping) {
+          e.cleared = 1; // count each log once, not once per frame
           logsCleared++;
+          chaseBack(CHASE_JUMP);
+          if (typeof onPickCb === 'function') {
+            try { onPickCb({ type: 'hop', total: totalPicked }); } catch (err) {}
+          }
         }
         if (!clear) {
           e.hit = 1;
@@ -1254,6 +1649,7 @@ const HGRunner = (() => {
       }
     });
 
+    if (wantFlight) startFlight();
     entities = entities.filter((e) => e.z > -1.2 && !(e.taken || (e.hit && e.z < -0.2)));
 
     // Mommy Hen reunion — all carried chicks hop home with butterfly burst
@@ -1282,17 +1678,13 @@ const HGRunner = (() => {
     }
     if (mommyHen && mommyHen.reunited && mommyHen.z < -0.4) mommyHen = null;
 
-    spawnAcc -= dt;
-    if (spawnAcc <= 0) {
-      spawnAcc = SPAWN_EVERY;
-      spawnPatternBeat(null);
-    }
+    stockPath();
 
-    if (!goalReached && totalPicked >= WIN_FLOWERS && duskT >= WIN_MIN_SEC) {
+    if (!goalReached && !chase.caught && totalPicked >= winFlowers) {
       triggerGoalCelebrate();
       return null;
     }
-    if (duskT >= RUN_SEC) return finish({ won: totalPicked >= Math.max(8, (WIN_FLOWERS * 0.4) | 0) });
+    if (duskT >= Math.max(RUN_SEC, winFlowers * 1.2) && !chase.caught) return finish();
     return null;
   }
 
@@ -1345,8 +1737,28 @@ const HGRunner = (() => {
   function zToY(z) {
     const foot = footY();
     const horizon = horizonY();
-    const u = Math.max(0, Math.min(1, (z + 0.4) / 4.2));
+    const x = Math.min(1, (z - NEAR_Z) / DEPTH_Z);
+    // Past the camera, keep sliding off the bottom instead of parking on the edge
+    const u = x < 0 ? x * (1 + PERSP) : (x * (1 + PERSP)) / (1 + PERSP * x);
     return foot + (horizon - foot) * u;
+  }
+
+  /** Inverse of zToY, so the ground, fences and hedges move with the flowers. */
+  function yToZ(y) {
+    const foot = footY();
+    const u = Math.max(0, Math.min(1, (foot - y) / Math.max(1, foot - horizonY())));
+    return NEAR_Z + DEPTH_Z * (u / (1 + PERSP - PERSP * u));
+  }
+
+  /** How far she has run, in the same units as entity z. */
+  function distZ() { return dist * 0.01; }
+
+  /** World-anchored depth marks: one every `step`, sliding toward the camera. */
+  function depthMarks(step) {
+    const out = [];
+    const base = Math.floor((distZ() + NEAR_Z) / step);
+    for (let k = base; k * step - distZ() <= NEAR_Z + DEPTH_Z; k++) out.push({ id: k, z: k * step - distZ() });
+    return out;
   }
 
   function zScale(z) {
@@ -1386,7 +1798,7 @@ const HGRunner = (() => {
    * glide off the outer screen edge — NEVER clamp inward across the fence.
    */
   function sidePropLayout(s, Assets) {
-    if (!s || s.z < 0.5) return null;
+    if (!s || s.z < NEAR_Z) return null;
     const y = zToY(s.z);
     const horY = horizonY();
     const foot = footY();
@@ -1410,7 +1822,7 @@ const HGRunner = (() => {
     // Size from mid-depth grass so barns/cottages look natural while scrolling;
     // near the camera they keep that roadside scale and spill off-screen.
     // Wide desktop: grow caps so sideline scenery fills the grass behind fences.
-    const wideBoost = W >= 1000 ? 1.55 : (W >= 700 ? 1.25 : 1);
+    const wideBoost = W >= 1000 ? 1.55 : (W >= 700 ? 1.6 : 1);
     const grassFrac = meta.building ? 0.98 : 0.78;
     const cap = meta.cap * wideBoost;
     let w = Math.min(cap * sc * aspect * meta.hMul * 0.92, midGrass * grassFrac);
@@ -1465,11 +1877,14 @@ const HGRunner = (() => {
     return n;
   }
 
+  /** Haven grows with screen height, so flowers and logs grow with her on tablets. */
+  function tallScale() { return Math.max(1, Math.min(1.45, H / 844)); }
+
   /** Single depth formula for flowers/logs/fences — same at every z including pickup. */
   function propHeight(kind, type, sc) {
-    if (kind === 'flower') return 52 * PROP_SCALE * sc;
-    if (type === 'puddle') return 34 * PROP_SCALE * sc;
-    if (type === 'sprinkler-water') return 44 * PROP_SCALE * sc;
+    sc *= tallScale();
+    if (kind === 'flower') return 42 * PROP_SCALE * sc;
+    if (TALLS.indexOf(type) >= 0) return 72 * PROP_SCALE * sc;
     return 56 * PROP_SCALE * sc;
   }
 
@@ -1802,8 +2217,7 @@ const HGRunner = (() => {
     const th = theme();
     const horizon = horizonY();
     const foot = footY();
-    const strips = 44;
-    const scrollUv = (dist * 0.045) % 256;
+    const strips = 40;
     const dirtPat = ensurePattern(cx, Assets, 'dirt');
     const grassPat = ensurePattern(cx, Assets, 'grass');
     const hedge = imgFor(Assets, ART.hedge);
@@ -1813,31 +2227,27 @@ const HGRunner = (() => {
     for (let i = 0; i < strips; i++) {
       const u0 = i / strips;
       const u1 = (i + 1) / strips;
-      const z0 = u0 * u0;
-      const z1 = u1 * u1;
-      const y0 = horizon + (foot - horizon) * z0;
-      const y1 = horizon + (foot - horizon) * z1;
+      const y0 = horizon + (foot - horizon) * u0 * u0;
+      // Half a pixel of overlap hides hairlines between strips
+      const y1 = horizon + (foot - horizon) * u1 * u1;
       if (y1 - y0 < 0.35) continue;
       const L0 = layoutAt(y0);
       const L1 = layoutAt(y1);
-
-      // Outer meadow grass — slim side strips only (Franz ~9% each side)
-      fillTrap(cx, grassFill,
-        0, y0, L0.track[0], y0, L1.track[0], y1, 0, y1, scrollUv, z0);
-      fillTrap(cx, grassFill,
-        L0.track[3], y0, W, y0, W, y1, L1.track[3], y1, scrollUv, z0);
-
-      // Three separate dirt lanes (gaps between them reserved for hedges)
-      for (let L = 0; L < 3; L++) {
-        fillTrap(cx, dirtFill,
-          L0.dirt[L][0], y0, L0.dirt[L][1], y0,
-          L1.dirt[L][1], y1, L1.dirt[L][0], y1, scrollUv, z0);
-      }
+      const yb = Math.min(foot, y1 + 0.6);
+      const m = groundMap(y0, y1);
+      groundStrip(cx, grassFill, m, [
+        [0, y0, L0.track[0], y0, L1.track[0], yb, 0, yb],
+        [L0.track[3], y0, W, y0, W, yb, L1.track[3], yb]
+      ]);
+      groundStrip(cx, dirtFill, m, L0.dirt.map((d, L) => [
+        d[0], y0, d[1], y0, L1.dirt[L][1], yb, L1.dirt[L][0], yb
+      ]));
     }
+    drawGroundMotion(cx);
 
     // Raised matte hedgerows — Franz 512×96 strip, projected per depth strip
-    drawTexturedHedgeBank(cx, hedge, 0, scrollUv);
-    drawTexturedHedgeBank(cx, hedge, 1, scrollUv);
+    drawTexturedHedgeBank(cx, hedge, 0);
+    drawTexturedHedgeBank(cx, hedge, 1);
 
     // Tiny side-grass tip below foot only — never a full-width meadow apron
     // that would hide the wide lane field or cut dark wedges into ridges.
@@ -1849,12 +2259,99 @@ const HGRunner = (() => {
     }
   }
 
+  /** Texture pixels per unit of depth: near the camera the art shows at natural scale. */
+  const TEX_PER_Z = 140;
+
+  /** Maps the flat texture onto one strip so it rolls at exactly the entities' speed. */
+  function groundMap(y0, y1) {
+    const v0 = -(yToZ(y0) + distZ()) * TEX_PER_Z;
+    const v1 = -(yToZ(y1) + distZ()) * TEX_PER_Z;
+    const sy = (y1 - y0) / Math.max(0.001, v1 - v0);
+    const track = trackBoundsAt(y0);
+    const sx = 1.6 * (track[3] - track[0]) / (W * 0.84);
+    // Whole tiles only: 256px textures, kept small for precision on long runs
+    const v0m = ((v0 % 256) + 256) % 256;
+    return { sx: sx, sy: sy, oy: y0 - v0m * sy };
+  }
+
+  function groundStrip(cx, fill, m, quads) {
+    cx.save();
+    cx.beginPath();
+    quads.forEach((q) => {
+      cx.moveTo(q[0], q[1]);
+      cx.lineTo(q[2], q[3]);
+      cx.lineTo(q[4], q[5]);
+      cx.lineTo(q[6], q[7]);
+      cx.closePath();
+    });
+    // Path is fixed in screen space; only the pattern takes the ground transform
+    cx.translate(W / 2, m.oy);
+    cx.scale(m.sx, m.sy);
+    cx.fillStyle = fill;
+    cx.fill();
+    cx.restore();
+  }
+
+  /** Mown bands, pebbles and tufts rolling past: this is what makes the run feel fast. */
+  function drawGroundMotion(cx) {
+    const horizon = horizonY();
+    const foot = footY();
+    const BAND = 0.62;
+    depthMarks(BAND).forEach((b) => {
+      if (b.id % 2) return;
+      const yN = Math.min(foot, zToY(b.z));
+      const yF = Math.max(horizon, zToY(b.z + BAND));
+      if (yN - yF < 1.5) return;
+      const n = trackBoundsAt(yN);
+      const f = trackBoundsAt(yF);
+      cx.fillStyle = 'rgba(38, 92, 20, 0.13)';
+      cx.beginPath();
+      cx.moveTo(0, yF); cx.lineTo(f[0], yF); cx.lineTo(n[0], yN); cx.lineTo(0, yN); cx.closePath();
+      cx.moveTo(f[3], yF); cx.lineTo(W, yF); cx.lineTo(W, yN); cx.lineTo(n[3], yN); cx.closePath();
+      cx.fill();
+      cx.fillStyle = 'rgba(120, 72, 24, 0.09)';
+      cx.beginPath();
+      cx.moveTo(f[0], yF); cx.lineTo(f[3], yF); cx.lineTo(n[3], yN); cx.lineTo(n[0], yN); cx.closePath();
+      cx.fill();
+    });
+    depthMarks(0.3).forEach((d) => {
+      const y = zToY(d.z);
+      if (y > foot + 8 || y < horizon + 14) return;
+      const h = Math.abs((d.id * 7919) % 997) / 997; // steady per-mark "random"
+      const h2 = Math.abs((d.id * 104729) % 991) / 991;
+      const lay = layoutAt(y);
+      const sc = depthFracAtY(y);
+      const lane = lay.dirt[Math.abs(d.id) % 3];
+      const x = lane[0] + (lane[1] - lane[0]) * (0.14 + 0.72 * h);
+      const r = 1.2 + 4.6 * sc;
+      cx.fillStyle = 'rgba(110, 68, 28, 0.42)';
+      cx.beginPath();
+      cx.ellipse(x, y, r * 1.35, r * 0.72, 0, 0, 7);
+      cx.fill();
+      cx.fillStyle = 'rgba(255, 236, 200, 0.55)';
+      cx.beginPath();
+      cx.ellipse(x - r * 0.3, y - r * 0.25, r * 0.6, r * 0.28, 0, 0, 7);
+      cx.fill();
+      // Little wildflowers in the grass on both sides
+      [-1, 1].forEach((side) => {
+        const fx = fenceOuterXAtY(y, side);
+        const span = side < 0 ? fx : W - fx;
+        const gx = fx + side * (8 + (span - 8) * (side < 0 ? h : h2));
+        if (gx < -10 || gx > W + 10) return;
+        cx.fillStyle = ['#fff8f0', '#ffe066', '#f6a5cf', '#bfe3ff'][Math.abs(d.id + side) % 4];
+        cx.beginPath();
+        cx.ellipse(gx, y, 1.3 + 3.6 * sc, 1 + 2.5 * sc, 0, 0, 7);
+        cx.fill();
+      });
+    });
+  }
+
   /**
    * Raised grass/hedgerow bank using Franz's 512×96 strip.
    * Drawn as stacked matte textured traps (not one glossy stretched polygon).
    * Leafy crop only — skips the tan dirt foot at the bottom of the strip.
    */
-  function drawTexturedHedgeBank(cx, hedge, side, scrollUv) {
+  function drawTexturedHedgeBank(cx, hedge, side) {
     const horizon = horizonY();
     const foot = footY();
     const N = 36;
@@ -1916,67 +2413,10 @@ const HGRunner = (() => {
       cx.fill();
     }
 
-    if (!tw || !srcH) return;
-
-    // Stamp Franz hedgerow along the ridge in overlapping depth bands
-    for (let i = 0; i < N; i++) {
-      const p0 = i;
-      const p1 = Math.min(N, i + 2); // overlap neighbors to hide seams
-      const y0 = baseL[p0][1];
-      const y1 = baseL[p1][1];
-      if (y1 - y0 < 0.5) continue;
-      cx.save();
-      cx.beginPath();
-      cx.moveTo(topL[p0][0], topL[p0][1]);
-      cx.lineTo(topR[p0][0], topR[p0][1]);
-      cx.lineTo(topR[p1][0], topR[p1][1]);
-      cx.lineTo(baseR[p1][0], baseR[p1][1]);
-      cx.lineTo(baseL[p1][0], baseL[p1][1]);
-      cx.lineTo(topL[p1][0], topL[p1][1]);
-      cx.closePath();
-      cx.clip();
-
-      const top = Math.min(topL[p0][1], topL[p1][1], topR[p0][1], topR[p1][1]);
-      const bot = Math.max(baseL[p0][1], baseL[p1][1]);
-      const bandH = Math.max(6, bot - top);
-      const left = Math.min(baseL[p0][0], baseL[p1][0], topL[p0][0], topL[p1][0]);
-      const right = Math.max(baseR[p0][0], baseR[p1][0], topR[p0][0], topR[p1][0]);
-      const bandW = Math.max(12, right - left);
-      const tileW = Math.max(bandW * 1.1, 64);
-      const uv = ((scrollUv * 2.0 + side * 110 + i * 5) % tw + tw) % tw;
-      let x = left - (uv % 40);
-      cx.globalAlpha = 0.92; // matte — never full-bright gloss
-      while (x < right + 8) {
-        cx.drawImage(hedge, 0, srcY, tw, srcH, x, top, tileW, bandH);
-        x += tileW * 0.88;
-      }
-      cx.globalAlpha = 1;
-      cx.restore();
-    }
-  }
-
-  function fillTrap(cx, fill, x0, y0, x1, y1a, x2, y2, x3, y3, scrollUv, z) {
-    cx.save();
-    cx.beginPath();
-    cx.moveTo(x0, y0);
-    cx.lineTo(x1, y1a);
-    cx.lineTo(x2, y2);
-    cx.lineTo(x3, y3);
-    cx.closePath();
-    cx.clip();
-    if (fill && typeof fill !== 'string') {
-      const sc = 0.45 + z * 1.25;
-      cx.save();
-      cx.translate(0, -scrollUv * sc);
-      cx.scale(sc, sc);
-      cx.fillStyle = fill;
-      cx.fillRect(-W, -H, W * 4 / sc, H * 4 / sc);
-      cx.restore();
-    } else {
-      cx.fillStyle = fill || '#c4a06a';
-      cx.fill();
-    }
-    cx.restore();
+    // Ted 185: keep matte Franz ridge only (flat dark green like v0.1.177 SBS).
+    // Leafy tex-hedgerow stamps read as bright "striped grass" in the middle lanes —
+    // not Ted-approved vs 177. Matte body/top/sidewall above is the approved look.
+    void tw; void srcH; void srcY; void hedge;
   }
 
   function drawWorld(cx, Assets) {
@@ -1992,9 +2432,10 @@ const HGRunner = (() => {
     grd.addColorStop(1, th.skyBot || '#c8e8f8');
     cx.fillStyle = grd;
     cx.fillRect(0, playTop, W, Math.max(8, horizonY() - playTop));
-    // Soft cloud wisps
-    cx.fillStyle = 'rgba(255,255,255,0.45)';
-    [[0.15, 18, 28], [0.45, 12, 36], [0.78, 20, 24]].forEach((c) => {
+    if (isNight()) drawNightSky(cx); else drawDaySky(cx, th);
+    // Thin night clouds
+    cx.fillStyle = 'rgba(200,210,255,0.14)';
+    if (isNight()) [[0.15, 18, 28], [0.45, 12, 36], [0.78, 20, 24]].forEach((c) => {
       cx.beginPath();
       cx.ellipse(W * c[0], playTop + c[1] + 38, c[2], c[2] * 0.45, 0, 0, 7);
       cx.fill();
@@ -2009,29 +2450,109 @@ const HGRunner = (() => {
     drawWorldBanner(cx, Assets);
   }
 
+  /** A big soft sun with slow rays, and round storybook clouds drifting by. */
+  function drawDaySky(cx, th) {
+    const skyH = horizonY() - playTop, now = performance.now();
+    const mx = W * 0.86, my = playTop + skyH * 0.56, r = Math.min(40, skyH * 0.24);
+    const glow = cx.createRadialGradient(mx, my, r * 0.6, mx, my, r * 4.6);
+    glow.addColorStop(0, 'rgba(255, 250, 210, 0.95)'); glow.addColorStop(0.35, 'rgba(255, 238, 170, 0.4)'); glow.addColorStop(1, 'rgba(255, 238, 170, 0)');
+    cx.save();
+    cx.beginPath(); cx.rect(0, playTop, W, skyH); cx.clip();
+    cx.fillStyle = glow; cx.beginPath(); cx.arc(mx, my, r * 4.6, 0, 7); cx.fill();
+    cx.fillStyle = 'rgba(255, 252, 220, 0.3)';
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6 + now / 16000;
+      cx.beginPath(); cx.moveTo(mx + Math.cos(a - 0.07) * r * 1.25, my + Math.sin(a - 0.07) * r * 1.25);
+      cx.lineTo(mx + Math.cos(a) * r * 3.4, my + Math.sin(a) * r * 3.4);
+      cx.lineTo(mx + Math.cos(a + 0.07) * r * 1.25, my + Math.sin(a + 0.07) * r * 1.25); cx.fill();
+    }
+    cx.fillStyle = '#fff6cf'; cx.beginPath(); cx.arc(mx, my, r, 0, 7); cx.fill();
+    cx.fillStyle = th.light[2]; cx.globalAlpha = 0.5; cx.beginPath(); cx.arc(mx, my, r * 0.8, 0, 7); cx.fill(); cx.globalAlpha = 1;
+    [[0.1, 0.5, 1], [0.38, 0.72, 0.72], [0.62, 0.46, 0.86]].forEach((c, i) => {
+      const s = Math.min(W * 0.05, skyH * 0.3) * c[2], x = ((c[0] + now / 260000 * (1 + i * 0.4)) % 1.2 - 0.1) * W, y = playTop + skyH * c[1];
+      const puff = (dy, col) => { cx.fillStyle = col; cx.beginPath(); [[-1.1, 0.1, 0.55], [-0.35, -0.3, 0.8], [0.5, -0.1, 0.66], [1.15, 0.16, 0.45], [0, 0.22, 0.7]].forEach((q) => { cx.moveTo(x + (q[0] + q[2]) * s, y + q[1] * s + dy); cx.arc(x + q[0] * s, y + q[1] * s + dy, q[2] * s, 0, 7); }); cx.fill(); };
+      puff(s * 0.12, 'rgba(214, 190, 200, 0.35)'); puff(0, 'rgba(255, 255, 255, 0.92)');
+    });
+    cx.restore();
+  }
+
+  /** Daylight with depth: a sunny pool where Haven runs, softer color toward the edges, motes in the air. */
+  function drawDayLight(cx, th) {
+    const top = horizonY() - 26, fy = havenFootY() - H * 0.12, now = performance.now();
+    cx.save();
+    cx.globalCompositeOperation = 'multiply';
+    const g = cx.createRadialGradient(laneX, fy, H * 0.12, laneX, fy, Math.max(W, H) * 0.72);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, th.light[0]); g.addColorStop(1, th.light[1]);
+    cx.fillStyle = g; cx.fillRect(0, top, W, H - top);
+    cx.restore();
+    cx.fillStyle = th.light[2];
+    for (let i = 0; i < 16; i++) {
+      const p = (now / (5200 + (i % 5) * 900) + i * 0.37) % 1;
+      cx.globalAlpha = 0.75 * Math.sin(p * Math.PI);
+      cx.beginPath();
+      cx.arc(W * ((i * 0.381 + 0.06) % 1) + Math.sin(now / 900 + i) * 14, top + (H - top) * (0.96 - p * 0.75), 1.6 + (i % 3), 0, 7);
+      cx.fill();
+    }
+    cx.globalAlpha = 1;
+  }
+
+  function drawNightSky(cx) {
+    const skyH = horizonY() - playTop;
+    for (let i = 0; i < 26; i++) {
+      const tw = 0.45 + 0.45 * Math.sin(performance.now() / 500 + i * 1.7);
+      cx.fillStyle = 'rgba(255, 250, 215, ' + tw.toFixed(2) + ')';
+      cx.beginPath();
+      cx.arc(W * ((i * 0.381 + 0.04) % 1), playTop + skyH * (0.06 + 0.72 * ((i * 0.617) % 1)), 1.2 + (i % 3) * 0.7, 0, 7);
+      cx.fill();
+    }
+    const mx = W * 0.86, my = playTop + skyH * 0.52, r = Math.min(34, skyH * 0.2);
+    cx.fillStyle = 'rgba(255, 246, 200, 0.18)';
+    cx.beginPath(); cx.arc(mx, my, r * 1.7, 0, 7); cx.fill();
+    cx.fillStyle = '#fff3c4';
+    cx.beginPath(); cx.arc(mx, my, r, 0, 7); cx.fill();
+    cx.fillStyle = 'rgba(225, 200, 140, 0.5)';
+    [[-0.3, -0.25, 0.2], [0.28, 0.1, 0.26], [-0.1, 0.42, 0.15]].forEach((c) => {
+      cx.beginPath(); cx.arc(mx + c[0] * r, my + c[1] * r, c[2] * r, 0, 7); cx.fill();
+    });
+  }
+
+  /** Moonlit blue over the ground, with a warm pool of light where Haven runs. */
+  function drawNightShade(cx) {
+    const top = horizonY() - 26;
+    const fy = havenFootY() - H * 0.07;
+    const g = cx.createRadialGradient(laneX, fy, H * 0.04, laneX, fy, H * 0.62);
+    g.addColorStop(0, 'rgba(24, 30, 92, 0.12)');
+    g.addColorStop(0.45, 'rgba(24, 30, 92, 0.46)');
+    g.addColorStop(1, 'rgba(20, 24, 80, 0.62)');
+    cx.fillStyle = g;
+    cx.fillRect(0, top, W, H - top);
+  }
+
   /** Soft meadow flowers in the grass outside both fences — desktop only. */
   function drawSidelineMeadowFill(cx) {
     const horY = horizonY();
     const foot = footY();
     const cols = ['#f6e08a', '#f078be', '#fff8f0', '#7ec8f8', '#ff9a4a'];
     for (let side = -1; side <= 1; side += 2) {
-      for (let i = 0; i < 14; i++) {
-        const u = 0.12 + (i / 14) * 0.78;
-        const y = horY + (foot - horY) * u;
+      depthMarks(0.26).forEach((d) => {
+        const i = Math.abs(d.id);
+        const y = zToY(d.z);
+        const u = (y - horY) / (foot - horY);
+        if (u < 0.06 || u > 1) return;
         const fenceX = fenceOuterXAtY(y, side);
         const edge = side < 0 ? 0 : W;
         const grassW = Math.abs(fenceX - edge) - FENCE_PROP_GAP - 4;
-        if (grassW < 18) continue;
+        if (grassW < 18) return;
         const t = (i * 0.37 + (side < 0 ? 0.2 : 0.55)) % 1;
         const x = side < 0
           ? (fenceX - FENCE_PROP_GAP - 8 - t * Math.max(10, grassW - 16))
           : (fenceX + FENCE_PROP_GAP + 8 + t * Math.max(10, grassW - 16));
-        const r = 2.2 + (1 - u) * 3.5;
+        const r = 1.8 + u * 4.2;
         cx.fillStyle = cols[i % cols.length];
         cx.beginPath();
         cx.ellipse(x, y - r * 0.4, r, r * 0.7, 0, 0, 7);
         cx.fill();
-      }
+      });
     }
   }
 
@@ -2039,14 +2560,16 @@ const HGRunner = (() => {
   function drawRailFences(cx) {
     const horY = horizonY();
     const foot = footY();
-    const N = 24;
     for (let side = 0; side < 2; side++) {
       const posts = [];
-      for (let i = 0; i <= N; i++) {
-        const u = i / N;
-        const z = u * u; // denser near camera
-        const y = horY + (foot - horY) * z;
-        if (y <= horY + 8) continue;
+      // Posts are planted in the ground, so they rush by as she runs
+      const ys = depthMarks(0.34).map((d) => ({ y: zToY(d.z), post: 1 }));
+      ys.unshift({ y: foot, post: 0 });
+      ys.push({ y: horY + 9, post: 0 });
+      for (let i = ys.length - 1; i >= 0; i--) {
+        const y = ys[i].y;
+        const z = (y - horY) / (foot - horY);
+        if (y <= horY + 8 || y > foot + 60) continue;
         const lay = layoutAt(y);
         const sc = 0.4 + z * 1.05;
         const postH = 24 + 36 * sc;
@@ -2054,7 +2577,7 @@ const HGRunner = (() => {
         const x = side === 0
           ? lay.track[0] - Math.max(7, 11 * sc)
           : lay.track[3] + Math.max(7, 11 * sc);
-        posts.push({ x, y, h: postH, sc });
+        posts.push({ x, y, h: postH, sc, post: ys[i].post });
       }
       if (posts.length < 2) continue;
       // Soft contact shadow under the fence line
@@ -2082,6 +2605,7 @@ const HGRunner = (() => {
       });
       // Posts
       posts.forEach((p) => {
+        if (!p.post) return;
         const pw = Math.max(4.5, 6.2 * p.sc);
         cx.fillStyle = '#8B5A32';
         cx.fillRect(p.x - pw / 2, p.y - p.h, pw, p.h);
@@ -2125,10 +2649,35 @@ const HGRunner = (() => {
   /** Bold overhead banner unique per world — pennants / garland / honey / glass roof. */
   function drawWorldBanner(cx, Assets) {
     const th = theme();
-    // Sit BELOW the Goal HUD panel (panel ends ~playTop+54)
-    const y0 = playTop + 54;
-    const y1 = playTop + 96;
-    if (th.banner === 'pennants') {
+    // Sit BELOW the goal bar + knees row (Ted: knees must stay clear)
+    const kneesBand = KNEE_ICON + 14;
+    const y0 = Math.max(playTop + 54, (goalHudBottom || (playTop + 54)) + kneesBand);
+    const y1 = y0 + 42;
+    if (th.banner === 'lanterns') {
+      cx.strokeStyle = '#5a4030';
+      cx.lineWidth = 3;
+      cx.beginPath();
+      cx.moveTo(4, y0);
+      cx.lineTo(W - 4, y0);
+      cx.stroke();
+      const cols = ['#ffb08a', '#ffe08a', '#f9a3b4', '#bfe8c8'];
+      const n = Math.max(6, Math.round(W / 90));
+      for (let i = 0; i < n; i++) {
+        const x = W * (i + 0.5) / n;
+        const glow = 0.2 + 0.08 * Math.sin(performance.now() / 400 + i);
+        cx.fillStyle = 'rgba(255, 220, 130, ' + glow.toFixed(2) + ')';
+        cx.beginPath(); cx.arc(x, y0 + 22, 24, 0, 7); cx.fill();
+        cx.fillStyle = cols[i % cols.length];
+        cx.strokeStyle = '#5a4030';
+        cx.lineWidth = 2;
+        roundRect(cx, x - 10, y0 + 8, 20, 26, 7);
+        cx.fill();
+        cx.stroke();
+        cx.fillStyle = '#5a4030';
+        cx.fillRect(x - 6, y0 + 4, 12, 5);
+        cx.fillRect(x - 6, y0 + 33, 12, 4);
+      }
+    } else if (th.banner === 'pennants') {
       cx.strokeStyle = '#5a4030';
       cx.lineWidth = 3;
       cx.beginPath();
@@ -2254,10 +2803,55 @@ const HGRunner = (() => {
     }
   }
 
+  /**
+   * Ted: "Get ready!" hold — painted meadow path (dimmed/blurred), Haven
+   * standing at the start. No flat green fill. Text is drawn by game.js.
+   */
+  function drawGetReady(cx, Assets) {
+    Assets_ref = Assets;
+    // Soften the path scene so the ready text reads; Haven stays sharp on top.
+    cx.save();
+    try { cx.filter = 'blur(2px)'; } catch (e) {}
+    drawWorld(cx, Assets);
+    drawRailFences(cx);
+    if (isNight()) drawNightShade(cx); else drawDayLight(cx, theme());
+    cx.restore();
+    cx.save();
+    cx.fillStyle = 'rgba(24, 42, 18, 0.34)';
+    cx.fillRect(0, playTop, W, Math.max(0, H - playTop));
+    cx.restore();
+
+    const havenH = H * HAVEN_H_RATIO;
+    const xs = laneXs();
+    const gx = (xs && xs[lane] != null) ? xs[lane] : (laneX || W * 0.5);
+    const gy = havenFootY();
+    // Soft contact shadow
+    cx.save();
+    cx.fillStyle = 'rgba(40, 28, 12, 0.28)';
+    cx.beginPath();
+    cx.ellipse(gx, gy + 2, havenH * 0.18, Math.max(6, havenH * 0.035), 0, 0, 7);
+    cx.fill();
+    cx.restore();
+    // Standing pose — first rear run frame, no bob / lean / flight
+    const himg = imgFor(Assets, ART.run(0));
+    if (!drawHavenFrame(cx, himg, gx, gy, havenH)) {
+      cx.fillStyle = 'rgba(45,36,28,0.9)';
+      cx.beginPath();
+      cx.ellipse(gx, gy - havenH * 0.82, havenH * 0.16, havenH * 0.14, 0, 0, 7);
+      cx.fill();
+    }
+  }
+
   function draw(cx, Assets, opts) {
     opts = opts || {};
-    const dusk = duskFactor();
+    inLevel = opts.level ? 1 : 0;
     const xs = laneXs();
+    const shaking = shakeT > 0 && !ended;
+    cx.save();
+    if (shaking) {
+      const k = shakeT / 0.28;
+      cx.translate(Math.sin(shakeT * 70) * 6 * k, Math.cos(shakeT * 55) * 4 * k);
+    }
 
     drawWorld(cx, Assets);
 
@@ -2272,7 +2866,7 @@ const HGRunner = (() => {
     });
 
     // Mommy Hen nest beside the path (glowing invite when chicks are carried)
-    if (mommyHen && mommyHen.z >= 0.45 && !mommyHen.reunited) {
+    if (mommyHen && mommyHen.z >= NEAR_Z && !mommyHen.reunited) {
       const henLay = sidePropLayout({
         kind: 'cottage',
         side: mommyHen.side,
@@ -2316,22 +2910,45 @@ const HGRunner = (() => {
 
     // Rails AFTER sideline props so wooden fences always read in front
     drawRailFences(cx);
+    if (isNight()) drawNightShade(cx); else drawDayLight(cx, theme());
 
     // Far entities (behind Haven), then Haven, then near obstacles (in front of Haven)
     const sorted = entities.slice().sort((a, b) => b.z - a.z);
-    const farEnts = sorted.filter((e) => e.z > 0.42 || e.kind !== 'ob');
-    const nearObs = sorted.filter((e) => e.kind === 'ob' && !e.hit && e.z <= 0.42);
+    const farEnts = sorted.filter((e) => e.z > FEET_Z || e.kind !== 'ob');
+    const nearObs = sorted.filter((e) => e.kind === 'ob' && !e.hit && e.z <= FEET_Z);
 
     function drawEntity(e) {
       const yGround = zToY(e.z);
+      if (yGround > H + 90 || e.z > FADE_IN_Z) return;
+      if (e.z > FADE_IN_Z - 0.6) {
+        // Ease in from the horizon instead of popping into view
+        cx.save();
+        cx.globalAlpha = Math.max(0.05, (FADE_IN_Z - e.z) / 0.6);
+        drawEntityAt(e, yGround);
+        cx.restore();
+        return;
+      }
+      drawEntityAt(e, yGround);
+    }
+
+    function drawEntityAt(e, yGround) {
       const lay = layoutAt(yGround);
       const d = lay.dirt[e.lane];
       const x = (d[0] + d[1]) * 0.5;
-      const y = yGround - (e.high ? 36 * zScale(e.z) : 0);
+      const y = yGround - (e.high ? 74 * tallScale() * zScale(e.z) : 0);
       const sc = zScale(e.z);
-      if (e.kind === 'flower' && !e.taken) {
+      if (e.kind === 'flower' && e.type === 'firefly' && !e.taken) {
+        const fh = propHeight('flower', e.type, sc);
+        drawFirefly(cx, x, y - fh * 0.55 + Math.sin(performance.now() / 260 + e.z * 5) * 5 * sc, fh * 0.62, e.lane === 2 ? -1 : 1);
+      } else if (e.kind === 'flower' && !e.taken) {
         const img = imgFor(Assets, ART.flower(e.type));
         const fh = propHeight('flower', e.type, sc);
+        const hy = y - fh * 0.68, hr = fh * 0.62;           // flowers shine a little, like the fireflies do
+        const shine = cx.createRadialGradient(x, hy, 1, x, hy, hr);
+        shine.addColorStop(0, 'rgba(255, 252, 214, ' + (0.62 + 0.2 * Math.sin(performance.now() / 260 + e.z * 5)).toFixed(2) + ')');
+        shine.addColorStop(1, 'rgba(255, 244, 170, 0)');
+        cx.fillStyle = shine;
+        cx.beginPath(); cx.arc(x, hy, hr, 0, 7); cx.fill();
         if (!drawSprite(cx, img, x, y, fh)) {
           cx.fillStyle = '#ffd23c';
           cx.beginPath(); cx.arc(x, y - fh * 0.55, fh * 0.28, 0, 7); cx.fill();
@@ -2346,8 +2963,8 @@ const HGRunner = (() => {
             cx.fillStyle = '#c8a050';
             cx.beginPath(); cx.ellipse(x, y - fh * 0.35 - bob, fh * 0.22, fh * 0.3, 0.3, 0, 7); cx.fill();
           } else {
-            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#f078be' };
-            cx.fillStyle = cols[e.type] || '#ff6ba8';
+            const cols = { ladybug: '#e23a3a', bee: '#ffd24a', butterfly: '#4DB7FF', grasshopper: '#6aa84f' };
+            cx.fillStyle = cols[e.type] || '#FF8A3A';
             cx.beginPath(); cx.ellipse(x, y - fh * 0.4 - bob, fh * 0.32, fh * 0.22, 0, 0, 7); cx.fill();
           }
         }
@@ -2379,43 +2996,23 @@ const HGRunner = (() => {
       } else if (e.kind === 'power' && !e.taken) {
         drawPowerIcon(cx, e, x, y, sc);
       } else if (e.kind === 'ob' && !e.hit) {
-        if (e.type === 'sprinkler') {
-          const water = imgFor(Assets, ART.water);
-          const wh = propHeight('ob', 'sprinkler-water', sc) * 0.75;
-          drawSprite(cx, water, x, y - 8 * sc, wh);
-        }
-        // Soft ground shadow under logs — reads as wood on dirt, not a flower clump
-        if (e.type === 'log') {
-          cx.save();
-          cx.fillStyle = 'rgba(40, 28, 12, 0.38)';
-          cx.beginPath();
-          cx.ellipse(x, y + 3, Math.max(20, 40 * sc), Math.max(7, 11 * sc), 0, 0, 7);
-          cx.fill();
-          cx.restore();
-        }
-        const img = imgFor(Assets, ART.obs(e.type));
-        const oh = propHeight('ob', e.type, sc);
-        if (!drawSprite(cx, img, x, y, oh)) drawObstacleFallback(cx, e, x, y, sc * PROP_SCALE);
+        drawObstacle(cx, Assets, e, x, y, sc, d[1] - d[0]);
       }
     }
 
     farEnts.forEach(drawEntity);
-
-    // Flower trails (behind Haven)
-    flowerTrails.forEach((f) => {
-      cx.globalAlpha = Math.max(0, f.life / 1.1);
-      const img = imgFor(Assets, ART.flower(f.type || 'daisy'));
-      if (!drawSprite(cx, img, f.x, f.y, 22)) {
-        cx.fillStyle = '#ffd24a';
-        cx.beginPath(); cx.arc(f.x, f.y - 10, 6, 0, 7); cx.fill();
-      }
-      cx.globalAlpha = 1;
-    });
+    // During boost, mud/logs stay UNDER the painted wings (never over them)
+    if (flightT > 0) nearObs.forEach(drawEntity);
 
     // Haven — rear view; drawn BEFORE near-field logs so obstacles sit in front
+    // (except during jetpack: wings cover body and must sit above mud)
     const havenH = H * HAVEN_H_RATIO;
     let bob = 0;
-    if (jumpT > 0) {
+    if (flightT > 0) {
+      // Jetpack: float only — never inherit run-leg bob
+      const up = Math.min(1, (COSTUME_SEC - flightT) / 0.35) * Math.min(1, flightT / 0.45);
+      bob = -havenH * 0.42 * Math.max(0, up) + Math.sin(performance.now() / 170) * 6 * up;
+    } else if (jumpT > 0) {
       const u = 1 - jumpT / JUMP_DUR;
       bob = -Math.sin(Math.min(1, u) * Math.PI) * (havenH * 0.42);
     } else if (duckT <= 0 && scrapeKneeT <= 0 && stumbleT <= 0) {
@@ -2434,15 +3031,25 @@ const HGRunner = (() => {
     let cryShake = 0;
     let leanTilt = 0; // code tilt — lean sprites barely differ from neutral
     const laneDx = xs[lane] - laneX;
-    if (jumpT > 0) poseKey = ART.jump;
+    if (flightT > 0) {
+      // Jetpack: freeze one rear frame (legs covered by wings anyway — Ted T)
+      poseKey = ART.run(5);
+      leanTilt = 0;
+      runPhase = 5;
+    } else if (jumpT > 0) poseKey = ART.jump;
     else if (scraping) {
-      poseKey = ART.stumble;
-      gy = havenFootY() + havenH * 0.02;
+      // Ted: standing oops only — never kneel/crouch (stumble/duck art kneel)
+      poseKey = ART.leanR;
+      runPhase = 0;
       cryShake = Math.sin(performance.now() / 90) * 1.2;
     } else if (duckT > 0) poseKey = ART.duck;
-    else if (stumbleT > 0) poseKey = ART.stumble;
-    else if (pickFlash > 0) poseKey = ART.pick;
-    else {
+    else if (stumbleT > 0) {
+      // Standing oops after a bump — arms-out lean, not the kneeling stumble plate
+      poseKey = ART.leanL;
+      runPhase = 0;
+      cryShake = Math.sin(performance.now() / 100) * 0.8;
+    } else {
+      // Picks never stop her: she keeps running and the flower hops into the basket
       if (Math.abs(laneDx) > 12) {
         poseKey = laneDx > 0 ? ART.leanR : ART.leanL;
         leanTilt = Math.max(-1, Math.min(1, laneDx / 70)) * 0.22;
@@ -2459,20 +3066,41 @@ const HGRunner = (() => {
       cx.globalAlpha = 0.45;
     }
     const himg = imgFor(Assets, poseKey);
-    const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
-    const squashY = 1 - squash * 0.28;
-    const squashX = 1 + squash * 0.18;
-    // Ted Option B: Flower Runner trophy → large monarch wings BEHIND Haven (same speed)
-    const showWings = !!(window.HavensGarden && HavensGarden.hasRunnerTrophyWings
-      && HavensGarden.hasRunnerTrophyWings());
-    if (showWings) {
-      drawMonarchRunnerWings(cx, gx + cryShake, gy, drawH, leanTilt);
+    const tickled = chase.tickleT > 0;
+    let laugh = null;
+    if (tickled || goalCelebrateT > 0) {
+      // Caught (or won): she turns round, laughing
+      laugh = kitImg(Assets, ['havenSkip']);
+      cx.globalAlpha = 1;
+      gy -= Math.abs(Math.sin(performance.now() / 110)) * 9;
+      if (tickled) cryShake = Math.sin(performance.now() / 38) * 3.5;
     }
-    if (leanTilt || squash > 0.01) {
+    const squash = landSquashT > 0 ? (landSquashT / LAND_SQUASH_DUR) : 0;
+    const squashY = duckT > 0 ? 0.68 : 1 - squash * 0.28;
+    const squashX = duckT > 0 ? 1.08 : 1 + squash * 0.18;
+    // Ted 194: Batch K multi-color boost — full painted Haven+wings frames (clean,
+    // no square cutaways). Same feet/drawH as run; flap ~10/sec; scales with Haven.
+    const showWings = flightT > 0 && !tickledNow();
+    const wingShield = showWings;
+    const hxDraw = gx + cryShake;
+    if (laugh) {
+      drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
+    } else if (wingShield) {
+      if (!drawBoostFlap(cx, hxDraw, gy, drawH, leanTilt, Assets)) {
+        // Fallback: body + older one-piece bake
+        if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+          cx.fillStyle = 'rgba(45,36,28,0.9)';
+          cx.beginPath();
+          cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+          cx.fill();
+        }
+        drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
+      }
+    } else if (leanTilt || squashY < 0.997) {
       cx.save();
-      cx.translate(gx + cryShake, gy);
+      cx.translate(hxDraw, gy);
       if (leanTilt) cx.rotate(leanTilt);
-      if (squash > 0.01) cx.scale(squashX, squashY);
+      if (squashY < 0.997) cx.scale(squashX, squashY);
       if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
         cx.fillStyle = 'rgba(45,36,28,0.9)';
         cx.beginPath();
@@ -2480,32 +3108,26 @@ const HGRunner = (() => {
         cx.fill();
       }
       cx.restore();
-    } else if (!drawHavenFrame(cx, himg, gx + cryShake, gy, drawH)) {
+    } else if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
       cx.fillStyle = 'rgba(45,36,28,0.9)';
       cx.beginPath();
-      cx.ellipse(gx + cryShake, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+      cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
       cx.fill();
     }
     cx.globalAlpha = 1;
 
-    // Scraped-knee: tears while clutching (hands are in the stumble art)
-    if (scrapeKneeT > 0) {
-      drawScrapeTears(cx, gx + cryShake, gy, drawH);
+    // Scraped-knee / Oh no!: standing oops — hand on knee + soft tears (never kneel)
+    if (scrapeKneeT > 0 && flightT <= 0) {
+      drawStandingOopsHand(cx, hxDraw, gy, drawH);
+      drawScrapeTears(cx, hxDraw, gy, drawH);
+    } else if (stumbleT > 0 && flightT <= 0 && jumpT <= 0 && duckT <= 0) {
+      drawStandingOopsArms(cx, hxDraw, gy, drawH);
     }
-    // World hair / outfit accent on Haven
-    drawHavenAccent(cx, gx + cryShake, gy, drawH, theme().accent);
-    if (flightT > 0) {
-      // Existing butterfly-flight power-up glow (unchanged; not from trophy wings)
-      cx.globalAlpha = 0.35 + 0.2 * Math.sin(performance.now() / 120);
-      cx.strokeStyle = '#f078be';
-      cx.lineWidth = 3;
-      cx.beginPath();
-      cx.ellipse(gx, gy - drawH * 0.55, drawH * 0.28, drawH * 0.4, 0, 0, 7);
-      cx.stroke();
-      cx.globalAlpha = 1;
+    // World hair / outfit accent — skip during jetpack (head redraw already clean)
+    if (!tickled && goalCelebrateT <= 0 && flightT <= 0) {
+      drawHavenAccent(cx, hxDraw, gy, drawH, theme().accent);
     }
-    // One-time wings label AFTER Haven so legs never cover it; skip on results
-    if (showWings) maybeShowWingsIntroLabel(cx);
+    // No sparkles/flowers over the wing plate while flying (Ted: keep the wing clean).
 
     // Rescued chicks hop happily right behind Haven
     if (chickFollowers.length) {
@@ -2532,8 +3154,11 @@ const HGRunner = (() => {
       });
     }
 
+    drawChaser(cx);
+
     // Near obstacles AFTER Haven — fixes visual overlap on logs in her lane
-    nearObs.forEach(drawEntity);
+    // (skipped while flying; already drawn under wings above)
+    if (flightT <= 0) nearObs.forEach(drawEntity);
 
     // Collect sparkles + celebration butterflies (never confetti)
     sparks.forEach((s) => {
@@ -2545,39 +3170,169 @@ const HGRunner = (() => {
       cx.fill();
     });
     cx.globalAlpha = 1;
-    celeButterflies.forEach((b, i) => {
-      cx.globalAlpha = Math.max(0, b.life);
-      const flap = ((b.t * 10) | 0) % 2;
-      const img = Assets && Assets.get && (
-        Assets.get(flap ? 'butterfly02' : 'butterfly01')
-        || Assets.get('bugButterfly')
-      );
-      if (img && img.width) {
-        const bob = Math.sin(b.t * 8) * 3;
-        const h = 22;
-        const w = h * (img.width / img.height);
-        cx.drawImage(img, b.x - w / 2, b.y - h / 2 + bob, w, h);
-      } else {
-        cx.fillStyle = b.color;
-        cx.beginPath();
-        cx.ellipse(b.x, b.y, 8, 5, Math.sin(b.t * 8) * 0.4, 0, 7);
-        cx.fill();
-      }
-    });
-    cx.globalAlpha = 1;
+    // Skip celebration butterflies while flying — they clutter the wing center.
+    if (flightT <= 0) {
+      celeButterflies.forEach((b, i) => {
+        cx.globalAlpha = Math.max(0, b.life);
+        const flap = ((b.t * 10) | 0) % 2;
+        const img = Assets && Assets.get && (
+          Assets.get(flap ? 'butterfly02' : 'butterfly01')
+          || Assets.get('bugButterfly')
+        );
+        if (img && img.width) {
+          const bob = Math.sin(b.t * 8) * 3;
+          const h = 22;
+          const w = h * (img.width / img.height);
+          cx.drawImage(img, b.x - w / 2, b.y - h / 2 + bob, w, h);
+        } else {
+          cx.fillStyle = b.color;
+          cx.beginPath();
+          cx.ellipse(b.x, b.y, 8, 5, Math.sin(b.t * 8) * 0.4, 0, 7);
+          cx.fill();
+        }
+      });
+      cx.globalAlpha = 1;
+    }
+
+    drawSpeedLines(cx);
+    drawFlyPicks(cx, Assets);
+    cx.restore(); // end screen shake; the HUD stays still
 
     // M9: removed legacy slim sun timer bar (duplicate under Goal HUD / pennants)
-    drawFlowerGoalHud(cx);
-    drawWorldNameHud(cx);
-    drawKidSwipeHint(cx);
-    drawLivesHud(cx);
-    drawComboHud(cx);
+    // The goal card says all of this first; the words on the path wait until she taps Go
+    if (!goalCard) {
+      drawFlowerGoalHud(cx);
+      if (duskT < 5) drawWorldNameHud(cx);
+      drawKidSwipeHint(cx);
+      drawSwipeArrowPair(cx);
+      drawCallout(cx);
+      if (calloutT <= 0) drawComboHud(cx); // same spot as the callout: one at a time
+    }
+    drawKneesHud(cx);
     drawPowerHud(cx);
     drawChickHud(cx);
-    if (goalCelebrateT > 0) drawGoalCelebrate(cx);
+    if (goalCelebrateT > 0 && !inLevel) drawGoalCelebrate(cx);
+    if (goalCard) drawGoalCard(cx, Assets);
 
     // Results panel can be deferred so host can paint butterflies behind the card
     if (ended && !(opts && opts.skipResults)) drawResults(cx, Assets, W, H, playTop);
+  }
+
+  /**
+   * Logs and fences run right across the lane, so it is plain which lane they block.
+   * Hay, rocks and wheelbarrows stand tall: those she goes around.
+   */
+  function drawObstacle(cx, Assets, e, x, y, sc, laneW) {
+    if (e.type === 'branch') { drawBranch(cx, x, y, sc, laneW); return; }
+    const img = imgFor(Assets, ART.obs(e.type));
+    let h = propHeight('ob', e.type, sc);
+    if (!img || !img.width) { drawObstacleFallback(cx, e, x, y, sc * PROP_SCALE); return; }
+    cx.fillStyle = 'rgba(40, 28, 12, 0.3)';
+    cx.beginPath();
+    cx.ellipse(x, y + 2, laneW * 0.46, Math.max(5, 9 * sc), 0, 0, 7);
+    cx.fill();
+    const one = h * (img.width / img.height);
+    if (e.type !== 'fence' && e.type !== 'log') {
+      const w = Math.min(one, laneW * 1.02);
+      h = w * (img.height / img.width);
+      cx.drawImage(img, x - w / 2, y - h, w, h);
+      return;
+    }
+    // The art has a little empty edge, so pieces overlap to join up
+    const n = Math.max(1, Math.round(laneW / (one * 0.86)));
+    const w = Math.min(laneW / (n * 0.86 + 0.14) * 1.06, one * 1.25);
+    const span = w * 0.86;
+    const ph = Math.min(h, w * (img.height / img.width) * 1.15);
+    for (let i = 0; i < n; i++) cx.drawImage(img, x + (i - (n - 1) / 2) * span - w / 2, y - ph, w, ph);
+  }
+
+  /** A blossom branch across two posts: swipe down to go under. */
+  function drawBranch(cx, x, y, sc, laneW) {
+    const h = H * HAVEN_H_RATIO * 1.02 * sc;
+    const half = laneW * 0.47;
+    const bar = y - h * 0.86;
+    cx.save();
+    cx.lineCap = 'round';
+    cx.lineJoin = 'round';
+    cx.fillStyle = 'rgba(40, 28, 12, 0.28)';
+    [-1, 1].forEach((side) => {
+      cx.beginPath(); cx.ellipse(x + side * half, y + 1, h * 0.1, h * 0.035, 0, 0, 7); cx.fill();
+    });
+    const wood = (w, col) => {
+      cx.strokeStyle = col; cx.lineWidth = w;
+      cx.beginPath();
+      cx.moveTo(x - half, y); cx.lineTo(x - half, bar);
+      cx.moveTo(x + half, y); cx.lineTo(x + half, bar);
+      cx.moveTo(x - half * 1.1, bar + h * 0.02);
+      cx.quadraticCurveTo(x, bar - h * 0.07, x + half * 1.1, bar + h * 0.02);
+      cx.stroke();
+    };
+    wood(h * 0.105, '#4a2c14');
+    wood(h * 0.07, '#a06a38');
+    const n = Math.max(5, Math.round(half * 2 / (h * 0.2)));
+    for (let i = 0; i <= n; i++) {
+      const u = i / n * 2 - 1;
+      const lx = x + u * half * 1.05;
+      const drop = h * (i % 2 ? 0.2 : 0.11);
+      cx.fillStyle = i % 2 ? '#5fae4c' : '#7cc45a';
+      cx.strokeStyle = '#3c7a30';
+      cx.lineWidth = Math.max(1, h * 0.012);
+      cx.beginPath();
+      cx.moveTo(lx - h * 0.09, bar);
+      cx.quadraticCurveTo(lx - h * 0.1, bar + drop, lx, bar + drop + h * 0.05);
+      cx.quadraticCurveTo(lx + h * 0.1, bar + drop, lx + h * 0.09, bar);
+      cx.closePath(); cx.fill(); cx.stroke();
+    }
+    for (let i = 0; i < n; i++) {
+      const u = (i + 0.5) / n * 2 - 1;
+      drawDaisy(cx, x + u * half, bar + h * (0.02 + 0.05 * (i % 2)), h * 0.075, i % 2 ? '#ff9fb2' : '#ffffff');
+    }
+    cx.restore();
+  }
+
+  function drawDaisy(cx, x, y, r, petals) {
+    cx.fillStyle = petals;
+    for (let i = 0; i < 6; i++) {
+      const a = i * Math.PI / 3;
+      cx.beginPath(); cx.arc(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.42, 0, 7); cx.fill();
+    }
+    cx.fillStyle = '#ffc928';
+    cx.beginPath(); cx.arc(x, y, r * 0.38, 0, 7); cx.fill();
+  }
+
+  const fireflyArt = [1, 2].map((n) => { const im = new Image(); im.src = './assets/runner/firefly-' + n + '.webp'; return im; });
+  /** A smiling firefly with a tail light that breathes. s = body size on screen; turn = -1 faces left. */
+  function drawFirefly(cx, x, y, s, turn) {
+    const now = performance.now();
+    const pulse = 0.78 + 0.22 * Math.sin(now / 260 + x * 0.05);
+    const side = turn < 0 ? -1 : 1;
+    const gx = x - side * s * 0.42, gy = y + s * 0.38; // the light sits in the tail
+    const g = cx.createRadialGradient(gx, gy, 1, gx, gy, s * 1.15);
+    g.addColorStop(0, 'rgba(255, 246, 160, ' + (0.9 * pulse).toFixed(2) + ')');
+    g.addColorStop(0.4, 'rgba(255, 220, 90, ' + (0.36 * pulse).toFixed(2) + ')');
+    g.addColorStop(1, 'rgba(255, 214, 80, 0)');
+    cx.fillStyle = g;
+    cx.beginPath(); cx.arc(gx, gy, s * 1.15, 0, 7); cx.fill();
+    const im = fireflyArt[((now / 70 + x) | 0) & 1];
+    if (!im.naturalWidth) return;
+    cx.save();
+    cx.translate(x, y);
+    cx.scale(side, 1);
+    cx.rotate(Math.sin(now / 420 + x * 0.03) * 0.07);
+    cx.drawImage(im, -s * 0.95, -s * 0.95, s * 1.9, s * 1.9);
+    cx.restore();
+  }
+
+  /** What she is picking in this world, flower or firefly, standing on (x, y). */
+  function drawPick(cx, Assets, type, x, y, h) {
+    if (type === 'firefly') drawFirefly(cx, x, y - h * 0.5, h * 0.7);
+    else drawSprite(cx, imgFor(Assets, ART.flower(type)), x, y, h);
+  }
+
+  function drawCoin(cx, x, y, r) {
+    cx.fillStyle = '#ffd23c'; cx.strokeStyle = '#9a6a12'; cx.lineWidth = Math.max(1.5, r * 0.14);
+    cx.beginPath(); cx.arc(x, y, r, 0, 7); cx.fill(); cx.stroke();
+    drawDaisy(cx, x, y, r * 0.62, '#fff8e0');
   }
 
   function kitImg(Assets, keys) {
@@ -2662,149 +3417,381 @@ const HGRunner = (() => {
 
   function drawPowerIcon(cx, e, x, y, sc) {
     const bob = Math.sin(performance.now() / 160 + e.z) * 5 * sc;
-    const r = 18 * sc;
-    cx.fillStyle = e.type === 'magnet' ? 'rgba(255,180,60,0.9)' : 'rgba(240,120,190,0.9)';
+    const h = propHeight('flower', 'power', sc) * 0.72;
+    const cy = y - h * 0.62 - bob;
+    const can = e.type === 'magnet';
+    // Golden glow marks it as special; the picture says what it does
+    const glow = cx.createRadialGradient(x, cy, 2, x, cy, h * 0.85);
+    glow.addColorStop(0, 'rgba(255, 250, 200, 0.95)');
+    glow.addColorStop(0.55, can ? 'rgba(130, 205, 255, 0.55)' : 'rgba(255, 210, 120, 0.55)');
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    cx.fillStyle = glow;
     cx.beginPath();
-    cx.arc(x, y - r - bob, r, 0, 7);
+    cx.arc(x, cy, h * 0.85, 0, 7);
     cx.fill();
-    cx.strokeStyle = '#1e1814';
-    cx.lineWidth = 2;
-    cx.stroke();
-    if (e.type === 'magnet') {
-      // Watering can silhouette
-      cx.fillStyle = '#4a90d9';
-      cx.fillRect(x - 8 * sc, y - r - bob - 4 * sc, 12 * sc, 10 * sc);
-      cx.fillRect(x + 2 * sc, y - r - bob - 8 * sc, 10 * sc, 4 * sc);
-    } else {
-      cx.fillStyle = '#f078be';
-      cx.beginPath();
-      cx.ellipse(x - 5 * sc, y - r - bob, 7 * sc, 5 * sc, -0.4, 0, 7);
-      cx.ellipse(x + 5 * sc, y - r - bob, 7 * sc, 5 * sc, 0.4, 0, 7);
-      cx.fill();
+    // Ted: glowing flight butterfly never dress-pink — yellow/orange kit only
+    const img = kitImg(Assets_ref, can
+      ? ['wateringCan']
+      : ['kitBflyYellowComposite', 'kitBflyOrangeComposite', 'butterfly02', 'butterfly01']);
+    if (img && img.width) {
+      const w = Math.min(h * 1.25, h * (img.width / img.height));
+      const ih = w * (img.height / img.width);
+      cx.drawImage(img, x - w / 2, cy - ih / 2, w, ih);
     }
   }
 
   /**
-   * Realistic orange monarch wings BEHIND Haven (Ted Option B / v0.1.90).
-   * Franz kit left/right sprites upright like a jetpack. Goldilocks size:
-   * tops at mid-hair / just below pigtails (below crown; above shoulders),
-   * span well past arms/basket, large lower wings to shoes with pattern visible.
-   * Drawn before Haven so body, arms, basket and hair stay in front.
-   * No procedural ovals — if kit art is missing, draw nothing.
+   * Ted T: one wing shield in FRONT covering her whole body (neck → feet).
+   * Left + right wings share a hinge and overlap at the spine (no cute butterfly
+   * face — that kit body faces the camera). Haven's body is not drawn underneath.
+   */
+  /** Half-width of composite butterfly art (opaque tips ≈ x 44..468 on 512 canvas). */
+  function wingHalfWidth(scX) {
+    return Math.max(36, (256 - 40) * scX + 2);
+  }
+
+  /** Clamp butterfly center so both tips stay on screen in every lane. */
+  function clampWingCenterX(gx, halfW) {
+    const pad = 6;
+    const minX = pad + halfW;
+    const maxX = W - pad - halfW;
+    if (maxX <= minX) return W * 0.5;
+    return Math.max(minX, Math.min(maxX, gx));
+  }
+
+  /** Last boost draw metrics (visreg / shots) — wing span ≈ Haven shoulders. */
+  let lastBoostDraw = null;
+
+  /**
+   * Ted 194 Batch K: haven-boost-multi-1..4 — full figure with clean wings on her back.
+   * Draw like haven-run frames (same feet / drawH), flap ~10/sec.
+   */
+  function drawBoostFlap(cx, gx, gy, drawH, leanTilt, Assets) {
+    const A = Assets || window.Assets;
+    const frame = 1 + (((performance.now() / 100) | 0) % 4);
+    const key = 'runner_haven_boost_multi_' + frame;
+    let img = A && A.get && A.get(key);
+    if (!(img && img.width)) {
+      try {
+        if (A && A.loadKeys) {
+          A.loadKeys([
+            'runner_haven_boost_multi_1', 'runner_haven_boost_multi_2',
+            'runner_haven_boost_multi_3', 'runner_haven_boost_multi_4'
+          ]);
+        }
+      } catch (e) {}
+      img = A && A.get && A.get(key);
+    }
+    if (!(img && img.width)) return false;
+    // Same footing as run frames — feet at gy, height = drawH (scales with Haven 0.272)
+    const dw = drawH * (img.width / img.height);
+    const dh = drawH;
+    const wx = clampWingCenterX(gx, dw * 0.48);
+    const top = gy - dh;
+    cx.save();
+    if (leanTilt) {
+      cx.translate(wx, gy);
+      cx.rotate(leanTilt * 0.1);
+      cx.drawImage(img, -dw / 2, -dh, dw, dh);
+    } else {
+      cx.drawImage(img, wx - dw / 2, top, dw, dh);
+    }
+    cx.restore();
+    lastBoostDraw = { wx, top, dw, dh, drawH, shoulderW: dw * 0.62, wingSpan: dw, havenH: drawH, frame };
+    return true;
+  }
+
+  /**
+   * Ted 193 fallback: ONE finished boost PNG — multi-color lobes on her BACK.
+   * Used only when Batch K flap frames are missing.
+   */
+  function drawBakedBoost(cx, gx, gy, drawH, leanTilt) {
+    const keys = [
+      'runner_haven_boost_multi',
+      // Fallbacks keep a one-piece bake if multi missing (never pink kit by default)
+      'runner_haven_boost_orange', 'runner_haven_boost_blue', 'runner_haven_boost_yellow'
+    ];
+    let img = null;
+    for (let i = 0; i < keys.length; i++) {
+      img = Assets && Assets.get && Assets.get(keys[i]);
+      if (img && img.width) break;
+      img = null;
+    }
+    if (!(img && img.width)) {
+      try {
+        if (Assets && Assets.loadKeys) {
+          Assets.loadKeys([
+            'runner_haven_boost_multi',
+            'runner_haven_boost_orange', 'runner_haven_boost_blue',
+            'runner_haven_boost_yellow', 'runner_haven_boost_pink'
+          ]);
+        }
+      } catch (e) {}
+      for (let i = 0; i < keys.length; i++) {
+        img = Assets && Assets.get && Assets.get(keys[i]);
+        if (img && img.width) break;
+        img = null;
+      }
+    }
+    if (!(img && img.width)) {
+      // Fallback only if bake missing — still one piece, no head overlay
+      return drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt);
+    }
+    // Body width (shoulders→hips span) — wider than head (~0.3), not full height
+    const bodyW = drawH * 0.62;
+    const sc = bodyW / img.width;
+    let dw = img.width * sc;
+    let dh = img.height * sc;
+    if (dw > W * 0.78) {
+      const f = (W * 0.78) / dw;
+      dw *= f; dh *= f;
+    }
+    const wx = clampWingCenterX(gx, dw * 0.48);
+    // Ted 193: wings on her BACK — nest the wing V under her head so only the
+    // back of her head peeks at the top; most of Haven shows around/through.
+    // (Bake is wings-only; Haven's drawn head is the peek.)
+    const neckY = gy - drawH * 0.78;
+    const top = neckY - dh * 0.22;
+    // Soft contact shadow under the figure (only extra draw)
+    cx.save();
+    cx.fillStyle = 'rgba(40, 28, 12, 0.22)';
+    cx.beginPath();
+    cx.ellipse(wx, gy + 2, Math.max(18, dw * 0.28), Math.max(5, drawH * 0.028), 0, 0, 7);
+    cx.fill();
+    cx.restore();
+    cx.save();
+    if (leanTilt) {
+      cx.translate(wx, top + dh * 0.55);
+      cx.rotate(leanTilt * 0.1);
+      cx.drawImage(img, -dw / 2, -dh * 0.55, dw, dh);
+    } else {
+      cx.drawImage(img, wx - dw / 2, top, dw, dh);
+    }
+    cx.restore();
+    lastBoostDraw = { wx, top, dw, dh, drawH, shoulderW: bodyW, wingSpan: dw, havenH: drawH };
+    return wx;
+  }
+
+  /** Force alpha=255 on painted pixels only; strip navy T / mid+lower sliver completely. */
+  const opaqueWingCache = Object.create(null);
+  function opaqueWingPaint(img, key) {
+    if (!img || !img.width) return null;
+    const k = key + ':v11:' + img.width + 'x' + img.height;
+    if (opaqueWingCache[k]) return opaqueWingCache[k];
+    try {
+      const c = document.createElement('canvas');
+      c.width = img.width | 0;
+      c.height = img.height | 0;
+      const x = c.getContext('2d');
+      x.drawImage(img, 0, 0);
+      const id = x.getImageData(0, 0, c.width, c.height);
+      const d = id.data;
+      const w = c.width | 0;
+      const h = c.height | 0;
+      // Mid seam + below hinge (Ted: navy sliver between AND under the wings)
+      const x0 = (w * 0.26) | 0;
+      const x1 = (w * 0.74) | 0;
+      const spine0 = (w * 0.38) | 0;
+      const spine1 = (w * 0.62) | 0;
+      const y0 = (h * 0.02) | 0;
+      const y1 = (h * 0.99) | 0;
+      // Extra: lower notch between wing lobes (where navy most often leaks)
+      const notchY0 = (h * 0.42) | 0;
+      const notchY1 = (h * 0.95) | 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const px = ((i / 4) % w) | 0;
+        const py = ((i / 4) / w) | 0;
+        const a = d[i + 3];
+        if (a <= 8) continue;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = (r + g + b) / 3;
+        const spread = Math.max(r, g, b) - Math.min(r, g, b);
+        const navyBias = b >= r && b >= g && b > 40;
+        // Spine column: wipe ALL dark / navy body + T-fill (Ted: no navy between wings)
+        if (px >= spine0 && px < spine1 && py >= y0 && py < y1) {
+          if (lum < 175 || (navyBias && lum < 210) || (spread < 40 && lum < 140)) {
+            d[i + 3] = 0;
+            continue;
+          }
+        }
+        // Lower cleft between upper/lower lobes — wipe any navy/dark wedge
+        if (px >= spine0 - 12 && px < spine1 + 12 && py >= notchY0 && py < notchY1
+          && (navyBias && lum < 190 || lum < 100)) {
+          d[i + 3] = 0;
+          continue;
+        }
+        if (px >= x0 && px < x1 && py >= y0 && py < y1) {
+          // Dark navy / near-black fill (including muted blue-navy slivers)
+          const navy = navyBias && lum < 145 && spread < 100;
+          const dark = lum < 90 && spread < 65;
+          if (navy || dark) {
+            d[i + 3] = 0;
+            continue;
+          }
+        }
+        d[i + 3] = 255;
+      }
+      x.putImageData(id, 0, 0);
+      opaqueWingCache[k] = c;
+      return c;
+    } catch (e) {
+      return img;
+    }
+  }
+
+  /**
+   * Ted: ONE painted wing composite (L/R slid together in the PNG so bases meet).
+   * No navy T-fill. Top V open for the v0.1.159 rear head.
    */
   function drawMonarchRunnerWings(cx, gx, gy, drawH, leanTilt) {
-    const left = Assets && Assets.get && Assets.get('kitBflyOrangeLeft');
-    const right = Assets && Assets.get && Assets.get('kitBflyOrangeRight');
-    if (!(left && left.width && right && right.width)) {
-      // Eager-load kit wings for the next frame; never fall back to oval art
+    const kitName = COSTUMES[worldId] ? COSTUMES[worldId].kit : 'Orange';
+    const kit = 'kitBfly' + kitName;
+    let comp = Assets && Assets.get && Assets.get(kit + 'Composite');
+    if (!(comp && comp.width)) {
       try {
         if (Assets && Assets.ensureScene) Assets.ensureScene('runner');
         if (Assets && Assets.loadKeys) {
-          Assets.loadKeys(['kitBflyOrangeLeft', 'kitBflyOrangeRight']);
+          Assets.loadKeys([
+            'kitBflyOrangeComposite', 'kitBflyBlueComposite',
+            'kitBflyYellowComposite', 'kitBflyPinkComposite'
+          ]);
         }
       } catch (e) {}
-      return;
+      comp = Assets && Assets.get && Assets.get(kit + 'Composite');
+      if (!(comp && comp.width)) return gx;
     }
+    const paint = opaqueWingPaint(comp, kit) || comp;
     const hinge = (Assets.kitButterflyHinge && Assets.kitButterflyHinge())
       || (window.KIT_BFLY_HINGE) || { x: 256, y: 246, canvas: 512 };
     const canvas = hinge.canvas || 512;
     const hx = hinge.x;
     const hy = hinge.y;
-    // Kit content y≈40..386 (346px). Goldilocks between 088 (sc≈1.02) and 089 (sc≈0.58).
-    // Match approved ratios: wingH/char≈1.21, wingW/char≈1.05; tops ~45px below pigtail ties.
-    const contentH = 346;
-    // Approved left panel: tops mid-hair / just below pigtails; span past arms; tips ≈ shoes.
-    const scY = (drawH * 1.05) / contentH;
-    const scX = (drawH * 1.06) / contentH;
-    const wingTopY = gy - drawH * 0.86;
-    const hingeY = wingTopY - (40 - hy) * scY;
-    // Soft breathe — keep wings readable as open monarchs, not flapping closed
-    const flap = 0.97 + 0.03 * Math.sin(performance.now() / 220);
+    const upperPx = 182;
+    const lowerPx = 160;
+    const spanPx = upperPx + lowerPx;
+    const neckY = gy - drawH * 0.90;
+    // Fallback path matches baked body-width span (Ted 193)
+    const shoulderW = drawH * 0.62;
+    let sc = shoulderW / Math.max(1, wingHalfWidth(1) * 2);
+    let scX = sc;
+    let scY = sc * (spanPx / 300);
+    for (let guard = 0; guard < 8; guard++) {
+      const halfTry = wingHalfWidth(scX);
+      if (halfTry * 2 + 16 <= Math.min(W * 0.72, shoulderW * 1.15)) break;
+      const factor = Math.max(0.5, Math.min(W * 0.72, shoulderW * 1.15) / (halfTry * 2));
+      scX *= factor;
+      scY *= factor;
+    }
+    const halfW = wingHalfWidth(scX);
+    const wx = clampWingCenterX(gx, halfW);
+    const hingeY = neckY + upperPx * scY * 0.55;
     cx.save();
-    cx.translate(gx, hingeY);
-    if (leanTilt) cx.rotate(leanTilt * 0.28);
-    cx.scale(scX * flap, scY);
+    cx.translate(wx, hingeY);
+    if (leanTilt) cx.rotate(leanTilt * 0.12);
+    cx.save();
+    cx.scale(scX, scY);
     cx.translate(-hx, -hy);
-    cx.drawImage(left, 0, 0, canvas, canvas);
-    cx.drawImage(right, 0, 0, canvas, canvas);
+    cx.globalAlpha = 1;
+    cx.drawImage(paint, 0, 0, canvas, canvas);
     cx.restore();
+    cx.restore();
+    drawMonarchRunnerWings._last = {
+      wx, neckY, hingeY, scY, halfW,
+      gapW: Math.max(18, 48 * scY),
+      notchY: neckY + 14 * scY
+    };
+    lastBoostDraw = { wx, top: neckY, dw: halfW * 2, dh: spanPx * scY, drawH, shoulderW, wingSpan: halfW * 2, havenH: drawH };
+    return wx;
   }
 
-  /**
-   * One-time "Butterfly wings!" label — fully below Haven's feet, never on results.
-   * Drawn after Haven so her legs cannot cover the text.
-   */
-  function maybeShowWingsIntroLabel(cx) {
-    if (ended) return; // do not show behind Basket Full! / results card
-    let ex = null;
-    try { ex = window.HavensGarden && HavensGarden.getExtras && HavensGarden.getExtras(); } catch (e) {}
-    if (!ex) return;
-    if (ex.seenRunnerWingsIntro) {
-      if (wingsIntroLabelT > 0) wingsIntroLabelT = Math.max(0, wingsIntroLabelT - 1 / 60);
-      else return;
-    } else {
-      ex.seenRunnerWingsIntro = 1;
-      wingsIntroLabelT = 3.2;
+  function drawJetpackHead(cx, gx, gy, drawH) {
+    const meta = drawMonarchRunnerWings._last || {};
+    const notchY = meta.notchY != null ? meta.notchY : (gy - drawH * 0.82);
+    let paint = Assets && Assets.get && (
+      Assets.get('runner_haven_boost_head') || Assets.get('havenBoostHead')
+    );
+    if (!(paint && paint.width)) {
       try {
-        if (window.HavensGarden && HavensGarden.SAVE && HavensGarden.persist) {
-          HavensGarden.persist('wings-intro');
-        }
-      } catch (e2) {}
+        if (Assets && Assets.loadKeys) Assets.loadKeys(['runner_haven_boost_head']);
+      } catch (e) {}
+      paint = Assets && Assets.get && Assets.get('runner_haven_boost_head');
     }
-    if (wingsIntroLabelT <= 0) return;
-    const a = Math.min(1, wingsIntroLabelT / 0.4);
-    const label = 'Butterfly wings!';
+    // Natural rear-head size like v0.1.159 — not a tiny tan blob in the V
+    const headW = Math.max(68, Math.min(drawH * 0.56, W * 0.32));
+    if (paint && paint.width) {
+      const headH = headW * (paint.height / paint.width);
+      // Nest scalp into the V; pigtails + red ties read at full painted size
+      const top = notchY - headH * 0.78;
+      cx.drawImage(paint, gx - headW / 2, top, headW, headH);
+      return;
+    }
+    // Fallback: soft painted blonde rear head (never a flat beige ball)
+    const headH = headW * 0.95;
+    const cx0 = gx;
+    const cy0 = notchY - headH * 0.22;
     cx.save();
-    cx.globalAlpha = a;
-    cx.font = '800 14px Fredoka, system-ui, sans-serif';
-    const tw = Math.max(128, cx.measureText(label).width + 28);
-    const lx = (W - tw) / 2;
-    // Concept B: fixed band below Haven's feet (havenFootY ≈ 0.83H)
-    const ly = Math.min(H - 36, havenFootY() + 18);
-    cx.fillStyle = '#FFF8E7';
-    cx.strokeStyle = '#e87820';
-    cx.lineWidth = 2.4;
-    const rr = 10;
-    const lh = 28;
+    const grad = cx.createRadialGradient(cx0 - headW * 0.1, cy0 - headH * 0.15, headW * 0.1, cx0, cy0, headW * 0.55);
+    grad.addColorStop(0, '#F3DE9A');
+    grad.addColorStop(0.45, '#E8C878');
+    grad.addColorStop(0.8, '#D4A85A');
+    grad.addColorStop(1, '#C09048');
+    cx.fillStyle = grad;
     cx.beginPath();
-    cx.moveTo(lx + rr, ly);
-    cx.arcTo(lx + tw, ly, lx + tw, ly + lh, rr);
-    cx.arcTo(lx + tw, ly + lh, lx, ly + lh, rr);
-    cx.arcTo(lx, ly + lh, lx, ly, rr);
-    cx.arcTo(lx, ly, lx + tw, ly, rr);
-    cx.closePath();
+    cx.ellipse(cx0, cy0, headW * 0.42, headH * 0.48, 0, 0, 7);
     cx.fill();
+    cx.strokeStyle = 'rgba(150, 110, 55, 0.55)';
+    cx.lineWidth = Math.max(1, headW * 0.03);
+    cx.beginPath();
+    cx.moveTo(cx0, cy0 - headH * 0.42);
+    cx.lineTo(cx0, cy0 + headH * 0.2);
     cx.stroke();
-    cx.fillStyle = '#5a3820';
-    cx.textAlign = 'center';
-    cx.textBaseline = 'middle';
-    cx.fillText(label, W / 2, ly + lh / 2 + 1);
+    cx.strokeStyle = 'rgba(180, 140, 70, 0.45)';
+    cx.lineWidth = Math.max(1, headW * 0.025);
+    for (const s of [-1, 1]) {
+      cx.beginPath();
+      cx.moveTo(cx0 + s * headW * 0.04, cy0 - headH * 0.35);
+      cx.quadraticCurveTo(cx0 + s * headW * 0.28, cy0 - headH * 0.05, cx0 + s * headW * 0.34, cy0 + headH * 0.18);
+      cx.stroke();
+    }
+    for (const s of [-1, 1]) {
+      const px = cx0 + s * headW * 0.38;
+      const py = cy0 - headH * 0.18;
+      cx.fillStyle = '#E8C878';
+      cx.beginPath();
+      cx.moveTo(px - s * headW * 0.02, py);
+      cx.quadraticCurveTo(px + s * headW * 0.16, py - headH * 0.12, px + s * headW * 0.14, py + headH * 0.1);
+      cx.quadraticCurveTo(px + s * headW * 0.06, py + headH * 0.16, px - s * headW * 0.02, py + headH * 0.06);
+      cx.closePath();
+      cx.fill();
+      cx.fillStyle = '#E03A3A';
+      cx.beginPath();
+      cx.ellipse(px + s * headW * 0.02, py + headH * 0.02, headW * 0.07, headH * 0.055, 0, 0, 7);
+      cx.fill();
+    }
     cx.restore();
   }
 
   function drawHavenAccent(cx, x, y, h, accent) {
-    // Clear kid-readable hairpiece above Haven's head
+    // Ted: Haven's look is short pigtails + red ties only — never a hair clip / bee / daisy
+    if (!accent || accent === 'none' || accent === 'classic'
+        || accent === 'butterfly' || accent === 'bee' || accent === 'daisy') {
+      return;
+    }
     const hx = x;
     const hy = y - h * 0.92;
     if (accent === 'butterfly') {
-      // Butterfly hairpiece — pink wings on a headband
-      cx.strokeStyle = '#5a4030';
-      cx.lineWidth = 2.5;
-      cx.beginPath();
-      cx.arc(hx, hy + h * 0.04, h * 0.12, Math.PI * 1.1, Math.PI * 1.9);
-      cx.stroke();
-      cx.fillStyle = '#f078be';
-      cx.beginPath();
-      cx.ellipse(hx - h * 0.06, hy - h * 0.02, h * 0.09, h * 0.06, -0.5, 0, 7);
-      cx.ellipse(hx + h * 0.06, hy - h * 0.02, h * 0.09, h * 0.06, 0.5, 0, 7);
-      cx.fill();
-      cx.fillStyle = '#fffaf0';
-      cx.beginPath();
-      cx.ellipse(hx - h * 0.06, hy - h * 0.02, h * 0.04, h * 0.028, -0.5, 0, 7);
-      cx.ellipse(hx + h * 0.06, hy - h * 0.02, h * 0.04, h * 0.028, 0.5, 0, 7);
-      cx.fill();
-      cx.fillStyle = '#2A2218';
-      cx.beginPath(); cx.arc(hx, hy + h * 0.01, h * 0.018, 0, 7); cx.fill();
+      // A real butterfly resting in her hair, same art as the rest of the meadow
+      const bf = kitImg(Assets_ref, ['butterfly01', 'bugButterfly']);
+      if (bf && bf.width) {
+        const bh = h * 0.2;
+        const bw = bh * (bf.width / bf.height);
+        cx.save();
+        cx.translate(hx + h * 0.05, hy + h * 0.03);
+        cx.rotate(0.22);
+        cx.scale(0.88 + 0.12 * Math.sin(performance.now() / 240), 1);
+        cx.drawImage(bf, -bw / 2, -bh / 2, bw, bh);
+        cx.restore();
+      }
     } else if (accent === 'bee') {
       // Bee headband with antennae + striped bee
       cx.strokeStyle = '#5a4030';
@@ -2863,89 +3850,574 @@ const HGRunner = (() => {
   }
 
   function drawChickHud(cx) {
+    // Ted: no bare "Home 2" debug chip — show a tiny chick icon row instead
     if (chicksCarried <= 0 && chicksRescuedRun <= 0) return;
     const y = playTop + 236;
+    const n = chicksCarried > 0 ? chicksCarried : chicksRescuedRun;
+    const rescued = chicksCarried <= 0;
     cx.save();
-    cx.font = '800 13px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
-    const label = chicksCarried > 0
-      ? ('Chicks ' + chicksCarried)
-      : ('Home ' + chicksRescuedRun);
-    const tw = Math.max(72, cx.measureText(label).width + 16);
-    cx.fillStyle = 'rgba(255,250,240,0.92)';
-    cx.fillRect(12, y, tw, 22);
-    cx.strokeStyle = '#1e1814';
-    cx.lineWidth = 2;
-    cx.strokeRect(12, y, tw, 22);
-    cx.fillStyle = '#1e1814';
-    cx.fillText(label, 18, y + 16);
+    for (let i = 0; i < n; i++) {
+      const x = 16 + i * 22;
+      cx.fillStyle = rescued ? '#ffe08a' : '#fff8e7';
+      cx.strokeStyle = '#2A2218';
+      cx.lineWidth = 1.8;
+      cx.beginPath();
+      cx.arc(x, y + 10, 9, 0, 7);
+      cx.fill();
+      cx.stroke();
+      cx.fillStyle = '#1e1814';
+      cx.font = '800 11px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.fillText('🐥', x, y + 14);
+    }
     cx.restore();
   }
 
   function drawPowerHud(cx) {
     if (magnetT <= 0 && flightT <= 0) return;
-    // Below kid swipe tip + lives row
+    // Kid-friendly: colored timer pip only — no "Flying!" debug label
     const y = playTop + 208;
     cx.save();
-    cx.font = '800 13px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
     if (magnetT > 0) {
       cx.fillStyle = 'rgba(255,250,240,0.92)';
-      cx.fillRect(12, y, 118, 22);
+      cx.fillRect(12, y, 118, 18);
+      cx.fillStyle = '#7ec8ff';
+      cx.fillRect(14, y + 2, 114 * Math.min(1, magnetT / 6), 14);
       cx.strokeStyle = '#1e1814';
-      cx.strokeRect(12, y, 118, 22);
-      cx.fillStyle = '#1e1814';
-      cx.fillText('Can magnet ' + Math.ceil(magnetT) + 's', 18, y + 16);
+      cx.lineWidth = 2;
+      cx.strokeRect(12, y, 118, 18);
     }
     if (flightT > 0) {
-      const yy = magnetT > 0 ? y + 26 : y;
+      const yy = magnetT > 0 ? y + 24 : y;
       cx.fillStyle = 'rgba(255,250,240,0.92)';
-      cx.fillRect(12, yy, 118, 22);
+      cx.fillRect(12, yy, 118, 18);
+      cx.fillStyle = COSTUMES[worldId].dot;
+      cx.fillRect(14, yy + 2, 114 * (flightT / COSTUME_SEC), 14);
       cx.strokeStyle = '#1e1814';
-      cx.strokeRect(12, yy, 118, 22);
+      cx.lineWidth = 2;
+      cx.strokeRect(12, yy, 118, 18);
+      // Tiny wing pip so kids know what the bar is
       cx.fillStyle = '#1e1814';
-      cx.fillText('Flight ' + Math.ceil(flightT) + 's', 18, yy + 16);
+      cx.font = '800 12px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'left';
+      cx.fillText('🦋', 16, yy + 14);
+    }
+    cx.restore();
+  }
+
+  /** Cartoon bandage (peach pad + soft dots) — never a medical red cross. */
+  function drawBandageIcon(cx, cx0, cy0, size, on, pop) {
+    const s = size * (pop || 1);
+    const hw = s * 0.50;
+    const hh = s * 0.30;
+    cx.save();
+    cx.translate(cx0, cy0);
+    cx.rotate(-0.18);
+    if (on) {
+      // Peach adhesive pad
+      cx.fillStyle = '#F6C9A8';
+      cx.strokeStyle = '#8B5A3C';
+      cx.lineWidth = Math.max(2, s * 0.07);
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(4, s * 0.18));
+      else cx.rect(-hw, -hh, hw * 2, hh * 2);
+      cx.fill();
+      cx.stroke();
+      // Soft gauze middle
+      cx.fillStyle = '#FFF6EE';
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw * 0.42, -hh * 0.62, hw * 0.84, hh * 1.24, 2);
+      else cx.rect(-hw * 0.42, -hh * 0.62, hw * 0.84, hh * 1.24);
+      cx.fill();
+      // Tiny cute dots (not a cross)
+      cx.fillStyle = '#E89A7A';
+      [[-0.12, -0.12], [0.12, -0.12], [0, 0.14]].forEach(([dx, dy]) => {
+        cx.beginPath();
+        cx.arc(hw * dx * 2, hh * dy * 2, Math.max(1.4, s * 0.05), 0, 7);
+        cx.fill();
+      });
+    } else {
+      // Used / lost — clearly faded ghost bandage
+      cx.globalAlpha = 0.28;
+      cx.fillStyle = '#c8b8a8';
+      cx.strokeStyle = 'rgba(90,64,48,0.35)';
+      cx.lineWidth = Math.max(1.6, s * 0.06);
+      cx.beginPath();
+      if (cx.roundRect) cx.roundRect(-hw, -hh, hw * 2, hh * 2, Math.max(4, s * 0.18));
+      else cx.rect(-hw, -hh, hw * 2, hh * 2);
+      cx.fill();
+      cx.stroke();
+    }
+    cx.restore();
+  }
+
+  /**
+   * Ted: 5 large bandage icons in a clear row directly under the goal bar
+   * (≥28px each, high contrast). Lost knee pops visibly.
+   */
+  function drawKneesHud(cx) {
+    if (goalCard || ended) return;
+    const size = Math.max(28, Math.min(KNEE_ICON, Math.floor((W - 40) / 6)));
+    const gap = Math.max(6, Math.round(size * 0.22));
+    const rowW = KNEES_MAX * size + (KNEES_MAX - 1) * gap;
+    const x0 = (W - rowW) / 2 + size / 2;
+    const y = (goalHudBottom || (playTop + 54)) + 6 + size / 2;
+    cx.save();
+    // Soft cream pill behind the row so it never blends into pennants/sky
+    const padX = 10;
+    const padY = 6;
+    cx.fillStyle = 'rgba(255, 248, 231, 0.94)';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.2;
+    const bx = x0 - size / 2 - padX;
+    const by = y - size / 2 - padY;
+    const bw = rowW + padX * 2;
+    const bh = size + padY * 2;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(bx, by, bw, bh, 8);
+    else cx.rect(bx, by, bw, bh);
+    cx.fill();
+    cx.stroke();
+
+    for (let i = 0; i < KNEES_MAX; i++) {
+      const x = x0 + i * (size + gap);
+      const on = i < kneesLeft;
+      let pop = 1;
+      if (kneePopT > 0 && i === kneePopSlot) {
+        const u = kneePopT / KNEE_POP_SEC;
+        pop = 1 + Math.sin(u * Math.PI) * 0.55;
+        // Burst ring
+        cx.save();
+        cx.globalAlpha = Math.min(1, u * 1.2);
+        cx.strokeStyle = '#E23A5A';
+        cx.lineWidth = 3;
+        cx.beginPath();
+        cx.arc(x, y, size * (0.55 + (1 - u) * 0.7), 0, 7);
+        cx.stroke();
+        cx.restore();
+      }
+      drawBandageIcon(cx, x, y, size, on, pop);
+    }
+    // Oh no! — always below the world-name chip (never covers Butterfly Meadow · Level)
+    if (ohNoT > 0) {
+      const u = Math.min(1, ohNoT / Math.max(0.01, OH_NO_SEC));
+      const labelBot = worldLabelBottom || (y + size / 2 + 40);
+      // Font ~28–38px + stroke — keep a clear gap under the chip
+      const oy = labelBot + 58 + Math.sin(u * Math.PI) * 6;
+      cx.globalAlpha = Math.min(1, u * 1.5);
+      cx.font = '800 ' + Math.round(28 + (1 - Math.min(1, u)) * 10) + 'px Fredoka, system-ui, sans-serif';
+      cx.textAlign = 'center';
+      cx.lineJoin = 'round';
+      cx.lineWidth = 7;
+      cx.strokeStyle = '#5a3820';
+      cx.fillStyle = '#fff3b0';
+      cx.strokeText('Oh no!', W / 2, oy);
+      cx.fillText('Oh no!', W / 2, oy);
     }
     cx.restore();
   }
 
   function drawWorldNameHud(cx) {
-    const name = theme().name;
+    const name = theme().name + ' · Level ' + level;
     cx.save();
-    cx.font = '800 14px Fredoka, system-ui, sans-serif';
+    cx.font = '800 15px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    const tw = Math.max(80, cx.measureText(name).width + 16);
+    const tw = Math.max(80, cx.measureText(name).width + 18);
     const x = W / 2 - tw / 2;
-    // Below bold overhead banner (banner ends ~playTop+100)
-    const y = playTop + 108;
-    cx.fillStyle = 'rgba(255,248,231,0.92)';
-    cx.fillRect(x, y, tw, 22);
+    // Directly under the knees cream row (above banner / swipe tip)
+    const kneesBot = (goalHudBottom || (playTop + 54)) + 6 + KNEE_ICON + 8;
+    const y = kneesBot + 4;
+    cx.fillStyle = 'rgba(255,248,231,0.96)';
+    cx.fillRect(x, y, tw, 24);
     cx.strokeStyle = '#2A2218';
-    cx.lineWidth = 2;
-    cx.strokeRect(x, y, tw, 22);
+    cx.lineWidth = 2.2;
+    cx.strokeRect(x, y, tw, 24);
     cx.fillStyle = '#1e1814';
-    cx.fillText(name, W / 2, y + 16);
+    cx.fillText(name, W / 2, y + 17);
+    worldLabelBottom = y + 24;
     cx.restore();
   }
 
-  /** Big kid tip — BELOW world title; never on the Goal HUD or pennant banner. */
+  /**
+   * Jump tip only when a log is coming (Ted 194: no start text card —
+   * Level 1 swipe uses painted L/R arrows beside Haven instead).
+   */
   function drawKidSwipeHint(cx) {
-    const msg = 'Swipe! Pick flowers!';
+    const logAhead = (duskT < 25 || jumpHintT > 0) && jumpT <= 0 && flightT <= 0
+      && entities.some((e) => e.kind === 'ob' && e.mode === 'jump' && !e.hit && e.lane === lane && e.z < 1.5 && e.z > 0.2);
+    if (calloutT > 0 || goalCelebrateT > 0 || ended || ohNoT > 0) return;
+    if (!logAhead) return;
+    const msg = 'Swipe up to jump!';
     cx.save();
     cx.font = '800 17px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
     const tw = Math.min(W - 48, Math.max(150, cx.measureText(msg).width + 24));
     const th = 28;
-    const x = (W - tw) / 2;
-    // Sun bar ~playTop+8; pennants ~+54–100; world title ~+108–130
-    const y = playTop + 140;
+    const landscape = W > H * 1.05;
+    const x = landscape ? Math.max(10, W - tw - 14) : (W - tw) / 2;
+    // Sit well below Goal + bandages — never cover the HUD
+    const y = Math.max(
+      (goalHudBottom || (playTop + 54)) + KNEE_ICON + 36,
+      landscape
+        ? Math.max(playTop + 72, (worldLabelBottom || (playTop + 90)) + 6)
+        : Math.max(playTop + 152, (worldLabelBottom || (playTop + 130)) + 10)
+    );
     cx.fillStyle = 'rgba(255,248,231,0.96)';
     cx.fillRect(x, y, tw, th);
     cx.strokeStyle = '#2A2218';
     cx.lineWidth = 2.2;
     cx.strokeRect(x, y, tw, th);
     cx.fillStyle = '#1e1814';
-    cx.fillText(msg, W / 2, y + 19);
+    cx.fillText(msg, x + tw / 2, y + 19);
+    cx.restore();
+  }
+
+  /** Small painted L/R arrow pair beside Haven (Ted 194). Never over Goal. */
+  function drawSwipeArrowPair(cx) {
+    if (swipeArrowT <= 0 || goalCard || ended || level !== 1 || isNight()) return;
+    if (ohNoT > 0 || goalCelebrateT > 0 || flightT > 0) return;
+    const havenH = H * HAVEN_H_RATIO;
+    const foot = havenFootY();
+    const hx = laneX || laneXs()[1];
+    // Mid-torso height — clear of Goal bar and bandage row
+    const hudFloor = (goalHudBottom || (playTop + 54)) + KNEE_ICON + 18;
+    const ay = Math.max(hudFloor + 28, foot - havenH * 0.48);
+    const gap = Math.max(42, havenH * 0.42);
+    const sc = Math.max(0.72, Math.min(1.15, havenH / 220));
+    const pulse = 0.82 + 0.18 * Math.sin(performance.now() / 160);
+    const fade = Math.min(1, swipeArrowT / 0.4);
+    cx.save();
+    cx.globalAlpha = fade * pulse;
+    paintSideArrow(cx, hx - gap, ay, -1, sc);
+    paintSideArrow(cx, hx + gap, ay, 1, sc);
+    cx.restore();
+  }
+
+  /** One Bees-style painted chevron: dir -1 left, +1 right. */
+  function paintSideArrow(cx, x, y, dir, sc) {
+    cx.save();
+    cx.translate(x, y);
+    cx.scale(dir < 0 ? -sc : sc, sc);
+    // Soft cream halo so it reads on path dirt
+    cx.fillStyle = 'rgba(255,248,231,0.55)';
+    cx.beginPath();
+    cx.ellipse(0, 0, 26, 18, 0, 0, 7);
+    cx.fill();
+    cx.beginPath();
+    cx.moveTo(18, 0);
+    cx.lineTo(-10, -14);
+    cx.lineTo(-10, 14);
+    cx.closePath();
+    cx.strokeStyle = '#fff8e7';
+    cx.lineWidth = 3.6;
+    cx.lineJoin = 'round';
+    cx.stroke();
+    cx.fillStyle = '#2a9fd8';
+    cx.fill();
+    cx.restore();
+  }
+
+  function drawCallout(cx) {
+    if (calloutT <= 0 || ended || goalCelebrateT > 0) return;
+    // Knee hits own their "Oh no!" under the world label — skip duplicate callout
+    if (ohNoT > 0) return;   // one message at a time: sideways they landed on top of each other
+    const inU = Math.min(1, (1.5 - calloutT) / 0.16);
+    const size = Math.round(26 * tallScale() * (0.6 + 0.4 * inU) + 2 * Math.sin(performance.now() / 90));
+    // Sit below world-name chip when present
+    const baseY = Math.max(
+      playTop + 178 + (tallScale() - 1) * 40,
+      (worldLabelBottom || (playTop + 150)) + 40
+    );
+    const low = H < 520 && W > H; // sideways phone: beside the path, not across her head
+    const atX = low ? W * 0.17 : W / 2, atY = low ? H * 0.6 : baseY;
+    cx.save();
+    cx.globalAlpha = Math.min(1, calloutT / 0.3);
+    cx.font = '800 ' + size + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'center';
+    cx.lineJoin = 'round';
+    cx.lineWidth = 7;
+    cx.strokeStyle = '#5a3820';
+    cx.fillStyle = '#fff3b0';
+    cx.strokeText(calloutText, atX, atY);
+    cx.fillText(calloutText, atX, atY);
+    cx.restore();
+  }
+
+  /** Soft wind streaks at the edges once she is really moving. */
+  function drawSpeedLines(cx) {
+    if (ended || goalCelebrateT > 0 || scrapeKneeT > 0) return;
+    const k = boostT > 0 ? 1 : Math.max(0, Math.min(1, (scroll - 140) / 60));
+    if (k <= 0) return;
+    const horizon = horizonY();
+    cx.save();
+    cx.lineCap = 'round';
+    cx.strokeStyle = 'rgba(255,255,255,' + (0.5 * k).toFixed(3) + ')';
+    for (let i = 0; i < 10; i++) {
+      const u = ((dist * 0.011 + i * 0.37) % 1);
+      const side = i % 2 ? 1 : -1;
+      const x0 = W / 2 + side * W * (0.24 + 0.3 * u + (i % 3) * 0.03);
+      const y0 = horizon + (H - horizon) * (0.12 + 0.8 * u);
+      cx.lineWidth = 1 + 2.4 * u;
+      cx.beginPath();
+      cx.moveTo(x0, y0);
+      cx.lineTo(x0 + side * W * 0.05 * (0.4 + u), y0 + H * 0.075 * (0.4 + u));
+      cx.stroke();
+    }
+    cx.restore();
+  }
+
+  /** Picked flowers arc into the basket; bumped ones tumble away. */
+  function drawFlyPicks(cx, Assets) {
+    // Ted 186: goal flower peeks from the basket so kids always see what counts
+    const intoFlight = flyPicks.some((f) => f.into && f.t < f.life);
+    if (handFlower && flightT <= 0 && !intoFlight) {
+      const bx = laneX - H * 0.035;
+      const by = havenFootY() - H * 0.07;
+      drawPick(cx, Assets, handFlower, bx, by, 34);
+    }
+    flyPicks.forEach((f) => {
+      const u = Math.min(1, f.t / f.life);
+      let x, y, h;
+      if (f.into) {
+        // During sky wings, skip flower arcs over the wing plate
+        if (flightT > 0) return;
+        const bx = laneX - H * 0.035;
+        const by = havenFootY() - H * 0.075;
+        x = f.x + (bx - f.x) * u;
+        y = f.y + (by - f.y) * u - Math.sin(u * Math.PI) * H * 0.05;
+        h = 74 - 46 * u;
+        cx.globalAlpha = 1;
+      } else if (f.coin) {
+        // Coins float UP and OUT — never sit on the boost butterfly
+        cx.globalAlpha = Math.min(1, (1 - u) * 3);
+        const cy = f.y - u * H * 0.18 - (flightT > 0 ? H * 0.08 : 0);
+        const cxn = f.x + (f.x < W * 0.5 ? -1 : 1) * u * W * 0.08;
+        const r = 15 * tallScale();
+        drawCoin(cx, cxn - r, cy, r);
+        cx.font = '800 ' + Math.round(24 * tallScale()) + 'px Fredoka, system-ui, sans-serif';
+        cx.textAlign = 'left';
+        cx.lineJoin = 'round';
+        cx.lineWidth = 6;
+        cx.strokeStyle = '#5a3820';
+        cx.fillStyle = '#fff3b0';
+        cx.strokeText('+' + f.n, cxn + r * 0.3, cy + r * 0.55);
+        cx.fillText('+' + f.n, cxn + r * 0.3, cy + r * 0.55);
+        return;
+      } else {
+        x = f.x + f.vx * f.t;
+        y = f.y + f.vy * f.t + 520 * f.t * f.t;
+        h = 34;
+        cx.globalAlpha = Math.max(0, 1 - u * u);
+      }
+      drawPick(cx, Assets, f.type || 'daisy', x, y, h);
+    });
+    cx.globalAlpha = 1;
+  }
+
+  /** Puts the chaser on the path behind Haven, sized to sit below her on any screen. */
+  function drawChaser(cx) {
+    if (!chase.on || ended) return;
+    const party = goalCelebrateT > 0;
+    const size = Math.min(H * 0.135, W * 0.3);
+    const nearY = havenFootY() + size * 0.42;
+    const farY = H + size * 0.1; // however far back, the whole face stays in view
+    const g = party ? 0.12 : Math.max(0, chase.show);
+    let x = chase.x;
+    if (party || chase.tickleT > 0) x = laneX + size * 0.55 * (laneX > W / 2 ? -1 : 1);
+    let y = nearY + (farY - nearY) * g;
+    if (chase.hopT > 0) y -= Math.sin((1 - chase.hopT / 0.42) * Math.PI) * size * 0.5;
+    y -= size * chaser().air * (1 - g * 0.5);
+    chaser().draw(cx, x, y, size, {
+      phase: chase.phase,
+      lookX: Math.max(-1, Math.min(1, (laneX - x) / (size * 0.8))),
+      happy: party || chase.tickleT > 0
+    });
+  }
+
+  /**
+   * Friendly tickle spider in Haven's own colors: round, fluffy, coral with white
+   * daisies like her dress, straw hat, little red boots, big eyes and a smile. No fangs, webs or dark colors. Feet at (x, y).
+   */
+  function drawTickleSpider(cx, x, y, size, o) {
+    const s = size / 100;
+    const line = '#7a3a30';
+    const bob = Math.abs(Math.sin(o.phase * 0.5)) * 5;
+    cx.save();
+    cx.translate(x, y);
+    cx.scale(s, s);
+    cx.lineJoin = 'round';
+    cx.lineCap = 'round';
+    cx.fillStyle = 'rgba(40, 28, 14, 0.25)';
+    cx.beginPath(); cx.ellipse(0, 0, 44, 8, 0, 0, 7); cx.fill();
+    // Legs: thin → taper to a sharp tip with a small knee bend (Ted 6:39) — no round feet
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 3; i++) {
+        const st = Math.sin(o.phase + i * 2.1 + (side > 0 ? Math.PI : 0));
+        const hipX = side * (16 + i * 3);
+        const hipY = -36 - bob;
+        const kneeX = side * (30 + i * 12 + st * 2);
+        const kneeY = -28 - i * 3 - bob + Math.max(0, st) * 4;
+        const tipX = side * (26 + i * 16 + st * 6);
+        const tipY = 6 - Math.max(0, st) * 8 - i * 1.5;
+        // Filled taper polygon: thick at hip → point at tip
+        const drawLeg = (fill, strokeW, strokeCol) => {
+          cx.beginPath();
+          cx.moveTo(hipX - side * 3.2, hipY);
+          cx.quadraticCurveTo(kneeX - side * 2.4, kneeY - 2, tipX, tipY);
+          cx.quadraticCurveTo(kneeX + side * 1.2, kneeY + 2, hipX + side * 3.2, hipY + 2);
+          cx.closePath();
+          cx.fillStyle = fill;
+          cx.fill();
+          if (strokeW) {
+            cx.strokeStyle = strokeCol; cx.lineWidth = strokeW; cx.lineJoin = 'round';
+            cx.stroke();
+          }
+        };
+        drawLeg('#7a3a30', 0, null);
+        drawLeg('#ffc9a8', 1.4, '#7c2620');
+        // Sharp tip accent
+        cx.strokeStyle = '#5a2818'; cx.lineWidth = 1.8; cx.lineCap = 'round';
+        cx.beginPath();
+        cx.moveTo(tipX - side * 1.2, tipY - 5);
+        cx.lineTo(tipX, tipY + 1.5);
+        cx.stroke();
+      }
+      // Front tickle arms — soft pads (hands), not walking feet
+      const wig = Math.sin(o.phase * (o.happy ? 1.7 : 1) + side) * (o.happy ? 11 : 5);
+      const hx = side * (40 + wig * 0.3), hy = -80 - bob + wig;
+      cx.strokeStyle = line; cx.lineWidth = 6; cx.lineCap = 'round';
+      cx.beginPath(); cx.moveTo(side * 24, -46 - bob); cx.quadraticCurveTo(side * 46, -48 - bob, hx, hy); cx.stroke();
+      cx.strokeStyle = '#ffc9a8'; cx.lineWidth = 3.6;
+      cx.beginPath(); cx.moveTo(side * 24, -46 - bob); cx.quadraticCurveTo(side * 46, -48 - bob, hx, hy); cx.stroke();
+      cx.fillStyle = '#fff8ee'; cx.strokeStyle = line; cx.lineWidth = 1.5;
+      cx.beginPath(); cx.ellipse(hx, hy, 4.5, 3.8, 0, 0, 7); cx.fill(); cx.stroke();
+    }
+    // Fluffy round body
+    cx.translate(0, -bob);
+    const g = cx.createRadialGradient(-10, -58, 4, 0, -44, 38);
+    g.addColorStop(0, '#ffb3a3'); g.addColorStop(0.55, '#f0796a'); g.addColorStop(1, '#d95648');
+    cx.fillStyle = g; cx.strokeStyle = line; cx.lineWidth = 2.4;
+    cx.beginPath();
+    for (let i = 0; i <= 44; i++) {
+      const a = (i / 44) * Math.PI * 2;
+      const r = i % 2 ? 33.5 : 30.5;
+      const px = Math.cos(a) * r, py = -44 + Math.sin(a) * r * 0.95;
+      if (i) cx.lineTo(px, py); else cx.moveTo(px, py);
+    }
+    cx.closePath(); cx.fill(); cx.stroke();
+    // Ted: clean face — NO flowers on face/cheeks/hat. Soft blush only.
+    // Face
+    for (let side = -1; side <= 1; side += 2) {
+      cx.fillStyle = 'rgba(255, 190, 170, 0.7)';
+      cx.beginPath(); cx.ellipse(side * 16, -38, 5.5, 3.5, 0, 0, 7); cx.fill();
+      if (o.happy) {
+        cx.strokeStyle = '#3a2620'; cx.lineWidth = 3;
+        cx.beginPath(); cx.arc(side * 10, -46, 7, Math.PI * 1.1, Math.PI * 1.9); cx.stroke();
+      } else {
+        cx.fillStyle = '#ffffff'; cx.strokeStyle = line; cx.lineWidth = 1.6;
+        cx.beginPath(); cx.ellipse(side * 10.5, -49, 9.5, 11, 0, 0, 7); cx.fill(); cx.stroke();
+        cx.fillStyle = '#3a2620';
+        cx.beginPath(); cx.arc(side * 10.5 + o.lookX * 3, -52, 5.4, 0, 7); cx.fill();
+        cx.fillStyle = '#ffffff';
+        cx.beginPath(); cx.arc(side * 10.5 + o.lookX * 3 + 1.8, -54, 1.9, 0, 7); cx.fill();
+      }
+    }
+    cx.fillStyle = '#a33a50'; cx.strokeStyle = '#3a2620'; cx.lineWidth = 2;
+    cx.beginPath(); cx.arc(0, -34, o.happy ? 9 : 7, 0, Math.PI); cx.closePath(); cx.fill(); cx.stroke();
+    // Plain straw sun hat (no daisy / flowers)
+    cx.fillStyle = '#f2cf7a'; cx.strokeStyle = '#8a5f22'; cx.lineWidth = 2;
+    cx.beginPath(); cx.ellipse(0, -69, 31, 7.5, 0, 0, 7); cx.fill(); cx.stroke();
+    cx.beginPath(); cx.moveTo(-17, -70); cx.quadraticCurveTo(-15, -91, 0, -91); cx.quadraticCurveTo(15, -91, 17, -70); cx.closePath(); cx.fill(); cx.stroke();
+    cx.strokeStyle = '#3f9a6a'; cx.lineWidth = 4;
+    cx.beginPath(); cx.moveTo(-15.5, -74); cx.quadraticCurveTo(0, -70, 15.5, -74); cx.stroke();
+    cx.restore();
+  }
+
+  /**
+   * Buzzy, the night chaser: a plump, sleepy-striped mosquito with a daisy bow,
+   * big eyes and a soft curly nose. Never sharp. Hovers over (x, y).
+   */
+  function drawTickleMosquito(cx, x, y, size, o) {
+    const s = size / 100;
+    const line = '#5b3a34';
+    const now = performance.now();
+    const bob = Math.sin(now / 170) * 5;
+    cx.save();
+    cx.translate(x, y + bob * s);
+    cx.scale(s, s);
+    cx.lineJoin = 'round';
+    cx.lineCap = 'round';
+    cx.strokeStyle = line;
+    // Wings, buzzing
+    const flap = 0.72 + 0.28 * Math.sin(now / 24);
+    for (let side = -1; side <= 1; side += 2) {
+      cx.save();
+      cx.translate(side * 14, -58);
+      cx.scale(1, flap);
+      cx.rotate(side * 0.35);
+      cx.fillStyle = 'rgba(226, 244, 255, 0.82)';
+      cx.lineWidth = 2;
+      cx.beginPath(); cx.moveTo(0, 0); cx.bezierCurveTo(side * 26, -46, side * 74, -38, side * 60, -8); cx.quadraticCurveTo(side * 34, 12, 0, 0); cx.closePath(); cx.fill(); cx.stroke();
+      cx.restore();
+    }
+    // Dangling legs in little red boots
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < 2; i++) {
+        const sw = Math.sin(o.phase * 0.6 + i + side) * 5;
+        const fx = side * (13 + i * 13) + sw;
+        cx.lineWidth = 7; cx.strokeStyle = line;
+        cx.beginPath(); cx.moveTo(side * (9 + i * 7), -22); cx.quadraticCurveTo(side * (20 + i * 12), -12, fx, 2); cx.stroke();
+        cx.lineWidth = 4; cx.strokeStyle = '#ffd8b8';
+        cx.beginPath(); cx.moveTo(side * (9 + i * 7), -22); cx.quadraticCurveTo(side * (20 + i * 12), -12, fx, 2); cx.stroke();
+        cx.fillStyle = '#d9473f'; cx.strokeStyle = '#7c2620'; cx.lineWidth = 1.6;
+        cx.beginPath(); cx.arc(fx, 5, 6, 0, 7); cx.fill(); cx.stroke();
+      }
+      // Arms reach out to tickle
+      const wig = Math.sin(now / 90 + side) * (o.happy ? 10 : 5);
+      cx.lineWidth = 7; cx.strokeStyle = line;
+      cx.beginPath(); cx.moveTo(side * 22, -42); cx.quadraticCurveTo(side * 42, -44, side * 40, -72 + wig); cx.stroke();
+      cx.lineWidth = 4; cx.strokeStyle = '#ffd8b8';
+      cx.beginPath(); cx.moveTo(side * 22, -42); cx.quadraticCurveTo(side * 42, -44, side * 40, -72 + wig); cx.stroke();
+      cx.fillStyle = '#fff8ee'; cx.strokeStyle = line; cx.lineWidth = 1.6;
+      cx.beginPath(); cx.arc(side * 40, -73 + wig, 5.4, 0, 7); cx.fill(); cx.stroke();
+    }
+    // Striped tummy
+    cx.save();
+    cx.beginPath(); cx.ellipse(0, -32, 25, 24, 0, 0, 7);
+    cx.fillStyle = '#ffd98a'; cx.fill();
+    cx.clip();
+    cx.fillStyle = '#f0796a';
+    [-46, -30, -14].forEach((sy) => cx.fillRect(-30, sy, 60, 8));
+    cx.restore();
+    cx.strokeStyle = line; cx.lineWidth = 2.4;
+    cx.beginPath(); cx.ellipse(0, -32, 25, 24, 0, 0, 7); cx.stroke();
+    // Head
+    cx.fillStyle = '#ffb3a3';
+    cx.beginPath(); cx.arc(0, -72, 25, 0, 7); cx.fill(); cx.stroke();
+    for (let side = -1; side <= 1; side += 2) {
+      cx.lineWidth = 2.4;
+      cx.beginPath(); cx.moveTo(side * 9, -95); cx.quadraticCurveTo(side * 14, -112, side * 25, -108); cx.stroke();
+      cx.fillStyle = 'rgba(240, 110, 110, 0.45)';
+      cx.beginPath(); cx.arc(side * 17, -63, 5, 0, 7); cx.fill();
+      if (o.happy) {
+        cx.strokeStyle = '#3a2620'; cx.lineWidth = 3;
+        cx.beginPath(); cx.arc(side * 10, -73, 6.5, Math.PI * 1.1, Math.PI * 1.9); cx.stroke();
+        cx.strokeStyle = line;
+      } else {
+        cx.fillStyle = '#ffffff'; cx.lineWidth = 1.6;
+        cx.beginPath(); cx.arc(side * 10, -77, 9.5, 0, 7); cx.fill(); cx.stroke();
+        cx.fillStyle = '#3a2620';
+        cx.beginPath(); cx.arc(side * 10 + o.lookX * 3, -79, 5, 0, 7); cx.fill();
+        cx.fillStyle = '#ffffff';
+        cx.beginPath(); cx.arc(side * 10 + o.lookX * 3 + 1.6, -81, 1.8, 0, 7); cx.fill();
+      }
+    }
+    // Curly nose, soft as a noodle, and a smile
+    const nose = (w, c) => { cx.lineWidth = w; cx.strokeStyle = c; cx.beginPath(); cx.moveTo(0, -66); cx.bezierCurveTo(2, -54, 16, -52, 14, -61); cx.stroke(); };
+    nose(7, line); nose(4, '#ff9f8c');
+    cx.strokeStyle = '#3a2620'; cx.lineWidth = 2.4;
+    cx.beginPath(); cx.arc(-4, -59, 6, 0.5, Math.PI * 0.95); cx.stroke();
+    drawDaisy(cx, -13, -94, 8, '#ffffff');
     cx.restore();
   }
 
@@ -2966,26 +4438,53 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Hands holding the scraped knee while crouched. */
-  function drawScrapeKneeHold(cx, gx, gy, havenH) {
-    const kneeY = gy - havenH * 0.22;
-    const kneeX = gx + havenH * 0.06;
+  /** Standing oops: one hand resting on the knee (Ted: never kneel). */
+  function drawStandingOopsHand(cx, gx, gy, havenH) {
+    const kneeY = gy - havenH * 0.28;
+    const kneeX = gx + havenH * 0.10;
     cx.save();
-    // Pink scrape mark on knee
-    cx.globalAlpha = 0.7;
+    // Soft pink scrape mark
+    cx.globalAlpha = 0.65;
     cx.fillStyle = '#ff8a9a';
     cx.beginPath();
-    cx.ellipse(kneeX, kneeY, 8, 6, 0.15, 0, 7);
+    cx.ellipse(kneeX, kneeY, 7, 5.5, 0.1, 0, 7);
     cx.fill();
-    // Both hands on the knee
+    // One standing hand on the knee
     cx.globalAlpha = 0.95;
     cx.fillStyle = '#f0c8a8';
-    cx.beginPath(); cx.ellipse(kneeX - 10, kneeY - 4, 7, 5.5, -0.4, 0, 7); cx.fill();
-    cx.beginPath(); cx.ellipse(kneeX + 9, kneeY - 2, 7, 5.5, 0.35, 0, 7); cx.fill();
+    cx.strokeStyle = '#7a4a38';
+    cx.lineWidth = 1.4;
+    cx.beginPath();
+    cx.ellipse(kneeX - 2, kneeY - 6, 8, 6.5, -0.55, 0, 7);
+    cx.fill();
+    cx.stroke();
     cx.restore();
   }
 
-  /** Tears during the scraped-knee crouch beat. */
+  /** Standing oops: both arms out a little after a bump. */
+  function drawStandingOopsArms(cx, gx, gy, havenH) {
+    const shoulderY = gy - havenH * 0.58;
+    cx.save();
+    cx.strokeStyle = '#f0c8a8';
+    cx.lineWidth = Math.max(5, havenH * 0.045);
+    cx.lineCap = 'round';
+    for (let side = -1; side <= 1; side += 2) {
+      cx.beginPath();
+      cx.moveTo(gx + side * havenH * 0.12, shoulderY);
+      cx.quadraticCurveTo(
+        gx + side * havenH * 0.28, shoulderY + havenH * 0.02,
+        gx + side * havenH * 0.30, shoulderY + havenH * 0.14
+      );
+      cx.stroke();
+      cx.fillStyle = '#f0c8a8';
+      cx.beginPath();
+      cx.arc(gx + side * havenH * 0.30, shoulderY + havenH * 0.14, havenH * 0.035, 0, 7);
+      cx.fill();
+    }
+    cx.restore();
+  }
+
+  /** Tears during the standing Oh no! beat. */
   function drawScrapeTears(cx, gx, gy, havenH) {
     const faceY = gy - havenH * 0.72;
     const tearPulse = 0.7 + 0.3 * Math.sin(performance.now() / 90);
@@ -3001,40 +4500,29 @@ const HGRunner = (() => {
     cx.restore();
   }
 
-  /** Five sunflower life icons — filled while remaining, faded when lost. */
-  function drawLivesHud(cx) {
-    const size = 22;
-    const gap = 6;
-    const totalW = MAX_LIVES * size + (MAX_LIVES - 1) * gap;
-    const x0 = (W - totalW) / 2;
-    // Below world title + kid swipe tip
-    const y = playTop + 174;
-    const sunImg = imgFor(Assets, ART.flower('sunflower'));
-    for (let i = 0; i < MAX_LIVES; i++) {
-      const x = x0 + i * (size + gap) + size / 2;
-      const alive = i < lives;
-      cx.globalAlpha = alive ? 1 : 0.28;
-      if (sunImg && sunImg.width) {
-        drawSprite(cx, sunImg, x, y + size * 0.85, size);
-      } else {
-        cx.fillStyle = alive ? '#ffd24a' : '#c8b090';
-        cx.beginPath(); cx.arc(x, y + size * 0.4, size * 0.38, 0, 7); cx.fill();
-        cx.fillStyle = alive ? '#6aa84f' : '#9a9078';
-        cx.fillRect(x - 2, y + size * 0.55, 4, size * 0.35);
-      }
-      cx.globalAlpha = 1;
-    }
-  }
-
   /**
    * Large square-edged flower goal HUD (NO pills).
    * Kid-clear: "Goal: 8 / 20 Flowers" + chunky fill bar + start prompt.
+   * Ted 185: sit fully below the painted banner (hudClearY); never under the wordmark.
    */
+  let inLevel = 0;   // Level 1/2/3 is on: the goal is a picture, and the level's own card ends the run
+  let hudClearY = 0; // set by setViewport — chrome banner bottom; 0 → playTop
   function drawFlowerGoalHud(cx) {
     const panelW = Math.min(W - 28, 340);
     const px = (W - panelW) / 2;
-    const py = playTop + 4;
-    const ph = 50;
+    const py = Math.max(playTop, hudClearY || 0) + 4;
+    // Journey map v1: Goal + next Flower Runner badge on the same HUD
+    let nextLine = '';
+    try {
+      if (!inLevel && window.HGBadges && window.HavensGarden && HavensGarden.SAVE) {
+        const ex = HavensGarden.SAVE.extras || {};
+        const nb = HGBadges.nextBadge('runner', ex);
+        if (nb && nb.complete) nextLine = 'Flower Run complete!';
+        else if (nb && nb.tierLabel) nextLine = 'Next: ' + nb.tierLabel + ' Flower Run';
+      }
+    } catch (e) {}
+    const ph = nextLine ? 64 : 50;
+    goalHudBottom = py + ph;
     // Warm storybook panel — square corners (NO-PILLS)
     cx.fillStyle = 'rgba(244, 235, 224, 0.94)';
     cx.fillRect(px, py, panelW, ph);
@@ -3046,45 +4534,46 @@ const HGRunner = (() => {
     cx.lineWidth = 1.5;
     cx.strokeRect(px + 5, py + 5, panelW - 10, ph - 10);
 
-    const have = Math.min(WIN_FLOWERS, totalPicked | 0);
+    const have = Math.min(winFlowers, totalPicked | 0);
     cx.fillStyle = '#1e1814';
     cx.font = '800 18px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText('Goal: ' + have + ' / ' + WIN_FLOWERS + ' Flowers', W / 2, py + 18);
+    const hudKey = targetFlower === 'daisy' ? 'flowerDaisy'
+      : targetFlower === 'tulip' ? 'flowerTulip'
+        : targetFlower === 'bluebell' ? 'flowerBluebell'
+          : 'flowerSunflower';
+    const flower = !isNight() && window.Assets && Assets.get(hudKey);
+    const pw = flower && flower.width ? 40 : 0;
+    const kindLabel = isNight() ? 'Fireflies' : flowerPlural(targetFlower);
+    if (pw) {
+      const k = Math.min(36 / flower.width, 42 / flower.height);
+      cx.drawImage(flower, px + 28 - flower.width * k / 2, py + 25 - flower.height * k / 2, flower.width * k, flower.height * k);
+    }
+    // Ted 195: always say Daisies / Tulips / Sunflowers (never generic "Flowers")
+    cx.fillText('Goal: ' + have + ' / ' + winFlowers + ' ' + kindLabel, W / 2 + (pw ? pw / 2 : 0), py + 18);
 
     // Chunky progress bar
-    const barX = px + 14;
+    const barX = px + 14 + pw;
     const barY = py + 26;
-    const barW = panelW - 28;
+    const barW = panelW - 28 - pw;
     const barH = 10;
     cx.fillStyle = 'rgba(90, 64, 48, 0.22)';
     cx.fillRect(barX, barY, barW, barH);
-    const fill = Math.max(0, Math.min(1, have / WIN_FLOWERS));
+    const fill = Math.max(0, Math.min(1, have / winFlowers));
     cx.fillStyle = fill >= 1 ? '#3DBE5A' : '#F0A020';
     cx.fillRect(barX, barY, Math.max(fill > 0 ? 6 : 0, barW * fill), barH);
     cx.strokeStyle = '#5a4030';
     cx.lineWidth = 1.5;
     cx.strokeRect(barX, barY, barW, barH);
-    // Ted v0.1.83: no Bronze Runner x/y chip under Goal HUD (Badge Board keeps trophies)
-
-    // Brief start prompt
-    if (goalPromptT > 0 && !goalReached && !ended) {
-      const a = Math.min(1, goalPromptT / 0.6);
-      cx.globalAlpha = a;
-      cx.fillStyle = 'rgba(30, 24, 20, 0.72)';
-      const tipW = Math.min(W - 40, 300);
-      const tipH = 34;
-      const tipX = (W - tipW) / 2;
-      const tipY = py + ph + 8;
-      cx.fillRect(tipX, tipY, tipW, tipH);
-      cx.strokeStyle = '#fffaf0';
-      cx.lineWidth = 2;
-      cx.strokeRect(tipX + 1, tipY + 1, tipW - 2, tipH - 2);
-      cx.fillStyle = '#fffaf0';
-      cx.font = '700 14px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText('Pick ' + WIN_FLOWERS + ' flowers to fill your basket!', W / 2, tipY + 22);
-      cx.globalAlpha = 1;
+    // A mark at each speed boost, so the next prize is always in sight
+    for (let n = BOOST_EVERY; n < winFlowers; n += BOOST_EVERY) {
+      cx.fillStyle = n <= boostsWon * BOOST_EVERY ? '#ffffff' : '#5a4030';
+      cx.fillRect(barX + barW * n / winFlowers - 1, barY, 2, barH);
+    }
+    if (nextLine) {
+      cx.fillStyle = '#5a4030';
+      cx.font = '700 13px Fredoka, system-ui, sans-serif';
+      cx.fillText(nextLine, W / 2, py + 54);
     }
   }
 
@@ -3105,153 +4594,407 @@ const HGRunner = (() => {
     cx.fillStyle = '#2A6A38';
     cx.font = '800 26px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
-    cx.fillText('Basket Full!', W / 2, cy0 + 42);
+    cx.fillText(isNight() ? 'Jar Full!' : 'Basket Full!', W / 2, cy0 + 42);
     cx.fillStyle = '#1e1814';
     cx.font = '800 20px Fredoka, system-ui, sans-serif';
-    cx.fillText(WIN_FLOWERS + ' / ' + WIN_FLOWERS + ' Flowers!', W / 2, cy0 + 74);
+    const doneLabel = isNight() ? ' Fireflies!'
+      : (' ' + flowerPlural(targetFlower) + '!');
+    cx.fillText(winFlowers + ' / ' + winFlowers + doneLabel, W / 2, cy0 + 74);
     cx.font = '700 14px Fredoka, system-ui, sans-serif';
     cx.fillStyle = '#5a5248';
     cx.fillText('You did it — butterflies cheer!', W / 2, cy0 + 102);
   }
 
+  function txt(cx, str, x, y, size, color, align) {
+    cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = align || 'center';
+    cx.textBaseline = 'alphabetic';
+    cx.fillStyle = color || '#1e1814';
+    cx.fillText(str, x, y);
+  }
+
+  function card(cx, x, y, w, h) {
+    cx.fillStyle = '#FFF8E7';
+    cx.fillRect(x, y, w, h);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 3;
+    cx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    cx.strokeStyle = 'rgba(196,150,90,0.55)';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(x + 6, y + 6, w - 12, h - 12);
+  }
+
+  function bigButton(cx, label, x, y, w, h, fill, size) {
+    cx.fillStyle = fill;
+    cx.fillRect(x, y, w, h);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.8;
+    cx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    txt(cx, label, x + w / 2, y + h / 2 + size * 0.35, size);
+    return { x: x, y: y, w: w, h: h };
+  }
+
+  /**
+   * What opens next and how close she is: picture, name and a bar of coins.
+   * prize = { label, have, need, draw(x, y, w, h) } from the game, or null when all is open.
+   */
+  function drawPrize(cx, prize, x, y, w, h) {
+    const pic = h;
+    prize.draw(x, y, pic, pic);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2;
+    cx.strokeRect(x + 0.5, y + 0.5, pic - 1, pic - 1);
+    const tx = x + pic + 12;
+    const tw = w - pic - 12;
+    const open = prize.have >= prize.need;
+    txt(cx, open ? 'Now open!' : 'Next to open', tx, y + h * 0.24, h * 0.2, open ? '#2A6A38' : '#6a5848', 'left');
+    let size = h * 0.27;
+    cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+    const mw = cx.measureText(prize.label).width;
+    if (mw > tw) size *= tw / mw;
+    txt(cx, prize.label, tx, y + h * 0.54, size, '#1e1814', 'left');
+    const by = y + h * 0.7;
+    const bh = h * 0.2;
+    const numW = h * 0.92;
+    const bw = tw - numW;
+    cx.fillStyle = 'rgba(90, 64, 48, 0.2)';
+    cx.fillRect(tx, by, bw, bh);
+    cx.fillStyle = open ? '#3DBE5A' : '#F0A020';
+    cx.fillRect(tx, by, bw * Math.min(1, prize.have / prize.need), bh);
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(tx, by, bw, bh);
+    drawCoin(cx, tx + bw + h * 0.17, by + bh / 2, h * 0.11);
+    txt(cx, Math.min(prize.have, prize.need) + '/' + prize.need, tx + bw + h * 0.32, by + bh * 0.85, h * 0.2, '#3a2a18', 'left');
+  }
+
+  /** Before a run: 3-picture steps (like Butterfly Catch) + Go. */
+  function drawGoalCard(cx, Assets) {
+    const night = isNight();
+    const steps = night ? null : [
+      { art: (x, y, s) => {
+        const h = Assets && Assets.get && (Assets.get('haven-run-01') || Assets.get('havenRun'));
+        if (h && h.width) {
+          const k = Math.min(s * 0.95 / h.height, s * 0.9 / h.width);
+          cx.drawImage(h, x - h.width * k / 2, y - h.height * k, h.width * k, h.height * k);
+        }
+      } },
+      { art: (x, y, s) => {
+        const key = targetFlower === 'tulip' ? 'flowerTulip'
+          : targetFlower === 'sunflower' ? 'flowerSunflower'
+            : targetFlower === 'bluebell' ? 'flowerBluebell'
+              : 'flowerDaisy';
+        const f = Assets && Assets.get && (Assets.get(key) || Assets.get('flowerDaisy') || Assets.get('flowerSunflower'));
+        if (f && f.width) {
+          const ih = s * 0.85, iw = ih * f.width / f.height;
+          cx.drawImage(f, x - iw / 2, y - ih, iw, ih);
+        }
+      } },
+      { art: (x, y, s) => {
+        const b = Assets && Assets.get && (Assets.get('basket') || Assets.get('multiPickBasket'));
+        if (b && b.width) {
+          const ih = s * 0.8, iw = ih * b.width / b.height;
+          cx.drawImage(b, x - iw / 2, y - ih * 0.85, iw, ih);
+        }
+      } }
+    ];
+    const kindTip = targetFlower === 'daisy' ? 'Pick daisies!'
+      : targetFlower === 'tulip' ? 'Pick tulips!'
+        : targetFlower === 'sunflower' ? 'Pick sunflowers!'
+          : 'Swipe, pick, fill your basket!';
+    drawStartCard(cx, { W, H, top: playTop }, goalCardT, {
+      title: night ? theme().name : 'Flower Run',
+      level, verb: night ? 'Catch' : 'Pick', count: winFlowers,
+      pick: null, who: null, prize: null, coins: 0,
+      tip: night ? 'Catch fireflies before night falls!' : kindTip,
+      tipLine: night ? 'Slide the jar!' : '',
+      gesture: night ? 'drag' : null,
+      steps,
+      stepsLabel: night ? '' : 'Swipe · Pick · Basket!'
+    });
+  }
+
+  /**
+   * Tiny 1-2-3 picture steps (Color Book style): art callbacks + chevrons.
+   * steps = [{ art(x, y, size) }, ...] — up to 3.
+   */
+  function drawPictureSteps(cx, steps, x, y, w, k) {
+    if (!steps || !steps.length) return 0;
+    const n = Math.min(3, steps.length);
+    const gap = 8 * k;
+    const cell = (w - gap * (n - 1)) / n;
+    const icon = Math.min(46 * k, cell * 0.72);
+    for (let i = 0; i < n; i++) {
+      const cx0 = x + i * (cell + gap) + cell / 2;
+      // Number badge
+      cx.beginPath();
+      cx.arc(cx0 - cell * 0.34, y + 10 * k, 10 * k, 0, 7);
+      cx.fillStyle = '#5ecf7a';
+      cx.fill();
+      cx.strokeStyle = '#3a6a38';
+      cx.lineWidth = 1.6 * k;
+      cx.stroke();
+      txt(cx, String(i + 1), cx0 - cell * 0.34, y + 14 * k, 13 * k, '#1e1814');
+      steps[i].art(cx0, y + 22 * k + icon * 0.55, icon);
+      if (i < n - 1) {
+        txt(cx, '›', cx0 + cell / 2 + gap * 0.15, y + 22 * k + icon * 0.35, 24 * k, '#8a7058');
+      }
+    }
+    return 78 * k;
+  }
+
+  /**
+   * How-to row: Bees-style painted arrow doing the move + short line beside it.
+   * Lives between the goal/steps row and the coin / "Next to open" block.
+   */
+  function drawHowtoRow(cx, o, x, y, w, k, t) {
+    const tip = o.tipLine || '';
+    // Tall enough for the painted arrow; extra bottom pad clear of Win / Next to open
+    const rowH = 100 * k;
+    // Tip on the left so the swipe arrow never covers "Swipe"
+    const tipW = tip ? Math.min(w * 0.42, 150 * k) : 0;
+    const fx = x + tipW + Math.max(72 * k, (w - tipW) * 0.42);
+    const fy = y + 42 * k;
+    if (tip) {
+      let size = 22 * k;
+      cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+      const maxW = tipW - 4 * k;
+      if (cx.measureText(tip).width > maxW) size *= maxW / Math.max(1, cx.measureText(tip).width);
+      txt(cx, tip, x + 8 * k, y + 42 * k, size, '#2a4868', 'left');
+    }
+    cx.save();
+    cx.beginPath();
+    // Clip only the arrow band so the swipe never eats the tip text
+    cx.rect(x + tipW, y - 2 * k, w - tipW + 4 * k, rowH);
+    cx.clip();
+    if (window.HGCoach && HGCoach.drawFinger) {
+      HGCoach.drawFinger(cx, fx, fy, o.gesture || 'tap', t, { scale: 1.2 * Math.max(0.85, k) });
+    } else {
+      // Local Bees-style arrow fallback
+      const sc = 1.1 * Math.max(0.85, k);
+      const hx = fx + Math.sin(t * 3.6) * 28 * sc;
+      cx.lineCap = 'round';
+      cx.setLineDash([10 * sc, 6 * sc]);
+      cx.lineDashOffset = -t * 22;
+      cx.strokeStyle = '#fff8e7'; cx.lineWidth = 11 * sc;
+      cx.beginPath(); cx.moveTo(hx - 36 * sc, fy); cx.lineTo(hx, fy); cx.stroke();
+      cx.strokeStyle = '#2a9fd8'; cx.lineWidth = 6.5 * sc;
+      cx.beginPath(); cx.moveTo(hx - 36 * sc, fy); cx.lineTo(hx, fy); cx.stroke();
+      cx.setLineDash([]);
+      cx.translate(hx, fy);
+      cx.beginPath(); cx.moveTo(5 * sc, 0); cx.lineTo(-18 * sc, -12 * sc); cx.lineTo(-18 * sc, 12 * sc); cx.closePath();
+      cx.strokeStyle = '#fff8e7'; cx.lineWidth = 4 * sc; cx.stroke();
+      cx.fillStyle = '#2a9fd8'; cx.fill();
+    }
+    cx.restore();
+    return rowH;
+  }
+
+  /**
+   * Start card (Ted: keep phone portrait simple — ~4 visual elements).
+   * Layout: title · one short tip · (1-2-3 steps OR arrow, never both) · Go!
+   * Win N / Next to open moved off the card (finish screen / prize strip in-mode).
+   * o = { title, level, verb, count, pick, who, tip, tipLine, gesture,
+   *       steps, stepsLabel, coins, prize, tiers }
+   */
+  function drawStartCard(cx, view, t, o) {
+    const W = view.W, H = view.H, playTop = view.top;
+    const u = Math.min(1, t / 0.2);
+    const phone = H >= W || W < 700;
+    const hasSteps = !!(o.steps && o.steps.length);
+    // Ted: steps OR arrow — not both stacked
+    const showHowto = !hasSteps && !!(o.gesture || o.tipLine);
+    const tipLine = o.tipLine || o.tip || '';
+    // One clear goal tip (prefer story tip, else tipLine)
+    const goalTip = (o.tip && o.tip !== o.tipLine) ? o.tip
+      : (tipLine || (o.verb ? (o.verb + (o.count != null ? ' ' + o.count : '')) : ''));
+
+    let designH = 56; // title
+    if (goalTip) designH += 36;
+    if (hasSteps) designH += 100 + (o.stepsLabel && !phone ? 18 : 0);
+    else if (showHowto) designH += 100;
+    else if (o.who) designH += 80;
+    designH += 72; // Go!
+    const k = Math.max(0.82, Math.min(1.35, Math.min((W - 28) / 340, (H - playTop - 16) / designH)));
+    const w = Math.min(340 * k, W - 24);
+    const h = designH * k;
+    const x = (W - w) / 2;
+    const y = playTop + Math.max(4, (H - playTop - h) / 2) + (1 - u) * 24;
+    cx.save();
+    cx.globalAlpha = u;
+    cx.fillStyle = 'rgba(20,18,28,0.4)';
+    cx.fillRect(0, 0, W, H);
+    card(cx, x, y, w, h);
+    txt(cx, o.title, W / 2, y + 32 * k, phone ? 22 * k : 24 * k);
+
+    let cursor = y + 52 * k;
+    if (goalTip) {
+      // ONE short line — what she does
+      let size = phone ? 17 * k : 18 * k;
+      cx.font = '800 ' + Math.round(size) + 'px Fredoka, system-ui, sans-serif';
+      const maxW = w - 36 * k;
+      if (cx.measureText(goalTip).width > maxW) {
+        size *= maxW / Math.max(1, cx.measureText(goalTip).width);
+      }
+      txt(cx, goalTip, W / 2, cursor + 16 * k, size, '#3a342c');
+      cursor += 34 * k;
+    }
+
+    if (o.tiers) {
+      drawTiers(cx, o.tiers, x, cursor, w, k);
+      cursor += 268 * k;
+    } else if (hasSteps) {
+      if (o.stepsLabel && !phone) {
+        txt(cx, o.stepsLabel, W / 2, cursor + 12 * k, 14 * k, '#5a4030');
+        cursor += 20 * k;
+      }
+      cursor += drawPictureSteps(cx, o.steps, x + 18 * k, cursor, w - 36 * k, k);
+    } else if (showHowto) {
+      cursor += drawHowtoRow(cx, Object.assign({}, o, { tipLine: tipLine }), x + 16 * k, cursor, w - 32 * k, k, t);
+    } else if (o.who) {
+      o.who(W / 2, cursor + 50 * k, 56 * k);
+      cursor += 72 * k;
+    }
+
+    // Soft Go pulse (no other looping anims on the card → no flicker under flowers)
+    const pulse = phone ? 1 : (1 + 0.02 * Math.sin(t * 5));
+    const bw = Math.min(220 * k, w - 40 * k) * pulse;
+    const bh = 52 * k * pulse;
+    bigButton(cx, 'Go!', W / 2 - bw / 2, y + h - 36 * k - bh / 2, bw, bh, '#5ecf7a', 26 * k);
+    cx.restore();
+  }
+
+  /** The goal, three trophies with what each one takes, and the very next step. */
+  function drawTiers(cx, o, x, y, w, k) {
+    const box = (by, bh, fill) => {
+      cx.beginPath(); cx.roundRect(x + 18 * k, by, w - 36 * k, bh, 8 * k);
+      cx.fillStyle = fill; cx.fill(); cx.strokeStyle = '#3d7d3a'; cx.lineWidth = 2.4 * k; cx.stroke();
+    };
+    const mid = x + w / 2, cw = (w - 36 * k) / 3;
+    box(y, 48 * k, '#fffaf0');
+    txt(cx, 'Your goal', mid, y + 16 * k, 13 * k, '#5a4030');
+    txt(cx, o.goal, mid, y + 38 * k, 21 * k, '#2A6A38');
+    o.list.forEach((t, i) => {
+      const tx = x + 18 * k + cw * i;
+      t.art(tx + 4 * k, y + 56 * k, cw - 8 * k, 112 * k);
+      if (t.earned) {
+        const r = 11 * k, cxx = tx + cw - 16 * k, cy = y + 70 * k;
+        cx.beginPath(); cx.arc(cxx, cy, r, 0, 7); cx.fillStyle = '#58b947'; cx.fill(); cx.strokeStyle = '#fff8e7'; cx.lineWidth = 2.5; cx.stroke();
+        cx.beginPath(); cx.moveTo(cxx - r * 0.45, cy); cx.lineTo(cxx - r * 0.1, cy + r * 0.4); cx.lineTo(cxx + r * 0.5, cy - r * 0.35); cx.stroke();
+      }
+      txt(cx, t.text, tx + cw / 2, y + 186 * k, 16 * k, '#3a2a18');
+    });
+    box(y + 196 * k, 72 * k, '#e6f4d7');
+    o.next.forEach((line, i) => txt(cx, line, mid, y + (213 + i * 24) * k, (i ? 20 : 14) * k, i ? '#3a2a18' : '#4a6a30'));
+  }
+
+  /**
+   * The card every other game ends with: what she did, what she won, what opens next, two big buttons.
+   * o = { title, won, art(x, y, w, h), coins, line, prize, main, second }; returns the two button spots.
+   */
+  function drawEndCard(cx, view, o) {
+    const W = view.W, H = view.H, top = view.top;
+    const k = Math.max(0.86, Math.min(1.35, Math.min((W - 28) / 340, (H - top - 60) / 430)));
+    const drop = o.second ? 0 : 58 * k; // one button only: a shorter card
+    const w = 340 * k, h = (o.prize ? 408 : 322) * k - drop;
+    const x = (W - w) / 2, y = top + Math.max(12, (H - top - h) * 0.35);
+    cx.save();
+    cx.fillStyle = 'rgba(20,18,28,0.4)';
+    cx.fillRect(0, 0, W, H);
+    card(cx, x, y, w, h);
+    txt(cx, o.title, W / 2, y + 42 * k, 29 * k, o.won ? '#2A6A38' : '#1e1814');
+    o.art(x + 24 * k, y + 56 * k, w - 48 * k, 72 * k);
+    const r2 = y + 138 * k;
+    if (o.coins > 0) {
+      drawCoin(cx, x + 140 * k, r2 + 16 * k, 16 * k);
+      txt(cx, '+' + o.coins, x + 164 * k, r2 + 26 * k, 28 * k, '#1e1814', 'left');
+    } else txt(cx, o.line || '', W / 2, r2 + 24 * k, 18 * k, '#5a4030');
+    if (o.prize) drawPrize(cx, o.prize, x + 24 * k, r2 + 42 * k, w - 48 * k, 74 * k);
+    const bx = x + 24 * k, bw = w - 48 * k;
+    const main = bigButton(cx, o.main, bx, y + h + drop - 134 * k, bw, 62 * k, '#5ecf7a', 25 * k);
+    const second = o.second && bigButton(cx, o.second, bx, y + h - 64 * k, bw, 48 * k, '#ffe08a', 19 * k);
+    cx.restore();
+    return { main, second };
+  }
+
   function drawResults(cx, Assets, W0, H0, padT, opts) {
     opts = opts || {};
     if (!results) return null;
-    const gameOver = !!(results.gameOver);
+    const caught = !!results.gameOver;
+    const night = results.worldId === 'night';
     const total = results.total | 0;
-    const rows = SPECIES.filter((id) => (results.byColor[id] | 0) > 0);
-    const wide = W0 >= 900;
-    const panelW = Math.min(W0 - 28, wide ? 420 : 340);
-    const flowerBlock = Math.max(56, 28 + rows.length * 48);
-    const badgeBlock = 52;
-    const btnBlock = gameOver ? 132 : 78;
-    const panelH = 108 + flowerBlock + badgeBlock + btnBlock + 18;
-    const px = (W0 - panelW) / 2;
-    const py = Math.max(padT + 36, Math.min((H0 - panelH) * 0.18, H0 * 0.22));
-    continueHit = null;
-    tryAgainHit = null;
-    goNurseryHit = null;
-    // Dim can be painted earlier so butterflies sit between dim and card
+    const prize = opts.prize || null;
+    // Phone landscape: fit the whole card (title → buttons) without clipping (Batch G)
+    const short = H0 < 520;
+    const kMin = short ? 0.72 : 0.86;
+    const k = Math.max(kMin, Math.min(1.35, Math.min((W0 - 28) / 340, (H0 - padT - (short ? 24 : 90)) / (prize ? 420 : 334))));
+    const w = Math.min(340 * k, W0 - 24);
+    const h = Math.min((prize ? 420 : 334) * k, H0 - padT - (short ? 8 : 16));
+    const x = (W0 - w) / 2;
+    const y = padT + Math.max(short ? 6 : 14, (H0 - padT - h) * (short ? 0.12 : 0.3));
     if (!opts.skipDim) {
       cx.fillStyle = 'rgba(20,18,28,0.45)';
       cx.fillRect(0, 0, W0, H0);
     }
-    // Square storybook card (no pills)
-    cx.fillStyle = '#FFF8E7';
-    cx.fillRect(px, py, panelW, panelH);
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 3;
-    cx.strokeRect(px + 1, py + 1, panelW - 2, panelH - 2);
-    cx.strokeStyle = 'rgba(196,150,90,0.55)';
-    cx.lineWidth = 1.5;
-    cx.strokeRect(px + 6, py + 6, panelW - 12, panelH - 12);
+    cx.save();
+    card(cx, x, y, w, h);
+    // Ted U: gentle fail — "Try again!" not a harsh Tickled! / Game Over
+    const title = caught ? 'Try again!' : (results.won ? (night ? 'Jar Full!' : 'Basket Full!') : 'So close!');
+    txt(cx, title, W0 / 2, y + 42 * k, 30 * k, results.won ? '#2A6A38' : '#1e1814');
 
-    cx.fillStyle = '#1e1814';
-    cx.font = '800 ' + (wide ? 28 : 24) + 'px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'center';
-    const title = gameOver
-      ? 'Ouch — try again!'
-      : (results.won ? 'Basket Full!' : 'Lovely run!');
-    cx.fillText(title, W0 / 2, py + 36);
-    cx.font = '700 ' + (wide ? 16 : 14) + 'px Fredoka, system-ui, sans-serif';
-    cx.fillStyle = '#3a342c';
-    cx.fillText(
-      gameOver
-        ? 'Bumps emptied your cheer'
-        : ('You picked ' + total + ' flower' + (total === 1 ? '' : 's') + '!'),
-      W0 / 2, py + 60
-    );
+    // What she picked, against the goal
+    const r1 = y + 56 * k;
+    if (caught) chaser().draw(cx, x + 66 * k, r1 + 74 * k, 72 * k, { phase: performance.now() / 130, lookX: 0, happy: true });
+    else drawPick(cx, Assets, night ? 'firefly' : 'sunflower', x + 66 * k, r1 + 78 * k, 80 * k);
+    txt(cx, total + ' / ' + results.winFlowers, x + 208 * k, r1 + 42 * k, 36 * k);
+    txt(cx, night ? 'fireflies' : 'flowers', x + 208 * k, r1 + 66 * k, 18 * k, '#5a4030');
 
-    // Flowers collected
-    let iy = py + 78;
-    cx.fillStyle = '#5a4030';
-    cx.font = '800 12px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'left';
-    cx.fillText('Flowers collected', px + 18, iy);
-    iy += 10;
-    if (!rows.length) {
-      cx.fillStyle = '#5a5248';
-      cx.font = '700 15px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText(gameOver ? 'No flowers yet' : 'No flowers this run', W0 / 2, iy + 28);
-      iy += 48;
+    // What it won her
+    const r2 = r1 + 88 * k;
+    if (results.coins > 0) {
+      drawCoin(cx, x + 140 * k, r2 + 16 * k, 16 * k);
+      txt(cx, '+' + results.coins, x + 164 * k, r2 + 26 * k, 28 * k, '#1e1814', 'left');
     } else {
-      rows.forEach((id) => {
-        const n = results.byColor[id] | 0;
-        const img = imgFor(Assets, ART.flower(id));
-        const fh = 40;
-        if (img && img.width) {
-          drawSprite(cx, img, px + 48, iy + fh - 2, fh);
-        } else {
-          cx.fillStyle = '#ffd24a';
-          cx.beginPath(); cx.arc(px + 48, iy + 22, 14, 0, 7); cx.fill();
-        }
-        cx.fillStyle = '#1e1814';
-        cx.font = '800 28px Fredoka, system-ui, sans-serif';
-        cx.textAlign = 'right';
-        cx.fillText('×' + n, px + panelW - 28, iy + 30);
-        iy += 48;
-      });
+      txt(cx, night ? 'Catch more to get away!' : 'Pick more to get away!', W0 / 2, r2 + 24 * k, 18 * k, '#5a4030');
     }
+    if (prize) drawPrize(cx, prize, x + 24 * k, r2 + 42 * k, w - 48 * k, 74 * k);
 
-    // Kid result note — no Bronze/Silver/Gold next-badge counters (Ted v0.1.83)
-    const badgeY = py + 108 + flowerBlock;
-    let badgeLine = 'Keep picking flowers!';
-    if (results.won) badgeLine = 'Full basket — great run!';
-    if ((results.chicksRescued | 0) > 0) {
-      badgeLine = 'Chick home! Nice work!';
-    }
-    cx.fillStyle = '#2a6a38';
-    cx.font = '700 13px Fredoka, system-ui, sans-serif';
-    cx.textAlign = 'center';
-    cx.fillText(badgeLine, W0 / 2, badgeY + 22);
-
-    // Big square Greenhouse button (+ try again on game over)
-    if (gameOver) {
-      const btnY = py + panelH - 124;
-      const bw = panelW - 48;
-      const bx = px + 24;
-      cx.fillStyle = '#ffe08a';
-      cx.fillRect(bx, btnY, bw, 48);
-      cx.strokeStyle = '#5a4030';
-      cx.lineWidth = 2.5;
-      cx.strokeRect(bx + 1, btnY + 1, bw - 2, 46);
-      cx.fillStyle = '#1e1814';
-      cx.font = '800 20px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText('Try again', W0 / 2, btnY + 32);
-      tryAgainHit = { x: bx, y: btnY, w: bw, h: 48 };
-
-      const nY = btnY + 58;
-      const nh = 56;
-      cx.fillStyle = '#5ecf7a';
-      cx.fillRect(bx, nY, bw, nh);
-      cx.strokeStyle = '#2a6a38';
-      cx.lineWidth = 2.5;
-      cx.strokeRect(bx + 1, nY + 1, bw - 2, nh - 2);
-      cx.fillStyle = '#1e1814';
-      cx.font = '800 16px Fredoka, system-ui, sans-serif';
-      cx.fillText('Take flowers to Greenhouse', W0 / 2, nY + 34);
-      goNurseryHit = { x: bx, y: nY, w: bw, h: nh };
-      continueHit = goNurseryHit;
+    // Ted audit: primary = home path's glowing Next; Level N! / Try again is secondary
+    const bx = x + 24 * k;
+    const bw = w - 48 * k;
+    const again = caught || !results.won
+      ? 'Try again!'
+      : (results.level >= TOP_LEVEL ? 'Play again!' : ('Level ' + (results.level + 1) + '!'));
+    let nextLab = null;
+    let nextId = null;
+    try {
+      if (window.HavensGarden) {
+        if (HavensGarden.journeyNextLabel) nextLab = HavensGarden.journeyNextLabel();
+        if (HavensGarden.journeyNextId) nextId = HavensGarden.journeyNextId();
+      }
+    } catch (e) {}
+    // After a won Flowers run, Next is usually Greenhouse — make that the big button
+    const preferNext = !!(results.won && !caught && !night && nextLab && nextId && nextId !== 'run');
+    // preferNext: primary → path Next (continue/Greenhouse), secondary → Level N (try again)
+    // else: primary → Try again / Level N / Play again, secondary → Home / Greenhouse
+    if (preferNext) {
+      continueHit = bigButton(cx, nextLab, bx, y + h - 134 * k, bw, 62 * k, '#5ecf7a', 24 * k);
+      tryAgainHit = bigButton(cx, again, bx, y + h - 64 * k, bw, 42 * k, '#ffe08a', 17 * k);
     } else {
-      const btnY = py + panelH - 72;
-      const bw = panelW - 40;
-      const bh = 56;
-      const bx = px + 20;
-      cx.fillStyle = '#5ecf7a';
-      cx.fillRect(bx, btnY, bw, bh);
-      cx.strokeStyle = '#2a6a38';
-      cx.lineWidth = 2.8;
-      cx.strokeRect(bx + 1, btnY + 1, bw - 2, bh - 2);
-      cx.fillStyle = '#1e1814';
-      cx.font = '800 ' + (wide ? 18 : 16) + 'px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText('Take flowers to Greenhouse', W0 / 2, btnY + 36);
-      continueHit = { x: bx, y: btnY, w: bw, h: bh };
-      goNurseryHit = continueHit;
+      tryAgainHit = bigButton(cx, again, bx, y + h - 134 * k, bw, 62 * k, '#5ecf7a', 26 * k);
+      continueHit = bigButton(cx, night ? 'Home' : 'Greenhouse', bx, y + h - 64 * k, bw, 48 * k, '#ffe08a', 19 * k);
     }
+    goNurseryHit = continueHit;
+    cx.restore();
     return continueHit;
+  }
+
+  /** Light per-frame read for the music: 0..1 pace, and whether the spider is close. */
+  function getPace() {
+    return {
+      pace: Math.max(0, Math.min(1, (scroll - SCROLL0) / (SCROLL_MAX - SCROLL0))),
+      close: chase.on && chase.gap < 0.35 ? 1 : 0
+    };
   }
 
   function getState() {
@@ -3264,11 +5007,16 @@ const HGRunner = (() => {
       runSec: RUN_SEC,
       total: totalPicked,
       collected: Object.assign({}, collected),
+      byColor: Object.assign({}, collected),
+      targetFlower: targetFlower,
+      goalKindLabel: flowerPlural(targetFlower),
+      handFlower: handFlower,
       stumbles: stumbles,
-      lives: lives,
-      maxLives: MAX_LIVES,
       scrapeKneeT: scrapeKneeT,
       invulnT: invulnT,
+      kneesLeft: kneesLeft,
+      kneesMax: KNEES_MAX,
+      ohNoT: ohNoT,
       results: results,
       jumpT: jumpT,
       duckT: duckT,
@@ -3289,14 +5037,12 @@ const HGRunner = (() => {
       sunTimerHud: false,
       fenceOverlapCount: countFenceOverlaps(),
       fencePropGap: FENCE_PROP_GAP,
-      sunflowerLives: true,
-      winFlowers: WIN_FLOWERS,
+      winFlowers: winFlowers,
       pickFlash: pickFlash,
       combo: combo,
       bestCombo: runBestCombo,
       scroll0: SCROLL0,
       scrollMax: SCROLL_MAX,
-      spawnEvery: SPAWN_EVERY,
       bumpDrop: BUMP_DROP,
       obPickupZSep: OB_PICKUP_Z_SEP,
       minObPickupZGap: minObPickupZGap(),
@@ -3309,9 +5055,16 @@ const HGRunner = (() => {
       clumpMax: CLUMP_MAX,
       sideZSep: SIDE_Z_SEP,
       sceneryCount: scenery.length,
+      scroll: scroll,
+      chase: Object.assign({ id: chaser().id }, chase),
+      boostT: boostT,
+      boostsWon: boostsWon,
+      coinsWon: coinsWon,
+      level: level,
+      goalCard: !!goalCard,
+      distZ: distZ(),
       sceneryFences: 1, // continuous rail fence always drawn
       sceneryKinds: scenery.map((s) => s.kind),
-      softFail: true,
       toddler: true,
       worldId: worldId,
       worldName: theme().name,
@@ -3403,9 +5156,6 @@ const HGRunner = (() => {
     stumbleT = 0;
     stumble('debug');
   }
-  function debugSetLives(n) {
-    lives = Math.max(0, Math.min(MAX_LIVES, n | 0));
-  }
   /** Advance scrape/invuln timers without scrolling (for tests).
    *  Clears i-frames so a follow-up forced collision can land immediately. */
   function debugClearScrape() {
@@ -3418,15 +5168,21 @@ const HGRunner = (() => {
     jumpT = 0;
     duckT = 0;
     scrapeKneeT = sec != null ? Math.max(0.2, sec) : SCRAPE_DUR;
-    stumbleT = scrapeKneeT;
+    stumbleT = 0; // standing oops uses scrape pose — don't also queue stumble
+    ohNoT = Math.max(scrapeKneeT, OH_NO_SEC); // keep callout visible with the pose
     invulnT = INVULN_DUR;
   }
+  /** Test helpers for the chaser. */
+  function debugChase(gap) { chase.on = 1; chase.gap = gap; chase.show = gap; chase.x = laneX; }
+  /** No chaser for the rest of this run, so a test can look at the path for as long as it needs. */
+  function debugNoChase() { chase.off = 1; }
+  function debugTickle() { chase.on = 1; startTickle(); }
   function setOnHit(fn) { onHitCb = fn; }
   function setOnPick(fn) { onPickCb = fn; }
 
   /**
    * Test helper — place one obstacle of `type` in Haven's lane and step until
-   * collision registers (life −1 + scrape). Clears i-frames first.
+   * collision registers (chaser gains + scrape). Clears i-frames first.
    */
   function debugCollideObstacle(type) {
     type = type || 'hay';
@@ -3434,18 +5190,16 @@ const HGRunner = (() => {
     invulnT = 0;
     jumpT = 0;
     duckT = 0;
-    let mode = 'block';
-    if (type === 'fence' || type === 'log') mode = 'jump';
-    else if (type === 'puddle' || type === 'sprinkler') mode = 'duck';
-    entities = [{ kind: 'ob', type: type, mode: mode, lane: lane, z: 0.18, hit: 0 }];
-    const before = lives;
+    entities = [];
+    putObstacle(lane, 0.18, type);
+    const before = chase.gap;
     // One collision step (scroll frozen after hit)
     update(1 / 60);
     return {
       type: type,
       hit: !!(entities[0] && entities[0].hit),
-      livesBefore: before,
-      livesAfter: lives,
+      gapBefore: before,
+      gapAfter: chase.gap,
       scrape: scrapeKneeT,
       lastHitType: lastHitType
     };
@@ -3475,6 +5229,12 @@ const HGRunner = (() => {
     laneAnim = dir < 0 ? -1 : 1;
     laneX = laneXs()[lane];
   }
+  /** Test helper: jump to an absolute lane index 0..2. */
+  function debugSetLane(i) {
+    lane = Math.max(0, Math.min(LANES - 1, i | 0));
+    laneAnim = 0;
+    laneX = laneXs()[lane];
+  }
   /** Test helper — replace near-field entities for screenshot evidence. */
   function debugSetEntities(list) {
     entities = (list || []).map((e) => Object.assign({}, e));
@@ -3494,7 +5254,9 @@ const HGRunner = (() => {
   }
   function debugSetCollected(byColor) {
     collected = Object.assign({ daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 }, byColor || {});
-    totalPicked = SPECIES.reduce((n, id) => n + (collected[id] | 0), 0);
+    totalPicked = targetFlower
+      ? (collected[targetFlower] | 0)
+      : SPECIES.reduce((n, id) => n + (collected[id] | 0), 0);
     if (results) {
       results.byColor = Object.assign({}, collected);
       results.total = totalPicked;
@@ -3546,15 +5308,54 @@ const HGRunner = (() => {
     update(1 / 60);
   }
 
+  /** Test/shot helper: jetpack flight with wing shield covering body (Ted T). */
+  function debugForceFlight(sec) {
+    if (sec === 0) {
+      flightT = 0;
+      return { ok: true, flightT: 0, knees: kneesLeft };
+    }
+    if (!active) {
+      try { reset({ skipIntro: 1, skipCard: 1, worldId: worldId || 'market' }); } catch (e) {}
+    }
+    startFlight();
+    flightT = Math.max(2.5, sec != null ? sec : COSTUME_SEC);
+    runPhase = 5;
+    jumpT = 0; duckT = 0; scrapeKneeT = 0; stumbleT = 0; ohNoT = 0;
+    return { ok: true, flightT: flightT, knees: kneesLeft };
+  }
+
+  /** Ted 184/185: stable layout probe for visreg (Haven + fence + goal HUD clearance). */
+  function layoutProbe() {
+    const havenH = H * HAVEN_H_RATIO;
+    const fy = havenFootY();
+    const goalTop = Math.max(playTop, hudClearY || 0) + 4;
+    const boost = lastBoostDraw ? Object.assign({}, lastBoostDraw) : null;
+    return {
+      W: W, H: H, playTop: playTop, playBot: playBot,
+      hudClearY: hudClearY || 0,
+      goalHudTop: goalTop,
+      goalHudBottom: goalHudBottom || (goalTop + 50),
+      havenH: havenH, havenFootY: fy, horizonY: horizonY(), footY: footY(),
+      fenceL: fenceOuterXAtY(fy, -1), fenceR: fenceOuterXAtY(fy, 1),
+      laneXs: laneCentersAt(fy).slice(),
+      // Ted 193: wing span ≈ body width (shoulders→hips, ≈0.62× havenH), not head-sized
+      boostWingSpan: boost ? boost.wingSpan : null,
+      boostHavenH: boost ? boost.havenH : null,
+      jumpDur: JUMP_DUR,
+      jumpReactZ: JUMP_REACT_Z,
+      rowZ: ROW_Z
+    };
+  }
+
   return {
-    reset, setViewport, update, draw, drawResults, finish, getState, getContinueHit,
+    reset, setViewport, update, draw, drawGetReady, drawResults, finish, takeCollected, getState, getPace, getContinueHit,
     onPointerDown, onPointerMove, onPointerUp,
-    changeLane, tryJump, tryDuck,
-    debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetEntities, debugSetCollected,
-    debugAdvance, debugClearPowers, debugForceHit, debugSetLives, debugClearScrape, debugHoldScrape,
+    changeLane, tryJump, tryDuck, pulseSwipeHint,
+    debugSetDusk, debugForceJump, debugForceDuck, debugForceLane, debugSetLane, debugSetEntities, debugSetCollected,
+    debugAdvance, debugClearPowers, debugForceHit, debugClearScrape, debugHoldScrape,
     debugCollideObstacle, setOnHit, setOnPick,
-    debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, spawnMommyHen,
-    sceneryScreenBoxes, countSceneryOverlaps, countFenceOverlaps,
+    debugSpawnChick, debugSetCarriedChicks, debugSpawnMommyHen, debugForceChickHome, debugForceFlight, spawnMommyHen,
+    sceneryScreenBoxes, countSceneryOverlaps, countFenceOverlaps, layoutProbe,
     fenceOuterLeftX, fenceOuterRightX, fenceOuterXAtY, sidePropLayout,
     minSideZGap, mommyHenMinGap, clearSceneryNearMommy, seedScenery,
     debugSetScenery: function (list) {
@@ -3564,12 +5365,29 @@ const HGRunner = (() => {
       if (!item) return;
       scenery.push(Object.assign({}, item));
     },
-    minObPickupZGap, pickupBlockedByObstacle, obstacleBlockedByPickup,
+    minObPickupZGap,
     measurePoseDrawnHeight, measurePropDrawnHeight, propHeight, zScale, drawHavenFrame, havenContentBounds, havenWorldScale,
     debugForcePick: function () { pickFlash = 0.6; jumpT = 0; duckT = 0; scrapeKneeT = 0; },
-    SPECIES, OB_KINDS, RUN_SEC, ART, FLOWER_CHANCE, SPAWN_EVERY, HAVEN_H_RATIO, RUN_FRAME_DT,
-    MAX_LIVES, WIN_FLOWERS, SCROLL0, SCROLL_MAX, SCROLL_RAMP, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
-    OB_PICKUP_Z_SEP, FLOWER_AFTER_OB, FLOWER_LINE_GAP, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, FENCE_PROP_GAP, GOAL_CELEBRATE_SEC,
+    debugLoseKnee: function () {
+      invulnT = 0; scrapeKneeT = 0; stumbleT = 0;
+      return loseKnee('tickle');
+    },
+    /** Bring the tickle spider into a clear mid-near shot for art audits. */
+    debugForceChase: function (gap) {
+      chase.on = 1;
+      chase.caught = 0;
+      chase.tickleT = 0;
+      chase.gap = gap != null ? gap : 0.22;
+      chase.show = chase.gap;
+      chase.x = laneX;
+      chase.warned = 1;
+      return { gap: chase.gap, x: chase.x };
+    },
+    SPECIES, OB_KINDS, RUN_SEC, ART, HAVEN_H_RATIO, BOOST_EVERY, BOOST_COINS, WIN_COINS, RUN_FRAME_DT, KNEES_MAX,
+    drawTickleSpider, drawTickleMosquito, drawFirefly, drawStartCard, drawEndCard, drawPrize, drawCoin,
+    get WIN_FLOWERS() { return winFlowers; }, GOAL_STEPS, debugChase, debugNoChase, debugTickle,
+    SCROLL0, SCROLL_MAX, SCROLL_RAMP, SCRAPE_DUR, INVULN_DUR, CLUMP_MAX, SIDE_Z_SEP,
+    OB_PICKUP_Z_SEP, ROW_Z, ROW_SEC, EASE, EASE_FLOWER, EASE_NIGHT, COTTAGE_Z_SEP, SIDE_EDGE_MARGIN, FENCE_PROP_GAP, GOAL_CELEBRATE_SEC,
     BUMP_DROP, JUMP_COYOTE, COMBO_WINDOW, WORLD_THEMES, CHICK_CARRY_MAX,
     triggerGoalCelebrate, maybeSpawnCottage, countBarns
   };

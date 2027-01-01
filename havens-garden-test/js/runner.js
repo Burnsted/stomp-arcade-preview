@@ -580,7 +580,10 @@ const HGRunner = (() => {
     level = Math.min(TOP_LEVEL, wins + 1);
     scroll = SCROLL0 + levelSpeed();
     winFlowers = opts.goal ? Math.max(1, opts.goal | 0) : GOAL_STEPS[Math.min(GOAL_STEPS.length - 1, wins)];
-    targetFlower = (opts.targetFlower && SPECIES.indexOf(opts.targetFlower) >= 0) ? opts.targetFlower : null;
+    // Ted 195 / 186: day runs always name a target flower (Daisies / Tulips / Sunflowers)
+    if (opts.targetFlower && SPECIES.indexOf(opts.targetFlower) >= 0) targetFlower = opts.targetFlower;
+    else if ((opts.worldId || 'meadow') === 'night') targetFlower = null;
+    else targetFlower = SPECIES[Math.min(2, wins)] || 'daisy';
     flyPicks = [];
     handFlower = null;
     shakeT = 0;
@@ -4539,14 +4542,15 @@ const HGRunner = (() => {
       : targetFlower === 'tulip' ? 'flowerTulip'
         : targetFlower === 'bluebell' ? 'flowerBluebell'
           : 'flowerSunflower';
-    const flower = inLevel && window.Assets && Assets.get(hudKey);
+    const flower = !isNight() && window.Assets && Assets.get(hudKey);
     const pw = flower && flower.width ? 40 : 0;
-    const kindLabel = flowerPlural(targetFlower);
+    const kindLabel = isNight() ? 'Fireflies' : flowerPlural(targetFlower);
     if (pw) {
       const k = Math.min(36 / flower.width, 42 / flower.height);
       cx.drawImage(flower, px + 28 - flower.width * k / 2, py + 25 - flower.height * k / 2, flower.width * k, flower.height * k);
-      cx.fillText(have + ' / ' + winFlowers, W / 2 + pw / 2, py + 19);
-    } else cx.fillText('Goal: ' + have + ' / ' + winFlowers + (isNight() ? ' Fireflies' : ' ' + kindLabel), W / 2, py + 18);
+    }
+    // Ted 195: always say Daisies / Tulips / Sunflowers (never generic "Flowers")
+    cx.fillText('Goal: ' + have + ' / ' + winFlowers + ' ' + kindLabel, W / 2 + (pw ? pw / 2 : 0), py + 18);
 
     // Chunky progress bar
     const barX = px + 14 + pw;
