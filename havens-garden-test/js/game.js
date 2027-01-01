@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.202-howto';
+const VER = 'v0.1.203-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -14139,6 +14139,11 @@ function drawHomeStoryBanner(opts) {
     drawUiChrome(bx, by, bw, bh, 8, { fill: '#FFE8C8', alpha: 1, line: 2.6 });
   }
   const word = at(G.word, 172 / 956);
+  if (big) { // title ends before counters when Worlds/Share sit up top
+    const nBtn = state === ST.MENU ? 2 : 1, bs = bannerActionSize(false);
+    const room = bx + bw - 4 - nBtn * bs - (nBtn - 1) * 6 - 8 - G.bug[2] * kx - 8 - word.x;
+    if (word.w > room) { const k = room / word.w; word.y += word.h * (1 - k) / 2; word.w *= k; word.h *= k; }
+  }
   if (put('wordmark', word)) {
     _bannerPaint.wordmark = 1;
   } else {
@@ -14150,7 +14155,7 @@ function drawHomeStoryBanner(opts) {
   const bug = at(G.bug, 40 / 128), coin = at(G.coin, 40 / 116);
   const btnS = bannerActionSize(false);
   const labelPad = Math.max(13, Math.round(btnS * 0.24));
-  const btnY = Math.min(by + bh - btnS + 2, Math.max(bug.y - 6, coin.y - 8));
+  const btnY = Math.max(big ? 0 : word.y + word.h - 1, Math.min(by + bh - btnS + 2, Math.max(bug.y - 6, coin.y - 8)));
   const rightEdge = bx + bw - 4;
   let shareHit = null;
   let worldHit;
@@ -14398,10 +14403,14 @@ function drawPaintedGoldRing(cx0, cy0, rr) {
   cx.restore();
 }
 
+/** Home names and arrows grow on a tablet, so they read as easily as on a phone. */
+const homeSignZ = () => (Math.min(W, H) >= 700 ? 1.45 : 1);
+
 function drawWoodNameSign(label, cx0, y, maxW) {
+  const z = homeSignZ();
   const img = Assets.get('homeSignBlank');
-  const h = Math.max(22, Math.min(34, maxW * 0.24));
-  const w = Math.min(maxW, Math.max(78, Math.min(maxW, label.length * 8.4 + 30)));
+  const h = Math.max(22, Math.min(34 * z, maxW * 0.24));
+  const w = Math.min(maxW, Math.max(78 * z, Math.min(maxW, (label.length * 8.4 + 30) * z)));
   const x = cx0 - w / 2;
   cx.save();
   cx.fillStyle = 'rgba(42, 26, 12, 0.22)';
@@ -14430,7 +14439,7 @@ function drawWoodNameSign(label, cx0, y, maxW) {
     cx.stroke();
   }
   drawUiText(label, cx0, y + h * 0.68, {
-    font: '800 ' + Math.max(11, Math.min(16, Math.round(h * 0.48))) + 'px Fredoka, system-ui, sans-serif',
+    font: '800 ' + Math.max(11, Math.min(16 * z, Math.round(h * 0.48))) + 'px Fredoka, system-ui, sans-serif',
     color: '#3b2417', halo: 0, fit: w - 16
   });
   cx.restore();
@@ -14582,7 +14591,7 @@ function drawHomeGoldPlace(meta, cx0, cy0, rr, opts) {
   if (meta.id === 'color' && !locked && cbnDailyPending()) {
     drawCbnDailyChip(cx0 + inner * 0.72, cy0 - inner * 0.72);
   }
-  if (opts.playNext) drawPlayNextRibbon(cx0, cy0 - rr - Math.max(10, rr * 0.12), Math.min(rr * 1.7, 148));
+  if (opts.playNext) drawPlayNextRibbon(cx0, cy0 - rr - Math.max(10, rr * 0.12), Math.min(rr * 1.7, 148 * homeSignZ()));
   const sign = drawWoodNameSign(meta.label, cx0, cy0 + rr + Math.max(4, rr * 0.08), signMax);
   const top = opts.playNext ? cy0 - rr - Math.max(18, rr * 0.22) : cy0 - rr - 6;
   const bot = sign.y + sign.h + 2;
@@ -14647,20 +14656,20 @@ function drawMenu() {
   const availH = Math.max(160, availBot - availTop);
 
   if (homePage === 2) {
-    const title = drawWoodNameSign('More to explore', W / 2, availTop, Math.min(240, W * 0.62));
+    const title = drawWoodNameSign('More to explore', W / 2, availTop, Math.min(240 * homeSignZ(), W * 0.62));
     const gridTop = title.y + title.h + (landscape ? 8 : 16);
-    const backH = landscape ? 36 : 48;
+    const z = homeSignZ(), backH = (landscape ? 36 : 48) * z;
     const gridBot = availBot - backH - 10;
     const gridH = Math.max(120, gridBot - gridTop);
-    const cols = 2, rows = 2;
+    const cols = landscape ? 4 : 2, rows = landscape ? 1 : 2; // sideways: one row so names clear rings
     const cellW = (W - pad * 2) / cols;
     const cellH = gridH / rows;
-    const rr = Math.max(36, Math.min(cellW * 0.36, cellH * 0.36, landscape ? 58 : (W >= 700 ? 108 : 82)));
+    const rr = Math.max(36, Math.min(cellW * 0.36, cellH * 0.36, landscape ? 108 : (W >= 700 ? 108 : 82)));
     page2Ids.forEach((id, i) => {
       const meta = homePlaceMeta(id);
       const c = i % cols, r = (i / cols) | 0;
       const cx0 = pad + cellW * (c + 0.5);
-      const cy0 = gridTop + cellH * r + rr + (landscape ? 6 : 10);
+      const cy0 = gridTop + cellH * r + rr + (landscape ? Math.max(6, (cellH - rr * 2 - 40 * z) / 2) : 10);
       const locked = homePlaceLocked(meta, bugsDone);
       const done = !!(meta.stop && !locked && journeyStopDone(meta.id));
       const rect = drawHomeGoldPlace(meta, cx0, cy0, rr, {
@@ -14669,44 +14678,49 @@ function drawMenu() {
       pushPlace(rect, meta, bugsDone);
     });
     const backY = Math.min(availBot - backH, H - backH - 8);
-    const arrowW = landscape ? 52 : 64, arrowH = landscape ? 28 : 34;
-    const signW = landscape ? 88 : 104;
+    const arrowW = (landscape ? 52 : 64) * z, arrowH = (landscape ? 28 : 34) * z;
+    const signW = (landscape ? 88 : 104) * z;
     const totalW = arrowW + 8 + signW;
     const backX = (W - totalW) / 2;
     drawPaintedPageArrow(backX, backY + (backH - arrowH) / 2, arrowW, arrowH, -1);
-    drawWoodNameSign('Back', backX + arrowW + 8 + signW / 2, backY + (backH - 28) / 2, signW);
+    drawWoodNameSign('Back', backX + arrowW + 8 + signW / 2, backY + (backH - signW * 0.24) / 2, signW);
     hit.homeBack = { x: backX - 6, y: backY - 4, w: totalW + 12, h: backH + 8 };
   } else {
-    const moreH = landscape ? 36 : 50;
-    const heroBudget = landscape ? availH * 0.42 : availH * 0.40;
-    const heroR = Math.max(52, Math.min(heroBudget * 0.40, W * (landscape ? 0.16 : 0.30), landscape ? 78 : (W >= 700 ? 148 : 122)));
-    const heroCx = W / 2;
-    const heroCy = availTop + heroR + (landscape ? 16 : 22);
+    const z = homeSignZ(), moreH = (landscape ? 36 : 50) * z;
+    const sideW = landscape ? W * 0.36 : 0; // sideways: Play next left, six games in two rows beside it
+    const heroBudget = availH * 0.40;
+    const heroR = landscape
+      ? Math.max(52, Math.min((availH - moreH - 70 * z) / 2, sideW * 0.40, 170))
+      : Math.max(52, Math.min(heroBudget * 0.40, W * 0.30, W >= 700 ? 148 : 122));
+    const heroCx = landscape ? pad + sideW / 2 : W / 2;
+    const heroCy = landscape
+      ? availTop + 24 + heroR + Math.max(0, (availH - moreH - 70 * z - heroR * 2) / 2)
+      : availTop + heroR + 22;
     const heroLocked = homePlaceLocked(hero, bugsDone);
     const heroDone = !!(hero.stop && !heroLocked && journeyStopDone(hero.id));
     const heroRect = drawHomeGoldPlace(hero, heroCx, heroCy, heroR, {
-      locked: heroLocked, done: heroDone, playNext: 1, signMax: Math.min(200, W * 0.5)
+      locked: heroLocked, done: heroDone, playNext: 1, signMax: Math.min(200 * z, W * 0.5)
     });
     pushPlace(heroRect, hero, bugsDone);
 
-    const gridTop = heroRect.y + heroRect.h + (landscape ? 4 : 8);
-    const gridBot = availBot - moreH - 6;
+    const gridTop = landscape ? availTop : heroRect.y + heroRect.h + 8;
+    const gridBot = landscape ? availBot : availBot - moreH - 6;
     const gridH = Math.max(110, gridBot - gridTop);
     const page1All = ['run', 'greenhouse', 'butterflies', 'hive', 'market', 'night', 'gate'];
     const gridIds = page1All.filter((id) => id !== hero.id);
     const cols = 3;
     const rows = Math.max(2, Math.ceil(gridIds.length / cols));
-    const cellW = (W - pad * 2) / cols;
+    const cellW = (W - pad * 2 - sideW) / cols;
     const cellH = gridH / rows;
-    const rrCap = landscape ? 42 : (W >= 700 ? 86 : (rows > 2 ? 46 : 58));
-    const rr = Math.max(26, Math.min(cellW * 0.36, cellH * 0.32, rrCap));
+    const rrCap = landscape ? 96 : (W >= 700 ? 86 : (rows > 2 ? 46 : 58));
+    const rr = Math.max(26, Math.min(cellW * 0.36, landscape ? (cellH - 48 * z) / 2 : cellH * 0.32, rrCap));
     gridIds.forEach((id, i) => {
       const meta = homePlaceMeta(id);
       const c = i % cols, r = (i / cols) | 0;
       const rowCount = Math.min(cols, gridIds.length - r * cols);
-      const rowPad = pad + ((cols - rowCount) * cellW) / 2;
+      const rowPad = pad + sideW + ((cols - rowCount) * cellW) / 2;
       const cx0 = rowPad + cellW * (c + 0.5);
-      const cy0 = gridTop + cellH * r + rr + (landscape ? 2 : 6);
+      const cy0 = gridTop + cellH * r + rr + (landscape ? Math.max(4, (cellH - rr * 2 - 38 * z) / 2) : 6);
       const locked = homePlaceLocked(meta, bugsDone);
       const done = !!(meta.stop && !locked && journeyStopDone(meta.id));
       const rect = drawHomeGoldPlace(meta, cx0, cy0, rr, {
@@ -14715,11 +14729,11 @@ function drawMenu() {
       pushPlace(rect, meta, bugsDone);
     });
     const moreY = Math.min(availBot - moreH, H - moreH - 8);
-    const signW = landscape ? 88 : 104;
-    const arrowW = landscape ? 52 : 64, arrowH = landscape ? 28 : 34;
+    const signW = (landscape ? 88 : 104) * z;
+    const arrowW = (landscape ? 52 : 64) * z, arrowH = (landscape ? 28 : 34) * z;
     const totalW = signW + 8 + arrowW;
-    const moreX = W - pad - totalW;
-    drawWoodNameSign('More', moreX + signW / 2, moreY + (moreH - 28) / 2, signW);
+    const moreX = landscape ? heroCx - totalW / 2 : W - pad - totalW;
+    drawWoodNameSign('More', moreX + signW / 2, moreY + (moreH - signW * 0.24) / 2, signW);
     drawPaintedPageArrow(moreX + signW + 8, moreY + (moreH - arrowH) / 2, arrowW, arrowH, 1);
     drawPageCurl(W - 22, H - 22, 16);
     hit.homeMore = { x: moreX - 6, y: moreY - 4, w: totalW + 18, h: moreH + 8 };
