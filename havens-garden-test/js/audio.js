@@ -4,6 +4,7 @@
 const AudioFX = (() => {
   let ac = null;
   let master = null;
+  let small = null; // the small sounds (spider, hop, present, door, crayon): they were about 15 times quieter than the rest
   let muted = false;
   let voices = 0;
   const MAX_VOICES = 8;
@@ -13,8 +14,11 @@ const AudioFX = (() => {
       if (!ac) {
         ac = new (window.AudioContext || window.webkitAudioContext)();
         master = ac.createGain();
-        master.gain.value = 0.22;
+        master.gain.value = muted ? 0 : 0.22;
         master.connect(ac.destination);
+        small = ac.createGain();
+        small.gain.value = muted ? 0 : 1.1;
+        small.connect(ac.destination);
       }
       if (ac.state === 'suspended') ac.resume();
     } catch (e) {}
@@ -24,6 +28,7 @@ const AudioFX = (() => {
   function setMuted(m) {
     muted = !!m;
     if (master) master.gain.value = muted ? 0 : 0.22;
+    if (small) small.gain.value = muted ? 0 : 1.1;
   }
 
   function tone(freq, dur, type, vol, slide) {
@@ -41,7 +46,7 @@ const AudioFX = (() => {
       g.gain.exponentialRampToValueAtTime(v, t + 0.015);
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       o.connect(g);
-      g.connect(master);
+      g.connect(small);
       o.start(t);
       o.stop(t + dur + 0.03);
       setTimeout(() => { voices = Math.max(0, voices - 1); }, dur * 1000 + 50);
@@ -68,7 +73,7 @@ const AudioFX = (() => {
       g.gain.exponentialRampToValueAtTime(0.001, t + dur);
       src.connect(f);
       f.connect(g);
-      g.connect(master);
+      g.connect(small);
       src.start(t);
       src.stop(t + dur + 0.02);
       setTimeout(() => { voices = Math.max(0, voices - 1); }, dur * 1000 + 40);

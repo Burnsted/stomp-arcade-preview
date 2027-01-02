@@ -402,7 +402,8 @@ const HGNursery = (() => {
     if (!src) return Promise.resolve(null);
     if (imgCache[src]) return Promise.resolve(imgCache[src]);
     return new Promise((resolve) => {
-      const chain = kitFallbackChain(src);
+      // Batch T3: the light copies first, the .png only if one is missing
+      const chain = kitFallbackChain(src).reduce((l, u) => l.concat(/(greenhouse-v2\/growth|haven-kit\/pots)\/.+\.png$/.test(u) ? [u.replace(/\.png$/, '.webp'), u] : [u]), []);
       const ver = (window.HavensGarden && HavensGarden.VER) ? HavensGarden.VER : 'ghv2';
       const run = (i) => {
         if (i >= chain.length) {
