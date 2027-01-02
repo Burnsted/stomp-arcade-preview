@@ -1,10 +1,11 @@
 'use strict';
 /**
- * Drying step (Ted 3:57 / Claude I4 / Ted 237 Franz dryrack-v1):
+ * Drying step (Ted 3:57 / Claude I4 / Ted 237 / Ted 243 Franz dryrack-v4):
  * After Flower Run, hang flowers on 4 pins, shake seeds into the white-lined
  * basket, then carry that basket into the Greenhouse.
  * Half-dry = crossfade fresh→dried (no separate half art).
- * Arrows only — never a finger. Franz rack from assets/seed-steps-i/franz/.
+ * Arrows only — never a finger. Franz rack from assets/seed-steps-i/franz/
+ * (v4 cartoony art; same pin layout / paths as v1).
  */
 const HGDrying = (() => {
   const KINDS = ['daisy', 'tulip', 'sunflower', 'bluebell'];
@@ -376,6 +377,11 @@ const HGDrying = (() => {
     let x = L.havenX;
     if (phase === PHASE.carry) {
       x = -hw + (W + hw * 2) * Math.min(1, carryT / 1.2);
+    }
+    else {
+      // Her reaching hand stays on the screen (an upright phone cut it off)
+      const fullW = (walk.naturalWidth || walk.width) * scale;
+      x = Math.max(x, 6 + fullW / 2 - (b && b.x0 != null ? b.x0 : 0) * scale);
     }
     cx.save();
     cx.globalAlpha = 1;
