@@ -4,7 +4,252 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-219-levels';
+const ASSET_VER = 'ted-244-batch-v';
+/* Ted 242 standing rule — APPROVED IS FROZEN.
+   Never prefer a lossy .webp twin for title / Haven / Home tiles / Market art.
+   Public v0.1.234-howto bytes stay the runtime source for these paths. */
+// Every approved scene is frozen (Ted, Jan 1, 9:10 PM): only the coloring pages may load a smaller copy.
+const FROZEN_NO_LIGHT = /^assets\/(?!cbn-)/i;
+/* Batch R5: these pictures have a smaller .webp copy of the same size beside the .png (same art, a quarter of the bytes). */
+const LIGHT = new Set([
+  // Home tiles intentionally omitted — frozen approved PNG (Ted 242)
+  'assets/batch-k/sound/sound-off.png',
+  'assets/batch-k/sound/sound-on.png',
+  'assets/bugs/grasshopper.png',
+  // Haven head / front: frozen approved PNG (Ted 242) — do not light-swap
+  'assets/haven-kit/butterflies/blue/body.png',
+  'assets/haven-kit/butterflies/blue/composite.png',
+  'assets/haven-kit/butterflies/blue/left_wing.png',
+  'assets/haven-kit/butterflies/blue/right_wing.png',
+  'assets/haven-kit/butterflies/orange/body.png',
+  'assets/haven-kit/butterflies/orange/composite.png',
+  'assets/haven-kit/butterflies/orange/left_wing.png',
+  'assets/haven-kit/butterflies/orange/right_wing.png',
+  'assets/haven-kit/butterflies/pink/body.png',
+  'assets/haven-kit/butterflies/pink/composite.png',
+  'assets/haven-kit/butterflies/pink/left_wing.png',
+  'assets/haven-kit/butterflies/pink/right_wing.png',
+  'assets/haven-kit/butterflies/yellow/body.png',
+  'assets/haven-kit/butterflies/yellow/composite.png',
+  'assets/haven-kit/butterflies/yellow/left_wing.png',
+  'assets/haven-kit/butterflies/yellow/right_wing.png',
+  'assets/haven-kit/greenhouse/greenhouse-bg.png',
+  'assets/haven-kit/greenhouse/greenhouse-bg@2x.png',
+  'assets/haven-kit/pots/pot-bloom.png',
+  'assets/haven-kit/pots/pot-empty.png',
+  'assets/haven-kit/pots/pot-leafy.png',
+  'assets/haven-kit/pots/pot-seed.png',
+  'assets/haven-kit/pots/pot-sprout.png',
+  'assets/hive/hive.png',
+  'assets/hive/jar-empty.png',
+  'assets/props/bug-net.png',
+  'assets/props/multi-pick-basket.png',
+  'assets/props/shovel-big.png',
+  'assets/props/watering-can.png',
+  'assets/runner/flower-bluebell.png',
+  'assets/runner/flower-sunflower.png',
+  'assets/runner/haven-boost-blue.png',
+  'assets/runner/haven-boost-head.png',
+  'assets/runner/haven-boost-multi.png',
+  'assets/runner/haven-boost-orange.png',
+  'assets/runner/haven-boost-pink.png',
+  'assets/runner/haven-boost-yellow.png',
+  'assets/runner/horizon-day.png',
+  'assets/runner/horizon-dusk.png',
+  'assets/runner/horizon-sunset.png',
+  'assets/runner/obs-fence.png',
+  'assets/runner/obs-log.png',
+  'assets/runner/obs-rock.png',
+  'assets/runner/obs-sprinkler-water.png',
+  'assets/runner/obs-wheelbarrow.png',
+  'assets/runner/sky-dusk.png',
+  'assets/runner/sky-sunset.png',
+  'assets/runner/tex-roadside.png',
+  'assets/storybook/lost-chick.png',
+  'assets/storybook/mommy-hen-nest.png',
+  // Title / Market / Haven sprites intentionally omitted — frozen (Ted 242)
+  // Batch T3: the rest (scripts/make-light-copies.py)
+  'assets/batch-l/buttons/button-share-pressed.png',
+  'assets/batch-l/buttons/button-share-pressed@2x.png',
+  'assets/batch-l/buttons/button-share.png',
+  'assets/batch-l/buttons/button-share@2x.png',
+  'assets/batch-l/buttons/button-worlds-pressed.png',
+  'assets/batch-l/buttons/button-worlds-pressed@2x.png',
+  'assets/batch-l/buttons/button-worlds.png',
+  'assets/batch-l/buttons/button-worlds@2x.png',
+  'assets/batch-l/signs/blank-game@2x.png',
+  'assets/bouquet/bouquet-0.png',
+  'assets/bouquet/bouquet-1.png',
+  'assets/bouquet/bouquet-2.png',
+  'assets/bouquet/bouquet-3.png',
+  'assets/bouquet/bouquet-full.png',
+  'assets/bugs/bee.png',
+  'assets/bugs/butterfly.png',
+  'assets/bugs/ladybug.png',
+  'assets/cbn-franz/04-butterfly/colored.png',
+  'assets/cbn-source/page-01-bee-close-easy-ink.png',
+  'assets/cbn-source/page-01-bee-close-easy-regions.png',
+  'assets/cbn-source/page-01-bee-close-hard-ink.png',
+  'assets/cbn-source/page-01-bee-close-hard-regions.png',
+  'assets/cbn-source/page-02-bees-and-flowers-easy-ink.png',
+  'assets/cbn-source/page-02-bees-and-flowers-easy-regions.png',
+  'assets/cbn-source/page-02-bees-and-flowers-hard-ink.png',
+  'assets/cbn-source/page-02-bees-and-flowers-hard-regions.png',
+  'assets/cbn-source/page-03-ladybug-daisy-easy-ink.png',
+  'assets/cbn-source/page-03-ladybug-daisy-easy-regions.png',
+  'assets/cbn-source/page-03-ladybug-daisy-hard-ink.png',
+  'assets/cbn-source/page-03-ladybug-daisy-hard-regions.png',
+  'assets/cbn-source/page-04-butterfly-sunflower-easy-ink.png',
+  'assets/cbn-source/page-04-butterfly-sunflower-easy-regions.png',
+  'assets/cbn-source/page-04-butterfly-sunflower-hard-ink.png',
+  'assets/cbn-source/page-04-butterfly-sunflower-hard-regions.png',
+  'assets/cbn-source/page-05-grasshopper-grass-easy-ink.png',
+  'assets/cbn-source/page-05-grasshopper-grass-easy-regions.png',
+  'assets/cbn-source/page-05-grasshopper-grass-hard-ink.png',
+  'assets/cbn-source/page-05-grasshopper-grass-hard-regions.png',
+  'assets/cbn-source/page-06-hive-close-easy-ink.png',
+  'assets/cbn-source/page-06-hive-close-easy-regions.png',
+  'assets/cbn-source/page-06-hive-close-hard-ink.png',
+  'assets/cbn-source/page-06-hive-close-hard-regions.png',
+  'assets/cbn-source/page-07-honey-jars-easy-ink.png',
+  'assets/cbn-source/page-07-honey-jars-easy-regions.png',
+  'assets/cbn-source/page-07-honey-jars-hard-ink.png',
+  'assets/cbn-source/page-07-honey-jars-hard-regions.png',
+  'assets/cbn-source/page-08-flower-basket-easy-regions.png',
+  'assets/cbn-source/page-08-flower-basket-hard-ink.png',
+  'assets/cbn-source/page-08-flower-basket-hard-regions.png',
+  'assets/cbn-source/page-09-watering-can-tulips-easy-ink.png',
+  'assets/cbn-source/page-09-watering-can-tulips-easy-regions.png',
+  'assets/cbn-source/page-09-watering-can-tulips-hard-ink.png',
+  'assets/cbn-source/page-09-watering-can-tulips-hard-regions.png',
+  'assets/cbn-source/page-10-greenhouse-rows-easy-ink.png',
+  'assets/cbn-source/page-10-greenhouse-rows-easy-regions.png',
+  'assets/cbn-source/page-10-greenhouse-rows-hard-ink.png',
+  'assets/cbn-source/page-10-greenhouse-rows-hard-regions.png',
+  'assets/cbn-source/page-11-meadow-path-easy-regions.png',
+  'assets/cbn-source/page-11-meadow-path-hard-ink.png',
+  'assets/cbn-source/page-11-meadow-path-hard-regions.png',
+  'assets/cbn-source/page-12-bug-net-flowers-easy-ink.png',
+  'assets/cbn-source/page-12-bug-net-flowers-easy-regions.png',
+  'assets/cbn-source/page-12-bug-net-flowers-hard-ink.png',
+  'assets/cbn-source/page-12-bug-net-flowers-hard-regions.png',
+  'assets/cbn-source/page-13-one-daisy-ink.png',
+  'assets/cbn-source/page-13-one-daisy-regions.png',
+  'assets/cbn-source/page-14-one-honey-jar-ink.png',
+  'assets/cbn-source/page-14-one-honey-jar-regions.png',
+  'assets/cbn-source/page-15-simple-bee-ink.png',
+  'assets/cbn-source/page-15-simple-bee-regions.png',
+  'assets/cbn-source/page-16-simple-butterfly-ink.png',
+  'assets/cbn-source/page-16-simple-butterfly-regions.png',
+  'assets/cbn-source/page-17-simple-ladybug-ink.png',
+  'assets/cbn-source/page-17-simple-ladybug-regions.png',
+  'assets/cbn-source/page-18-watering-can-ink.png',
+  'assets/cbn-source/page-18-watering-can-regions.png',
+  'assets/cbn-source/page-19-small-hive-ink.png',
+  'assets/cbn-source/page-19-small-hive-regions.png',
+  'assets/cbn-source/page-20-one-tulip-ink.png',
+  'assets/cbn-source/page-20-one-tulip-regions.png',
+  'assets/cbn-source/page-21-snail-medium-ink.png',
+  'assets/cbn-source/page-21-snail-medium-regions.png',
+  'assets/cbn-source/page-22-collection-jars-medium-ink.png',
+  'assets/cbn-source/page-22-collection-jars-medium-regions.png',
+  'assets/cbn-source/page-23-ant-medium-ink.png',
+  'assets/cbn-source/page-23-ant-medium-regions.png',
+  'assets/cbn-source/page-24-garden-gate-medium-ink.png',
+  'assets/cbn-source/page-24-garden-gate-medium-regions.png',
+  'assets/cbn-source/page-25-treehouse-medium-ink.png',
+  'assets/cbn-source/page-25-treehouse-medium-regions.png',
+  'assets/cbn-source/page-26-picnic-medium-ink.png',
+  'assets/cbn-source/page-26-picnic-medium-regions.png',
+  'assets/cbn-source/page-27-garden-worm-medium-ink.png',
+  'assets/cbn-source/page-27-garden-worm-medium-regions.png',
+  'assets/cbn-source/page-28-turtle-medium-ink.png',
+  'assets/cbn-source/page-28-turtle-medium-regions.png',
+  'assets/cbn-source/page-29-owl-medium-ink.png',
+  'assets/cbn-source/page-29-owl-medium-regions.png',
+  'assets/cbn-source/page-30-flower-cart-medium-ink.png',
+  'assets/cbn-source/page-30-flower-cart-medium-regions.png',
+  'assets/cbn-source/page-31-cow-medium-ink.png',
+  'assets/cbn-source/page-31-cow-medium-regions.png',
+  'assets/cbn-source/page-32-red-barn-medium-ink.png',
+  'assets/cbn-source/page-32-red-barn-medium-regions.png',
+  'assets/cbn-source/page-33-horse-medium-ink.png',
+  'assets/cbn-source/page-33-horse-medium-regions.png',
+  'assets/cbn-source/page-34-baby-chick-medium-ink.png',
+  'assets/cbn-source/page-34-baby-chick-medium-regions.png',
+  'assets/cbn-vec/thumbs/01-ladybug.png',
+  'assets/cbn-vec/thumbs/04-butterfly.png',
+  'assets/cbn-vec/thumbs/05-bee-hive.png',
+  'assets/cbn-vec/thumbs/13-hedgehog.png',
+  'assets/cbn-vec/thumbs/14-puppy.png',
+  'assets/cbn-vec/thumbs/15-duckling.png',
+  'assets/cbn-vec/thumbs/16-sunflower.png',
+  'assets/cbn-vec/thumbs/17-tulip-pot.png',
+  'assets/cbn-vec/thumbs/18-flower-bouquet.png',
+  'assets/cbn-vec/thumbs/19-birdhouse.png',
+  'assets/cbn-vec/thumbs/20-fairy-cottage.png',
+  'assets/cbn-vec/thumbs/21-strawberry-patch.png',
+  'assets/cbn-vec/thumbs/22-dragonfly-pond.png',
+  'assets/cbn-vec/thumbs/23-sprout-pot.png',
+  'assets/cbn-vec/thumbs/24-apple-tree.png',
+  'assets/cbn-vec/thumbs/25-rain-boots.png',
+  'assets/cbn-vec/thumbs/26-bird-nest.png',
+  'assets/cbn-vec/thumbs/28-garden-gnome.png',
+  'assets/cbn-vec/thumbs/29-seed-wheelbarrow.png',
+  'assets/cbn-vec/thumbs/30-pumpkin-patch.png',
+  'assets/cbn-vec/thumbs/31-three-pots.png',
+  'assets/cbn-vec/thumbs/bunny.png',
+  'assets/cbn-vec/thumbs/caterpillar.png',
+  'assets/cbn-vec/thumbs/frog.png',
+  'assets/cbn-vec/thumbs/greenhouse.png',
+  'assets/cbn-vec/thumbs/kitty.png',
+  'assets/cbn-vec/thumbs/mushroom.png',
+  'assets/cbn-vec/thumbs/rainbow-garden.png',
+  'assets/cbn-vec/thumbs/watering-can.png',
+  'assets/flowers/flower-bluebell.png',
+  'assets/flowers/flower-daisy.png',
+  'assets/flowers/flower-pop.png',
+  'assets/flowers/flower-sunflower.png',
+  'assets/flowers/flower-tulip.png',
+  'assets/hive/jar-full.png',
+  'assets/props/basket.png',
+  'assets/props/bee-01.png',
+  'assets/props/bee-02.png',
+  'assets/props/butterfly-01.png',
+  'assets/props/butterfly-02.png',
+  'assets/runner/flower-daisy.png',
+  'assets/runner/flower-tulip.png',
+  'assets/runner/haven-duck.png',
+  'assets/runner/haven-jump.png',
+  'assets/runner/haven-lean-left.png',
+  'assets/runner/haven-lean-right.png',
+  'assets/runner/haven-pick.png',
+  'assets/runner/haven-run-01.png',
+  'assets/runner/haven-run-02.png',
+  'assets/runner/haven-run-03.png',
+  'assets/runner/haven-run-04.png',
+  'assets/runner/haven-run-05.png',
+  'assets/runner/haven-run-06.png',
+  'assets/runner/haven-stumble.png',
+  'assets/runner/obs-hay.png',
+  'assets/runner/obs-puddle.png',
+  'assets/runner/obs-sprinkler.png',
+  'assets/runner/sky-day.png',
+  'assets/runner/tex-dirt.png',
+  'assets/runner/tex-grass.png',
+  'assets/runner/tex-hedgerow.png',
+  'assets/storybook/animal-bunny.png',
+  'assets/storybook/animal-chicken-chick.png',
+  'assets/storybook/animal-cow.png',
+  'assets/storybook/animal-horse.png',
+  'assets/storybook/animal-sheep.png',
+  'assets/storybook/barn-honey.png',
+  'assets/storybook/barn-red.png',
+  'assets/storybook/beehive-storybook.png',
+  'assets/storybook/cottage-garden.png',
+  'assets/storybook/market-cart-clean.png',
+  'assets/storybook/market-ladybug-keeper.png',
+]);
 
 /** Franz Art Kit v1 — greenhouse/market/pots/butterflies.
  *  Runtime prefers assets/haven-kit/; legacy paths are load fallback only. */
@@ -373,6 +618,9 @@ const AssetPaths = Object.assign({
   seedStepHangSunFresh: 'assets/seed-steps-i/hang-sunflower-fresh.webp',
   seedStepHangSunHalf: 'assets/seed-steps-i/hang-sunflower-half.webp',
   seedStepHangSunDry: 'assets/seed-steps-i/hang-sunflower-dry.webp',
+  seedStepHangBlueFresh: 'assets/seed-steps-i/hang-bluebell-fresh.webp',
+  seedStepHangBlueHalf: 'assets/seed-steps-i/hang-bluebell-half.webp',
+  seedStepHangBlueDry: 'assets/seed-steps-i/hang-bluebell-dry.webp',
 
   // bouquet stages (Franz)
   bouquet0: 'assets/bouquet/bouquet-0.png',
@@ -498,7 +746,7 @@ const HOME_CORE_KEYS = [
   'plateHive',
   'homeTileGh', 'homeTileShop',
   'bannerBtnWorlds', 'bannerBtnWorldsPressed', 'bannerBtnShare', 'bannerBtnSharePressed',
-  'homeSignBlank',
+  'homeSignBlank', 'fzMarketHomeStone',
   'havenSkip', 'havenThreeQuarter',
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',
@@ -615,10 +863,15 @@ const SCENE_KEYS = {
     'seedStepHangDaisyFresh', 'seedStepHangDaisyHalf', 'seedStepHangDaisyDry',
     'seedStepHangTulipFresh', 'seedStepHangTulipHalf', 'seedStepHangTulipDry',
     'seedStepHangSunFresh', 'seedStepHangSunHalf', 'seedStepHangSunDry',
+    'seedStepHangBlueFresh', 'seedStepHangBlueHalf', 'seedStepHangBlueDry',
     'plateMeadow', 'havenFront'
   ],
   butterflies: [],
-  howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01', 'titleCoralSpider'],
+  howto: [
+    'havenRun', 'flowerDaisy', 'flowerTulip', 'plateGreenhouse', 'homeTileGh',
+    'sbLostChick', 'sbMommyHen',
+    'seedStepPicDry', 'seedStepPicBasket', 'seedStepPicPlant', 'bouquetFull'
+  ],
   // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
   title: [
     'titleHavenStand', 'havenFront', 'titleCoralSpider', 'titleMeadowBg', 'titleHavenHead',
@@ -665,12 +918,25 @@ const Assets = {
 
   loadImage(src, key) {
     return new Promise((resolve) => {
-      const tryLoad = (url, fallback) => {
+      const tryLoad = (url, fallback, opts) => {
+        // Batch R5: prefer the light twin, but keep the .png as a silent fallback (no loop).
+        // Ted 242: never light-swap frozen approved art (title / Haven / Home tiles / Market).
+        const allowLight = !(opts && opts.noLight) && !FROZEN_NO_LIGHT.test(url);
+        let lightPng = null;
+        if (allowLight && LIGHT.has(url) && /\.png$/i.test(url)) {
+          lightPng = url;
+          url = url.slice(0, -4) + '.webp';
+        }
         const img = new Image();
         img.decoding = 'async';
         img.onload = () => { havenV2Bounds(img, url); resolve({ ok: true, img, src: url }); };
         img.onerror = () => {
-          if (fallback) tryLoad(fallback, null);
+          if (lightPng) {
+            const png = lightPng;
+            tryLoad(png, fallback, { noLight: 1 });
+            return;
+          }
+          if (fallback) tryLoad(fallback, null, opts);
           else resolve({ ok: false, img: null, src });
         };
         img.src = url + (url.includes('?') ? '&' : '?') + 'v=' + ASSET_VER;
@@ -735,7 +1001,9 @@ const Assets = {
     Promise.all([
       fetch('assets/asset-layout.json?v=' + ASSET_VER).then((r) => r.ok ? r.json() : null).then((j) => { if (j) this.layout = j; }).catch(() => {}),
       fetch(HAVEN_KIT + 'greenhouse/beds.json?v=' + ASSET_VER).then((r) => r.ok ? r.json() : null).then((j) => { if (j) this.bedsLayout = j; }).catch(() => {}),
-      this.loadKeys(DEFERRED_CORE_KEYS)
+      // the first picture she sees goes first: these wait until Home or her present is up (never longer than 8 seconds)
+      new Promise((r) => { let n = 0; (function wait() { if (n++ > 40 || (window.HavensGarden && HavensGarden.getState() !== 'BOOT')) r(); else setTimeout(wait, 200); })(); })
+        .then(() => this.loadKeys(DEFERRED_CORE_KEYS))
     ]).catch(() => {});
     return this;
   },

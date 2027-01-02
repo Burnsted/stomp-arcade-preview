@@ -8,10 +8,13 @@ const HGPaintCards = (() => {
   const INK = '#2a1608';
   const LINE = '#4a2a10';
 
+  let scrollAsked = 0;
   function scrollArt() {
     try {
       const im = window.Assets && Assets.get && Assets.get('fzMarketScrollCard');
-      return (im && im.width) ? im : null;
+      if (im && im.width) return im;
+      if (!scrollAsked && window.Assets && Assets.loadKeys) { scrollAsked = 1; Assets.loadKeys(['fzMarketScrollCard']); } // the painted scroll in every game, not only after the Market
+      return null;
     } catch (e) { return null; }
   }
 
@@ -44,23 +47,40 @@ const HGPaintCards = (() => {
     cx.restore();
   }
 
-  /** Painted parchment scroll (Franz Market asset when ready; procedural rollers otherwise). */
-  function drawScroll(cx, x, y, w, h) {
-    const im = scrollArt();
+  /** Painted parchment scroll (Franz Market asset when ready; procedural rollers otherwise).
+   *  opts.procedural — force procedural rollers. opts.contain — keep the art's own shape inside the box.
+   *  Franz fills the whole card; its curled ends are never stretched. */
+  function drawScroll(cx, x, y, w, h, opts) {
+    const im = (opts && opts.procedural) ? null : scrollArt();
+    if (im && opts && opts.contain) { // How to Play is laid out for the narrow scroll: leave it as it is
+      const s = Math.min(w / im.width, h / im.height), fw = im.width * s, fh = im.height * s, fx = x + (w - fw) / 2, fy = y + (h - fh) / 2;
+      cx.drawImage(im, fx, fy, fw, fh);
+      drawPetals(cx, fx, fy, fw, fh, performance.now() / 1000);
+      return { roll: fh * 0.1, contentTop: fy + fh * 0.12, contentBot: fy + fh * 0.88, frame: { x: fx, y: fy, w: fw, h: fh } };
+    }
     if (im) {
-      cx.drawImage(im, x, y, w, h);
+      // The scroll always fills its card (as in 0.1.234), so words and buttons stay on the paper.
+      // The curled ends keep their shape; only the plain middle of the paper grows.
+      const k = im.width / 680, rollA = 150 * k, leftA = 120 * k, rightA = 140 * k;
+      const rollH = Math.min(h * 0.14, rollA * w / im.width), sc = rollH / rollA;
+      const sx = [0, leftA, im.width - rightA, im.width], sy = [0, rollA, im.height - rollA, im.height];
+      const R = Math.round, dx = [R(x), R(x + leftA * sc), R(x + w - rightA * sc), R(x + w)], dy = [R(y), R(y + rollH), R(y + h - rollH), R(y + h)];
+      for (const j of [1, 0, 2]) for (let i = 0; i < 3; i++) {
+        cx.drawImage(im, sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j], dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]);
+      }
       drawPetals(cx, x, y, w, h, performance.now() / 1000);
-      return { roll: h * 0.1, contentTop: y + h * 0.12, contentBot: y + h * 0.88 };
+      return { roll: h * 0.1, contentTop: y + h * 0.12, contentBot: y + h * 0.88, frame: { x, y, w, h } };
     }
     // Procedural scroll: curled rollers + warm parchment (not a cream rectangle)
+    // Body tucks under roller midlines (no meadow gap, no square panel above the bar)
     const roll = Math.max(14, Math.min(28, h * 0.08));
-    const bodyX = x + 10, bodyW = w - 20, bodyY = y + roll * 0.55, bodyH = h - roll * 1.1;
+    const bodyX = x + 10, bodyW = w - 20, bodyY = y + roll * 0.48, bodyH = h - roll * 1.0;
     // Shadow
     cx.fillStyle = 'rgba(40, 22, 8, 0.22)';
     cx.beginPath();
     cx.ellipse(x + w * 0.5, y + h - 4, w * 0.42, 8, 0, 0, 7);
     cx.fill();
-    // Parchment body with soft bowed sides
+    // Parchment body with soft bowed sides — fill only; rollers cover the top/bottom edge
     const parch = cx.createLinearGradient(bodyX, bodyY, bodyX + bodyW * 0.15, bodyY + bodyH);
     parch.addColorStop(0, '#f3e0b8');
     parch.addColorStop(0.5, '#e8c990');
@@ -68,13 +88,22 @@ const HGPaintCards = (() => {
     cx.fillStyle = parch;
     cx.beginPath();
     cx.moveTo(bodyX + 8, bodyY);
-    cx.quadraticCurveTo(bodyX + bodyW * 0.5, bodyY - 4, bodyX + bodyW - 8, bodyY);
+    cx.quadraticCurveTo(bodyX + bodyW * 0.5, bodyY - 2, bodyX + bodyW - 8, bodyY);
     cx.quadraticCurveTo(bodyX + bodyW + 6, bodyY + bodyH * 0.5, bodyX + bodyW - 8, bodyY + bodyH);
     cx.quadraticCurveTo(bodyX + bodyW * 0.5, bodyY + bodyH + 5, bodyX + 8, bodyY + bodyH);
     cx.quadraticCurveTo(bodyX - 6, bodyY + bodyH * 0.5, bodyX + 8, bodyY);
     cx.closePath();
     cx.fill();
-    cx.strokeStyle = LINE; cx.lineWidth = 2.4; cx.stroke();
+    // Side strokes only — a full stroke draws a hard seam under the top roller
+    cx.strokeStyle = LINE; cx.lineWidth = 2.2;
+    cx.beginPath();
+    cx.moveTo(bodyX + 6, bodyY + roll * 0.35);
+    cx.quadraticCurveTo(bodyX - 6, bodyY + bodyH * 0.5, bodyX + 8, bodyY + bodyH);
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(bodyX + bodyW - 6, bodyY + roll * 0.35);
+    cx.quadraticCurveTo(bodyX + bodyW + 6, bodyY + bodyH * 0.5, bodyX + bodyW - 8, bodyY + bodyH);
+    cx.stroke();
     // Fiber streaks
     cx.save();
     cx.beginPath();

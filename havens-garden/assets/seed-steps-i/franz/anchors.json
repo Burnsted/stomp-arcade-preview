@@ -1,0 +1,173 @@
+{
+  "units": "px",
+  "origin": "top-left",
+  "displayRack": {
+    "width": 900,
+    "height": 515,
+    "sourceScale": 0.5625,
+    "maxScale": 1.0
+  },
+  "sourceRack": {
+    "width": 1600,
+    "height": 915
+  },
+  "pins": [
+    {
+      "id": 1,
+      "x": 190.12,
+      "y": 155.25,
+      "clothespinTopLeft": {
+        "x": 181.12,
+        "y": 101.25
+      },
+      "twine": {
+        "x": 190.12,
+        "y": 128.25
+      },
+      "clothespinSize": {
+        "width": 18.0,
+        "height": 63.0
+      }
+    },
+    {
+      "id": 2,
+      "x": 363.94,
+      "y": 159.75,
+      "clothespinTopLeft": {
+        "x": 354.94,
+        "y": 105.75
+      },
+      "twine": {
+        "x": 363.94,
+        "y": 132.75
+      },
+      "clothespinSize": {
+        "width": 18.0,
+        "height": 63.0
+      }
+    },
+    {
+      "id": 3,
+      "x": 537.19,
+      "y": 160.31,
+      "clothespinTopLeft": {
+        "x": 528.19,
+        "y": 106.31
+      },
+      "twine": {
+        "x": 537.19,
+        "y": 133.31
+      },
+      "clothespinSize": {
+        "width": 18.0,
+        "height": 63.0
+      }
+    },
+    {
+      "id": 4,
+      "x": 710.44,
+      "y": 157.5,
+      "clothespinTopLeft": {
+        "x": 701.44,
+        "y": 103.5
+      },
+      "twine": {
+        "x": 710.44,
+        "y": 130.5
+      },
+      "clothespinSize": {
+        "width": 18.0,
+        "height": 63.0
+      }
+    }
+  ],
+  "bundles": {
+    "hang-daisy-fresh.webp": {
+      "width": 224,
+      "height": 340,
+      "flower": "daisy",
+      "state": "fresh",
+      "hangPoint": {
+        "x": 112.2,
+        "y": 10.2
+      }
+    },
+    "hang-daisy-dry.webp": {
+      "width": 224,
+      "height": 340,
+      "flower": "daisy",
+      "state": "dry",
+      "hangPoint": {
+        "x": 112.2,
+        "y": 10.2
+      }
+    },
+    "hang-tulip-fresh.webp": {
+      "width": 221,
+      "height": 340,
+      "flower": "tulip",
+      "state": "fresh",
+      "hangPoint": {
+        "x": 110.5,
+        "y": 10.2
+      }
+    },
+    "hang-tulip-dry.webp": {
+      "width": 221,
+      "height": 340,
+      "flower": "tulip",
+      "state": "dry",
+      "hangPoint": {
+        "x": 110.5,
+        "y": 10.2
+      }
+    },
+    "hang-sunflower-fresh.webp": {
+      "width": 243,
+      "height": 340,
+      "flower": "sunflower",
+      "state": "fresh",
+      "hangPoint": {
+        "x": 121.55,
+        "y": 10.2
+      }
+    },
+    "hang-sunflower-dry.webp": {
+      "width": 243,
+      "height": 340,
+      "flower": "sunflower",
+      "state": "dry",
+      "hangPoint": {
+        "x": 121.55,
+        "y": 10.2
+      }
+    },
+    "hang-bluebell-fresh.webp": {
+      "width": 235,
+      "height": 340,
+      "flower": "bluebell",
+      "state": "fresh",
+      "hangPoint": {
+        "x": 117.3,
+        "y": 10.2
+      }
+    },
+    "hang-bluebell-dry.webp": {
+      "width": 235,
+      "height": 340,
+      "flower": "bluebell",
+      "state": "dry",
+      "hangPoint": {
+        "x": 117.3,
+        "y": 10.2
+      },
+      "source": "Woz-Franz-DryRack-bundle-bluebell-dried-v2.png"
+    }
+  },
+  "layerOrder": [
+    "rack-empty.webp",
+    "bundle",
+    "rack-pins.webp"
+  ],
+  "note": "Ted 243 Franz dryrack-v4 (cartoony) from ba46827. Same 4-pin layout / tie points as v1. Source branch assets/franz-dryrack-v4."
+}

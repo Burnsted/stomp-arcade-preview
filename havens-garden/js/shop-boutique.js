@@ -256,7 +256,13 @@ const HGBoutique = (() => {
     });
 
     const footY = Math.min(y + cellH - 44, nameY + 6);
-    if (st.state === 'wearing' || st.state === 'owned') {
+    // Ted 242: hats show clear Wear / Take off — never a silent owned check that implies "on"
+    if ((it.kind === 'hat' || it.kind === 'shoes') && (st.state === 'wearing' || st.state === 'owned')) {
+      creamText(st.state === 'wearing' ? 'Take off' : 'Wear', x + cellW / 2, footY + 18, {
+        font: '800 ' + Math.round(Math.min(15, Math.max(12, cellW * 0.12))) + 'px Fredoka, system-ui, sans-serif',
+        fit: cellW - 8
+      });
+    } else if (st.state === 'wearing' || st.state === 'owned') {
       const rs = Math.min(st.state === 'wearing' ? 40 : 34, cellW * 0.34);
       drawImg(cx, 'badge-18-check-rosette', x + (cellW - rs) / 2, footY, rs, rs, BADGE_ROOT);
     } else if (st.state === 'soon') {
@@ -637,6 +643,7 @@ const HGBoutique = (() => {
     const sideHaven = !phone || landscape;
     const havenFeetY = bot - 4;
     let pathH = Math.max(phone ? 110 : 150, Math.min(phone ? 128 : 190, (bot - contentTop) * (phone ? 0.22 : 0.28)));
+    if (low) pathH = 110;
     let cellHPhone = phone ? 150 : 180;
     // First shelf bottom (path + one cell + board) — Haven's head starts under this on phone
     const firstShelfBot = contentTop + pathH + 14 + cellHPhone + 22;
@@ -650,7 +657,7 @@ const HGBoutique = (() => {
       havenHeadY = havenFeetY - havenH;
       havenX = W * (landscape ? 0.88 : 0.84);
       shelfRight = Math.max(W * 0.58, havenX - havenH * 0.42);
-      uiBot = low ? Math.max(bot - chromeReserve, contentTop + 172) : bot - chromeReserve;
+      uiBot = low ? H - 6 : bot - chromeReserve; // Batch S4: sideways phone shows a whole shelf with its prices
     } else {
       // Phone portrait: prices fully above her head; she stands under the shelf
       havenHeadY = Math.min(havenFeetY - H * 0.22, firstShelfBot + 6);
@@ -687,7 +694,7 @@ const HGBoutique = (() => {
     cx.clip();
 
     let y = contentTop - scrollY;
-    const shelfGap = 14;
+    const shelfGap = low ? 5 : 14;
 
     if (cat === 'dresses') {
       const boardY = y + pathH - 4;
@@ -839,6 +846,7 @@ const HGBoutique = (() => {
   function getCat() { return cat; }
 
   return {
+    art: load, // Batch T8: the whole-Shop card shows her things
     bind, open, draw, press, tick, onScroll, getScroll, setScroll, setPathScroll, setCat, getCat, warm
   };
 })();

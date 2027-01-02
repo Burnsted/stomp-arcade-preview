@@ -20,7 +20,12 @@ const HGFireflies = (() => {
   let jar = { x: 0, y: 0, tx: 0, ty: 0 }, holding = 0, guided = null, glow = [], nights = 0, kept = 0, awake = [], hello = 0, dancers = [], pools = [], poolKey = '';
 
   const ART = {};
-  ['jar-back', 'jar-front', 'jar-glow', 'jar-back-s', 'jar-front-s', 'lantern-off', 'lantern-on'].forEach((n) => { ART[n] = new Image(); ART[n].src = './assets/firefly/' + n + '.webp'; });
+  ['jar-back', 'jar-front', 'jar-glow', 'jar-back-s', 'jar-front-s', 'lantern-off', 'lantern-on'].forEach((n) => { ART[n] = new Image(); });
+  // Batch R5: her jar waits until Home is up, so the first opening is quicker
+  (function fill() {
+    if (window.Assets && !(Assets.ready && window.HavensGarden && HavensGarden.getState() !== 'BOOT')) return void setTimeout(fill, 250);
+    for (const n in ART) if (!ART[n].src) ART[n].src = './assets/firefly/' + n + '.webp';
+  })();
   const PALS = {};                              // each friend by day, and the same picture asleep in the dark
   function wakePals() {
     FRIENDS.forEach(([file]) => {

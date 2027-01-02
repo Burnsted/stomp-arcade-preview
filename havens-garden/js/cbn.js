@@ -187,7 +187,7 @@ const HGCbn = (() => {
     if (p.thumb && !thumbCache[p.id]) {
       const img = new Image();
       img.onload = () => { thumbCache[p.id] = img; };
-      img.src = THUMB_BASE + p.id + '.png';
+      img.src = THUMB_BASE + p.id + '.webp';
     }
   }
 
