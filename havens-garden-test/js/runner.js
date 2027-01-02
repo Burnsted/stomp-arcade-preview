@@ -931,6 +931,8 @@ const HGRunner = (() => {
     mamaPopT = 1.5;
     ohNoT = 0; // from Ted: Mama pop wins — no Oh no! overlap
     scrapeKneeT = 0;
+    stumbleT = 0; // from Ted/Woz 240: no ghosted oops arms during Mama pop
+    invulnT = 0; // solid Haven during the pop — no hurt-flash fade
     if (kneesLeft < KNEES_MAX) {
       mamaPopKind = 'heal';
       mamaPopCoins = 0;
@@ -3115,11 +3117,11 @@ const HGRunner = (() => {
       }
     }
 
-    // from Ted: brief invuln blink only — never leave her a translucent ghost while Eek is near
-    const blinkGhost = invulnT > 0 && scrapeKneeT <= 0 && chase.tickleT <= 0
-      && ((invulnT * 12) | 0) % 2 === 0;
-    if (blinkGhost) cx.globalAlpha = 0.72;
-    else cx.globalAlpha = 1;
+    // Woz 240: short blink = skip frames (never translucent / never ghosted limbs).
+    // Mama pop and scrape tears keep her fully solid.
+    const blinkHide = mamaPopT <= 0 && invulnT > 0 && scrapeKneeT <= 0 && chase.tickleT <= 0
+      && ((invulnT * 10) | 0) % 2 === 0;
+    cx.globalAlpha = 1;
     const himg = imgFor(Assets, poseKey);
     const tickled = chase.tickleT > 0;
     let laugh = null;
@@ -3138,44 +3140,47 @@ const HGRunner = (() => {
     const showWings = flightT > 0 && !tickledNow();
     const wingShield = showWings;
     const hxDraw = gx + cryShake;
-    if (laugh) {
-      drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
-    } else if (wingShield) {
-      if (!drawBoostFlap(cx, hxDraw, gy, drawH, leanTilt, Assets)) {
-        // Fallback: body + older one-piece bake
-        if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+    if (!blinkHide) {
+      if (laugh) {
+        drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
+      } else if (wingShield) {
+        if (!drawBoostFlap(cx, hxDraw, gy, drawH, leanTilt, Assets)) {
+          // Fallback: body + older one-piece bake
+          if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+            cx.fillStyle = 'rgba(45,36,28,0.9)';
+            cx.beginPath();
+            cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+            cx.fill();
+          }
+          drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
+        }
+      } else if (leanTilt || squashY < 0.997) {
+        cx.save();
+        cx.translate(hxDraw, gy);
+        if (leanTilt) cx.rotate(leanTilt);
+        if (squashY < 0.997) cx.scale(squashX, squashY);
+        if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
           cx.fillStyle = 'rgba(45,36,28,0.9)';
           cx.beginPath();
-          cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+          cx.ellipse(0, -drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
           cx.fill();
         }
-        drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
-      }
-    } else if (leanTilt || squashY < 0.997) {
-      cx.save();
-      cx.translate(hxDraw, gy);
-      if (leanTilt) cx.rotate(leanTilt);
-      if (squashY < 0.997) cx.scale(squashX, squashY);
-      if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
+        cx.restore();
+      } else if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
         cx.fillStyle = 'rgba(45,36,28,0.9)';
         cx.beginPath();
-        cx.ellipse(0, -drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+        cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
         cx.fill();
       }
-      cx.restore();
-    } else if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
-      cx.fillStyle = 'rgba(45,36,28,0.9)';
-      cx.beginPath();
-      cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
-      cx.fill();
     }
     cx.globalAlpha = 1;
 
-    // Scraped-knee / Oh no!: standing oops — hand on knee + soft tears (never kneel)
-    if (scrapeKneeT > 0 && flightT <= 0) {
+    // Scraped-knee / Oh no!: standing oops — hand on knee + soft tears (never kneel).
+    // Woz 240: never draw extra limbs during Mama pop (sprite already has arms).
+    if (mamaPopT <= 0 && scrapeKneeT > 0 && flightT <= 0) {
       drawStandingOopsHand(cx, hxDraw, gy, drawH);
       drawScrapeTears(cx, hxDraw, gy, drawH);
-    } else if (stumbleT > 0 && flightT <= 0 && jumpT <= 0 && duckT <= 0) {
+    } else if (mamaPopT <= 0 && stumbleT > 0 && flightT <= 0 && jumpT <= 0 && duckT <= 0) {
       drawStandingOopsArms(cx, hxDraw, gy, drawH);
     }
     // World hair / outfit accent — skip during jetpack (head redraw already clean)
@@ -5226,6 +5231,8 @@ const HGRunner = (() => {
       logsCleared: logsCleared,
       chicksCarried: chicksCarried,
       chicksRescuedRun: chicksRescuedRun,
+      mamaPopT: mamaPopT,
+      mamaPopKind: mamaPopKind,
       mommyHen: mommyHen ? Object.assign({}, mommyHen) : null,
       mommyHenMinGap: mommyHenMinGap(),
       chickCount: entities.filter((e) => e.kind === 'chick' && !e.taken).length

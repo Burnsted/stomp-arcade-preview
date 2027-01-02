@@ -1564,35 +1564,25 @@ const HGFreeDraw = (() => {
         drawActionChip(cx, a, T.x + 8, y + i * step, T.w - 16, step - 3);
       });
     } else {
-      // Portrait / tablet: ~1.5× tools spread across tray; Haven ~130px (phone LEFT, tablet RIGHT).
-      // Haven is never shrunk or dropped to make room.
-      // Phone: Haven stands at left with feet on the tray lip (body above tools) so the tool row
-      // can use the full tray width. Tablet: right strip reserved beside the tools.
+      // Portrait / tablet: ~1.5× tools; Haven at approved size on the RIGHT tray edge
+      // (phone + tablet). Feet on the tray lip; body above tools; pencil fully on screen.
       const big = !!T.big || view.W >= 700;
-      // from Ted: Haven approved size, fully on screen — pencil never clipped at left
-      const havenW = big ? Math.min(176, Math.max(150, T.w * 0.19)) : Math.min(128, Math.max(112, T.w * 0.30));
-      const usableW = big ? (T.w - havenW) : T.w;
+      // Woz 240: phone matches tablet placement — right edge, larger approved height
+      const havenW = big
+        ? Math.min(176, Math.max(150, T.w * 0.19))
+        : Math.min(148, Math.max(128, T.w * 0.34));
+      const usableW = T.w - havenW;
       const usableX = T.x;
-      if (big) {
-        hits.havenPad = {
-          x: T.x + usableW + 2,
-          y: T.y + 2,
-          w: havenW - 4,
-          h: T.h - 6,
-          side: 'right',
-          wantH: 150
-        };
-      } else {
-        // Feet on the tray lip — body rises into the paper; inset so pencil stays on-screen
-        hits.havenPad = {
-          x: Math.max(10, T.x + 10),
-          y: T.y - 118,
-          w: havenW,
-          h: 126,
-          side: 'left',
-          wantH: 138
-        };
-      }
+      const wantH = big ? 150 : 146;
+      // Feet on tray lip (body rises into the paper). Right strip reserved beside tools.
+      hits.havenPad = {
+        x: T.x + usableW + 2,
+        y: big ? (T.y + 2) : (T.y - Math.max(0, wantH - T.h + 8)),
+        w: havenW - 4,
+        h: big ? (T.h - 6) : Math.max(T.h + 8, wantH + 4),
+        side: 'right',
+        wantH
+      };
       const topPad = big ? 16 : 14;
       const actH = big ? 72 : 58;
       const midH = big ? 40 : 36;
