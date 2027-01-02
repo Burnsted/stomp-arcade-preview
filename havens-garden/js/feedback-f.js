@@ -83,7 +83,8 @@ const HGFeedback = (() => {
     };
   });
   const setMuted = AudioFX.setMuted;
-  AudioFX.setMuted = (m) => { setMuted(m); if (m && last.src) { try { last.src.stop(); } catch (e) {} last.src = null; } };
+  AudioFX.setMuted = (m) => { setMuted(m); if (gain) gain.gain.value = m ? 0 : 0.55; // also a sound still ringing under the last one
+    if (m && last.src) { try { last.src.stop(); } catch (e) {} last.src = null; } };
 
   /* ---------- the picture answer ---------- */
   const SKIP = /^(sceneHaven|verChip|spots|cbnPageBox|page|scroll|dir|safe)/;

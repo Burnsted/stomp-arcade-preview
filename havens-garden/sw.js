@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.234-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.244';
 /**
  * Ted 205 FAST LOAD:
  * Install precaches only the shell + Home / banner / Flower Run start art.
@@ -21,6 +21,7 @@ const PRECACHE = [
   './js/save-store.js',
   './js/problems.js',
   './js/paint-cards-223.js',
+  './js/install-t.js',
   './js/gift-reveal.js',
   './js/runner.js',
   './js/cbn.js',
@@ -43,6 +44,7 @@ const PRECACHE = [
   './js/my-pictures.js',
   './js/name.js',
   './js/bugbook-w1.js',
+  './js/collection-new.js',
   './js/dresses.js',
   './js/stars.js',
   './js/worlds.js',
@@ -51,6 +53,8 @@ const PRECACHE = [
   './js/levels-run-fireflies-f.js',
   './js/achievements-e.js',
   './js/feedback-f.js',
+  './js/keepsakes-r.js',
+  './js/wear-h.js',
   './js/game.js',
   './assets/offline-manifest.json',
   './assets/asset-layout.json',
@@ -153,10 +157,19 @@ self.addEventListener('install', (e) => {
   );
 });
 
+/** The public and test links share one address. Clear only this link's old files, or the other one goes blank with no internet. */
+async function dropMine(k) {
+  const c = await caches.open(k);
+  const mine = (q) => q.url.indexOf(self.registration.scope) === 0;
+  const all = await c.keys();
+  if (all.every(mine)) return caches.delete(k);
+  await Promise.all(all.filter(mine).map((q) => c.delete(q)));
+}
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((ks) =>
-      Promise.all(ks.filter((k) => OWN(k) && k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(ks.filter((k) => OWN(k) && k !== CACHE).map(dropMine))
     ).then(() => self.clients.claim())
   );
 });

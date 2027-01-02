@@ -418,3 +418,8 @@ const HGGiftReveal = (() => {
   };
 })();
 if (typeof window !== 'undefined') window.HGGiftReveal = HGGiftReveal;
+// Batch R5: a new player's present loads while the title shows, not after it
+if (typeof window !== 'undefined') (function early(n) {
+  try { if (typeof needsGiftReveal === 'function' && window.Assets && Assets.ready) { if (needsGiftReveal()) HGGiftReveal.ensure(); return; } } catch (e) { return; }
+  if (n < 300) setTimeout(() => early(n + 1), 100);
+})(0);

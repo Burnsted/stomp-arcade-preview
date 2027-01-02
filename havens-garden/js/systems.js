@@ -92,11 +92,16 @@ const HGSystems = (() => {
       cbnV: { progress: {}, done: [], art: [] },
       seeds: 0,
       marketBouquets: [],
+      keptBouquets: [],
+      keptBouquetAnnounced: {},
+      keptBouquetSeen: {},
       stickers: [],
       stats: { sales: 0, jarsSold: 0, flowersSold: 0, coinsEarned: 0, cascades: 0 },
       colorRows: 1,
       netMode: 0,
       chicksRescued: 0,
+      /** Batch U2: chicks still with Haven between Flower Runs (0–4) */
+      chicksHeld: 0,
       /** M10 greenhouse progression */
       ghBlooms: 0,
       ghStarterSeeded: 0,
@@ -129,6 +134,13 @@ const HGSystems = (() => {
       if (e.owned[k] == null) e.owned[k] = 0;
     });
     if (!e.wornDress) e.wornDress = '';
+    // Ted 242: owning a hat must never leave it on — migrate auto-equipped hats off once.
+    if (!e.hatWearMigrated) {
+      if (e.wornHat) e.wornHat = '';
+      e.hatWearMigrated = 1;
+    }
+    if (e.wornHat == null) e.wornHat = '';
+    if (e.wornShoes == null) e.wornShoes = '';
     // Ted O6 boutique catalog migration (coins earned + dress/tool ladders)
     if (window.HGShopCatalog && HGShopCatalog.migrate) HGShopCatalog.migrate(e);
     if (e.coinsEarned == null) e.coinsEarned = Math.max(((e.stats||{}).coinsEarned)|0, e.flowerPoints|0);
@@ -138,6 +150,9 @@ const HGSystems = (() => {
     e.owned.greenhouse = e.owned.greenhouse ? 1 : 0;
     e.owned.shovel = e.owned.shovel ? 1 : 0;
     e.owned.sparkle = e.owned.sparkle ? 1 : 0;
+    if (!Array.isArray(e.keptBouquets)) e.keptBouquets = [];
+    if (!e.keptBouquetAnnounced || typeof e.keptBouquetAnnounced !== 'object') e.keptBouquetAnnounced = {};
+    if (!e.keptBouquetSeen || typeof e.keptBouquetSeen !== 'object') e.keptBouquetSeen = {};
     if (!Array.isArray(e.cbnDone)) e.cbnDone = [];
     if (!e.cbnFill || typeof e.cbnFill !== 'object') e.cbnFill = {};
     const known = Object.create(null);
@@ -191,6 +206,7 @@ const HGSystems = (() => {
     if (e.jarsFull + e.jarsEmpty < 1) e.jarsEmpty = 8;
     e.sparkleUntil = Math.max(0, e.sparkleUntil | 0);
     e.chicksRescued = Math.max(0, e.chicksRescued | 0);
+    e.chicksHeld = Math.max(0, Math.min(4, e.chicksHeld | 0));
     e.seeds = Math.max(0, e.seeds | 0);
     e.ghBlooms = Math.max(0, e.ghBlooms | 0);
     e.ghStarterSeeded = e.ghStarterSeeded ? 1 : 0;

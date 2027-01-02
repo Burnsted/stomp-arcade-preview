@@ -134,7 +134,19 @@ const HGBadgePlank = (() => {
 
   /** Franz empty-star art is solid white — tint it dark so it reads empty on wood.
    *  Earned stars get a shiny gold glow (Ted color pass). */
+  /** Batch T6: the glow and tint are heavy, so each star is painted once and then copied (the board ran at 12 pictures a second). */
+  const starCan = {};
   function drawStar(cx, filled, x, y, s) {
+    if (!load(filled ? 'badge-14-star-filled' : 'badge-15-star-empty')) return;
+    const k = (filled ? 'f' : 'e') + Math.round(s * 4), pad = Math.ceil(s * 0.7) + 8, z = 3;
+    let c = starCan[k];
+    if (!c) {
+      c = starCan[k] = document.createElement('canvas'); c.width = c.height = Math.ceil((s + pad * 2) * z);
+      const g = c.getContext('2d'); g.scale(z, z); paintStar(g, filled, pad, pad, s);
+    }
+    cx.drawImage(c, x - pad, y - pad, c.width / z, c.height / z);
+  }
+  function paintStar(cx, filled, x, y, s) {
     if (filled) {
       cx.save();
       cx.shadowColor = 'rgba(255, 210, 60, 0.9)';
@@ -374,7 +386,8 @@ const HGBadgePlank = (() => {
         // Slight bob so the arrow reads as a control
         const bob = Math.sin(performance.now() / 380) * 2;
         drawImg(cx, 'badge-17-go-arrow', ax, ay + bob, actS, actS);
-        hits.push({ id: 'go', modeKey: row.modeKey, x: ax - 6, y: ay - 6, w: actS + 12, h: actS + 12 });
+        // Batch S2: anywhere on an unfinished row goes there (the tap counts on lift, so scrolling is safe)
+        hits.push({ id: 'go', modeKey: row.modeKey, x: padX, y: y, w: rowW, h: rowH });
       }
 
       // Medallion + colored rim per game
@@ -491,8 +504,17 @@ const HGBadgePlank = (() => {
   function getScroll() { return { y: scrollY, max: scrollMax }; }
   function setScroll(y) { scrollY = Math.max(0, Math.min(scrollMax, y | 0)); }
 
+  /** Batch S2: one game's painted medallion, for the every-badge card. */
+  function medallion(cx, id, x, y, s) {
+    const rim = RIM[id] || RIM.runner;
+    drawImg(cx, CENTER[id] || CENTER.runner, x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76);
+    drawImg(cx, 'badge-03-medallion-frame', x, y, s, s);
+    paintRim(cx, x, y, s, rim);
+    drawStar(cx, true, x + s * 0.62, y + s * 0.62, s * 0.4);
+  }
+
   return {
-    bind, open, draw, press, onScroll, getScroll, setScroll, scrollToMode, warm, rows, REWARD
+    medallion, bind, open, draw, press, onScroll, getScroll, setScroll, scrollToMode, warm, rows, REWARD
   };
 })();
 

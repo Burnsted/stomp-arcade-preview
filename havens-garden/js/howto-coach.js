@@ -446,7 +446,7 @@ const HGCoach = (function () {
       }
       return true;
     }
-    if (helpHit && inRect(p, helpHit)) {
+    if (helpHit && p && p.x >= helpHit.x - 2 && p.x <= helpHit.x + helpHit.w + 2 && p.y >= helpHit.y - 2 && p.y <= helpHit.y + helpHit.h + 2) {
       replayHowto(helpHit.mode || mode);
       return true;
     }
