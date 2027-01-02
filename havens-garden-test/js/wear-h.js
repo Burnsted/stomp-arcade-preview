@@ -18,7 +18,7 @@
   /** how wide next to her hair, and how far down it sits */
   const HAT = { flowerCrown: ['flower-crown', 1.0, 0.15], starCrown: ['star-crown', 0.66, -0.10], sunHat: ['sun-hat', 1.62, 0.10], beekeeperHat: ['beekeeper-hat', 1.5, 0.40], butterflyClips: ['clip'] };
   const SHOES = { sparkleShoes: 'sparkle', rainBoots: 'rain', leafBoots: 'leaf', moonSlippers: 'moon' };
-  const SRC = /assets\/(?:haven-v2|batch-[hp]\/dresses\/[\w-]+|batch-k\/boost|character|runner|seed-steps-i)\/(?:runner\/)?([\w-]+)\.(?:webp|png)/;
+  const SRC = /assets\/(?:haven-v2|batch-[hpw]\/dresses\/[\w-]+|levels-e(?=\/cheer)|batch-k\/boost|character|runner|seed-steps-i)\/(?:runner\/)?([\w-]+)\.(?:webp|png)/;
   const pics = Object.create(null);
   let extras = () => null, busy = false;
   const pic = (name) => { let p = pics[name]; if (!p) { p = pics[name] = new Image(); p.src = ROOT + name + '.webp'; } return p.complete && p.naturalWidth ? p : null; };

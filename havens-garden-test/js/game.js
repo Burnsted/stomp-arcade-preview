@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.244';
+const VER = 'v0.1.245';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -6659,7 +6659,7 @@ function noteStars(what, n, opts) {
       if (p.kind === 'dress' && p.id) {
         if (!EX().ownedDresses) EX().ownedDresses = {};
         EX().ownedDresses[p.id] = 1;
-        if (!EX().wornDress) EX().wornDress = p.id;
+        // Ted 245: prize owns the dress only — never auto-equip
         showToast((p.name || 'New dress') + '!');
         if (p.opens === 2) { /* Leaf opens World 2 path flavor */ }
         if (p.opens === 3) EX().world3Open = 1;
@@ -8910,7 +8910,7 @@ function buyUpgrade(id) {
   EX().flowerPoints -= item.cost;
   EX().owned[id] = 1;
   if (item.kind === 'dress') {
-    EX().wornDress = id;
+    // Ted 245: buy owns only — Wear later (pink default stays on)
     shopFlash = 'Yours!';
   } else if (id === 'sparkle') {
     EX().sparkleUntil = Date.now() + SPARKLE_MS;

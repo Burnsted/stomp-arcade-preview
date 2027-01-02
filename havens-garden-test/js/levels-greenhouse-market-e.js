@@ -27,7 +27,8 @@ const HGLevelsE = (() => {
   function pic(name) {
     let p = pics[name];
     if (!p) { p = pics[name] = new Image(); p.src = 'assets/levels-e/' + name + '.webp'; }
-    return p.complete && p.naturalWidth ? p : null;
+    const worn = window.HGDresses && HGDresses.dressed ? HGDresses.dressed(p) : p; // asked for early, so the card never opens in pink
+    return p.complete && p.naturalWidth ? worn : null;
   }
   function draw1(cx, name, x, y, w, h) {
     const im = pic(name);

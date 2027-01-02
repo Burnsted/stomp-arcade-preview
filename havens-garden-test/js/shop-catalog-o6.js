@@ -32,13 +32,13 @@ const HGShopCatalog = (() => {
     { id: 'dressSky', label: 'Ladybug', cat: 'dresses', kind: 'dress', cost: 12, path: 2, art: 'shop-dress-ladybug', gate: { world: 1, game: 'run', level: 1, label: 'Flower Run' }, effect: { marketBonusEvery: 5 }, tint: '#E06060' },
     { id: 'dressSunny', label: 'Caterpillar', cat: 'dresses', kind: 'dress', cost: 16, path: 3, art: 'shop-dress-caterpillar', gate: { world: 1, game: 'greenhouse', level: 1, label: 'Greenhouse' }, effect: { look: 1 }, tint: '#7EC050' },
     { id: 'dressHoneybee', label: 'Honeybee', cat: 'dresses', kind: 'dress', cost: 80, path: 4, art: 'shop-dress-honeybee', gate: { world: 1, game: 'hive', level: 2, label: 'Bees' }, effect: { look: 1 } },
-    { id: 'dressLeaf', label: 'Butterfly Leaf', cat: 'dresses', kind: 'dress', cost: 110, path: 5, art: 'shop-dress-butterfly-leaf', gate: { world: 1, game: 'butterflies', level: 1, label: 'Butterflies' }, effect: { look: 1 }, legacyDress: 'leaf' },
-    { id: 'dressKite', label: 'Paper Kite', cat: 'dresses', kind: 'dress', cost: 140, path: 6, art: 'shop-dress-paper-kite', gate: { world: 2, game: 'canopy', level: 1, label: 'Butterfly Canopy' }, effect: { look: 1 } },
-    { id: 'dressOrchid', label: 'Orchid', cat: 'dresses', kind: 'dress', cost: 190, path: 7, art: 'shop-dress-orchid', gate: { world: 2, game: 'orchid', level: 2, label: 'Orchid Hive' }, effect: { look: 1 } },
-    { id: 'dressStar', label: 'Starlight', cat: 'dresses', kind: 'dress', cost: 220, path: 8, art: 'shop-dress-starlight', gate: { world: 2, game: 'firefly', level: 1, label: 'Fireflies' }, effect: { look: 1 }, legacyDress: 'star' },
-    { id: 'dressMoth', label: 'Moth Wing', cat: 'dresses', kind: 'dress', cost: 260, path: 9, art: 'shop-dress-moth-wing', gate: { world: 3, game: 'moth', level: 2, label: 'Moth Garden' }, effect: { look: 1 } },
-    { id: 'dressLily', label: 'Water Lily', cat: 'dresses', kind: 'dress', cost: 320, path: 10, art: 'shop-dress-water-lily', gate: { world: 3, game: 'pond', level: 2, label: 'Pond Planter' }, effect: { look: 1 } },
-    { id: 'dressMoon', label: 'Moonlight Party', cat: 'dresses', kind: 'dress', cost: 400, path: 11, art: 'shop-dress-moonlight-party', gate: { world: 3, game: 'moon', level: 1, label: 'Moonlily Pond' }, effect: { look: 1 } },
+    { id: 'dressLeaf', label: 'Butterfly Leaf', cat: 'dresses', kind: 'dress', cost: 110, path: 5, art: '../../batch-p/shop/leaf', gate: { world: 1, game: 'butterflies', level: 1, label: 'Butterflies' }, effect: { look: 1 }, legacyDress: 'leaf' },
+    { id: 'dressKite', label: 'Paper Kite', cat: 'dresses', kind: 'dress', cost: 140, path: 6, art: '../../batch-p/shop/paper-kite', gate: { world: 2, game: 'canopy', level: 1, label: 'Butterfly Canopy' }, effect: { look: 1 } },
+    { id: 'dressOrchid', label: 'Orchid', cat: 'dresses', kind: 'dress', cost: 190, path: 7, art: '../../batch-p/shop/orchid', gate: { world: 2, game: 'orchid', level: 2, label: 'Orchid Hive' }, effect: { look: 1 } },
+    { id: 'dressStar', label: 'Starlight', cat: 'dresses', kind: 'dress', cost: 220, path: 8, art: '../../batch-p/shop/star', gate: { world: 2, game: 'firefly', level: 1, label: 'Fireflies' }, effect: { look: 1 }, legacyDress: 'star' },
+    { id: 'dressMoth', label: 'Moth Wing', cat: 'dresses', kind: 'dress', cost: 260, path: 9, art: '../../batch-p/shop/moth-wing', gate: { world: 3, game: 'moth', level: 2, label: 'Moth Garden' }, effect: { look: 1 } },
+    { id: 'dressLily', label: 'Water Lily', cat: 'dresses', kind: 'dress', cost: 320, path: 10, art: '../../batch-p/shop/water-lily', gate: { world: 3, game: 'pond', level: 2, label: 'Pond Planter' }, effect: { look: 1 } },
+    { id: 'dressMoon', label: 'Moonlight Party', cat: 'dresses', kind: 'dress', cost: 400, path: 11, art: '../../batch-p/shop/moonlight-party', gate: { world: 3, game: 'moon', level: 1, label: 'Moonlily Pond' }, effect: { look: 1 } },
 
     /* ---- Shoes & Hats ---- */
     { id: 'flowerCrown', label: 'Flower Crown', cat: 'shoes', kind: 'hat', cost: 20, art: 'shop-flower-crown', gate: { world: 1, game: 'run', level: 2, label: 'Flower Run' } },
@@ -413,7 +413,7 @@ const HGShopCatalog = (() => {
       ex.owned[it.id] = 1;
     }
     if (it.kind === 'dress') {
-      ex.wornDress = it.id === 'dressPink' ? '' : wornId(it);
+      // Ted 245: buy owns the dress only — never auto-equip (Wear / Take off / pink default)
       if (it.legacyDress) {
         if (!ex.ownedDresses) ex.ownedDresses = {};
         ex.ownedDresses[it.legacyDress] = 1;
