@@ -16683,6 +16683,14 @@ function drawHowTo() {
   const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
     ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH)
     : { contentTop: cardY + 28, contentBot: cardY + cardH - 28, roll: 22 };
+  // Franz contain-fit frame is narrower than cardW on tablet — all art must use these margins
+  const frame = scroll.frame || { x: cardX, y: cardY, w: cardW, h: cardH };
+  // Deckled Franz edges need a fat inset (phone ~8%, tablet ≥10% / 40px) so art never kisses the roll
+  const inkPad = Math.max(big ? 40 : 22, Math.min(56, frame.w * (big ? 0.11 : 0.08)));
+  const inkX = frame.x + inkPad;
+  const inkW = Math.max(120, frame.w - inkPad * 2);
+  const inkCx = inkX + inkW / 2;
+  hit.howtoFrame = { x: frame.x, y: frame.y, w: frame.w, h: frame.h, inkX, inkW, inkPad };
   // from Ted: colorful cards with bigger painted pics + arrows; more detail than a point
   const steps = [
     { t: 'Pick flowers!', d: ['Swipe the path. Scoop the goal flowers.', 'Carry them to the Greenhouse.'] },
@@ -16694,26 +16702,28 @@ function drawHowTo() {
   const bodyPx = big ? 20 : (short ? 13 : 15);
   const titlePx = big ? 34 : (short ? 20 : 26);
   const y0 = scroll.contentTop + (short ? 10 : (big ? 18 : 14));
-  drawUiText(s.t, W / 2, y0, {
-    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: cardW - 48
+  drawUiText(s.t, inkCx, y0, {
+    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: inkW - 16
   });
   const lineY0 = y0 + (short ? 22 : (big ? 32 : 26));
-  s.d.forEach((line, i) => drawUiText(line, W / 2, lineY0 + i * bodyPx * 1.22, {
-    font: '700 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 44
+  s.d.forEach((line, i) => drawUiText(line, inkCx, lineY0 + i * bodyPx * 1.22, {
+    font: '700 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: inkW - 12
   }));
 
-  const btnW = Math.min(cardW - 48, wide ? 240 : 200);
+  const btnW = Math.min(inkW - 16, wide ? 240 : 200);
   const btnH = short ? 48 : 56;
-  const bx = (W - btnW) / 2;
-  const by = Math.min(scroll.contentBot - btnH - 4, cardY + cardH - btnH - (short ? 18 : 26));
-  drawUiText((n + 1) + ' / ' + steps.length, W / 2, by - (short ? 16 : 22), {
+  const bx = inkCx - btnW / 2;
+  const by = Math.min(scroll.contentBot - btnH - 4, frame.y + frame.h - btnH - (short ? 18 : 26));
+  drawUiText((n + 1) + ' / ' + steps.length, inkCx, by - (short ? 16 : 22), {
     font: '800 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
 
-  // Big picture band under the words — never covers title/body
+  // Picture band inside parchment ink margins — never hangs off the scroll edges
   const top = lineY0 + bodyPx * 1.22 * s.d.length + (short ? 6 : 10);
   const low = by - (short ? 20 : 28);
-  const ph = Math.max(72, low - top), pw = Math.min(cardW - 40, ph * (n === 3 ? 1.4 : 1.6)), px = (W - pw) / 2;
+  const ph = Math.max(72, low - top);
+  const pw = Math.min(inkW, ph * (n === 3 ? 1.4 : 1.55));
+  const px = inkCx - pw / 2;
   const put = (key, u, v, k, maxFrac) => {
     const img = Assets.get(key);
     if (!img || !img.width) return;
@@ -16721,7 +16731,14 @@ function drawHowTo() {
     let h = ph * k, w = h * img.width / img.height;
     if (w > pw * cap) { h *= pw * cap / w; w = pw * cap; }
     if (h > ph * 0.92) { w *= ph * 0.92 / h; h = ph * 0.92; }
-    cx.drawImage(img, px + pw * u - w / 2, top + ph * v - h / 2, w, h);
+    let dx = px + pw * u - w / 2;
+    let dy = top + ph * v - h / 2;
+    // Clamp fully inside ink margins (tablet was spilling left/right)
+    if (dx < inkX) dx = inkX;
+    if (dx + w > inkX + inkW) dx = inkX + inkW - w;
+    if (dy < top) dy = top;
+    if (dy + h > top + ph) dy = top + ph - h;
+    cx.drawImage(img, dx, dy, w, h);
   };
   // Painted arrow helper between picts
   const arrow = (x0, y0, x1, y1) => {
@@ -16736,55 +16753,64 @@ function drawHowTo() {
     cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-12, -7); cx.lineTo(-12, 7); cx.closePath(); cx.fill();
     cx.restore();
   };
+  // Clip pictures to parchment ink so nothing can hang off the scroll
+  cx.save();
+  cx.beginPath();
+  cx.rect(inkX, top - 2, inkW, Math.max(8, low - top + 4));
+  cx.clip();
   if (n === 0) {
-    // Woz 240b: Haven normal size + basket → painted arrow → medium GH inside margins
-    // havenRun/walk are lazy — havenFront is in the boot set and always available
+    // Woz 240c: Haven + GH inset inside parchment (phone + tablet) — never flush to deckle
     const havenImg = (Assets.get('seedStepWalk1') && Assets.get('seedStepWalk1').width)
       ? Assets.get('seedStepWalk1')
       : ((Assets.get('havenRun') && Assets.get('havenRun').width)
         ? Assets.get('havenRun')
         : Assets.get('havenFront'));
+    let havenBox = null, ghBox = null;
     if (havenImg && havenImg.width) {
-      let hh = ph * 0.98;
+      let hh = ph * (big ? 0.82 : 0.88);
       let hw = hh * (havenImg.width / havenImg.height);
-      if (hw > pw * 0.52) { hh *= (pw * 0.52) / hw; hw = pw * 0.52; }
-      if (hh > ph * 0.98) { hw *= (ph * 0.98) / hh; hh = ph * 0.98; }
-      const hx = px + pw * 0.24 - hw / 2;
-      const hy = top + ph - hh - 2; // stand on the picture-band floor
+      if (hw > pw * 0.38) { hh *= (pw * 0.38) / hw; hw = pw * 0.38; }
+      if (hh > ph * 0.88) { hw *= (ph * 0.88) / hh; hh = ph * 0.88; }
+      let hx = inkX + Math.max(6, inkW * 0.02);
+      let hy = top + ph - hh - 4;
+      if (hx + hw > inkX + inkW - 6) hx = inkX + inkW - hw - 6;
       cx.drawImage(havenImg, hx, hy, hw, hh);
-      // If we fell back to front pose, show a small basket cue by her hand
+      havenBox = { x: hx, y: hy, w: hw, h: hh };
       if (havenImg === Assets.get('havenFront')) {
         const bask = Assets.get('seedStepPicBasket') || Assets.get('flowerDaisy');
         if (bask && bask.width) {
           const bs = hh * 0.28;
-          cx.drawImage(bask, hx + hw * 0.62, hy + hh * 0.42, bs * (bask.width / bask.height), bs);
+          const bx0 = Math.min(hx + hw * 0.62, inkX + inkW - bs - 8);
+          cx.drawImage(bask, bx0, hy + hh * 0.42, bs * (bask.width / bask.height), bs);
         }
       }
     }
-    arrow(px + pw * 0.44, top + ph * 0.52, px + pw * 0.56, top + ph * 0.48);
-    // Landscape GH tile reads as a medium picture (plateGreenhouse is full-phone portrait)
+    arrow(px + pw * 0.44, top + ph * 0.50, px + pw * 0.54, top + ph * 0.48);
     const gh = Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('seedStepPicPlant');
     if (gh && gh.width) {
-      let ghW = pw * 0.40;
+      let ghW = pw * (big ? 0.32 : 0.34);
       let ghH = ghW * (gh.height / gh.width);
-      if (ghH > ph * 0.62) { ghW *= (ph * 0.62) / ghH; ghH = ph * 0.62; }
-      const gx = px + pw - ghW - 12;
-      const gy = top + Math.max(6, (ph - ghH) * 0.35);
+      if (ghH > ph * 0.55) { ghW *= (ph * 0.55) / ghH; ghH = ph * 0.55; }
+      let gx = inkX + inkW - ghW - Math.max(8, inkW * 0.02);
+      let gy = top + Math.max(8, (ph - ghH) * 0.32);
+      if (gx < inkX + 6) gx = inkX + 6;
       cx.drawImage(gh, gx, gy, ghW, ghH);
+      ghBox = { x: gx, y: gy, w: ghW, h: ghH };
     }
+    hit.howtoCard1 = { haven: havenBox, gh: ghBox, inkX, inkW, inkPad, frame };
   } else if (n === 1) {
     // Scoop chicks → Mama; show heal / coins
-    put('havenRun', 0.22, 0.55, 0.9, 0.46);
-    put('sbLostChick', 0.48, 0.58, 0.36, 0.18);
-    put('sbLostChick', 0.58, 0.72, 0.3, 0.15);
-    put('sbMommyHen', 0.82, 0.55, 0.7, 0.4);
-    arrow(px + pw * 0.62, top + ph * 0.55, px + pw * 0.72, top + ph * 0.52);
+    put('havenRun', 0.24, 0.55, 0.85, 0.40);
+    put('sbLostChick', 0.48, 0.58, 0.36, 0.16);
+    put('sbLostChick', 0.58, 0.72, 0.3, 0.14);
+    put('sbMommyHen', 0.78, 0.55, 0.65, 0.34);
+    arrow(px + pw * 0.60, top + ph * 0.55, px + pw * 0.70, top + ph * 0.52);
   } else if (n === 2) {
-    put('seedStepPicPlant', 0.28, 0.52, 0.85, 0.42);
-    put('plateGreenhouse', 0.62, 0.48, 0.7, 0.4);
-    put('bouquetFull', 0.82, 0.72, 0.45, 0.28);
-    arrow(px + pw * 0.42, top + ph * 0.55, px + pw * 0.52, top + ph * 0.52);
-    arrow(px + pw * 0.72, top + ph * 0.58, px + pw * 0.78, top + ph * 0.68);
+    put('seedStepPicPlant', 0.28, 0.52, 0.8, 0.38);
+    put('plateGreenhouse', 0.58, 0.48, 0.62, 0.34);
+    put('bouquetFull', 0.80, 0.72, 0.4, 0.24);
+    arrow(px + pw * 0.42, top + ph * 0.55, px + pw * 0.50, top + ph * 0.52);
+    arrow(px + pw * 0.70, top + ph * 0.58, px + pw * 0.76, top + ph * 0.68);
   } else {
     // Card 4: 2×3 flower-loop painted steps with arrows between cells
     const labels = ['Run', 'Dry', 'Seeds', 'Greenhouse', 'Outside', 'Cut'];
@@ -16797,8 +16823,11 @@ function drawHowTo() {
       const img = Assets.get(keys[i]);
       if (img && img.width) {
         let h = cellH * 0.78, w = h * img.width / img.height;
-        if (w > cellW * 0.92) { h *= cellW * 0.92 / w; w = cellW * 0.92; }
-        cx.drawImage(img, cx0 - w / 2, cy0 - h * 0.85, w, h);
+        if (w > cellW * 0.88) { h *= cellW * 0.88 / w; w = cellW * 0.88; }
+        let dx = cx0 - w / 2;
+        if (dx < inkX) dx = inkX;
+        if (dx + w > inkX + inkW) dx = inkX + inkW - w;
+        cx.drawImage(img, dx, cy0 - h * 0.85, w, h);
       }
       drawUiText(labels[i], cx0, cy0 + cellH * 0.42, {
         font: '800 ' + Math.round(big ? 16 : 13) + 'px Fredoka, system-ui, sans-serif',
@@ -16807,6 +16836,7 @@ function drawHowTo() {
       if (col < 2) arrow(cx0 + cellW * 0.42, cy0 - cellH * 0.15, cx0 + cellW * 0.62, cy0 - cellH * 0.15);
     }
   }
+  cx.restore();
 
   // Painted wooden arrow sign — not a green box
   const label = howtoPage >= steps.length - 1 ? 'Play!' : 'Next';
