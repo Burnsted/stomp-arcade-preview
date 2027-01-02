@@ -13208,6 +13208,54 @@ function drawCelebrateRibbon(x, y, s) {
   cx.restore();
 }
 
+/** Painted parchment cheer tag — readable over the greenhouse (not plain white text). */
+function drawCheerParchmentTag(cx0, cy0, text) {
+  const fs = Math.round(Math.min(24, Math.max(15, H * 0.028)));
+  cx.save();
+  cx.font = '800 ' + fs + 'px Fredoka, system-ui, sans-serif';
+  const tw = Math.min(W - 40, Math.max(120, cx.measureText(text).width + 36));
+  const th = fs + 18;
+  const x = cx0 - tw / 2, y = cy0 - th / 2;
+  // Soft shadow
+  cx.fillStyle = 'rgba(40, 22, 8, 0.22)';
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x + 2, y + 3, tw, th, 10);
+  else cx.rect(x + 2, y + 3, tw, th);
+  cx.fill();
+  // Warm parchment
+  const g = cx.createLinearGradient(x, y, x, y + th);
+  g.addColorStop(0, '#fff4d8');
+  g.addColorStop(0.55, '#f0d4a0');
+  g.addColorStop(1, '#d8b078');
+  cx.fillStyle = g;
+  cx.strokeStyle = '#5a3820';
+  cx.lineWidth = 2.2;
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x, y, tw, th, 10);
+  else cx.rect(x, y, tw, th);
+  cx.fill();
+  cx.stroke();
+  // Tiny ribbon ends
+  cx.fillStyle = '#ff7fae';
+  cx.strokeStyle = '#a83a68';
+  cx.lineWidth = 1.4;
+  [[x + 8, y + th / 2], [x + tw - 8, y + th / 2]].forEach(([rx, ry], i) => {
+    const q = i ? 1 : -1;
+    cx.beginPath();
+    cx.moveTo(rx, ry - 5);
+    cx.lineTo(rx + q * 12, ry);
+    cx.lineTo(rx, ry + 5);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+  });
+  cx.fillStyle = '#5a3820';
+  cx.textAlign = 'center';
+  cx.textBaseline = 'middle';
+  cx.fillText(text, cx0, cy0 + 0.5);
+  cx.restore();
+}
+
 /**
  * Woz #1 outdoor cut end: Haven cheer + held bouquet + sparkles/ribbon + hang signs.
  * No cream toast / kind-tray chrome.
@@ -13226,34 +13274,42 @@ function drawOutdoorBouquetCelebrate() {
   const hy = haven.feetY != null ? haven.feetY : (haven.y + haven.h);
   const hh = haven.poseH || haven.h || H * 0.32;
   const pulse = performance.now() / 1000;
-  // Woz 240: solid front pose (jump/cheer.webp bakes a beige box behind her head)
+  // Solid front pose at full opacity (jump/cheer.webp bakes a beige head plate)
   if (girlPoseT < 0.4 || girlPose === 'jump') {
     girlPose = greenhouseStandPose();
     girlPoseT = 1.1;
   }
-  // Soft hop via drawGirl squash is enough — no boxed cheer plate
-  // Sparkles around her
-  if (window.HGCollectionNew && HGCollectionNew.drawSparkles) {
-    HGCollectionNew.drawSparkles(cx, hx, hy - hh * 0.55, hh * 0.55, pulse);
-  } else {
-    for (let i = 0; i < 10; i++) {
-      const a = pulse * 1.6 + i * 0.7;
-      const rr = hh * (0.28 + 0.08 * Math.sin(a * 2));
-      cx.fillStyle = 'rgba(255, 235, 120, ' + (0.45 + 0.4 * Math.sin(a)) + ')';
-      cx.beginPath();
-      cx.arc(hx + Math.cos(a) * rr, hy - hh * 0.55 + Math.sin(a * 1.1) * rr * 0.7, 2 + (i % 3), 0, 7);
-      cx.fill();
-    }
+  cx.globalAlpha = 1;
+  // Sparkles around her only — never a radial wash over dress/skin
+  const cy = hy - hh * 0.55;
+  for (let i = 0; i < 12; i++) {
+    const a = pulse * 1.5 + i * (Math.PI * 2 / 12);
+    const rr = hh * (0.52 + 0.1 * Math.sin(pulse * 2.2 + i));
+    const sx = hx + Math.cos(a) * rr;
+    const sy = cy + Math.sin(a * 1.05) * rr * 0.78;
+    cx.fillStyle = 'rgba(255, 245, 160, ' + (0.55 + 0.35 * Math.sin(pulse * 3 + i)) + ')';
+    cx.beginPath();
+    cx.arc(sx, sy, 2.2 + (i % 3) * 0.7, 0, 7);
+    cx.fill();
   }
+  // Re-draw Haven solid at full color (front pose — stand/outdoor wash was reading pale)
+  cx.globalAlpha = 1;
+  try {
+    if (typeof drawHavenPose === 'function' && Assets.get('havenFront') && Assets.get('havenFront').width) {
+      drawHavenPose('havenFront', hx, hy, hh);
+    } else {
+      drawGirl(hx, hy, false);
+    }
+  } catch (e) {
+    try { drawGirl(hx, hy, false); } catch (e2) {}
+  }
+  cx.globalAlpha = 1;
   // Held cut bouquet (kinds she just clipped)
   drawKeptBouquetArt(hx + hh * 0.22, hy - hh * 0.42, hh * 0.38, kinds);
   drawCelebrateRibbon(hx + hh * 0.22, hy - hh * 0.58, Math.max(22, hh * 0.16));
-  // Short cheer text — painted words only (no cream box)
+  // Short cheer on a painted parchment tag (readable over the greenhouse)
   const cheer = n === 1 ? 'Bouquet!' : ('Bouquet of ' + n + '!');
-  drawUiText(cheer, hx, hy - hh * 1.02, {
-    font: '800 ' + Math.round(Math.min(28, hh * 0.16)) + 'px Fredoka, system-ui, sans-serif',
-    color: '#fff8e7', halo: 1, fit: Math.min(W - 24, 280)
-  });
+  drawCheerParchmentTag(hx, hy - hh * 1.06, cheer);
   // Hang signs: Plant more! primary (inside), Market optional/smaller
   const y = contentBottom() - 168;
   const primaryW = Math.min(196, W * 0.48);
@@ -16616,6 +16672,14 @@ function drawHowTo() {
   const cardY = padT + (short ? 36 : 52);
   const cardW = W - 36;
   const cardH = Math.max(220, contentBottom() - cardY - 8);
+  // Kick Franz scroll + Haven/GH before drawing so card 1 is never empty/broken mid-load
+  try {
+    Assets.loadKeys && Assets.loadKeys([
+      'fzMarketScrollCard', 'seedStepWalk1', 'havenRun', 'havenFront',
+      'homeTileGh', 'plateGreenhouse', 'flowerDaisy'
+    ]);
+  } catch (e) {}
+  // Intact painted scroll when ready; procedural rollers otherwise (no soft square fill over it)
   const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
     ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH)
     : { contentTop: cardY + 28, contentBot: cardY + cardH - 28, roll: 22 };
@@ -16629,11 +16693,6 @@ function drawHowTo() {
   const n = howtoPage % steps.length, s = steps[n];
   const bodyPx = big ? 20 : (short ? 13 : 15);
   const titlePx = big ? 34 : (short ? 20 : 26);
-  // Soft fill under scroll content kills the mid-parchment seam
-  cx.save();
-  cx.fillStyle = 'rgba(250, 236, 205, 0.92)';
-  cx.fillRect(cardX + 14, scroll.contentTop - 4, cardW - 28, Math.max(40, scroll.contentBot - scroll.contentTop + 8));
-  cx.restore();
   const y0 = scroll.contentTop + (short ? 10 : (big ? 18 : 14));
   drawUiText(s.t, W / 2, y0, {
     font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: cardW - 48
@@ -16678,19 +16737,40 @@ function drawHowTo() {
     cx.restore();
   };
   if (n === 0) {
-    // Woz 240: left Haven→basket, big arrow, right greenhouse gets most of the band
-    put('havenRun', 0.16, 0.62, 0.78, 0.30);
-    put('seedStepPicBasket', 0.34, 0.58, 0.48, 0.22);
-    arrow(px + pw * 0.44, top + ph * 0.55, px + pw * 0.52, top + ph * 0.52);
-    const gh = Assets.get('plateGreenhouse') || Assets.get('homeTileGh') || Assets.get('seedStepPicPlant');
+    // Woz 240b: Haven normal size + basket → painted arrow → medium GH inside margins
+    // havenRun/walk are lazy — havenFront is in the boot set and always available
+    const havenImg = (Assets.get('seedStepWalk1') && Assets.get('seedStepWalk1').width)
+      ? Assets.get('seedStepWalk1')
+      : ((Assets.get('havenRun') && Assets.get('havenRun').width)
+        ? Assets.get('havenRun')
+        : Assets.get('havenFront'));
+    if (havenImg && havenImg.width) {
+      let hh = ph * 0.98;
+      let hw = hh * (havenImg.width / havenImg.height);
+      if (hw > pw * 0.52) { hh *= (pw * 0.52) / hw; hw = pw * 0.52; }
+      if (hh > ph * 0.98) { hw *= (ph * 0.98) / hh; hh = ph * 0.98; }
+      const hx = px + pw * 0.24 - hw / 2;
+      const hy = top + ph - hh - 2; // stand on the picture-band floor
+      cx.drawImage(havenImg, hx, hy, hw, hh);
+      // If we fell back to front pose, show a small basket cue by her hand
+      if (havenImg === Assets.get('havenFront')) {
+        const bask = Assets.get('seedStepPicBasket') || Assets.get('flowerDaisy');
+        if (bask && bask.width) {
+          const bs = hh * 0.28;
+          cx.drawImage(bask, hx + hw * 0.62, hy + hh * 0.42, bs * (bask.width / bask.height), bs);
+        }
+      }
+    }
+    arrow(px + pw * 0.44, top + ph * 0.52, px + pw * 0.56, top + ph * 0.48);
+    // Landscape GH tile reads as a medium picture (plateGreenhouse is full-phone portrait)
+    const gh = Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('seedStepPicPlant');
     if (gh && gh.width) {
-      // Cover-fill a large right panel (landscape GH letterboxed before — looked like a chip)
-      const destW = pw * 0.62, destH = ph * 0.98;
-      const sc = Math.max(destW / gh.width, destH / gh.height);
-      const sw = destW / sc, sh = destH / sc;
-      const sx = Math.max(0, (gh.width - sw) / 2), sy = Math.max(0, (gh.height - sh) / 2);
-      const gx = px + pw - destW, gy = top + Math.max(0, (ph - destH) / 2);
-      cx.drawImage(gh, sx, sy, sw, sh, gx, gy, destW, destH);
+      let ghW = pw * 0.40;
+      let ghH = ghW * (gh.height / gh.width);
+      if (ghH > ph * 0.62) { ghW *= (ph * 0.62) / ghH; ghH = ph * 0.62; }
+      const gx = px + pw - ghW - 12;
+      const gy = top + Math.max(6, (ph - ghH) * 0.35);
+      cx.drawImage(gh, gx, gy, ghW, ghH);
     }
   } else if (n === 1) {
     // Scoop chicks → Mama; show heal / coins

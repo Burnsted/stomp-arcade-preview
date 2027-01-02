@@ -1376,7 +1376,7 @@ const HGFreeDraw = (() => {
       }
       cx.closePath(); cx.fill();
     } else if (id === 'done') {
-      // Compact Done plaque — daisy + visible "Done" (phone chips are too narrow for hang-sign text)
+      // Done plaque sized so the word fits fully (Woz 240b — no squeezed/cut text)
       const px = x + 2, py = y + 3, pw = w - 4, ph = h - 6;
       const g = cx.createLinearGradient(px, py, px + pw, py + ph);
       g.addColorStop(0, '#e8d0a0');
@@ -1398,31 +1398,29 @@ const HGFreeDraw = (() => {
         cx.fillStyle = 'rgba(120, 190, 70, 0.28)';
         cx.fill();
       }
-      const daisyR = Math.min(10, ph * 0.28, pw * 0.18);
-      const dx = px + Math.max(10, daisyR + 4);
-      const dy = py + ph / 2;
+      // Daisy above "Done" — word gets real height, never squeezed into the plaque edge
+      const dx = px + pw / 2;
+      const r = Math.min(7, ph * 0.16, pw * 0.14);
+      const dy = py + Math.max(r + 2, ph * 0.24);
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3;
         cx.fillStyle = '#fff8e8';
         cx.beginPath();
-        cx.ellipse(dx + Math.cos(a) * daisyR * 0.7, dy + Math.sin(a) * daisyR * 0.7, daisyR * 0.45, daisyR * 0.28, a, 0, 7);
+        cx.ellipse(dx + Math.cos(a) * r * 0.7, dy + Math.sin(a) * r * 0.7, r * 0.45, r * 0.28, a, 0, 7);
         cx.fill();
       }
       cx.fillStyle = '#f0c040';
-      cx.beginPath(); cx.arc(dx, dy, daisyR * 0.35, 0, 7); cx.fill();
-      const textX = (dx + daisyR + 2 + px + pw - 4) / 2;
-      const maxFs = Math.max(11, Math.min(16, ph * 0.48));
-      let fs = maxFs;
+      cx.beginPath(); cx.arc(dx, dy, r * 0.35, 0, 7); cx.fill();
+      let fs = Math.max(14, Math.min(20, ph * 0.34, pw * 0.3));
       cx.font = '800 ' + fs + 'px Fredoka, system-ui, sans-serif';
-      const room = Math.max(18, px + pw - 4 - (dx + daisyR + 2));
-      while (fs > 10 && cx.measureText('Done').width > room) {
+      while (fs > 13 && cx.measureText('Done').width > pw - 16) {
         fs -= 0.5;
         cx.font = '800 ' + fs + 'px Fredoka, system-ui, sans-serif';
       }
       cx.fillStyle = '#1e1208';
       cx.textAlign = 'center';
       cx.textBaseline = 'middle';
-      cx.fillText('Done', textX, dy + 0.5);
+      cx.fillText('Done', dx, py + ph * 0.68);
       cx.restore();
       return true;
     }
@@ -1584,7 +1582,7 @@ const HGFreeDraw = (() => {
         wantH
       };
       const topPad = big ? 16 : 14;
-      const actH = big ? 72 : 58;
+      const actH = big ? 84 : 64; // taller so Done word isn't vertically squeezed
       const midH = big ? 40 : 36;
       const bottomPad = 5;
       const yAct = T.y + T.h - bottomPad - actH;
@@ -1633,19 +1631,17 @@ const HGFreeDraw = (() => {
         hits[id] = { x: bx, y: yMid, w: arrowW, h: Math.max(midH, arrowW) };
       });
 
-      // Actions: give Done a bit more width on phone so "Done" isn't clipped
+      // Actions: Done gets a min width so the word fits; other labels stay ≥48
       const actGap = big ? 8 : 3;
       const actPad = big ? 4 : 4;
-      const baseAw = Math.max(48, (usableW - actPad * 2 - actGap * (ACTIONS.length - 1)) / ACTIONS.length);
-      const doneExtra = big ? 0 : Math.min(18, Math.max(0, usableW - actPad * 2 - actGap * (ACTIONS.length - 1) - baseAw * ACTIONS.length));
+      const othersN = ACTIONS.length - 1;
+      const budget = usableW - actPad * 2 - actGap * (ACTIONS.length - 1);
+      const minDone = big ? Math.max(96, budget * 0.2) : Math.max(92, Math.min(120, budget * 0.26));
+      const otherAw = Math.max(48, (budget - minDone) / othersN);
+      const doneW = Math.max(minDone, budget - otherAw * othersN);
       let xAct = usableX + actPad;
-      ACTIONS.forEach((a, i) => {
-        const aw = a.id === 'done' ? baseAw + doneExtra : baseAw;
-        // On phone, shrink non-done slightly if we stole width for Done
-        const adj = (!big && a.id !== 'done' && doneExtra > 0)
-          ? baseAw - doneExtra / Math.max(1, ACTIONS.length - 1)
-          : aw;
-        const wChip = a.id === 'done' ? baseAw + doneExtra : Math.max(48, adj);
+      ACTIONS.forEach((a) => {
+        const wChip = a.id === 'done' ? doneW : otherAw;
         drawActionChip(cx, a, xAct, yAct, wChip, actH);
         xAct += wChip + actGap;
       });
