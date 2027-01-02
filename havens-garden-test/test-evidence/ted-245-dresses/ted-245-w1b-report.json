@@ -1,0 +1,1191 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "stamp",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "boost-honeybee",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "w1b-patch",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dressed-fallback",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "own-boost",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "warm-preload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "pink-on-words",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "offline-1488",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "frozen-vs-244",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "name": "fresh/phone-stamp",
+      "pass": true,
+      "detail": "v0.1.245"
+    },
+    {
+      "name": "fresh/phone-pink-on",
+      "pass": true,
+      "detail": "{\"state\":\"wearing\",\"shelf\":\"On\",\"path\":\"On\",\"free\":true,\"worn\":\"\"}"
+    },
+    {
+      "name": "fresh/phone/dressPink-wear",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh/phone/dressPink-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"flight\":4.6000000000000005,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "fresh/phone/dressPink-wings-pink",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses"
+    },
+    {
+      "name": "fresh/phone/dressPink-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"\",\"walkSrc\":\"http://127.0.0.1:33575/assets/seed-steps-i/haven-basket-walk-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "fresh/phone/dressSky-wear",
+      "pass": true,
+      "detail": "dressSky"
+    },
+    {
+      "name": "fresh/phone/dressSky-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"flight\":4.616699999999996,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressSky-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressSky-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSky\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressSky-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressSunny-wear",
+      "pass": true,
+      "detail": "dressSunny"
+    },
+    {
+      "name": "fresh/phone/dressSunny-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"flight\":4.616699999999998,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressSunny-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressSunny-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSunny\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressSunny-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressHoneybee-wear",
+      "pass": true,
+      "detail": "dressHoneybee"
+    },
+    {
+      "name": "fresh/phone/dressHoneybee-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"flight\":4.6167000000000025,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressHoneybee-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressHoneybee-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressHoneybee\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressHoneybee-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressLeaf-wear",
+      "pass": true,
+      "detail": "leaf"
+    },
+    {
+      "name": "fresh/phone/dressLeaf-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"flight\":4.616599999999998,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressLeaf-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressLeaf-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"leaf\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressLeaf-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressKite-wear",
+      "pass": true,
+      "detail": "dressKite"
+    },
+    {
+      "name": "fresh/phone/dressKite-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"flight\":4.616700000000008,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressKite-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressKite-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressKite\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressKite-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressOrchid-wear",
+      "pass": true,
+      "detail": "dressOrchid"
+    },
+    {
+      "name": "fresh/phone/dressOrchid-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"flight\":4.616699999999997,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressOrchid-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressOrchid-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressOrchid\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressOrchid-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressStar-wear",
+      "pass": true,
+      "detail": "star"
+    },
+    {
+      "name": "fresh/phone/dressStar-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"flight\":4.6333999999999955,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressStar-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressStar-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"star\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressStar-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressMoth-wear",
+      "pass": true,
+      "detail": "dressMoth"
+    },
+    {
+      "name": "fresh/phone/dressMoth-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"flight\":4.616600000000003,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressMoth-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressMoth-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoth\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressMoth-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressLily-wear",
+      "pass": true,
+      "detail": "dressLily"
+    },
+    {
+      "name": "fresh/phone/dressLily-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"flight\":4.616699999999998,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressLily-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressLily-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressLily\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressLily-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressMoon-wear",
+      "pass": true,
+      "detail": "dressMoon"
+    },
+    {
+      "name": "fresh/phone/dressMoon-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"flight\":4.616800000000006,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressMoon-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/phone/dressMoon-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoon\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/phone/dressMoon-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet-stamp",
+      "pass": true,
+      "detail": "v0.1.245"
+    },
+    {
+      "name": "fresh/tablet-pink-on",
+      "pass": true,
+      "detail": "{\"state\":\"wearing\",\"shelf\":\"On\",\"path\":\"On\",\"free\":true,\"worn\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet/dressPink-wear",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh/tablet/dressPink-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"flight\":4.2503,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "fresh/tablet/dressPink-wings-pink",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses"
+    },
+    {
+      "name": "fresh/tablet/dressPink-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"\",\"walkSrc\":\"http://127.0.0.1:33575/assets/seed-steps-i/haven-basket-walk-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "fresh/tablet/dressSky-wear",
+      "pass": true,
+      "detail": "dressSky"
+    },
+    {
+      "name": "fresh/tablet/dressSky-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"flight\":4.250100000000004,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressSky-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressSky-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSky\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressSky-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressSunny-wear",
+      "pass": true,
+      "detail": "dressSunny"
+    },
+    {
+      "name": "fresh/tablet/dressSunny-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"flight\":4.250200000000002,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressSunny-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressSunny-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSunny\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressSunny-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressHoneybee-wear",
+      "pass": true,
+      "detail": "dressHoneybee"
+    },
+    {
+      "name": "fresh/tablet/dressHoneybee-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"flight\":4.250100000000012,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressHoneybee-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressHoneybee-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressHoneybee\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressHoneybee-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressLeaf-wear",
+      "pass": true,
+      "detail": "leaf"
+    },
+    {
+      "name": "fresh/tablet/dressLeaf-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"flight\":4.25039999999997,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressLeaf-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressLeaf-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"leaf\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressLeaf-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressKite-wear",
+      "pass": true,
+      "detail": "dressKite"
+    },
+    {
+      "name": "fresh/tablet/dressKite-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"flight\":4.250200000000018,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressKite-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressKite-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressKite\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressKite-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressOrchid-wear",
+      "pass": true,
+      "detail": "dressOrchid"
+    },
+    {
+      "name": "fresh/tablet/dressOrchid-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"flight\":4.250300000000009,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressOrchid-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressOrchid-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressOrchid\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressOrchid-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressStar-wear",
+      "pass": true,
+      "detail": "star"
+    },
+    {
+      "name": "fresh/tablet/dressStar-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"flight\":4.250000000000006,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressStar-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressStar-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"star\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressStar-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressMoth-wear",
+      "pass": true,
+      "detail": "dressMoth"
+    },
+    {
+      "name": "fresh/tablet/dressMoth-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"flight\":4.250100000000012,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressMoth-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressMoth-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoth\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressMoth-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressLily-wear",
+      "pass": true,
+      "detail": "dressLily"
+    },
+    {
+      "name": "fresh/tablet/dressLily-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"flight\":4.250299999999994,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressLily-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressLily-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressLily\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressLily-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressMoon-wear",
+      "pass": true,
+      "detail": "dressMoon"
+    },
+    {
+      "name": "fresh/tablet/dressMoon-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"flight\":4.250000000000006,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressMoon-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "fresh/tablet/dressMoon-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoon\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "fresh/tablet/dressMoon-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone-stamp",
+      "pass": true,
+      "detail": "v0.1.245"
+    },
+    {
+      "name": "progressed/phone-pink-on",
+      "pass": true,
+      "detail": "{\"state\":\"wearing\",\"shelf\":\"On\",\"path\":\"On\",\"free\":true,\"worn\":\"\"}"
+    },
+    {
+      "name": "progressed/phone/dressPink-wear",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "progressed/phone/dressPink-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"flight\":4.6,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "progressed/phone/dressPink-wings-pink",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses"
+    },
+    {
+      "name": "progressed/phone/dressPink-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"\",\"walkSrc\":\"http://127.0.0.1:33575/assets/seed-steps-i/haven-basket-walk-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "progressed/phone/dressSky-wear",
+      "pass": true,
+      "detail": "dressSky"
+    },
+    {
+      "name": "progressed/phone/dressSky-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"flight\":4.550000000000002,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressSky-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressSky-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSky\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressSky-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressSunny-wear",
+      "pass": true,
+      "detail": "dressSunny"
+    },
+    {
+      "name": "progressed/phone/dressSunny-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"flight\":4.6167,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressSunny-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressSunny-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSunny\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressSunny-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressHoneybee-wear",
+      "pass": true,
+      "detail": "dressHoneybee"
+    },
+    {
+      "name": "progressed/phone/dressHoneybee-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"flight\":4.616800000000001,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressHoneybee-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressHoneybee-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressHoneybee\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressHoneybee-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressLeaf-wear",
+      "pass": true,
+      "detail": "leaf"
+    },
+    {
+      "name": "progressed/phone/dressLeaf-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"flight\":4.616700000000001,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressLeaf-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressLeaf-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"leaf\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressLeaf-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressKite-wear",
+      "pass": true,
+      "detail": "dressKite"
+    },
+    {
+      "name": "progressed/phone/dressKite-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"flight\":4.600000000000002,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressKite-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressKite-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressKite\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressKite-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressOrchid-wear",
+      "pass": true,
+      "detail": "dressOrchid"
+    },
+    {
+      "name": "progressed/phone/dressOrchid-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"flight\":4.616600000000001,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressOrchid-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressOrchid-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressOrchid\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressOrchid-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressStar-wear",
+      "pass": true,
+      "detail": "star"
+    },
+    {
+      "name": "progressed/phone/dressStar-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"flight\":4.616700000000001,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressStar-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressStar-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"star\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressStar-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressMoth-wear",
+      "pass": true,
+      "detail": "dressMoth"
+    },
+    {
+      "name": "progressed/phone/dressMoth-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"flight\":4.616800000000008,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressMoth-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressMoth-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoth\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressMoth-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressLily-wear",
+      "pass": true,
+      "detail": "dressLily"
+    },
+    {
+      "name": "progressed/phone/dressLily-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"flight\":4.616700000000009,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressLily-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressLily-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressLily\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressLily-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressMoon-wear",
+      "pass": true,
+      "detail": "dressMoon"
+    },
+    {
+      "name": "progressed/phone/dressMoon-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"flight\":4.616600000000003,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressMoon-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/phone/dressMoon-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoon\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/phone/dressMoon-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet-stamp",
+      "pass": true,
+      "detail": "v0.1.245"
+    },
+    {
+      "name": "progressed/tablet-pink-on",
+      "pass": true,
+      "detail": "{\"state\":\"wearing\",\"shelf\":\"On\",\"path\":\"On\",\"free\":true,\"worn\":\"\"}"
+    },
+    {
+      "name": "progressed/tablet/dressPink-wear",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "progressed/tablet/dressPink-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"flight\":4.250000000000006,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "progressed/tablet/dressPink-wings-pink",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-k/boost/haven-boost-multi-1.webp?v=ted-245-dresses"
+    },
+    {
+      "name": "progressed/tablet/dressPink-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"\",\"walkSrc\":\"http://127.0.0.1:33575/assets/seed-steps-i/haven-basket-walk-1.webp?v=ted-245-dresses\",\"dressedOk\":true}"
+    },
+    {
+      "name": "progressed/tablet/dressSky-wear",
+      "pass": true,
+      "detail": "dressSky"
+    },
+    {
+      "name": "progressed/tablet/dressSky-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"flight\":4.250100000000004,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressSky-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressSky-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSky\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressSky-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/ladybug/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressSunny-wear",
+      "pass": true,
+      "detail": "dressSunny"
+    },
+    {
+      "name": "progressed/tablet/dressSunny-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"flight\":4.250100000000004,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressSunny-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressSunny-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressSunny\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressSunny-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/caterpillar/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressHoneybee-wear",
+      "pass": true,
+      "detail": "dressHoneybee"
+    },
+    {
+      "name": "progressed/tablet/dressHoneybee-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"flight\":5.100000000000003,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressHoneybee-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressHoneybee-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressHoneybee\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressHoneybee-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/honeybee/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressLeaf-wear",
+      "pass": true,
+      "detail": "leaf"
+    },
+    {
+      "name": "progressed/tablet/dressLeaf-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"flight\":4.250099999999997,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressLeaf-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressLeaf-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"leaf\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressLeaf-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/leaf/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressKite-wear",
+      "pass": true,
+      "detail": "dressKite"
+    },
+    {
+      "name": "progressed/tablet/dressKite-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"flight\":4.250300000000024,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressKite-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressKite-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressKite\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressKite-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/paper-kite/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressOrchid-wear",
+      "pass": true,
+      "detail": "dressOrchid"
+    },
+    {
+      "name": "progressed/tablet/dressOrchid-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"flight\":4.250200000000003,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressOrchid-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressOrchid-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressOrchid\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressOrchid-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/orchid/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressStar-wear",
+      "pass": true,
+      "detail": "star"
+    },
+    {
+      "name": "progressed/tablet/dressStar-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"flight\":4.250200000000003,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressStar-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressStar-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"star\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressStar-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/star/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressMoth-wear",
+      "pass": true,
+      "detail": "dressMoth"
+    },
+    {
+      "name": "progressed/tablet/dressMoth-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"flight\":4.250200000000003,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressMoth-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressMoth-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoth\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressMoth-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moth-wing/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressLily-wear",
+      "pass": true,
+      "detail": "dressLily"
+    },
+    {
+      "name": "progressed/tablet/dressLily-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"flight\":4.250300000000024,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressLily-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressLily-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressLily\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressLily-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/water-lily/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressMoon-wear",
+      "pass": true,
+      "detail": "dressMoon"
+    },
+    {
+      "name": "progressed/tablet/dressMoon-wings",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"flight\":4.250200000000018,\"boostSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressMoon-wings-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-boost-multi-1.webp"
+    },
+    {
+      "name": "progressed/tablet/dressMoon-basket",
+      "pass": true,
+      "detail": "{\"state\":\"DRYING\",\"worn\":\"dressMoon\",\"walkSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\",\"dressedOk\":true,\"dressedSrc\":\"http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp\"}"
+    },
+    {
+      "name": "progressed/tablet/dressMoon-basket-src",
+      "pass": true,
+      "detail": "http://127.0.0.1:33575/assets/batch-w/dresses/moonlight-party/haven-basket-walk-1.webp"
+    },
+    {
+      "name": "zero-404",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "shots",
+      "pass": true,
+      "detail": "ted-245-w1b-shop-pink-on.png,ted-245-w1b-wings-honeybee-phone.png,ted-245-w1b-wings-orchid-tablet.png,ted-245-w1b-basket-moonlight-phone.png,ted-245-w1b-wings-orchid-tablet.png"
+    }
+  ],
+  "shots": [
+    "ted-245-w1b-shop-pink-on.png",
+    "ted-245-w1b-wings-honeybee-phone.png",
+    "ted-245-w1b-wings-orchid-tablet.png",
+    "ted-245-w1b-basket-moonlight-phone.png",
+    "ted-245-w1b-wings-orchid-tablet.png"
+  ],
+  "fails404": [],
+  "stamp": "v0.1.245",
+  "failCount": 0,
+  "unique404": []
+}

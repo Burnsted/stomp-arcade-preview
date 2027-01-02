@@ -267,7 +267,7 @@ const HGBoutique = (() => {
     const footY = Math.min(y + cellH - 44, nameY + 6);
     // Ted 242/245: hats, shoes, dresses — Wear / Take off only (never silent "on" after buy)
     if ((it.kind === 'hat' || it.kind === 'shoes' || it.kind === 'dress') && (st.state === 'wearing' || st.state === 'owned')) {
-      creamText(st.state === 'wearing' ? 'Take off' : 'Wear', x + cellW / 2, footY + 18, {
+      creamText(st.state === 'wearing' ? (it.free ? 'On' : 'Take off') : 'Wear', x + cellW / 2, footY + 18, {
         font: '800 ' + Math.round(Math.min(15, Math.max(12, cellW * 0.12))) + 'px Fredoka, system-ui, sans-serif',
         fit: cellW - 8
       });
@@ -361,7 +361,7 @@ const HGBoutique = (() => {
       const markY = dy + dressH - 2;
       if (st.state === 'wearing' || st.state === 'owned') {
         // Ted 245: clear Wear / Take off on the dress path (pink stays default until Wear)
-        creamText(st.state === 'wearing' ? 'Take off' : (it.free ? 'On' : 'Wear'), cx0, Math.min(y + h - 8, markY + 14), {
+        creamText(st.state === 'wearing' ? (it.free ? 'On' : 'Take off') : 'Wear', cx0, Math.min(y + h - 8, markY + 14), {
           font: '800 ' + Math.round(phone ? 11 : 13) + 'px Fredoka, system-ui, sans-serif',
           fit: dressW + 8
         });
