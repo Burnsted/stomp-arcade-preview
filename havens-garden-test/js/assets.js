@@ -570,7 +570,7 @@ const HOME_CORE_KEYS = [
   'plateHive',
   'homeTileGh', 'homeTileShop',
   'bannerBtnWorlds', 'bannerBtnWorldsPressed', 'bannerBtnShare', 'bannerBtnSharePressed',
-  'homeSignBlank',
+  'homeSignBlank', 'fzMarketHomeStone',
   'havenSkip', 'havenThreeQuarter',
   'bouquet2', 'bouquet3',
   'flowerDaisy', 'flowerTulip', 'flowerSunflower', 'flowerBluebell',

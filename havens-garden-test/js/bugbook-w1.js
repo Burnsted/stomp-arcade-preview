@@ -53,6 +53,8 @@ const HGBugs1 = (() => {
     if (first) ex.bugs1 = {};
     BUGS.forEach((b) => { if (!ex.bugs1[b.id] && have(ex, b) >= b.need) { ex.bugs1[b.id] = 1; fresh.push({ id: b.id, name: b.name, stop: b.stop }); } });
     const quiet = first && fresh.length > 1;
+    // Batch S2: bugs from an older garden are already hers, so a later reload must not announce them as new
+    if (quiet) { ex.bugs1Announced = ex.bugs1Announced || {}; ex.bugs1Seen = ex.bugs1Seen || {}; fresh.forEach((b) => { ex.bugs1Announced[b.id] = ex.bugs1Seen[b.id] = 1; }); }
     if (!quiet) news = news.concat(fresh.filter((b) => b.stop !== 'butterflies'));   // Butterfly Catch already says "New: ...!" itself
     return quiet ? [] : fresh;
   }

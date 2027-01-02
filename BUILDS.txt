@@ -1,4 +1,4 @@
 boulder-dodge d7cc03d (rollback)
 terrain-park 259b6ce (faster pace, new rider)
 havens-garden       v0.1.234-howto
-havens-garden-test v0.1.235-howto
+havens-garden-test v0.1.236-howto  (Batch S fold: S2/S4/S3/S6; Free Draw tray; TEST only — do not merge)

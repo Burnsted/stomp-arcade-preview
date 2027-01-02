@@ -637,6 +637,7 @@ const HGBoutique = (() => {
     const sideHaven = !phone || landscape;
     const havenFeetY = bot - 4;
     let pathH = Math.max(phone ? 110 : 150, Math.min(phone ? 128 : 190, (bot - contentTop) * (phone ? 0.22 : 0.28)));
+    if (low) pathH = 110;
     let cellHPhone = phone ? 150 : 180;
     // First shelf bottom (path + one cell + board) — Haven's head starts under this on phone
     const firstShelfBot = contentTop + pathH + 14 + cellHPhone + 22;
@@ -650,7 +651,7 @@ const HGBoutique = (() => {
       havenHeadY = havenFeetY - havenH;
       havenX = W * (landscape ? 0.88 : 0.84);
       shelfRight = Math.max(W * 0.58, havenX - havenH * 0.42);
-      uiBot = low ? Math.max(bot - chromeReserve, contentTop + 172) : bot - chromeReserve;
+      uiBot = low ? H - 6 : bot - chromeReserve; // Batch S4: sideways phone shows a whole shelf with its prices
     } else {
       // Phone portrait: prices fully above her head; she stands under the shelf
       havenHeadY = Math.min(havenFeetY - H * 0.22, firstShelfBot + 6);
@@ -687,7 +688,7 @@ const HGBoutique = (() => {
     cx.clip();
 
     let y = contentTop - scrollY;
-    const shelfGap = 14;
+    const shelfGap = low ? 5 : 14;
 
     if (cat === 'dresses') {
       const boardY = y + pathH - 4;

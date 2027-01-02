@@ -1338,6 +1338,7 @@ function claimBadges(runtime) {
     persist('badges');
     // Ted 232: queue end-of-round "New for your collection!" (first-time only)
     if (window.HGCollectionNew) HGCollectionNew.noteBadges(newly);
+    maybeBadgeFinale(); // Batch S2
   }
   return newly;
 }
@@ -1587,8 +1588,18 @@ function maybeFinale() {
   trophyCelebQueue.push({ finale: 1, title: 'You finished every world!' });
   advanceTrophyCelebration();
 }
+/** Batch S2: every badge on the board earned. Shown once, with a next step like the worlds finale. */
+function maybeBadgeFinale() {
+  if (EX().badgeFinaleSeen || !window.HGBadges || trophyCelebQueue.some((t) => t && t.badges)) return;
+  const e = HGBadges.ensureOnExtras(EX()).earned;
+  if (!HGBadges.MODES.every((m) => e[m.id].bronze && e[m.id].silver && e[m.id].gold)) return;
+  if (window.HGBadgePlank) HGBadgePlank.warm();
+  trophyCelebQueue.push({ finale: 1, badges: 1, title: 'You earned every badge!' });
+  advanceTrophyCelebration();
+}
 /** The very end: Haven cheers, her three worlds shine, and two ways to go on. */
-function drawFinaleCard() {
+function drawFinaleCard(card) {
+  const badges = !!(card && card.badges), leftName = !badges ? 'Play again' : allWorldsDone() ? 'Play again' : 'Worlds';
   trophyCelebPulse += 1 / 60;
   cx.fillStyle = 'rgba(24, 18, 12, 0.52)'; cx.fillRect(0, 0, W, H);
   const side = W > H * 1.05, top = belowBanner(6), room = H - top - 10;
@@ -1600,7 +1611,7 @@ function drawFinaleCard() {
   const ts = Math.max(20, Math.min(36, h * 0.085));
   const bh = Math.max(52, Math.min(72, h * 0.16));
   const by = Math.min(scroll.contentBot - bh - 6, y + h - bh - scroll.roll - 8);
-  drawUiText('You finished every world!', W / 2, Math.max(scroll.contentTop + ts * 0.75, y + 18 + ts * 0.7), {
+  drawUiText(badges ? 'You earned every badge!' : 'You finished every world!', W / 2, Math.max(scroll.contentTop + ts * 0.75, y + 18 + ts * 0.7), {
     font: '800 ' + Math.round(ts) + 'px Fredoka, system-ui, sans-serif', color: '#2A6A38', halo: 0, fit: w - 44
   });
   const areaY = Math.max(scroll.contentTop + ts * 1.2, y + 24 + ts * 1.4), areaH = by - 12 - areaY;
@@ -1611,7 +1622,13 @@ function drawFinaleCard() {
   if (window.HGLevelsE && HGLevelsE.drawPic) { const z = side ? 1.15 : 1.35; HGLevelsE.drawPic(cx, 'cheer', gx - hav.w * z / 2, gy - hav.h * z / 2, hav.w * z, hav.h * z); }
   const wx = side ? hav.x + hav.w + 10 : x + 18, ww = x + w - 22 - wx, wy = side ? areaY : hav.y + hav.h + 8, wh = side ? areaH : areaH * 0.48 - 8;
   const r = Math.min(ww / 6 - 7, wh / 2 - 8);
-  [1, 2, 3].forEach((n, i) => {
+  if (badges) {
+    const mw = Math.min(ww / 4 - 6, (wh / 2 - 6) / 1.05), mh = mw * 1.05;
+    HGBadges.MODES.forEach((m, i) => {
+      const mx = wx + ww * ((i % 4) + 0.5) / 4 - mw / 2, my = wy + wh / 2 + ((i >> 2) - 1) * (mh + 6) + 3 + Math.sin(trophyCelebPulse * 2 + i) * 2;
+      if (window.HGBadgePlank) HGBadgePlank.medallion(cx, m.id, mx, my, mw); else drawStorybookBadgeMedal(mx, my, mw, mh, 'gold', 1, 1, 1, m.icon || 'flower', { hideCount: 1 });
+    });
+  } else [1, 2, 3].forEach((n, i) => {
     const px = wx + ww * (i + 0.5) / 3, py = wy + wh / 2 + Math.sin(trophyCelebPulse * 2 + i) * 2, im = typeof worldPic === 'function' ? worldPic(n) : null;
     cx.save(); cx.beginPath(); cx.arc(px, py, r, 0, 7); cx.clip();
     if (im) cx.drawImage(im, px - r, py - r, r * 2, r * 2); else drawPlaceStoryScene(['run', 'butter', 'night'][i], px - r, py - r, r * 2, r * 2);
@@ -1622,12 +1639,12 @@ function drawFinaleCard() {
   const bw = (w - 56) / 2;
   // Ted 223: hanging signpost (Play again) + artist palette (Color) — irregular silhouettes
   if (window.HGPaintCards) {
-    hit.trophyYay = HGPaintCards.drawHangSign(cx, x + 20, by, bw, bh, 'Play again', { arrow: true });
+    hit.trophyYay = HGPaintCards.drawHangSign(cx, x + 20, by, bw, bh, leftName, { arrow: true });
     hit.finaleColor = HGPaintCards.drawPalette(cx, x + 36 + bw, by, bw, bh, 'Color');
   } else {
     hit.trophyYay = { x: x + 20, y: by, w: bw, h: bh };
     hit.finaleColor = { x: x + 36 + bw, y: by, w: bw, h: bh };
-    drawPaintedStoryBtn(x + 20, by, bw, bh, 'Play again', 'go', { icon: 'flower' });
+    drawPaintedStoryBtn(x + 20, by, bw, bh, leftName, 'go', { icon: 'flower' });
     drawPaintedStoryBtn(x + 36 + bw, by, bw, bh, 'Color', 'color', { icon: 'palette' });
   }
 }
@@ -6701,7 +6718,9 @@ function ensureTedBadgeShopBound() {
         hive: 'hive', market: 'market', color: 'color', night: 'night', firefly: 'night',
         badges: 'badges', bugbook: 'bugbook', worlds: 'worlds', shop: 'shop'
       };
-      choosePlace(map[place] || place);
+      const to = map[place] || place;
+      if (placeLocked(to)) { goFindBugAt(to); return; } // Batch S2: never just a coin sign over the board
+      choosePlace(to);
     },
     drawHaven: (feetX, feetY, hh) => {
       try { drawHavenPose('havenFront', feetX, feetY, hh); } catch (e) {
@@ -6742,6 +6761,7 @@ function enterBadgeBoard() {
       }
     }
     if (window.HGCoach && HGCoach.quiet) try { HGCoach.quiet(1); } catch (e) {}
+    maybeBadgeFinale(); // Batch S2: a garden that already had them all
     return;
   }
   if (achieveView()) { coachModeId = 'badges'; HGAchieveE.open(); return; }
@@ -8421,6 +8441,8 @@ function enterColorStudio(kind, opts) {
   pushNav('color-studio');
   cue = '';
   announce(kind === 'free' ? 'Free Draw' : 'Trace & Color');
+  // Ted 236: crayon-holding Haven for Free Draw tray / Done cheer
+  try { Assets.loadKeys && Assets.loadKeys(['havenColor', 'havenFront']); } catch (e) {}
   AudioFX.ui();
   snapshotRuntime();
   syncColorStudioTouchAction();
@@ -8580,34 +8602,32 @@ function drawColorChapter() {
     return;
   }
 
-  // Studio: Haven on wide strip / tablet tray pad, or cheering after Done — never covering tray controls
+  // Studio: Haven on tray pad (phone LEFT / tablet RIGHT), or cheering after Done — never covering tray controls
   const cheer = peek.cheerT > 0 || peek.flyT > 0;
   const wide = W > H * 1.05 || W >= 700;
   const h = peek.hits || {};
   const tray = h.tray || null;
   const acts = (h.actions || []).filter(Boolean);
   const havenPad = h.havenPad || null;
-  // Ted 236: tablet Free Draw — Haven stands in the toolbar strip (feet on tray, body may rise above)
-  if (!cheer && havenPad && havenPad.w >= 60 && havenPad.h >= 80) {
+  // Ted 236 Woz: Haven always stands in her reserved tray pad at ~130px — never shrink or vanish to make room
+  if (!cheer && havenPad && havenPad.w >= 48 && havenPad.h >= 60) {
     const feetY = havenPad.y + havenPad.h - 2;
-    const topClear = Math.max(padT + 90, havenPad.y - 90);
-    let frac = 0.30;
-    let hh = sceneHavenH({ feetY, topClear, frac, playH: Math.max(havenPad.h + 90, 280) });
-    let half = havenPoseHalfW('havenFront', hh);
-    while (half * 2 > havenPad.w - 2 && frac > 0.2) {
-      frac -= 0.02;
-      hh = sceneHavenH({ feetY, topClear, frac, playH: Math.max(havenPad.h + 90, 280) });
-      half = havenPoseHalfW('havenFront', hh);
-    }
-    const hx = Math.min(W - 4 - half, Math.max(havenPad.x + half, havenPad.x + havenPad.w / 2));
-    const covers = acts.concat(h.tools || []).some((a) => a &&
-      hx + half > a.x + 2 && hx - half < a.x + a.w - 2
-      && feetY - hh * 0.35 < a.y + a.h - 2 && feetY > a.y + 2
-    );
-    if (!covers) {
-      drawHavenPose('havenFront', hx, feetY, hh);
-      return;
-    }
+    const wantH = Math.max(120, Math.min(140, havenPad.wantH || 130));
+    // Fixed size (235 phone tray scale). Body may rise above the tray; feet stay on the pad floor.
+    const hh = wantH;
+    const pose = 'havenColor'; // holding a crayon, as in 235
+    let half = havenPoseHalfW(pose, hh);
+    // Keep her silhouette inside the reserved strip so painted tools stay clear (never shrink hh)
+    const leftBias = havenPad.side === 'left';
+    let hx = leftBias
+      ? havenPad.x + Math.min(half * 0.9, havenPad.w * 0.55)
+      : havenPad.x + Math.max(havenPad.w - half * 0.9, havenPad.w * 0.45);
+    const padRight = havenPad.x + havenPad.w;
+    if (leftBias && hx + half > padRight + 6) hx = padRight + 6 - half;
+    if (!leftBias && hx - half < havenPad.x - 6) hx = havenPad.x - 6 + half;
+    hx = Math.min(W - 2 - half * 0.45, Math.max(half * 0.45 + 2, hx));
+    drawHavenPose(pose, hx, feetY, hh);
+    return;
   }
   if (!cheer && !wide) return;
   let feetY = contentBottom() - 8;
@@ -10048,7 +10068,8 @@ function drawCbnMap() {
 
   // Sideways phone: both buttons sit in the title strip, so the pictures have room to be drawn and tapped
   const low = H < 520 && W >= 700, under = padT + (low ? 112 : 148);
-  drawUiChrome(16, padT + 48, W - 32, 56, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
+  if (window.HGFreeDraw && HGFreeDraw.paperPlate) HGFreeDraw.paperPlate(cx, 14, padT + 46, W - 28, 60, 10); // Batch S3: wood frame, not a cream box
+  else drawUiChrome(16, padT + 48, W - 32, 56, 4, { fill: '#FFF8E7', alpha: 0.94, line: 2.2 });
   const bandN = cbnPagesForLevel(cbnLadderLevel).length;
   const bandDone = cbnLevelFinishCount(cbnLadderLevel);
   drawUiText('Color by Numbers · Level ' + cbnLadderLevel, W / 2 - (W >= 700 ? 0 : 14), padT + 72, { font: '800 ' + (W >= 700 ? 22 : 18) + 'px Fredoka, system-ui, sans-serif' });
@@ -10074,7 +10095,7 @@ function drawCbnMap() {
   const howSmall = W >= 700 ? { x: W - (low ? 164 : 156), y: btnY, w: 140, h: 36 } : { x: W - 124, y: btnY, w: 108, h: 36 };
   drawPlankButton(howSmall, 'How to Play', W >= 700 ? 20 : 15);
   if (W >= 700 && !low) {
-    drawUiChrome(216, btnY, 120, 36, 4, { fill: '#FFF8E7', alpha: 0.97, line: 2 });
+    drawPlankButton({ x: 216, y: btnY, w: 124, h: 36 }, '', 12);
     drawCoinCount('+5 each', 236, btnY + 18, 10);
     drawPrizeStrip(346, btnY - 7, Math.min(340, W - 346 - 168), 46);
   }
@@ -15335,10 +15356,9 @@ function drawBannerActionPill(r, kind) {
   }
   if (r.showLabel !== 0) {
     const lab = kind === 'share' ? 'Share' : 'Worlds';
-    drawUiText(lab, r.x + r.w / 2, r.y + artH + Math.max(11, Math.round(artH * 0.22)), {
-      font: '800 ' + Math.max(10, Math.min(13, Math.round(artH * 0.22))) + 'px Fredoka, system-ui, sans-serif',
-      color: '#3b2417', halo: 4, haloColor: 'rgba(255,248,230,0.92)'
-    });
+    // Batch S3: the name on the same little wooden sign as the Home pictures
+    const px = Math.max(11, Math.min(14, Math.round(artH * 0.23))), sw = Math.max(artW * 0.94, px * 4.6), sh = px * 1.6;
+    drawPlankButton({ x: Math.min(W - sw - 3, r.x + (r.w - sw) / 2), y: r.y + artH - sh * 0.3, w: sw, h: sh }, lab, px);
   }
   cx.restore();
 }
@@ -15656,9 +15676,9 @@ function drawFloatingHome() {
   if (!r) { hit.navHome = null; return; }
   cx.save();
   const cx0 = r.x + r.w / 2, cy0 = r.y + r.h / 2;
-  // Ted 215 Market: Franz home-stone (baked Home)
-  if (state === ST.MARKET) {
-    const stone = fzMarket('fzMarketHomeStone');
+  // Batch S3: the Market's painted Home stone on every page (Ted 215 Franz art), not a flat black house
+  const stone = fzMarket('fzMarketHomeStone');
+  if (stone || state === ST.MARKET) {
     if (stone) {
       const aspect = stone.height / stone.width;
       const dw = Math.max(r.w * 1.15, 64);
@@ -17482,7 +17502,12 @@ function onDown(e) {
     }
     if (trophyCeleb.finale) {
       const color = hit.finaleColor && inRect(p, hit.finaleColor);
-      if (color || (hit.trophyYay && inRect(p, hit.trophyYay))) { dismissTrophyCelebration(); if (color) enterColorHub(); else goTitleHome(); }
+      if (color || (hit.trophyYay && inRect(p, hit.trophyYay))) {
+        const badges = trophyCeleb.badges;
+        if (badges) { EX().badgeFinaleSeen = 1; persist('badge-finale'); }
+        dismissTrophyCelebration();
+        if (color) enterColorHub(); else if (badges && !allWorldsDone()) enterWorldsMap(); else goTitleHome();
+      }
       return;
     }
     if (hit.trophyYay && inRect(p, hit.trophyYay)) {

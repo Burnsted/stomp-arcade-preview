@@ -571,6 +571,19 @@ const HGColorStudio = (() => {
     return catalog().filter((s) => (s.levels || []).indexOf(L) >= 0);
   }
 
+  /** Batch S3: the game's wooden sign and wood plate, with a plain fallback when this file runs alone. */
+  function plank(cx, r, label, px) {
+    if (typeof drawPlankButton === 'function') { drawPlankButton(r, label, px); return; }
+    cx.fillStyle = '#e8c48a'; cx.fillRect(r.x, r.y, r.w, r.h); cx.fillStyle = '#3a2a18'; cx.font = '800 ' + px + 'px Fredoka, system-ui, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 1);
+  }
+  function woodCard(cx, x, y, w, h, fill) {
+    const fd = window.HGFreeDraw;
+    if (fd && fd.woodPlate) fd.woodPlate(cx, x, y, w, h, 12, null);
+    else { cx.fillStyle = '#a06a38'; cx.fillRect(x, y, w, h); }
+    cx.beginPath(); if (cx.roundRect) cx.roundRect(x + 6, y + 6, w - 12, h - 12, 8); else cx.rect(x + 6, y + 6, w - 12, h - 12);
+    cx.fillStyle = fill; cx.fill(); cx.strokeStyle = '#2e1808'; cx.lineWidth = 1.6; cx.stroke();
+  }
+
   function drawTitle(cx, W) {
     const y = contentTop() + 18;
     cx.fillStyle = '#5a4030';
@@ -584,36 +597,32 @@ const HGColorStudio = (() => {
     const low = view.H < 520, y = contentTop() + (low ? -4 : 38);
     const bw = Math.min(320, W - 28), bh = 34;
     const bx = low ? pageBox.x + Math.max(0, (pageBox.w - bw) / 2) : (W - bw) / 2;
-    cx.fillStyle = '#FFF8E7';
-    cx.strokeStyle = '#5a4030';
-    cx.lineWidth = 2.2;
-    cx.beginPath();
-    if (cx.roundRect) cx.roundRect(bx, y, bw, bh, 10); else cx.rect(bx, y, bw, bh);
-    cx.fill(); cx.stroke();
+    if (window.HGFreeDraw && HGFreeDraw.paperPlate) HGFreeDraw.paperPlate(cx, bx - 6, y - 5, bw + 12, bh + 10, 10);
+    else plank(cx, { x: bx, y: y - 1, w: bw, h: bh + 2 }, '', 12);
     const mid = bx + bw / 2;
-    cx.fillStyle = mode === 'trace' ? '#F9A825' : '#9e9e9e';
+    cx.fillStyle = mode === 'trace' ? '#c05a10' : '#7a6242';
     cx.font = '800 14px Fredoka, system-ui, sans-serif';
     cx.textAlign = 'center';
     cx.fillText('1', bx + 28, y + 22);
     cx.save();
     cx.translate(bx + 48, y + 17); cx.rotate(-0.5);
-    cx.fillStyle = mode === 'trace' ? '#F9A825' : '#BDBDBD';
+    cx.fillStyle = mode === 'trace' ? '#c05a10' : '#8f7650';
     cx.fillRect(-3, -10, 6, 16);
     cx.beginPath(); cx.moveTo(-3, 6); cx.lineTo(0, 12); cx.lineTo(3, 6); cx.fill();
     cx.restore();
-    cx.fillStyle = mode === 'trace' ? '#5a4030' : '#9e9e9e';
+    cx.fillStyle = mode === 'trace' ? '#5a4030' : '#7a6242';
     cx.fillText('Trace', bx + bw * 0.28, y + 22);
-    cx.fillStyle = '#BDBDBD';
+    cx.fillStyle = '#8f7650';
     cx.fillText('then', mid, y + 22);
-    cx.fillStyle = mode === 'color' ? '#8E24AA' : '#9e9e9e';
+    cx.fillStyle = mode === 'color' ? '#8E24AA' : '#7a6242';
     cx.fillText('2', mid + 36, y + 22);
     cx.save();
     cx.translate(mid + 56, y + 17);
-    cx.fillStyle = mode === 'color' ? '#8E24AA' : '#BDBDBD';
+    cx.fillStyle = mode === 'color' ? '#8E24AA' : '#8f7650';
     cx.fillRect(-2, -10, 4, 12);
     cx.beginPath(); cx.ellipse(0, 6, 7, 5, 0, 0, 7); cx.fill();
     cx.restore();
-    cx.fillStyle = mode === 'color' ? '#5a4030' : '#9e9e9e';
+    cx.fillStyle = mode === 'color' ? '#5a4030' : '#7a6242';
     cx.fillText('Color', bx + bw * 0.78, y + 22);
   }
 
@@ -941,13 +950,9 @@ const HGColorStudio = (() => {
     let lx = (W - (lw * 3 + lg * 2)) / 2;
     const ly = contentTop() + 40;
     for (let L = 1; L <= 3; L++) {
-      cx.fillStyle = outlineLevel === L ? '#FFE082' : '#FFF8E7';
-      cx.strokeStyle = '#5a4030'; cx.lineWidth = 2;
-      cx.beginPath(); if (cx.roundRect) cx.roundRect(lx, ly, lw, lh, 8); else cx.rect(lx, ly, lw, lh);
-      cx.fill(); cx.stroke();
-      cx.fillStyle = '#3a2a18'; cx.font = '800 14px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      cx.fillText('Level ' + L, lx + lw / 2, ly + lh / 2 + 1);
+      // Batch S3: painted wooden signs; the picked one has the gold ring she knows from Home
+      if (outlineLevel === L) { cx.strokeStyle = '#f2b632'; cx.lineWidth = 8; cx.beginPath(); if (cx.roundRect) cx.roundRect(lx + 3, ly + 5, lw - 6, lh - 10, 8); else cx.rect(lx + 3, ly + 5, lw - 6, lh - 10); cx.stroke(); }
+      plank(cx, { x: lx, y: ly, w: lw, h: lh }, 'Level ' + L, 15);
       hits.levels.push({ L, x: lx, y: ly, w: lw, h: lh });
       lx += lw + lg;
     }
@@ -979,13 +984,10 @@ const HGColorStudio = (() => {
         return;
       }
       // Home-tile card: pastel rounded + round painted port + label
-      cx.fillStyle = o.fill || pastels[i % pastels.length];
-      cx.strokeStyle = '#2A2218'; cx.lineWidth = 2.2;
-      cx.beginPath(); if (cx.roundRect) cx.roundRect(x, y, tw, th, 12); else cx.rect(x, y, tw, th);
-      cx.fill(); cx.stroke();
-      const labH = Math.max(16, th * 0.18);
-      const artBox = Math.min(tw - 10, th - labH - 4);
-      const ax0 = x + (tw - artBox) / 2, ay0 = y + 4;
+      woodCard(cx, x, y, tw, th, o.fill || pastels[i % pastels.length]);
+      const labH = Math.max(18, th * 0.18);
+      const artBox = Math.min(tw - 20, th - labH - 16);
+      const ax0 = x + (tw - artBox) / 2, ay0 = y + 9;
       const rr = artBox * 0.5, cx0 = ax0 + artBox / 2, cy0 = ay0 + artBox / 2;
       cx.beginPath(); cx.arc(cx0, cy0, rr, 0, 7);
       cx.fillStyle = '#FFF8E7'; cx.fill();
@@ -1017,13 +1019,7 @@ const HGColorStudio = (() => {
         cx.fill();
         cx.globalAlpha = 1;
         cx.drawImage(entry.img, cx0 - dw / 2, cy0 - dh / 2, dw, dh);
-        cx.globalCompositeOperation = 'multiply';
-        cx.globalAlpha = 0.35;
-        cx.fillStyle = fills[0];
-        cx.fillRect(cx0 - dw / 2, cy0 - dh / 2, dw, dh);
-        cx.globalCompositeOperation = 'source-over';
-        cx.globalAlpha = 1;
-      } else {
+      } else {   // Batch S3: no tinted square behind the picture any more
         cx.fillStyle = '#5a4030';
         cx.font = '700 12px Fredoka, system-ui, sans-serif';
         cx.textAlign = 'center'; cx.textBaseline = 'middle';
@@ -1034,7 +1030,7 @@ const HGColorStudio = (() => {
       cx.fillStyle = '#3a2a18';
       cx.font = '800 13px Fredoka, system-ui, sans-serif';
       cx.textAlign = 'center'; cx.textBaseline = 'middle';
-      cx.fillText(o.label, x + tw / 2, y + th - labH * 0.4);
+      cx.fillText(o.label, x + tw / 2, y + th - 6 - labH * 0.5);
       hits.pics.push({ id: o.id, x, y, w: tw, h: th });
     });
     cx.restore();
