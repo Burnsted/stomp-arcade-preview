@@ -8,12 +8,13 @@
  *   HGCollectionNew.migrate(ex)           mark already-owned as announced+seen
  *   HGCollectionNew.noteBadges(newly[])   queue unseen badge awards
  *   HGCollectionNew.noteBugs(fresh[])     queue unseen Bug Book finds
+ *   HGCollectionNew.noteBouquets(fresh[]) queue kept outdoor bouquets (vase)
  *   HGCollectionNew.tick()                open prompt when the round is quiet
  *   HGCollectionNew.draw(cx, W, H, pads)  painted scroll + hang-sign + Later leaf
  *   HGCollectionNew.press(p)              'see' | 'later' | null
  *   HGCollectionNew.active() / peek()
- *   HGCollectionNew.focusFor('badge'|'bug')  glow/ribbon state inside collections
- *   HGCollectionNew.markViewed('badge'|'bug', keys[])
+ *   HGCollectionNew.focusFor('badge'|'bug'|'bouquet')  glow/ribbon state inside collections
+ *   HGCollectionNew.markViewed('badge'|'bug'|'bouquet', keys[])
  *   HGCollectionNew.openCollection(kind)  See my … handler helper
  */
 const HGCollectionNew = (() => {
@@ -25,6 +26,7 @@ const HGCollectionNew = (() => {
 
   const badgeKey = (mode, tier) => mode + ':' + tier;
   const bugKey = (id) => String(id || '');
+  const bouquetKey = (at) => 'bq:' + String(at || '');
 
   function bind(h) {
     host = h;
@@ -52,6 +54,13 @@ const HGCollectionNew = (() => {
     return ex;
   }
 
+  function ensureBouquetMaps(ex) {
+    if (!Array.isArray(ex.keptBouquets)) ex.keptBouquets = [];
+    if (!ex.keptBouquetAnnounced || typeof ex.keptBouquetAnnounced !== 'object') ex.keptBouquetAnnounced = {};
+    if (!ex.keptBouquetSeen || typeof ex.keptBouquetSeen !== 'object') ex.keptBouquetSeen = {};
+    return ex;
+  }
+
   /** Old saves: once, mark already-owned as announced + seen (no flood of prompts).
    *  Ted 235: never re-run — a reload must keep unannounced finds so the Home card returns. */
   function migrate(ex) {
@@ -59,6 +68,7 @@ const HGCollectionNew = (() => {
     if (ex.collectionMigrated) {
       ensureBadgeMaps(ex);
       ensureBugMaps(ex);
+      ensureBouquetMaps(ex);
       return;
     }
     const b = ensureBadgeMaps(ex);
@@ -81,6 +91,14 @@ const HGCollectionNew = (() => {
         ex.bugs1Seen[id] = 1;
       }
     });
+    // Bouquets are new — existing kept list (if any) is treated as already seen once.
+    ensureBouquetMaps(ex);
+    (ex.keptBouquets || []).forEach((bq) => {
+      if (!bq || bq.at == null) return;
+      const k = bouquetKey(bq.at);
+      ex.keptBouquetAnnounced[k] = 1;
+      ex.keptBouquetSeen[k] = 1;
+    });
     ex.collectionMigrated = 1;
     if (host && host.persist) {
       try { host.persist('collection-migrated'); } catch (e) {}
@@ -102,6 +120,14 @@ const HGCollectionNew = (() => {
   function bugSeen(ex, id) {
     ensureBugMaps(ex);
     return !!(ex.bugs1Seen && ex.bugs1Seen[id]);
+  }
+  function bouquetAnnounced(ex, key) {
+    ensureBouquetMaps(ex);
+    return !!(ex.keptBouquetAnnounced && ex.keptBouquetAnnounced[key]);
+  }
+  function bouquetSeen(ex, key) {
+    ensureBouquetMaps(ex);
+    return !!(ex.keptBouquetSeen && ex.keptBouquetSeen[key]);
   }
 
   function pushUnique(item) {
@@ -147,6 +173,25 @@ const HGCollectionNew = (() => {
     });
   }
 
+  /** Outdoor cut kept — queue a vase prompt (announced only on See / Later). */
+  function noteBouquets(fresh) {
+    if (!host || !Array.isArray(fresh) || !fresh.length) return;
+    const ex = host.ex();
+    ensureBouquetMaps(ex);
+    fresh.forEach((bq) => {
+      if (!bq || bq.at == null) return;
+      const key = bq.key || bouquetKey(bq.at);
+      if (bouquetAnnounced(ex, key)) return;
+      pushUnique({
+        kind: 'bouquet',
+        key,
+        at: bq.at,
+        n: Math.max(1, bq.n | 0),
+        kinds: Array.isArray(bq.kinds) ? bq.kinds.slice() : []
+      });
+    });
+  }
+
   function markAnnounced(items) {
     if (!host) return;
     const ex = host.ex();
@@ -162,6 +207,12 @@ const HGCollectionNew = (() => {
         ensureBugMaps(ex);
         if (!ex.bugs1Announced[it.id]) {
           ex.bugs1Announced[it.id] = 1;
+          dirty = 1;
+        }
+      } else if (it.kind === 'bouquet') {
+        ensureBouquetMaps(ex);
+        if (it.key && !ex.keptBouquetAnnounced[it.key]) {
+          ex.keptBouquetAnnounced[it.key] = 1;
           dirty = 1;
         }
       }
@@ -186,6 +237,12 @@ const HGCollectionNew = (() => {
         ensureBugMaps(ex);
         if (k && !ex.bugs1Seen[k]) {
           ex.bugs1Seen[k] = 1;
+          dirty = 1;
+        }
+      } else if (kind === 'bouquet') {
+        ensureBouquetMaps(ex);
+        if (k && !ex.keptBouquetSeen[k]) {
+          ex.keptBouquetSeen[k] = 1;
           dirty = 1;
         }
       }
@@ -213,6 +270,10 @@ const HGCollectionNew = (() => {
   }
   function bugTotal() {
     return (window.HGBugs1 && HGBugs1.TOTAL) || 12;
+  }
+  function bouquetHave(ex) {
+    ensureBouquetMaps(ex);
+    return (ex.keptBouquets && ex.keptBouquets.length) | 0;
   }
 
   function canShow() {
@@ -259,6 +320,19 @@ const HGCollectionNew = (() => {
         stop: (row && row.stop) || ''
       });
     });
+    ensureBouquetMaps(ex);
+    (ex.keptBouquets || []).forEach((bq) => {
+      if (!bq || bq.at == null) return;
+      const key = bouquetKey(bq.at);
+      if (bouquetAnnounced(ex, key)) return;
+      pushUnique({
+        kind: 'bouquet',
+        key,
+        at: bq.at,
+        n: Math.max(1, bq.n | 0),
+        kinds: Array.isArray(bq.kinds) ? bq.kinds.slice() : []
+      });
+    });
   }
 
   function openPrompt() {
@@ -267,9 +341,13 @@ const HGCollectionNew = (() => {
     // Prefer a single kind when possible for the See button copy
     const bugs = items.filter((i) => i.kind === 'bug');
     const badges = items.filter((i) => i.kind === 'badge');
-    const focusKind = bugs.length && !badges.length ? 'bug'
-      : (badges.length && !bugs.length ? 'badge'
-        : (bugs.length >= badges.length ? 'bug' : 'badge'));
+    const bouquets = items.filter((i) => i.kind === 'bouquet');
+    let focusKind = 'badge';
+    if (bouquets.length && !bugs.length && !badges.length) focusKind = 'bouquet';
+    else if (bugs.length && !badges.length && !bouquets.length) focusKind = 'bug';
+    else if (badges.length && !bugs.length && !bouquets.length) focusKind = 'badge';
+    else if (bouquets.length) focusKind = 'bouquet';
+    else focusKind = bugs.length >= badges.length ? 'bug' : 'badge';
     prompt = { items, t: 0, pulse: 0, focusKind };
     hits = { see: null, later: null };
     if (host.onPromptOpen) host.onPromptOpen(items);
@@ -338,6 +416,13 @@ const HGCollectionNew = (() => {
     return Object.keys(found).filter((id) => found[id] && !ex.bugs1Seen[id]);
   }
 
+  function unseenBouquetKeys(ex) {
+    ensureBouquetMaps(ex);
+    return (ex.keptBouquets || [])
+      .filter((bq) => bq && bq.at != null && !ex.keptBouquetSeen[bouquetKey(bq.at)])
+      .map((bq) => bouquetKey(bq.at));
+  }
+
   function isBadgeNew(ex, mode, tier) {
     const b = ensureBadgeMaps(ex);
     return !!(b && b.earned[mode] && b.earned[mode][tier] && !b.seen[mode][tier]);
@@ -345,6 +430,11 @@ const HGCollectionNew = (() => {
   function isBugNew(ex, id) {
     ensureBugMaps(ex);
     return !!(ex.bugs1 && ex.bugs1[id] && !ex.bugs1Seen[id]);
+  }
+  function isBouquetNew(ex, key) {
+    ensureBouquetMaps(ex);
+    return !!(key && ex.keptBouquetAnnounced && !ex.keptBouquetSeen[key]
+      && (ex.keptBouquets || []).some((bq) => bq && bouquetKey(bq.at) === key));
   }
 
   function drawSparkles(cx, gcx, gcy, r, pulse) {
@@ -414,7 +504,9 @@ const HGCollectionNew = (() => {
 
     const bugs = items.filter((i) => i.kind === 'bug');
     const badges = items.filter((i) => i.kind === 'badge');
-    const primary = prompt.focusKind === 'bug' ? bugs : badges;
+    const bouquets = items.filter((i) => i.kind === 'bouquet');
+    const primary = prompt.focusKind === 'bug' ? bugs
+      : (prompt.focusKind === 'bouquet' ? bouquets : badges);
     const show = (primary.length ? primary : items).slice(0, 3);
     const iconBox = Math.min(cardW * 0.34, short ? 88 : 120, (scroll.contentBot - scroll.contentTop) * 0.34);
     const rowY = cy0 + (short ? 58 : 78);
@@ -430,6 +522,8 @@ const HGCollectionNew = (() => {
       cx.scale(bounce, bounce);
       if (it.kind === 'bug' && window.HGBugs1 && HGBugs1.drawBug) {
         HGBugs1.drawBug(cx, it.id, 0, 0, iconBox * 0.86, true);
+      } else if (it.kind === 'bouquet' && host.drawBouquet) {
+        host.drawBouquet(0, iconBox * 0.18, iconBox * 0.92, it.kinds || []);
       } else if (host.drawBadgeMedal) {
         host.drawBadgeMedal(-iconBox / 2, -iconBox / 2, iconBox, iconBox * 1.05, it.tier, 1, 1, 1, it.icon || 'flower', { hideCount: 1 });
       }
@@ -437,11 +531,15 @@ const HGCollectionNew = (() => {
     });
 
     let line1 = '';
-    if (bugs.length && !badges.length) {
+    if (bouquets.length && !bugs.length && !badges.length) {
+      line1 = bouquets.length === 1
+        ? ('Bouquet of ' + (bouquets[0].n | 0) + '!')
+        : (bouquets.length + ' new bouquets!');
+    } else if (bugs.length && !badges.length && !bouquets.length) {
       line1 = bugs.length === 1
         ? ((bugs[0].name || 'Bug') + '!')
         : (bugs.length + ' new bugs!');
-    } else if (badges.length && !bugs.length) {
+    } else if (badges.length && !bugs.length && !bouquets.length) {
       line1 = badges.length === 1
         ? ((badges[0].tierLabel + ' ' + badges[0].title).trim() + '!')
         : (badges.length + ' new badges!');
@@ -454,6 +552,7 @@ const HGCollectionNew = (() => {
       color: '#3a2a18', halo: 0, fit: cardW - 40
     });
     const countBits = [];
+    if (bouquets.length) countBits.push(bouquetHave(ex) + ' in your vase');
     if (bugs.length) countBits.push(bugHave(ex) + ' of ' + bugTotal() + ' bugs');
     if (badges.length) countBits.push(badgeHave(ex) + ' of ' + badgeTotal() + ' badges');
     if (countBits.length) {
@@ -467,7 +566,8 @@ const HGCollectionNew = (() => {
     const btnH = short ? 48 : 54;
     const leafW = Math.min(cardW - 48, 160);
     const leafH = short ? 42 : 46;
-    const seeLabel = prompt.focusKind === 'bug' ? 'See my Bug Book' : 'See my Badges';
+    const seeLabel = prompt.focusKind === 'bug' ? 'See my Bug Book'
+      : (prompt.focusKind === 'bouquet' ? 'See my vase' : 'See my Badges');
     const by = Math.min(scroll.contentBot - btnH - leafH - 10, cy0 + cardH - btnH - leafH - (short ? 18 : 28));
     const bx = (W - btnW) / 2;
     if (window.HGPaintCards) {
@@ -516,10 +616,10 @@ const HGCollectionNew = (() => {
   }
 
   return {
-    bind, migrate, noteBadges, noteBugs, tick, draw: drawPrompt, press, dismiss,
+    bind, migrate, noteBadges, noteBugs, noteBouquets, tick, draw: drawPrompt, press, dismiss,
     active, peek, beginFocus, focusFor, markViewed, markAnnounced,
-    isBadgeNew, isBugNew, unseenBadgeKeys, unseenBugIds,
-    badgeHave, badgeTotal, bugHave, bugTotal,
+    isBadgeNew, isBugNew, isBouquetNew, unseenBadgeKeys, unseenBugIds, unseenBouquetKeys,
+    badgeHave, badgeTotal, bugHave, bugTotal, bouquetHave,
     drawNewRibbon, drawSparkles,
     __forcePending, __forcePrompt, __clear
   };

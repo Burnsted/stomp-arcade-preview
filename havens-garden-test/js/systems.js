@@ -92,6 +92,9 @@ const HGSystems = (() => {
       cbnV: { progress: {}, done: [], art: [] },
       seeds: 0,
       marketBouquets: [],
+      keptBouquets: [],
+      keptBouquetAnnounced: {},
+      keptBouquetSeen: {},
       stickers: [],
       stats: { sales: 0, jarsSold: 0, flowersSold: 0, coinsEarned: 0, cascades: 0 },
       colorRows: 1,
@@ -138,6 +141,9 @@ const HGSystems = (() => {
     e.owned.greenhouse = e.owned.greenhouse ? 1 : 0;
     e.owned.shovel = e.owned.shovel ? 1 : 0;
     e.owned.sparkle = e.owned.sparkle ? 1 : 0;
+    if (!Array.isArray(e.keptBouquets)) e.keptBouquets = [];
+    if (!e.keptBouquetAnnounced || typeof e.keptBouquetAnnounced !== 'object') e.keptBouquetAnnounced = {};
+    if (!e.keptBouquetSeen || typeof e.keptBouquetSeen !== 'object') e.keptBouquetSeen = {};
     if (!Array.isArray(e.cbnDone)) e.cbnDone = [];
     if (!e.cbnFill || typeof e.cbnFill !== 'object') e.cbnFill = {};
     const known = Object.create(null);

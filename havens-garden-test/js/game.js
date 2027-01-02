@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.239-howto';
+const VER = 'v0.1.240-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -1452,10 +1452,17 @@ function ensureCollectionNewBound() {
     drawBadgeMedal: (x, y, w, h, tier, a, b, c, icon, opt) => {
       try { drawStorybookBadgeMedal(x, y, w, h, tier, a, b, c, icon, opt || {}); } catch (e) {}
     },
+    drawBouquet: (x, y, s, kinds) => {
+      try { drawKeptBouquetArt(x, y, s, kinds); } catch (e) {}
+    },
     openCollection: (kind, keys) => {
       if (kind === 'bug') {
         enterBugBook();
         if (window.HGCollectionNew) HGCollectionNew.beginFocus('bug', keys || []);
+      } else if (kind === 'bouquet') {
+        goTitleHome();
+        homePage = 1;
+        if (window.HGCollectionNew) HGCollectionNew.beginFocus('bouquet', keys || []);
       } else {
         enterBadgeBoard();
         if (window.HGCollectionNew) HGCollectionNew.beginFocus('badge', keys || []);
@@ -2706,7 +2713,8 @@ let ghFollowT = 0;
 let ghGlideY = null;
 function followNextGardenJob(dt) {
   if (gardenCam.dragging || nurseryView !== 'inside' || nurseryMode === 'upgrade'
-      || plantAnim || growAnim || upgradeAnim || trophyCeleb || placesOpen) {
+      || plantAnim || growAnim || upgradeAnim || trophyCeleb || placesOpen
+      || EX().loopStep === 'celebrate') {
     ghGlideY = null;
     ghFollowT = Math.max(ghFollowT, gardenCam.moved ? 5 : 1.2);
     return;
@@ -5290,7 +5298,7 @@ function clipBed(spotIdx, outdoor) {
     }
     return false;
   }
-  // Outdoor: cut + KEEP the bouquet; celebrate; next step painted. Market stays optional.
+  // Outdoor: cut + KEEP the bouquet; painted celebration (no cream toast boxes).
   const rowId = ghRowIdForIndex(spotIdx, 1);
   const blooms = ghSpotsInRow(rowId, 1).filter((s) => {
     const b = outdoorAt(s.i);
@@ -5307,24 +5315,39 @@ function clipBed(spotIdx, outdoor) {
     if (held.length < cutMax()) held.push(id); // from Ted: keep the cut bouquet in her hands
   });
   blooms.forEach((s) => { SAVE.outdoorBeds[s.i] = null; });
-  showToast('Bouquet kept!');
+  // Persist kept bouquet for Home vase + collection prompt
+  const ex = EX();
+  if (!Array.isArray(ex.keptBouquets)) ex.keptBouquets = [];
+  const kept = { kinds: kinds.slice(), n: kinds.length, at: Date.now() };
+  ex.keptBouquets.push(kept);
+  ex.celebrateCut = { kinds: kinds.slice(), n: kinds.length, at: kept.at };
+  try {
+    if (window.HGCollectionNew && HGCollectionNew.noteBouquets) {
+      HGCollectionNew.noteBouquets([kept]);
+    }
+  } catch (e) {}
+  try { clearToasts(); } catch (e) {}
   try {
     const s0 = blooms[0];
     burstButterflies(10, s0.x, s0.y - 50, { life: 1.6 });
     addPetals(s0.x, s0.y - 40, spById(kinds[0]).c, 14);
+    addSpark(s0.x, s0.y - 36);
   } catch (e) {}
   AudioFX.pick(4);
+  // Solid standing cheer — jump/cheer.webp has a baked beige head plate
   girlPose = greenhouseStandPose();
-  girlPoseT = 0.55;
-  // Painted next step (arrow via hang sign) — Market optional via To cart!
+  girlPoseT = 2.6;
   setCue('');
+  ex.loopStep = 'celebrate';
+  // Celebrate owns the beat — close goal/howto so Plant more! / Market hang signs stay tappable
   try {
-    if (window.HGPaintCards) {
-      // coach-style next: Greenhouse plant more, or optional Market
-      EX().loopStep = 'celebrate';
+    if (window.HGCoach) {
+      if (HGCoach.showingGoal && HGCoach.showingGoal()) HGCoach.closeGoal();
+      if (HGCoach.showingHowto && HGCoach.showingHowto()) HGCoach.closeHowto();
+      if (HGCoach.noteInput) HGCoach.noteInput();
     }
   } catch (e) {}
-  showToast('Next: more flowers — or To cart!');
+  persist('kept-bouquet');
   snapshotRuntime('outdoor-cut');
   return true;
 }
@@ -8673,22 +8696,20 @@ function drawColorChapter() {
   const havenPad = h.havenPad || null;
   // Ted 236 Woz: Haven always stands in her reserved tray pad at ~130px — never shrink or vanish to make room
   if (!cheer && havenPad && havenPad.w >= 48 && havenPad.h >= 60) {
-    const feetY = havenPad.y + havenPad.h - 2;
-    const wantH = Math.max(128, Math.min(152, havenPad.wantH || 130));
-    // Fixed size (235 phone tray scale). Body may rise above the tray; feet stay on the pad floor.
+    // Woz 240: feet on tray edge at the RIGHT; approved size; pencil fully on screen
+    const feetY = Math.min(contentBottom() - 4, havenPad.y + havenPad.h - 2);
+    const wantH = Math.max(138, Math.min(156, havenPad.wantH || 146));
     const hh = wantH;
-    const pose = 'havenColor'; // holding a crayon, as in 235
+    const pose = 'havenColor'; // holding a crayon / pencil
     let half = havenPoseHalfW(pose, hh);
-    // from Ted: approved size fully on screen — crayon/pencil never clipped at the left
-    const leftBias = havenPad.side === 'left';
-    let hx = leftBias
-      ? havenPad.x + Math.min(half * 0.9, havenPad.w * 0.55)
-      : havenPad.x + Math.max(havenPad.w - half * 0.9, havenPad.w * 0.45);
-    const padRight = havenPad.x + havenPad.w;
-    if (leftBias && hx + half > padRight + 6) hx = padRight + 6 - half;
-    if (!leftBias && hx - half < havenPad.x - 6) hx = havenPad.x - 6 + half;
-    hx = Math.min(W - 4 - half, Math.max(half + 4, hx));
-    drawHavenPose(pose, hx, feetY, hh);
+    // Prefer right of pad; clamp so pencil (right hand) never clips the screen edge
+    let hx = havenPad.x + Math.max(havenPad.w * 0.52, havenPad.w - half * 0.85);
+    if (hx - half < havenPad.x - 4) hx = havenPad.x - 4 + half;
+    hx = Math.min(W - 6 - half, Math.max(half + 6, hx));
+    // Keep feet on/near the tray lip when pad rises into the paper
+    const trayLip = (tray && tray.y != null) ? tray.y + 2 : feetY;
+    const fy = Math.min(feetY, Math.max(trayLip, padT + hh + 8));
+    drawHavenPose(pose, hx, fy, hh);
     return;
   }
   if (!cheer && !wide) return;
@@ -11210,13 +11231,18 @@ function drawGirl(x, y, walking) {
   // Nursery: calm standing — never plant/pick kneel (dug-dirt sprite) in the aisle.
   // When watering is the task (Water / Water again signs), hold the can — even before first drag.
   if (state === ST.GREENHOUSE) {
-    const waterJob = (nurseryMode === 'water' || bedsNeedWaterJob()) && !plantAnim;
-    if (waterJob) pose = 'water';
-    else if (pose === 'plant' || pose === 'pick' || plantAnim) pose = greenhouseStandPose();
-    else if ((pose === 'idle' || !girlPoseT) && !walking) pose = greenhouseStandPose();
+    // Woz 240: outdoor cut celebrate uses solid front stand (cheer.webp bakes a beige head plate)
+    if (gardenCam.outdoor && EX().loopStep === 'celebrate') pose = greenhouseStandPose();
+    else {
+      const waterJob = (nurseryMode === 'water' || bedsNeedWaterJob()) && !plantAnim;
+      if (waterJob) pose = 'water';
+      else if (pose === 'plant' || pose === 'pick' || plantAnim) pose = greenhouseStandPose();
+      else if ((pose === 'idle' || !girlPoseT) && !walking) pose = greenhouseStandPose();
+    }
   }
   if (netSwing > 0.2) pose = 'chase';
   if (pose === 'jump' && girlPoseT > 0) pose = 'celebrate';
+  // Never remapping outdoor celebrate to celebrate/jump — that plate boxes her head
 
   const gait = (state === ST.GREENHOUSE && pose === 'stand') ? 'idle' : (girlGait || (walking ? 'walk' : 'idle'));
   // Basket scale tied to Haven height (field ~0.7, nursery ~1.0 of base prop)
@@ -13102,6 +13128,8 @@ function drawGardenHaven() {
 }
 /** Soft holes that show how many flowers a bouquet still needs, and a bow when it is done. */
 function drawBouquetGaps() {
+  // Celebrate beat: empty planter holes should not steal focus from the bouquet cheer
+  if (EX().loopStep === 'celebrate') return;
   const sz = activeGardenSize(1), k = gardenScale(sz), glow = 0.5 + 0.5 * Math.sin(performance.now() / 300);
   const ready = cutFlowers().length > 0;
   outdoorSpots().forEach((s) => {
@@ -13123,17 +13151,207 @@ function drawBouquetBow(bed) {
   cx.fillStyle = '#ff9fc4'; cx.beginPath(); cx.arc(0, 0, 5.5, 0, 7); cx.fill(); cx.stroke();
   cx.restore();
 }
+
+/** Real bouquet art for the kinds she just cut (or a full bouquet fallback). */
+function drawKeptBouquetArt(x, y, s, kinds) {
+  const ids = (kinds && kinds.length) ? kinds.slice(0, 6) : cutFlowers().slice(0, 6);
+  if (ids.length >= 3) {
+    const stage = Math.min(3, Math.max(1, Math.ceil(ids.length / 2)));
+    const bq = Assets.bouquet && (Assets.bouquet(stage) || Assets.bouquetFull && Assets.bouquetFull());
+    if (bq && bq.width) {
+      const h = s * 1.1;
+      const w = h * (bq.width / bq.height);
+      cx.drawImage(bq, x - w / 2, y - h * 0.72, w, h);
+      return;
+    }
+  }
+  if (!ids.length) {
+    drawBouquetProp(x, y, s);
+    return;
+  }
+  ids.forEach((id, i) => {
+    const ox = (i - (ids.length - 1) / 2) * s * 0.22;
+    const oy = -s * 0.12 + (i % 2) * s * 0.06;
+    drawGrownFlower(id, x + ox, y + oy, s * 0.62);
+  });
+}
+
+/** Small painted ribbon bow (celebrate beat — not a cream card). */
+function drawCelebrateRibbon(x, y, s) {
+  cx.save();
+  cx.translate(x, y);
+  cx.scale(s / 28, s / 28);
+  cx.fillStyle = '#ff7fae';
+  cx.strokeStyle = '#a83a68';
+  cx.lineWidth = 1.5;
+  cx.lineJoin = 'round';
+  [-1, 1].forEach((q) => {
+    cx.beginPath();
+    cx.moveTo(q * 2, 2);
+    cx.lineTo(q * 14, 18);
+    cx.lineTo(q * 20, 12);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(0, 0);
+    cx.bezierCurveTo(q * 9, -14, q * 26, -12, q * 22, 1);
+    cx.bezierCurveTo(q * 26, 12, q * 8, 10, 0, 0);
+    cx.fill();
+    cx.stroke();
+  });
+  cx.fillStyle = '#ff9fc4';
+  cx.beginPath();
+  cx.arc(0, 0, 5, 0, 7);
+  cx.fill();
+  cx.stroke();
+  cx.restore();
+}
+
+/** Painted parchment cheer tag — readable over the greenhouse (not plain white text). */
+function drawCheerParchmentTag(cx0, cy0, text) {
+  const fs = Math.round(Math.min(24, Math.max(15, H * 0.028)));
+  cx.save();
+  cx.font = '800 ' + fs + 'px Fredoka, system-ui, sans-serif';
+  const tw = Math.min(W - 40, Math.max(120, cx.measureText(text).width + 36));
+  const th = fs + 18;
+  const x = cx0 - tw / 2, y = cy0 - th / 2;
+  // Soft shadow
+  cx.fillStyle = 'rgba(40, 22, 8, 0.22)';
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x + 2, y + 3, tw, th, 10);
+  else cx.rect(x + 2, y + 3, tw, th);
+  cx.fill();
+  // Warm parchment
+  const g = cx.createLinearGradient(x, y, x, y + th);
+  g.addColorStop(0, '#fff4d8');
+  g.addColorStop(0.55, '#f0d4a0');
+  g.addColorStop(1, '#d8b078');
+  cx.fillStyle = g;
+  cx.strokeStyle = '#5a3820';
+  cx.lineWidth = 2.2;
+  cx.beginPath();
+  if (cx.roundRect) cx.roundRect(x, y, tw, th, 10);
+  else cx.rect(x, y, tw, th);
+  cx.fill();
+  cx.stroke();
+  // Tiny ribbon ends
+  cx.fillStyle = '#ff7fae';
+  cx.strokeStyle = '#a83a68';
+  cx.lineWidth = 1.4;
+  [[x + 8, y + th / 2], [x + tw - 8, y + th / 2]].forEach(([rx, ry], i) => {
+    const q = i ? 1 : -1;
+    cx.beginPath();
+    cx.moveTo(rx, ry - 5);
+    cx.lineTo(rx + q * 12, ry);
+    cx.lineTo(rx, ry + 5);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+  });
+  cx.fillStyle = '#5a3820';
+  cx.textAlign = 'center';
+  cx.textBaseline = 'middle';
+  cx.fillText(text, cx0, cy0 + 0.5);
+  cx.restore();
+}
+
+/**
+ * Woz #1 outdoor cut end: Haven cheer + held bouquet + sparkles/ribbon + hang signs.
+ * No cream toast / kind-tray chrome.
+ */
+function drawOutdoorBouquetCelebrate() {
+  hit.celebratePlantMore = null;
+  hit.celebrateMarket = null;
+  const celeb = EX().celebrateCut || {};
+  const kinds = (celeb.kinds && celeb.kinds.length) ? celeb.kinds : cutFlowers().slice();
+  const n = Math.max(1, (celeb.n | 0) || kinds.length || 1);
+  const haven = hit.sceneHaven || (() => {
+    const g = gardenGirl();
+    return { feetX: g.x, feetY: g.y, poseH: g.h, x: g.x - g.h * 0.28, y: g.y - g.h * 0.98, w: g.h * 0.56, h: g.h * 0.98 };
+  })();
+  const hx = haven.feetX != null ? haven.feetX : (haven.x + haven.w / 2);
+  const hy = haven.feetY != null ? haven.feetY : (haven.y + haven.h);
+  const hh = haven.poseH || haven.h || H * 0.32;
+  const pulse = performance.now() / 1000;
+  // Solid front pose at full opacity (jump/cheer.webp bakes a beige head plate)
+  if (girlPoseT < 0.4 || girlPose === 'jump') {
+    girlPose = greenhouseStandPose();
+    girlPoseT = 1.1;
+  }
+  cx.globalAlpha = 1;
+  // Sparkles around her only — never a radial wash over dress/skin
+  const cy = hy - hh * 0.55;
+  for (let i = 0; i < 12; i++) {
+    const a = pulse * 1.5 + i * (Math.PI * 2 / 12);
+    const rr = hh * (0.52 + 0.1 * Math.sin(pulse * 2.2 + i));
+    const sx = hx + Math.cos(a) * rr;
+    const sy = cy + Math.sin(a * 1.05) * rr * 0.78;
+    cx.fillStyle = 'rgba(255, 245, 160, ' + (0.55 + 0.35 * Math.sin(pulse * 3 + i)) + ')';
+    cx.beginPath();
+    cx.arc(sx, sy, 2.2 + (i % 3) * 0.7, 0, 7);
+    cx.fill();
+  }
+  // Re-draw Haven solid at full color (front pose — stand/outdoor wash was reading pale)
+  cx.globalAlpha = 1;
+  try {
+    if (typeof drawHavenPose === 'function' && Assets.get('havenFront') && Assets.get('havenFront').width) {
+      drawHavenPose('havenFront', hx, hy, hh);
+    } else {
+      drawGirl(hx, hy, false);
+    }
+  } catch (e) {
+    try { drawGirl(hx, hy, false); } catch (e2) {}
+  }
+  cx.globalAlpha = 1;
+  // Held cut bouquet (kinds she just clipped)
+  drawKeptBouquetArt(hx + hh * 0.22, hy - hh * 0.42, hh * 0.38, kinds);
+  drawCelebrateRibbon(hx + hh * 0.22, hy - hh * 0.58, Math.max(22, hh * 0.16));
+  // Short cheer on a painted parchment tag (readable over the greenhouse)
+  const cheer = n === 1 ? 'Bouquet!' : ('Bouquet of ' + n + '!');
+  drawCheerParchmentTag(hx, hy - hh * 1.06, cheer);
+  // Hang signs: Plant more! primary (inside), Market optional/smaller
+  const y = contentBottom() - 168;
+  const primaryW = Math.min(196, W * 0.48);
+  const primaryH = 48;
+  const marketW = Math.min(128, W * 0.30);
+  const marketH = 36;
+  if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+    hit.celebratePlantMore = HGPaintCards.drawHangSign(
+      cx, 14, y, primaryW, primaryH, 'Plant more!',
+      { arrow: true, tint: 'rgba(70,160,70,0.24)' }
+    );
+    hit.celebrateMarket = HGPaintCards.drawHangSign(
+      cx, W - marketW - 14, y + 8, marketW, marketH, 'Market',
+      { arrow: true, tint: 'rgba(230,180,60,0.20)' }
+    );
+  } else {
+    hit.celebratePlantMore = { x: 14, y, w: primaryW, h: primaryH };
+    hit.celebrateMarket = { x: W - marketW - 14, y: y + 8, w: marketW, h: marketH };
+    drawUiText('Plant more!', 14 + primaryW / 2, y + primaryH / 2, {
+      font: '800 16px Fredoka, system-ui, sans-serif', color: '#fff8e7', halo: 0
+    });
+    drawUiText('Market', W - marketW / 2 - 14, y + 8 + marketH / 2, {
+      font: '800 14px Fredoka, system-ui, sans-serif', color: '#fff8e7', halo: 0
+    });
+  }
+}
 /** Outside she has one job: a tray of picked flowers and two beds to fill. */
 function drawBouquetTray() {
   hit.seedlings = [];
   hit.seedTray = null;
+  // Painted outdoor cut celebration owns the bottom — no cream kind-tray / toast box
+  if (EX().loopStep === 'celebrate') {
+    [0, 1].forEach((bed) => { if (!outdoorSpots().some((s) => s.planter === bed && !outdoorAt(s.i))) drawBouquetBow(bed); });
+    return;
+  }
   [0, 1].forEach((bed) => { if (!outdoorSpots().some((s) => s.planter === bed && !outdoorAt(s.i))) drawBouquetBow(bed); });
   const kinds = [];
   cutFlowers().forEach((id) => { const k = kinds.find((q) => q.id === id); if (k) k.n += 1; else kinds.push({ id, n: 1, seed: 0 }); });
   const y = contentBottom() - 92 * gardenUi();
   if (kinds.length) {
     drawKindTray(kinds, { y, maxW: Math.min(W - 24, 640), center: 1 },
-      (EX().loopStep === 'celebrate') ? 'Bouquet kept!' : 'Tap a flower, then a bed!', 1);
+      'Tap a flower, then a bed!', 1);
     drawDraggedFlower();
   } else if (!ghAllRowActions(1).length && nurseryMode !== 'water') {
     // Goal when outdoor opens with nothing to place: clear next step
@@ -13732,13 +13950,12 @@ function drawGreenhouse() {
   if (nurseryView !== 'enter' && nurseryView !== 'exit') {
     drawHomeButterflies();
     if (nurseryView === 'inside' && !carrying) drawGhRowSigns(!!gardenCam.outdoor);
-    // from Ted: after outdoor cut, painted next step (arrows) — Market stays optional
-    if (nurseryView === 'inside' && gardenCam.outdoor && EX().loopStep === 'celebrate'
-        && window.HGPaintCards && HGPaintCards.drawHangSign) {
-      const bw = Math.min(168, W * 0.42), bh = 44;
-      const y = contentBottom() - 168;
-      HGPaintCards.drawHangSign(cx, 16, y, bw, bh, 'More flowers', { arrow: true, tint: 'rgba(70,160,70,0.22)' });
-      HGPaintCards.drawHangSign(cx, W - bw - 16, y, bw, bh, 'To cart!', { arrow: true, tint: 'rgba(230,180,60,0.22)' });
+    // Woz #1: outdoor cut celebrate — painted cheer + Plant more! / Market hang signs
+    if (nurseryView === 'inside' && gardenCam.outdoor && EX().loopStep === 'celebrate') {
+      drawOutdoorBouquetCelebrate();
+    } else {
+      hit.celebratePlantMore = null;
+      hit.celebrateMarket = null;
     }
   }
   // Bees-style dashed arrow + plant glow (replaces stacked text tips)
@@ -16359,8 +16576,90 @@ function drawMenu() {
       drawPaintedPageArrow(right ? q.x + q.r + 8 + bob : Math.max(4, q.x - q.r * 1.02 - aw * 0.45 + bob), q.y - ah / 2, aw, ah, right ? -1 : 1);
     }
   }
+  // Kept outdoor bouquets — vase in free grass on page 1 (Woz #1)
+  try { drawKeptBouquetVase(); } catch (e) {}
   drawModeCoach();
   drawCue();
+}
+
+/** Home vase of kept outdoor bouquets — bottom/side grass, never covering tiles. */
+function drawKeptBouquetVase() {
+  hit.keptVase = null;
+  if (homePage !== 1) return;
+  const list = EX().keptBouquets;
+  if (!Array.isArray(list) || !list.length) return;
+  const landscape = W > H * 1.05;
+  const s = Math.max(48, Math.min(landscape ? 78 : 70, W * 0.15, H * 0.14));
+  // Prefer bottom-left free grass; nudge clear of More / place tiles
+  let x = landscape ? 22 + s * 0.55 : 16 + s * 0.55;
+  let y = Math.min(H - Math.max(padB, 8) - 8, contentBottom() - 6);
+  if (hit.homeMore) {
+    const m = hit.homeMore;
+    if (x + s * 0.55 > m.x - 6 && y > m.y - 4) x = Math.min(x, m.x - s * 0.65);
+  }
+  const places = hit.menuPlaces || [];
+  for (let i = 0; i < places.length; i++) {
+    const r = places[i];
+    if (!r) continue;
+    const cx0 = r.x + r.w / 2, cy0 = r.y + r.h * 0.45, rr = Math.min(r.w, r.h) * 0.42;
+    if (Math.hypot(x - cx0, (y - s * 0.45) - cy0) < rr + s * 0.55) {
+      x = Math.max(s * 0.55 + 8, cx0 - rr - s * 0.7);
+      break;
+    }
+  }
+  // Painted pot
+  cx.save();
+  cx.fillStyle = 'rgba(30, 50, 18, 0.22)';
+  cx.beginPath();
+  cx.ellipse(x, y - 2, s * 0.38, s * 0.08, 0, 0, 7);
+  cx.fill();
+  const pot = cx.createLinearGradient(x - s * 0.28, y - s * 0.28, x + s * 0.28, y);
+  pot.addColorStop(0, '#d8a878');
+  pot.addColorStop(1, '#8a5230');
+  cx.fillStyle = pot;
+  cx.strokeStyle = '#5a3018';
+  cx.lineWidth = 2;
+  cx.beginPath();
+  cx.moveTo(x - s * 0.26, y - s * 0.22);
+  cx.lineTo(x - s * 0.2, y);
+  cx.quadraticCurveTo(x, y + s * 0.06, x + s * 0.2, y);
+  cx.lineTo(x + s * 0.26, y - s * 0.22);
+  cx.closePath();
+  cx.fill();
+  cx.stroke();
+  cx.fillStyle = '#6a3a1c';
+  cx.beginPath();
+  cx.ellipse(x, y - s * 0.22, s * 0.27, s * 0.07, 0, 0, 7);
+  cx.fill();
+  cx.restore();
+  // Latest kept bouquet (or a full stage from count)
+  const latest = list[list.length - 1] || {};
+  const kinds = latest.kinds || [];
+  drawKeptBouquetArt(x, y - s * 0.42, s * 0.95, kinds);
+  // Count pip
+  const n = list.length;
+  cx.fillStyle = '#ff7fae';
+  cx.strokeStyle = '#5a2218';
+  cx.lineWidth = 1.6;
+  cx.beginPath();
+  cx.arc(x + s * 0.34, y - s * 0.78, Math.max(10, s * 0.16), 0, 7);
+  cx.fill();
+  cx.stroke();
+  drawUiText(String(n), x + s * 0.34, y - s * 0.74, {
+    font: '800 ' + Math.round(Math.max(11, s * 0.18)) + 'px Fredoka, system-ui, sans-serif',
+    color: '#fff8e7', halo: 0
+  });
+  // Collection focus glow / New ribbon
+  const foc = window.HGCollectionNew ? HGCollectionNew.focusFor('bouquet') : null;
+  if (foc && window.HGCollectionNew.drawSparkles) {
+    HGCollectionNew.drawSparkles(cx, x, y - s * 0.5, s * 0.7, foc.t || 0);
+  }
+  const unseen = window.HGCollectionNew && HGCollectionNew.unseenBouquetKeys
+    ? HGCollectionNew.unseenBouquetKeys(EX()) : [];
+  if (unseen.length && window.HGCollectionNew && HGCollectionNew.drawNewRibbon) {
+    HGCollectionNew.drawNewRibbon(cx, x + s * 0.2, y - s * 1.05, s * 0.7);
+  }
+  hit.keptVase = { x: x - s * 0.45, y: y - s * 1.15, w: s * 0.9, h: s * 1.2, n };
 }
 
 function drawHowTo() {
@@ -16373,9 +16672,25 @@ function drawHowTo() {
   const cardY = padT + (short ? 36 : 52);
   const cardW = W - 36;
   const cardH = Math.max(220, contentBottom() - cardY - 8);
+  // Kick Franz scroll + Haven/GH before drawing so card 1 is never empty/broken mid-load
+  try {
+    Assets.loadKeys && Assets.loadKeys([
+      'fzMarketScrollCard', 'seedStepWalk1', 'havenRun', 'havenFront',
+      'homeTileGh', 'plateGreenhouse', 'flowerDaisy'
+    ]);
+  } catch (e) {}
+  // Intact painted scroll when ready; procedural rollers otherwise (no soft square fill over it)
   const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
     ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH)
     : { contentTop: cardY + 28, contentBot: cardY + cardH - 28, roll: 22 };
+  // Franz contain-fit frame is narrower than cardW on tablet — all art must use these margins
+  const frame = scroll.frame || { x: cardX, y: cardY, w: cardW, h: cardH };
+  // Deckled Franz edges need a fat inset (phone ~8%, tablet ≥10% / 40px) so art never kisses the roll
+  const inkPad = Math.max(big ? 40 : 22, Math.min(56, frame.w * (big ? 0.11 : 0.08)));
+  const inkX = frame.x + inkPad;
+  const inkW = Math.max(120, frame.w - inkPad * 2);
+  const inkCx = inkX + inkW / 2;
+  hit.howtoFrame = { x: frame.x, y: frame.y, w: frame.w, h: frame.h, inkX, inkW, inkPad };
   // from Ted: colorful cards with bigger painted pics + arrows; more detail than a point
   const steps = [
     { t: 'Pick flowers!', d: ['Swipe the path. Scoop the goal flowers.', 'Carry them to the Greenhouse.'] },
@@ -16386,32 +16701,29 @@ function drawHowTo() {
   const n = howtoPage % steps.length, s = steps[n];
   const bodyPx = big ? 20 : (short ? 13 : 15);
   const titlePx = big ? 34 : (short ? 20 : 26);
-  // Soft fill under scroll content kills the mid-parchment seam
-  cx.save();
-  cx.fillStyle = 'rgba(250, 236, 205, 0.92)';
-  cx.fillRect(cardX + 14, scroll.contentTop - 4, cardW - 28, Math.max(40, scroll.contentBot - scroll.contentTop + 8));
-  cx.restore();
   const y0 = scroll.contentTop + (short ? 10 : (big ? 18 : 14));
-  drawUiText(s.t, W / 2, y0, {
-    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: cardW - 48
+  drawUiText(s.t, inkCx, y0, {
+    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: inkW - 16
   });
   const lineY0 = y0 + (short ? 22 : (big ? 32 : 26));
-  s.d.forEach((line, i) => drawUiText(line, W / 2, lineY0 + i * bodyPx * 1.22, {
-    font: '700 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 44
+  s.d.forEach((line, i) => drawUiText(line, inkCx, lineY0 + i * bodyPx * 1.22, {
+    font: '700 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: inkW - 12
   }));
 
-  const btnW = Math.min(cardW - 48, wide ? 240 : 200);
+  const btnW = Math.min(inkW - 16, wide ? 240 : 200);
   const btnH = short ? 48 : 56;
-  const bx = (W - btnW) / 2;
-  const by = Math.min(scroll.contentBot - btnH - 4, cardY + cardH - btnH - (short ? 18 : 26));
-  drawUiText((n + 1) + ' / ' + steps.length, W / 2, by - (short ? 16 : 22), {
+  const bx = inkCx - btnW / 2;
+  const by = Math.min(scroll.contentBot - btnH - 4, frame.y + frame.h - btnH - (short ? 18 : 26));
+  drawUiText((n + 1) + ' / ' + steps.length, inkCx, by - (short ? 16 : 22), {
     font: '800 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
 
-  // Big picture band under the words — never covers title/body
+  // Picture band inside parchment ink margins — never hangs off the scroll edges
   const top = lineY0 + bodyPx * 1.22 * s.d.length + (short ? 6 : 10);
   const low = by - (short ? 20 : 28);
-  const ph = Math.max(72, low - top), pw = Math.min(cardW - 40, ph * (n === 3 ? 1.4 : 1.6)), px = (W - pw) / 2;
+  const ph = Math.max(72, low - top);
+  const pw = Math.min(inkW, ph * (n === 3 ? 1.4 : 1.55));
+  const px = inkCx - pw / 2;
   const put = (key, u, v, k, maxFrac) => {
     const img = Assets.get(key);
     if (!img || !img.width) return;
@@ -16419,7 +16731,14 @@ function drawHowTo() {
     let h = ph * k, w = h * img.width / img.height;
     if (w > pw * cap) { h *= pw * cap / w; w = pw * cap; }
     if (h > ph * 0.92) { w *= ph * 0.92 / h; h = ph * 0.92; }
-    cx.drawImage(img, px + pw * u - w / 2, top + ph * v - h / 2, w, h);
+    let dx = px + pw * u - w / 2;
+    let dy = top + ph * v - h / 2;
+    // Clamp fully inside ink margins (tablet was spilling left/right)
+    if (dx < inkX) dx = inkX;
+    if (dx + w > inkX + inkW) dx = inkX + inkW - w;
+    if (dy < top) dy = top;
+    if (dy + h > top + ph) dy = top + ph - h;
+    cx.drawImage(img, dx, dy, w, h);
   };
   // Painted arrow helper between picts
   const arrow = (x0, y0, x1, y1) => {
@@ -16434,31 +16753,64 @@ function drawHowTo() {
     cx.beginPath(); cx.moveTo(0, 0); cx.lineTo(-12, -7); cx.lineTo(-12, 7); cx.closePath(); cx.fill();
     cx.restore();
   };
+  // Clip pictures to parchment ink so nothing can hang off the scroll
+  cx.save();
+  cx.beginPath();
+  cx.rect(inkX, top - 2, inkW, Math.max(8, low - top + 4));
+  cx.clip();
   if (n === 0) {
-    // Haven + flowers left/center; greenhouse inset FAR right-bottom — clear of tulip + text
-    put('havenRun', 0.22, 0.55, 0.95, 0.48);
-    put('flowerDaisy', 0.50, 0.64, 0.58, 0.24);
-    put('flowerTulip', 0.64, 0.60, 0.54, 0.22);
-    arrow(px + pw * 0.36, top + ph * 0.55, px + pw * 0.46, top + ph * 0.58);
-    const gh = Assets.get('plateGreenhouse') || Assets.get('homeTileGh');
-    if (gh && gh.width) {
-      // from Ted: greenhouse inset stays clear of tulip + body text
-      const ghH = ph * 0.32, ghW = Math.min(pw * 0.24, ghH * gh.width / gh.height);
-      cx.drawImage(gh, px + pw - ghW - 4, top + ph - ghH - 4, ghW, ghH);
+    // Woz 240c: Haven + GH inset inside parchment (phone + tablet) — never flush to deckle
+    const havenImg = (Assets.get('seedStepWalk1') && Assets.get('seedStepWalk1').width)
+      ? Assets.get('seedStepWalk1')
+      : ((Assets.get('havenRun') && Assets.get('havenRun').width)
+        ? Assets.get('havenRun')
+        : Assets.get('havenFront'));
+    let havenBox = null, ghBox = null;
+    if (havenImg && havenImg.width) {
+      let hh = ph * (big ? 0.82 : 0.88);
+      let hw = hh * (havenImg.width / havenImg.height);
+      if (hw > pw * 0.38) { hh *= (pw * 0.38) / hw; hw = pw * 0.38; }
+      if (hh > ph * 0.88) { hw *= (ph * 0.88) / hh; hh = ph * 0.88; }
+      let hx = inkX + Math.max(6, inkW * 0.02);
+      let hy = top + ph - hh - 4;
+      if (hx + hw > inkX + inkW - 6) hx = inkX + inkW - hw - 6;
+      cx.drawImage(havenImg, hx, hy, hw, hh);
+      havenBox = { x: hx, y: hy, w: hw, h: hh };
+      if (havenImg === Assets.get('havenFront')) {
+        const bask = Assets.get('seedStepPicBasket') || Assets.get('flowerDaisy');
+        if (bask && bask.width) {
+          const bs = hh * 0.28;
+          const bx0 = Math.min(hx + hw * 0.62, inkX + inkW - bs - 8);
+          cx.drawImage(bask, bx0, hy + hh * 0.42, bs * (bask.width / bask.height), bs);
+        }
+      }
     }
+    arrow(px + pw * 0.44, top + ph * 0.50, px + pw * 0.54, top + ph * 0.48);
+    const gh = Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('seedStepPicPlant');
+    if (gh && gh.width) {
+      let ghW = pw * (big ? 0.32 : 0.34);
+      let ghH = ghW * (gh.height / gh.width);
+      if (ghH > ph * 0.55) { ghW *= (ph * 0.55) / ghH; ghH = ph * 0.55; }
+      let gx = inkX + inkW - ghW - Math.max(8, inkW * 0.02);
+      let gy = top + Math.max(8, (ph - ghH) * 0.32);
+      if (gx < inkX + 6) gx = inkX + 6;
+      cx.drawImage(gh, gx, gy, ghW, ghH);
+      ghBox = { x: gx, y: gy, w: ghW, h: ghH };
+    }
+    hit.howtoCard1 = { haven: havenBox, gh: ghBox, inkX, inkW, inkPad, frame };
   } else if (n === 1) {
     // Scoop chicks → Mama; show heal / coins
-    put('havenRun', 0.22, 0.55, 0.9, 0.46);
-    put('sbLostChick', 0.48, 0.58, 0.36, 0.18);
-    put('sbLostChick', 0.58, 0.72, 0.3, 0.15);
-    put('sbMommyHen', 0.82, 0.55, 0.7, 0.4);
-    arrow(px + pw * 0.62, top + ph * 0.55, px + pw * 0.72, top + ph * 0.52);
+    put('havenRun', 0.24, 0.55, 0.85, 0.40);
+    put('sbLostChick', 0.48, 0.58, 0.36, 0.16);
+    put('sbLostChick', 0.58, 0.72, 0.3, 0.14);
+    put('sbMommyHen', 0.78, 0.55, 0.65, 0.34);
+    arrow(px + pw * 0.60, top + ph * 0.55, px + pw * 0.70, top + ph * 0.52);
   } else if (n === 2) {
-    put('seedStepPicPlant', 0.28, 0.52, 0.85, 0.42);
-    put('plateGreenhouse', 0.62, 0.48, 0.7, 0.4);
-    put('bouquetFull', 0.82, 0.72, 0.45, 0.28);
-    arrow(px + pw * 0.42, top + ph * 0.55, px + pw * 0.52, top + ph * 0.52);
-    arrow(px + pw * 0.72, top + ph * 0.58, px + pw * 0.78, top + ph * 0.68);
+    put('seedStepPicPlant', 0.28, 0.52, 0.8, 0.38);
+    put('plateGreenhouse', 0.58, 0.48, 0.62, 0.34);
+    put('bouquetFull', 0.80, 0.72, 0.4, 0.24);
+    arrow(px + pw * 0.42, top + ph * 0.55, px + pw * 0.50, top + ph * 0.52);
+    arrow(px + pw * 0.70, top + ph * 0.58, px + pw * 0.76, top + ph * 0.68);
   } else {
     // Card 4: 2×3 flower-loop painted steps with arrows between cells
     const labels = ['Run', 'Dry', 'Seeds', 'Greenhouse', 'Outside', 'Cut'];
@@ -16471,8 +16823,11 @@ function drawHowTo() {
       const img = Assets.get(keys[i]);
       if (img && img.width) {
         let h = cellH * 0.78, w = h * img.width / img.height;
-        if (w > cellW * 0.92) { h *= cellW * 0.92 / w; w = cellW * 0.92; }
-        cx.drawImage(img, cx0 - w / 2, cy0 - h * 0.85, w, h);
+        if (w > cellW * 0.88) { h *= cellW * 0.88 / w; w = cellW * 0.88; }
+        let dx = cx0 - w / 2;
+        if (dx < inkX) dx = inkX;
+        if (dx + w > inkX + inkW) dx = inkX + inkW - w;
+        cx.drawImage(img, dx, cy0 - h * 0.85, w, h);
       }
       drawUiText(labels[i], cx0, cy0 + cellH * 0.42, {
         font: '800 ' + Math.round(big ? 16 : 13) + 'px Fredoka, system-ui, sans-serif',
@@ -16481,6 +16836,7 @@ function drawHowTo() {
       if (col < 2) arrow(cx0 + cellW * 0.42, cy0 - cellH * 0.15, cx0 + cellW * 0.62, cy0 - cellH * 0.15);
     }
   }
+  cx.restore();
 
   // Painted wooden arrow sign — not a green box
   const label = howtoPage >= steps.length - 1 ? 'Play!' : 'Next';
@@ -17627,6 +17983,14 @@ function onDown(e) {
     }
     return;
   }
+  // Woz #1: outdoor celebrate hang signs before coach overlays
+  if (state === ST.GREENHOUSE && EX().loopStep === 'celebrate' && gardenCam.outdoor
+      && ((hit.celebratePlantMore && inRect(p, hit.celebratePlantMore))
+        || (hit.celebrateMarket && inRect(p, hit.celebrateMarket)))) {
+    pointerId = p.id; lastPtr = p; dragging = 0;
+    handleGreenhouseTap(p);
+    return;
+  }
   // Coach overlays (goal / how-to / ?) eat taps first — except trophy celebrations
   if (!trophyCeleb && window.HGCoach && (HGCoach.active() || (HGCoach.peek().help && inRect(p, HGCoach.peek().help)))) {
     pointerId = p.id; lastPtr = p; dragging = 0;
@@ -18417,6 +18781,46 @@ function handleGhRowSignTap(p) {
 
 function handleGreenhouseTap(p) {
   if (plantAnim || growAnim || upgradeAnim) return;
+  // Woz #1: outdoor celebrate hang signs — Plant more! goes inside; Market optional
+  // (checked before coach gate so the painted next-step always works)
+  if (EX().loopStep === 'celebrate' && gardenCam.outdoor) {
+    if (hit.celebratePlantMore && inRect(p, hit.celebratePlantMore)) {
+      EX().loopStep = '';
+      EX().celebrateCut = null;
+      try {
+        if (window.HGCoach) {
+          if (HGCoach.showingGoal && HGCoach.showingGoal()) HGCoach.closeGoal();
+          if (HGCoach.showingHowto && HGCoach.showingHowto()) HGCoach.closeHowto();
+          if (HGCoach.noteInput) HGCoach.noteInput();
+        }
+      } catch (e) {}
+      resetGardenCam(0);
+      nurseryMode = canStartPlant() ? 'plant' : 'look';
+      seedlingSel = '';
+      trayPage = 0;
+      seedTrayArmed = canStartPlant() ? 1 : 0;
+      setCue('');
+      girlPose = greenhouseStandPose();
+      girlPoseT = 0.35;
+      AudioFX.ui();
+      snapshotRuntime('plant-more');
+      return;
+    }
+    if (hit.celebrateMarket && inRect(p, hit.celebrateMarket)) {
+      EX().loopStep = '';
+      EX().celebrateCut = null;
+      try {
+        if (window.HGCoach) {
+          if (HGCoach.showingGoal && HGCoach.showingGoal()) HGCoach.closeGoal();
+          if (HGCoach.showingHowto && HGCoach.showingHowto()) HGCoach.closeHowto();
+          if (HGCoach.noteInput) HGCoach.noteInput();
+        }
+      } catch (e) {}
+      enterMarket();
+      AudioFX.ui();
+      return;
+    }
+  }
   if (window.HGCoach && HGCoach.active()) return;
   if (window.HGCoach) HGCoach.noteInput();
   if (handleGhRowSignTap(p)) return;
@@ -20239,7 +20643,10 @@ window.HavensGarden = {
     toMarket: hit.ghToMarket ? Object.assign({}, hit.ghToMarket) : null,
     guideArrow: hit.ghGuideArrow ? Object.assign({}, hit.ghGuideArrow) : null,
     rowSigns: (hit.ghRowSigns || []).map((s) => Object.assign({}, s)),
-    gardenDoor: hit.gardenDoor ? Object.assign({}, hit.gardenDoor) : null
+    gardenDoor: hit.gardenDoor ? Object.assign({}, hit.gardenDoor) : null,
+    celebratePlantMore: hit.celebratePlantMore ? Object.assign({}, hit.celebratePlantMore) : null,
+    celebrateMarket: hit.celebrateMarket ? Object.assign({}, hit.celebrateMarket) : null,
+    keptVase: hit.keptVase ? Object.assign({}, hit.keptVase) : null
   }),
   /** Reproduce Ted redline: Greenhouse Level 3 + Botanical House unlocked, mixed thirsty beds. */
   debugSeedTedGreenhouseL3: () => {

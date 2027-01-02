@@ -47,23 +47,34 @@ const HGPaintCards = (() => {
     cx.restore();
   }
 
-  /** Painted parchment scroll (Franz Market asset when ready; procedural rollers otherwise). */
-  function drawScroll(cx, x, y, w, h) {
-    const im = scrollArt();
+  /** Painted parchment scroll (Franz Market asset when ready; procedural rollers otherwise).
+   *  opts.procedural — force procedural rollers.
+   *  Franz is drawn contain-fit (not stretched) so the top roll stays attached. */
+  function drawScroll(cx, x, y, w, h, opts) {
+    const im = (opts && opts.procedural) ? null : scrollArt();
     if (im) {
-      cx.drawImage(im, x, y, w, h);
-      drawPetals(cx, x, y, w, h, performance.now() / 1000);
-      return { roll: h * 0.1, contentTop: y + h * 0.12, contentBot: y + h * 0.88 };
+      const sc = Math.min(w / im.width, h / im.height);
+      const dw = im.width * sc, dh = im.height * sc;
+      const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+      cx.drawImage(im, dx, dy, dw, dh);
+      drawPetals(cx, dx, dy, dw, dh, performance.now() / 1000);
+      return {
+        roll: dh * 0.1,
+        contentTop: dy + dh * 0.12,
+        contentBot: dy + dh * 0.88,
+        frame: { x: dx, y: dy, w: dw, h: dh }
+      };
     }
     // Procedural scroll: curled rollers + warm parchment (not a cream rectangle)
+    // Body tucks under roller midlines (no meadow gap, no square panel above the bar)
     const roll = Math.max(14, Math.min(28, h * 0.08));
-    const bodyX = x + 10, bodyW = w - 20, bodyY = y + roll * 0.55, bodyH = h - roll * 1.1;
+    const bodyX = x + 10, bodyW = w - 20, bodyY = y + roll * 0.48, bodyH = h - roll * 1.0;
     // Shadow
     cx.fillStyle = 'rgba(40, 22, 8, 0.22)';
     cx.beginPath();
     cx.ellipse(x + w * 0.5, y + h - 4, w * 0.42, 8, 0, 0, 7);
     cx.fill();
-    // Parchment body with soft bowed sides
+    // Parchment body with soft bowed sides — fill only; rollers cover the top/bottom edge
     const parch = cx.createLinearGradient(bodyX, bodyY, bodyX + bodyW * 0.15, bodyY + bodyH);
     parch.addColorStop(0, '#f3e0b8');
     parch.addColorStop(0.5, '#e8c990');
@@ -71,13 +82,22 @@ const HGPaintCards = (() => {
     cx.fillStyle = parch;
     cx.beginPath();
     cx.moveTo(bodyX + 8, bodyY);
-    cx.quadraticCurveTo(bodyX + bodyW * 0.5, bodyY - 4, bodyX + bodyW - 8, bodyY);
+    cx.quadraticCurveTo(bodyX + bodyW * 0.5, bodyY - 2, bodyX + bodyW - 8, bodyY);
     cx.quadraticCurveTo(bodyX + bodyW + 6, bodyY + bodyH * 0.5, bodyX + bodyW - 8, bodyY + bodyH);
     cx.quadraticCurveTo(bodyX + bodyW * 0.5, bodyY + bodyH + 5, bodyX + 8, bodyY + bodyH);
     cx.quadraticCurveTo(bodyX - 6, bodyY + bodyH * 0.5, bodyX + 8, bodyY);
     cx.closePath();
     cx.fill();
-    cx.strokeStyle = LINE; cx.lineWidth = 2.4; cx.stroke();
+    // Side strokes only — a full stroke draws a hard seam under the top roller
+    cx.strokeStyle = LINE; cx.lineWidth = 2.2;
+    cx.beginPath();
+    cx.moveTo(bodyX + 6, bodyY + roll * 0.35);
+    cx.quadraticCurveTo(bodyX - 6, bodyY + bodyH * 0.5, bodyX + 8, bodyY + bodyH);
+    cx.stroke();
+    cx.beginPath();
+    cx.moveTo(bodyX + bodyW - 6, bodyY + roll * 0.35);
+    cx.quadraticCurveTo(bodyX + bodyW + 6, bodyY + bodyH * 0.5, bodyX + bodyW - 8, bodyY + bodyH);
+    cx.stroke();
     // Fiber streaks
     cx.save();
     cx.beginPath();
