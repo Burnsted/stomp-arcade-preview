@@ -168,7 +168,7 @@ const HGWorld = (world) => {
     { id: 'hive', name: 'Moon Hive', at: [[0.752, 0.43], [0.72, 0.375], [0.75, 0.32]], game: 1 },
     { id: 'planter', name: 'Pond Planter', at: [[0.888, 0.688], [0.76, 0.86], [0.73, 0.8]], game: 1 }
   ];
-  const GATE = TWO && [[0.7, 0.885, 0.88], [0.79, 0.88, 0.95], [0.76, 0.85, 1.15]];     // the door at the end of the path
+  const GATE = TWO && [[0.68, 0.885, 0.88], [0.79, 0.88, 0.95], [0.76, 0.85, 1.15]];     // the door at the end of the path
   const lay = () => (wide ? 0 : phone ? 2 : 1);
   function setView(w, h) {
     if (w === W && h === H && u) { return; }
@@ -829,7 +829,9 @@ const HGWorld = (world) => {
         const o = S[i - 1], a = Math.atan2(p.y - o.y, p.x - o.x), d = Math.hypot(p.x - o.x, p.y - o.y), gap = (o.r + d - p.r) / 2;
         let ax = o.x + Math.cos(a) * gap, ay = o.y + Math.sin(a) * gap;
         if (Math.sin(a) > 0.3) ay += o.r * 0.3; else if (Math.sin(a) < -0.3) ay += p.r * 0.25;
-        const go = i === next(); pic(cx, 'arrow', ax + (go ? Math.cos(a) * Math.sin(clock * 4) * 5 * u : 0), ay + (go ? Math.sin(a) * Math.sin(clock * 4) * 5 * u : 0), (phone ? 0.72 : 1) * (go ? 1.15 : 1) * (phone ? 1 : u), a);
+        let turn = a;
+        if (!TWO && wide && i === 3) { ax = p.x - p.r * 0.1; ay = p.y - p.r - (phone ? 20 : 34 * u); turn = 1.35; }   // Batch S4: beside the Moon Hive sign, not on it
+        const go = i === next(); pic(cx, 'arrow', ax + (go ? Math.cos(a) * Math.sin(clock * 4) * 5 * u : 0), ay + (go ? Math.sin(a) * Math.sin(clock * 4) * 5 * u : 0), (phone ? 0.72 : 1) * (go ? 1.15 : 1) * (phone ? 1 : u), turn);
       }
     });
     notes.forEach((f) => f());
@@ -838,7 +840,7 @@ const HGWorld = (world) => {
       if (gate) glow(cx, x, y - 90 * k, 190 * k, '255,246,190', 0.8);
       pic(cx, gate ? 'gate-open' : 'gate', x, y, k);
       const h = label(cx, 'Moonlily Pond', x, y - 4 * k, nameSize(0)), a = Math.atan2(y - 100 * k - o.y - o.r * 0.6, x - o.x), d = Math.hypot(x - o.x, y - 100 * k - o.y);
-      const far = o.r * 1.12 + (d - o.r * 1.12 - 90 * k) * 0.55; pic(cx, 'arrow', o.x + (x - o.x) * far / d + (wide ? 0 : 14 * u), o.y + (y - 100 * k - o.y) * far / d + o.r * 0.34, (phone ? 0.72 : u) * (go ? 1.15 : 1), a);
+      const far = o.r * 1.12 + (d - o.r * 1.12 - 90 * k) * (phone && wide ? 0.7 : 0.55); pic(cx, 'arrow', o.x + (x - o.x) * far / d + (wide ? 0 : 14 * u), o.y + (y - 100 * k - o.y) * far / d + o.r * 0.34, (phone ? 0.72 : u) * (go ? 1.15 : 1), a);
       hits.gate = { x: x - 86 * k, y: y - 190 * k, w: 172 * k, h: 190 * k + h };
     }
     // Title first (centered), then Bug Book chip + back — never over banner / Haven / stops
@@ -855,20 +857,22 @@ const HGWorld = (world) => {
   }
   /* ---------- the Bug Book: six bugs a page; missing ones say WHERE (Ted: no dead-end) ---------- */
   const BOOK = STOPS.reduce((all, q) => all.concat(BUG[q.id].map((b) => b.concat([q.id, q.name]))), []);
-  let page = 0;
+  let page = 0, newest = '';                                            // newest: the bug she just came to see
   function drawBook(cx) {
     pond(cx); drape(cx, 0);
-    const cols = wide ? 3 : 2, rows = 6 / cols, tp = Math.max(phone ? 84 : 112 * u, clearTop() + 8), foot = phone ? 92 : 112 * u, w = Math.min(W * 0.92, wide ? 1000 * u : W), h = H - tp - foot, x = (W - w) / 2, cw = (w - 40 * u) / cols, ch = (h - 40 * u) / rows, px = phone ? 16 : 25 * u;
+    const cols = wide ? 3 : 2, rows = 6 / cols, tp = Math.max(phone ? 84 : 112 * u, clearTop() + 8), foot = phone ? (wide ? 62 : 92) : 112 * u, w = Math.min(W * 0.92, wide ? 1000 * u * (phone ? 1.35 : 1) : W), h = H - tp - foot, x = (W - w) / 2, cw = (w - 40 * u) / cols, sign = signR(), ins = Math.max(20 * u, sign.y + sign.h - tp + 2), ch = (h - ins - 20 * u) / rows, px = phone ? 16 : 25 * u;
     wood(cx, x, tp, w, h);
     hits.bugs = [];
     BOOK.slice(page * 6, page * 6 + 6).forEach((b, i) => {
-      const mx = x + 20 * u + cw * (i % cols + 0.5), my = tp + 20 * u + ch * ((i / cols | 0) + 0.44), have = save.bugs.indexOf(b[0]) >= 0, s = Math.min(cw / 210, ch / 190);
+      const mx = x + 20 * u + cw * (i % cols + 0.5), my = tp + ins + ch * ((i / cols | 0) + 0.44), have = save.bugs.indexOf(b[0]) >= 0, s = Math.min(cw / 210, ch / 190);
       const stopIdx = STOPS.findIndex((q) => q.id === b[3]);
       const stopOpen = stopIdx >= 0 && open(stopIdx);
       const cell = { x: mx - cw * 0.45, y: my - ch * 0.4, w: cw * 0.9, h: ch * 0.82, stop: b[3], found: have, soon: !have && !stopOpen };
       hits.bugs.push(cell);
       glow(cx, mx, my, 100 * s, have ? '150,214,190' : '222,206,170', 0.75);
-      if (have) { pic(cx, b[2], mx, my, s * (b[2] === 'glowworm' ? 0.78 : 1) * (1 + Math.sin(clock * 2 + i) * 0.015)); say(cx, b[1], mx, my + 92 * s, px, INK, cw * 0.94); }
+      if (have && b[0] === newest && window.HGCollectionNew) HGCollectionNew.drawSparkles(cx, mx, my, 96 * s, clock);
+      if (have) { pic(cx, b[2], mx, my, s * (b[2] === 'glowworm' ? 0.78 : 1) * (1 + Math.sin(clock * 2 + i) * 0.015)); say(cx, b[1], mx, my + 92 * s, px, INK, cw * 0.94);
+        if (b[0] === newest && window.HGCollectionNew) { HGCollectionNew.drawNewRibbon(cx, mx + 62 * s, my - 58 * s, Math.max(70, 84 * s)); } }
       else if (!stopOpen) {
         // A bug behind a padlocked game: say which game opens it
         cx.globalAlpha = 0.55;
@@ -924,7 +928,7 @@ const HGWorld = (world) => {
   function drawWon(cx) {
     drawPlay(cx); hits.back = null;
     cx.fillStyle = 'rgba(16,20,56,' + Math.min(0.5, t * 1.2) + ')'; cx.fillRect(0, 0, W, H);
-    const s = Math.min(1, t * 2.6), e = 1 - Math.pow(1 - s, 3), w = Math.min(W * 0.88, 560 * u * (phone ? 1.6 : 1)), h = w * (won.bug ? 0.98 : 0.74), x = (W - w) / 2, y = (H - h) / 2 + (1 - e) * 60, q = w / 560;
+    const s = Math.min(1, t * 2.6), e = 1 - Math.pow(1 - s, 3), shape = won.bug ? 0.98 : 0.74, ct = clearTop(), w = Math.min(W * 0.88, 560 * u * (phone ? 1.6 : 1), (H - ct - 8) / shape), h = w * shape, x = (W - w) / 2, y = Math.max(ct, (H - h) / 2) + (1 - e) * 60, q = w / 560;
     cx.globalAlpha = e; wood(cx, x, y, w, h);
     if (won.full) for (let i = 0; i < 14; i++) { const a = i * 0.449 + clock * 0.25; star(cx, W / 2 + Math.cos(a) * w * 0.57, y + h / 2 + Math.sin(a) * h * 0.58, (11 + (i % 3) * 5) * q, 1); }
     say(cx, won.full ? 'You found every bug!' : { moths: 'Every moth is home!', hive: 'The hive is full of honey!', planter: 'Look at your lilies!', vines: 'What a lovely run!', canopy: 'They love playing with you!', orchids: 'So much sweet honey!' }[won.id] || 'The pond is glowing!', W / 2, y + 62 * q, 38 * q, GREEN, w * 0.86);
@@ -935,7 +939,11 @@ const HGWorld = (world) => {
     }
     cx.fillStyle = '#f8c23c'; cx.strokeStyle = INK; cx.lineWidth = 2 * q; cx.beginPath(); cx.arc(W / 2 - 34 * q, yy + 14 * q, 17 * q, 0, TAU); cx.fill(); cx.stroke(); star(cx, W / 2 - 34 * q, yy + 15 * q, 9 * q, 1);
     say(cx, '+' + won.coins, W / 2 + 22 * q, yy + 15 * q, 30 * q);
-    { const pw = won.full && TWO ? 470 : won.full ? 290 : 260; hits.play = { x: W / 2 - pw / 2 * q, y: y + h - 116 * q, w: pw * q, h: 86 * q }; play(cx, hits.play, !won.full ? 'Map' : TWO ? 'Moonlily Pond' : 'Worlds'); }
+    { const pw = won.full && TWO ? 470 : won.full ? 290 : 260; hits.play = { x: W / 2 - pw / 2 * q, y: y + h - 116 * q, w: pw * q, h: 86 * q }; hits.see = null;
+      if (won.bug && !won.full && window.HGPaintCards) {               // Batch S2: see it in her Bug Book, or go on
+        const bw = 250 * q, r = hits.play; hits.see = { x: W / 2 - bw - 6 * q, y: r.y, w: bw, h: r.h }; hits.play = { x: W / 2 + 6 * q, y: r.y, w: bw, h: r.h };
+        [[hits.see, 'Bug Book'], [hits.play, 'Map']].forEach(([b, name]) => { cx.save(); HGPaintCards.drawHangSign(cx, b.x, b.y + 16 * q, b.w, b.h - 16 * q, name, { arrow: true }); cx.restore(); });
+      } else play(cx, hits.play, !won.full ? 'Map' : TWO ? 'Moonlily Pond' : 'Worlds'); }
     cx.globalAlpha = 1;
   }
   function draw(cx) { cx.save(); hits.play = null; if (mode === 'map') drawMap(cx); else if (mode === 'card') drawCard(cx); else if (mode === 'book') drawBook(cx); else if (mode === 'won') drawWon(cx); else drawPlay(cx); cx.restore(); }
@@ -953,7 +961,7 @@ const HGWorld = (world) => {
       if (GATE && gate && on(hits.gate, x, y)) { out.push({ type: 'tap' }, { type: 'gate' }); return true; }
       const i = (hits.stops || []).findIndex((r) => on(r, x, y));
       if (i >= 0 && open(i)) { out.push({ type: 'tap' }); stop = i; mode = 'card'; t = 0; }
-      if (i < 0 && on(hits.book, x, y)) { out.push({ type: 'tap' }); mode = 'book'; page = Math.max(0, BOOK.findIndex((b) => save.bugs.indexOf(b[0]) < 0)) / 6 | 0; t = 0; return true; }
+      if (i < 0 && on(hits.book, x, y)) { out.push({ type: 'tap' }); mode = 'book'; newest = ''; page = Math.max(0, BOOK.findIndex((b) => save.bugs.indexOf(b[0]) < 0)) / 6 | 0; t = 0; return true; }
       return i >= 0;
     }
     if (mode === 'book') {
@@ -970,7 +978,7 @@ const HGWorld = (world) => {
       return true;
     }
     if (mode === 'card') { const r = (hits.levels || []).find((q) => q.open && on(q, x, y, 5)); if (r) { out.push({ type: 'tap' }); begin(STOPS[stop].id, r.level); } return true; }
-    if (mode === 'won') { if (t > 0.8 && on(hits.play, x, y, 12)) { out.push({ type: 'tap' }); mode = 'map'; game = null; t = 0; if (won.full) out.push({ type: TWO ? 'gate' : 'leave' }); } return true; }   // a full book leads on: to the pond, or to all the worlds
+    if (mode === 'won') { if (t > 0.8 && on(hits.play, x, y, 12)) { out.push({ type: 'tap' }); mode = 'map'; game = null; t = 0; if (won.full) out.push({ type: TWO ? 'gate' : 'leave' }); } else if (t > 0.8 && won.bug && !won.full && on(hits.see, x, y, 8)) { out.push({ type: 'tap' }); newest = won.bug[0]; page = Math.max(0, BOOK.findIndex((b) => b[0] === newest)) / 6 | 0; mode = 'book'; game = null; t = 0; } return true; }   // a full book leads on: to the pond, or to all the worlds
     game.press(x, y); return true;
   }
   function drag(x, y) { if (mode === 'play') game.drag(x, y); }

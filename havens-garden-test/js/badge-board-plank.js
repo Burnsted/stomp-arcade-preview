@@ -374,7 +374,8 @@ const HGBadgePlank = (() => {
         // Slight bob so the arrow reads as a control
         const bob = Math.sin(performance.now() / 380) * 2;
         drawImg(cx, 'badge-17-go-arrow', ax, ay + bob, actS, actS);
-        hits.push({ id: 'go', modeKey: row.modeKey, x: ax - 6, y: ay - 6, w: actS + 12, h: actS + 12 });
+        // Batch S2: anywhere on an unfinished row goes there (the tap counts on lift, so scrolling is safe)
+        hits.push({ id: 'go', modeKey: row.modeKey, x: padX, y: y, w: rowW, h: rowH });
       }
 
       // Medallion + colored rim per game
@@ -491,8 +492,17 @@ const HGBadgePlank = (() => {
   function getScroll() { return { y: scrollY, max: scrollMax }; }
   function setScroll(y) { scrollY = Math.max(0, Math.min(scrollMax, y | 0)); }
 
+  /** Batch S2: one game's painted medallion, for the every-badge card. */
+  function medallion(cx, id, x, y, s) {
+    const rim = RIM[id] || RIM.runner;
+    drawImg(cx, CENTER[id] || CENTER.runner, x + s * 0.12, y + s * 0.12, s * 0.76, s * 0.76);
+    drawImg(cx, 'badge-03-medallion-frame', x, y, s, s);
+    paintRim(cx, x, y, s, rim);
+    drawStar(cx, true, x + s * 0.62, y + s * 0.62, s * 0.4);
+  }
+
   return {
-    bind, open, draw, press, onScroll, getScroll, setScroll, scrollToMode, warm, rows, REWARD
+    medallion, bind, open, draw, press, onScroll, getScroll, setScroll, scrollToMode, warm, rows, REWARD
   };
 })();
 
