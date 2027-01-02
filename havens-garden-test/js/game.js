@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.238-wear';
+const VER = 'v0.1.237-chicks';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -4164,8 +4164,10 @@ function startRunner(resetBouquet, opts) {
           ensureWorldProgress();
           EX().chicksRescued = (EX().chicksRescued | 0) + n;
           EX().achieve.chicks = (EX().achieve.chicks | 0) + n;
-          addFlowerPoints(2 * n);
-          showToast(n > 1 ? 'Chicks back with Mommy!' : 'Safe with Mommy!');
+          // Ted 237: runner already paid bonus coins via winCoins when knees are full;
+          // heal path gets a small thank-you tip instead of double-paying the bonus.
+          if (!(info.coins | 0)) addFlowerPoints(Math.max(2, n));
+          showToast(info.heal ? 'Back to Mama — knee better!' : (info.coins ? 'Bonus coins!' : 'Back to Mama!'));
           try {
             const foot = playfieldBot ? playfieldBot() : H * 0.72;
             burstButterflies(10 + n * 2, W * 0.55, foot - 80);
@@ -4330,15 +4332,17 @@ function enterDrying(opts) {
   if (!kind && window.HGRunner) {
     try { kind = HGRunner.getState().targetFlower; } catch (e) {}
   }
-  if (!kind || ['daisy', 'tulip', 'sunflower'].indexOf(kind) < 0) {
-    const counts = { daisy: 0, tulip: 0, sunflower: 0 };
+  if (!kind || ['daisy', 'tulip', 'sunflower', 'bluebell'].indexOf(kind) < 0) {
+    const counts = { daisy: 0, tulip: 0, sunflower: 0, bluebell: 0 };
     bouquet.forEach((id) => {
       const k = spById(id).id;
       if (counts[k] != null) counts[k]++;
     });
     kind = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0] || 'daisy';
   }
-  const count = Math.max(1, Math.min(3, bouquet.filter((id) => spById(id).id === kind).length || bouquet.length || 3));
+  // Ted 237: Franz rack has 4 pins (was 3 hooks)
+  const pinMax = (window.HGDrying && HGDrying.PINS && HGDrying.PINS.length) || 4;
+  const count = Math.max(1, Math.min(pinMax, bouquet.filter((id) => spById(id).id === kind).length || bouquet.length || pinMax));
   const seeds = Math.max(3, Math.min(12, count * 2));
   state = ST.DRYING;
   if (window.HGDrying) {
@@ -5250,22 +5254,35 @@ function goThroughGardenDoor() {
   }
 }
 
-/** Indoor Pick! transplants the row outside. Outdoor sends blooms to the market cart.
- *  Ted: picking one bloom in a row acts on the whole row. */
+/** Ted 237: indoor Pick → Outside (transplant). Outdoor cut keeps the bouquet; Market is optional. */
 function clipBed(spotIdx, outdoor) {
   if (!outdoor) {
     const rowId = ghRowIdForIndex(spotIdx, 0);
-    // Ted: pick into basket + reuse pots — never auto-jump to outdoor beds
-    const r = pickIndoorRowToBasket(rowId);
+    const r = transplantRowToOutdoor(rowId);
     if (r && r.ok) {
       AudioFX.pick(Math.max(1, r.count | 0));
+      showToast('Outside!');
+      try { burstButterflies(6, W * 0.5, H * 0.45, { life: 1.2 }); } catch (e) {}
       return true;
     }
     return false;
   }
+  // Outdoor: celebrate the finished bed — do not auto-send to Market
   const rowId = ghRowIdForIndex(spotIdx, 1);
-  const r = sendOutdoorBloomsToMarket(rowId);
-  return !!(r && r.ok);
+  const blooms = ghSpotsInRow(rowId, 1).filter((s) => {
+    const b = outdoorAt(s.i);
+    return b && (b.grown | 0) >= 3;
+  });
+  if (!blooms.length) return false;
+  showToast('What a bouquet!');
+  try {
+    const s0 = blooms[0];
+    burstButterflies(8, s0.x, s0.y - 50, { life: 1.5 });
+  } catch (e) {}
+  AudioFX.pick(3);
+  setCue('Cut kept — Market is optional!');
+  snapshotRuntime('outdoor-cut');
+  return true;
 }
 
 /** Collect a grown bed. Unarmed = peek; armed = clip into basket (undoable). */
@@ -13146,27 +13163,34 @@ function drawGardenDoor() {
   hit.gardenDoor = { x, y, w, h, kind: 'outdoorBeds' };
 }
 
-/** Outdoor aisle signs only (Pick / To cart) — never Water/Water again text indoors. */
+/** Ted 237: indoor Outside→ hang sign; outdoor Cut kept / optional To cart (painted, not boxes). */
 function drawGhRowSigns(outdoorFlag) {
   hit.ghRowSigns = [];
-  // Ted redline: indoor water coaching is dashed arrows + glow — no stacked text signs.
-  if (!outdoorFlag) return;
   const actions = ghAllRowActions(outdoorFlag).slice().sort((a, b) => (b.y | 0) - (a.y | 0));
   actions.forEach((a) => {
     if (!a || a.action === 'wait' || a.action === 'water') return;
-    const label = a.label;
-    const u = gardenUi(), font = '800 ' + Math.round(16 * u) + 'px Fredoka, system-ui, sans-serif';
-    cx.font = font;
-    const tw = Math.max(72 * u, cx.measureText(label).width + 28 * u);
-    const th = 34 * u;
-    const x = a.x - tw / 2;
-    const y = a.y - th * 0.35;
-    drawUiChrome(x, y, tw, th, 4, { fill: a.fill, alpha: 0.98, line: 2.4 });
-    drawUiText(label, a.x, y + th * 0.68, { font, color: '#1e2a18', halo: 0 });
-    hit.ghRowSigns.push({
-      x, y, w: tw, h: th,
-      rowId: a.rowId, outdoor: a.outdoor ? 1 : 0, action: a.action, label
-    });
+    // Indoor: only the Outside transplant control
+    if (!outdoorFlag && a.action !== 'pick') return;
+    let label = a.label;
+    if (!outdoorFlag && a.action === 'pick') label = 'Outside →';
+    if (outdoorFlag && a.action === 'market') label = 'To cart!';
+    const u = gardenUi();
+    const bw = Math.max(110 * u, 128 * u);
+    const bh = 40 * u;
+    const x = a.x - bw / 2;
+    const y = a.y - bh * 0.4;
+    if (window.HGPaintCards && HGPaintCards.drawHangSign) {
+      const hitR = HGPaintCards.drawHangSign(cx, x, y, bw, bh, label, { arrow: !outdoorFlag || a.action === 'pick' });
+      hit.ghRowSigns.push(Object.assign({}, hitR, {
+        rowId: a.rowId, outdoor: a.outdoor ? 1 : 0, action: a.action, label
+      }));
+    } else {
+      drawPaintedStoryBtn(x, y, bw, bh, label, 'go', { icon: 'flower' });
+      hit.ghRowSigns.push({
+        x, y, w: bw, h: bh,
+        rowId: a.rowId, outdoor: a.outdoor ? 1 : 0, action: a.action, label
+      });
+    }
   });
 }
 
@@ -16283,22 +16307,20 @@ function drawHowTo() {
     ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH)
     : { contentTop: cardY + 28, contentBot: cardY + cardH - 28, roll: 22 };
   const steps = [
-    { t: 'Run and pick!', d: ['Swipe left or right for flowers.', 'Swipe up to hop, down to duck.'] },
-    // Ted 233: first spider mention uses full "Eek the Spider"
-    { t: "Don't get tickled!", d: ['Eek the Spider stays behind you', 'when you keep picking flowers.'] },
-    { t: 'Grow flowers!', d: ['Plant them and water them.', 'Pick them when they bloom.'] },
-    { t: 'Make bouquets!', d: ['Put six flowers in a bed.', 'Then sell them at the Market.'] },
-    { t: 'Catch butterflies!', d: ['Hold your finger to run.', 'Let them go in your greenhouse.'] },
-    { t: 'Win coins!', d: ['Every game wins coins.', 'Coins open new places to play.'] }
+    { t: 'Pick flowers!', d: ['Pick flowers for the Greenhouse.'] },
+    { t: 'Help the chicks!', d: ['Scoop up lost chicks.'] },
+    { t: 'Home to Mama!', d: ['Bring 5 chicks to Mama Hen. A knee gets better!'] },
+    { t: 'Flower loop', d: ['Run · Dry · Seeds · Greenhouse · Outside · Cut'] }
   ];
   const n = howtoPage % steps.length, s = steps[n];
-  const bodyPx = big ? 26 : (short ? 16 : 19);
-  const titlePx = big ? 40 : (short ? 24 : 30);
-  const y0 = scroll.contentTop + (short ? 18 : (big ? 36 : 28));
+  const bodyPx = big ? 24 : (short ? 15 : 18);
+  const titlePx = big ? 38 : (short ? 22 : 28);
+  const y0 = scroll.contentTop + (short ? 14 : (big ? 28 : 22));
   drawUiText(s.t, W / 2, y0, {
     font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: cardW - 48
   });
-  s.d.forEach((line, i) => drawUiText(line, W / 2, y0 + (short ? 28 : (big ? 44 : 34)) + i * bodyPx * 1.3, {
+  const lineY0 = y0 + (short ? 26 : (big ? 40 : 32));
+  s.d.forEach((line, i) => drawUiText(line, W / 2, lineY0 + i * bodyPx * 1.25, {
     font: '800 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: cardW - 40
   }));
 
@@ -16310,43 +16332,62 @@ function drawHowTo() {
     font: '800 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
 
-  // One big picture between the words and the button
-  const top = y0 + (short ? 28 : (big ? 44 : 34)) + bodyPx * 1.3 * 2 + (short ? 10 : 18);
+  // Big picture band under the words — never covers title/body
+  const top = lineY0 + bodyPx * 1.25 * s.d.length + (short ? 8 : 14);
   const low = by - (short ? 20 : 28);
-  const ph = Math.max(64, low - top), pw = Math.min(cardW - 56, ph * 1.5), px = (W - pw) / 2, mid = top + ph / 2;
-  const put = (key, u, v, k) => {
+  const ph = Math.max(64, low - top), pw = Math.min(cardW - 48, ph * (n === 3 ? 1.35 : 1.55)), px = (W - pw) / 2;
+  const put = (key, u, v, k, maxFrac) => {
     const img = Assets.get(key);
     if (!img || !img.width) return;
+    const cap = maxFrac != null ? maxFrac : 0.72;
     let h = ph * k, w = h * img.width / img.height;
-    if (w > pw * 0.6) { h *= pw * 0.6 / w; w = pw * 0.6; }
+    if (w > pw * cap) { h *= pw * cap / w; w = pw * cap; }
+    if (h > ph * 0.92) { w *= ph * 0.92 / h; h = ph * 0.92; }
     cx.drawImage(img, px + pw * u - w / 2, top + ph * v - h / 2, w, h);
   };
   if (n === 0) {
-    put('havenRun', 0.3, 0.5, 0.86); put('flowerDaisy', 0.64, 0.56, 0.42); put('flowerTulip', 0.86, 0.56, 0.42);
-  } else if (n === 1) {
-    put('havenRun', 0.28, 0.46, 0.8);
-    // Ted 233: same Eek art as the title screen (coral spider + straw hat)
-    const eek = Assets.get && Assets.get('titleCoralSpider');
-    if (eek && eek.width) {
-      const eh = Math.min(ph * 0.72, pw * 0.48);
-      const ew = eh * (eek.width / eek.height);
-      cx.drawImage(eek, px + pw * 0.74 - ew / 2, top + ph * 0.92 - eh, ew, eh);
-    } else if (window.HGRunner && HGRunner.drawTickleSpider) {
-      HGRunner.drawTickleSpider(cx, px + pw * 0.74, top + ph * 0.86, Math.min(ph * 0.6, pw * 0.42), { phase: performance.now() / 160, lookX: -0.6, happy: 0 });
+    // Haven + flowers big; greenhouse inset low-right — clear of title/text
+    put('havenRun', 0.28, 0.52, 0.92, 0.55);
+    put('flowerDaisy', 0.58, 0.62, 0.48, 0.28);
+    put('flowerTulip', 0.74, 0.58, 0.48, 0.28);
+    const gh = Assets.get('plateGreenhouse') || Assets.get('homeTileGh');
+    if (gh && gh.width) {
+      const ghH = ph * 0.42, ghW = Math.min(pw * 0.36, ghH * gh.width / gh.height);
+      cx.drawImage(gh, px + pw - ghW - 4, top + ph - ghH - 2, ghW, ghH);
     }
+  } else if (n === 1) {
+    put('havenRun', 0.32, 0.55, 0.88, 0.5);
+    put('sbLostChick', 0.68, 0.62, 0.38, 0.22);
+    put('sbLostChick', 0.82, 0.55, 0.32, 0.18);
+    put('sbLostChick', 0.74, 0.78, 0.28, 0.16);
   } else if (n === 2) {
-    put('wateringCan', 0.2, 0.4, 0.42); put('kitPotSprout', 0.52, 0.6, 0.5); put('kitPotBloom', 0.82, 0.52, 0.66);
-  } else if (n === 3) {
-    put('bouquetFull', 0.26, 0.52, 0.66); put('sbMarketCart', 0.7, 0.5, 0.86);
-  } else if (n === 4) {
-    put('havenChase', 0.32, 0.5, 0.88); put('bugButterfly', 0.76, 0.36, 0.36); put('butterfly01', 0.88, 0.7, 0.2);
+    put('sbMommyHen', 0.62, 0.55, 0.78, 0.48);
+    put('sbLostChick', 0.28, 0.62, 0.28, 0.16);
+    put('sbLostChick', 0.38, 0.72, 0.26, 0.14);
+    put('sbLostChick', 0.22, 0.78, 0.24, 0.13);
   } else {
-    drawPlaceStoryScene('butter', px + pw * 0.5, mid - pw * 0.2, pw * 0.4, pw * 0.4);
-    cx.strokeStyle = '#4a2e1b'; cx.lineWidth = 2.4; cx.strokeRect(px + pw * 0.5, mid - pw * 0.2, pw * 0.4, pw * 0.4);
-    HGRunner.drawCoin(cx, px + pw * 0.24, mid, pw * 0.13);
+    // Card 4: 2×3 flower-loop painted steps
+    const labels = ['Run', 'Dry', 'Seeds', 'Greenhouse', 'Outside', 'Cut'];
+    const keys = ['havenRun', 'seedStepPicDry', 'seedStepPicBasket', 'seedStepPicPlant', 'plateGreenhouse', 'bouquetFull'];
+    const cellW = pw / 3.15, cellH = ph / 2.25;
+    for (let i = 0; i < 6; i++) {
+      const col = i % 3, row = (i / 3) | 0;
+      const cx0 = px + (col + 0.5) * (pw / 3);
+      const cy0 = top + (row + 0.42) * (ph / 2);
+      const img = Assets.get(keys[i]);
+      if (img && img.width) {
+        let h = cellH * 0.72, w = h * img.width / img.height;
+        if (w > cellW * 0.9) { h *= cellW * 0.9 / w; w = cellW * 0.9; }
+        cx.drawImage(img, cx0 - w / 2, cy0 - h * 0.85, w, h);
+      }
+      drawUiText(labels[i], cx0, cy0 + cellH * 0.42, {
+        font: '800 ' + Math.round(big ? 16 : 13) + 'px Fredoka, system-ui, sans-serif',
+        color: '#5a3820', halo: 0, fit: cellW
+      });
+    }
   }
 
-  // Ted 233: painted wooden arrow sign (See my Bug Book style) — not a green box
+  // Painted wooden arrow sign — not a green box
   const label = howtoPage >= steps.length - 1 ? 'Play!' : 'Next';
   if (window.HGPaintCards && HGPaintCards.drawHangSign) {
     hit.howto = HGPaintCards.drawHangSign(cx, bx, by, btnW, btnH, label, { arrow: true });
@@ -17731,7 +17772,8 @@ function onDown(e) {
   if (state === ST.HOWTO) {
     if (inRect(p, hit.howto)) {
       howtoPage++;
-      if (howtoPage >= 6) {
+      // Ted 237: 4 How to Play cards (pick / chicks / Mama / flower loop)
+      if (howtoPage >= 4) {
         SAVE.taughtHow = 1; persist();
         howtoPage = 0;
         startMeadow(false);

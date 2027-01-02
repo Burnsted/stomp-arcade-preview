@@ -307,12 +307,19 @@ const HGRunner = (() => {
   let goalCardT = 0;
   let logsCleared = 0;
   let celeButterflies = [];
-  /** Lost-chick rescue — carry up to 3; reunite at Mommy Hen nest. */
-  const CHICK_CARRY_MAX = 3;
+  /** Lost-chick rescue — scoop 5, then Back to Mama (Ted 237). */
+  const CHICK_CARRY_MAX = 5;
+  const CHICK_H_RATIO = 0.45; // path chick ≤ 45% of Haven height
   let chicksCarried = 0;
   let chickFollowers = [];
   let mommyHen = null; // { side, z, reunited }
   let chicksRescuedRun = 0;
+  /** Ted 237: "Back to Mama!" / bonus-coins pop under the HUD (~1.5s). */
+  let mamaPopT = 0;
+  let mamaPopKind = ''; // 'heal' | 'coins'
+  let mamaPopCoins = 0;
+  /** Slots that healed into hearts (index into the 5 knee icons). */
+  let kneeHearts = [0, 0, 0, 0, 0];
   let goalCelebrateT = 0;
   let goalReached = false;
   let goalPromptT = 3.2;
@@ -649,6 +656,10 @@ const HGRunner = (() => {
     chickFollowers = [];
     mommyHen = null;
     chicksRescuedRun = 0;
+    mamaPopT = 0;
+    mamaPopKind = '';
+    mamaPopCoins = 0;
+    kneeHearts = [0, 0, 0, 0, 0];
     goalCelebrateT = 0;
     goalReached = false;
     goalPromptT = 3.2;
@@ -900,6 +911,51 @@ const HGRunner = (() => {
     return null;
   }
 
+  /** Ted 237: scooping 5 chicks → Back to Mama pop; heal a knee or bonus coins. */
+  function deliverChicksToMama() {
+    const n = Math.max(1, chicksCarried | 0);
+    if (!mommyHen) {
+      // Temporarily keep carry count so spawnMommyHen accepts the call
+      const keep = chicksCarried;
+      spawnMommyHen();
+      chicksCarried = keep;
+    }
+    chicksCarried = 0;
+    chickFollowers = [];
+    chicksRescuedRun += n;
+    if (mommyHen) mommyHen.reunited = 1;
+    const hx = (typeof mommyHenScreenX === 'function' && mommyHen) ? mommyHenScreenX() : laneX;
+    const hy = mommyHen ? zToY(Math.max(0.05, mommyHen.z)) : havenFootY();
+    spawnCeleButterflies(hx || laneX, hy - H * 0.12, 10 + n * 2);
+    burstSparks(hx || laneX, hy - 20, 14, '#FFD76A');
+    mamaPopT = 1.5;
+    if (kneesLeft < KNEES_MAX) {
+      mamaPopKind = 'heal';
+      mamaPopCoins = 0;
+      kneePopSlot = kneesLeft; // the empty bandage that lights into a heart
+      kneesLeft = Math.min(KNEES_MAX, kneesLeft + 1);
+      kneeHearts[kneePopSlot] = 1;
+      kneePopT = KNEE_POP_SEC;
+    } else {
+      mamaPopKind = 'coins';
+      mamaPopCoins = 5;
+      winCoins(5);
+    }
+    if (typeof onPickCb === 'function') {
+      try {
+        onPickCb({
+          type: 'chickHome',
+          chicks: n,
+          rescued: chicksRescuedRun,
+          heal: mamaPopKind === 'heal' ? 1 : 0,
+          coins: mamaPopKind === 'coins' ? mamaPopCoins : 0,
+          total: totalPicked,
+          combo: combo
+        });
+      } catch (err) {}
+    }
+  }
+
   /** Place Mommy Hen nest beside the path with SIDE_Z_SEP clearance. */
   function spawnMommyHen() {
     if (mommyHen || chicksCarried < 1) return false;
@@ -1118,10 +1174,10 @@ const HGRunner = (() => {
         entities.push({ kind: 'chick', type: 'lost', lane: (pathLane + 1) % 3, z: z, high: 0, taken: 0 });
       }
     }
-    // Flowers lead the way to the next row, about one a second however far apart the rows are
-    const n = Math.max(1, Math.floor(step / 0.95));
+    // Ted 237: ~1.6–2× denser flowers (same row speed / goals)
+    const n = Math.max(1, Math.floor(step / 0.52));
     for (let i = 0; i < n; i++) {
-      if (i === 0 && rng() > (floated ? 0.6 : 0.92)) continue;
+      if (i === 0 && rng() > (floated ? 0.55 : 0.88)) continue;
       pushPickup(pathLane, z + step * (i + 1) / (n + 1), patternStep + i, 0);
     }
   }
@@ -1164,10 +1220,10 @@ const HGRunner = (() => {
 
   function pickType(i) {
     if (isNight()) return 'firefly';
-    // Ted 186: target is the common path flower; other kinds appear less often.
+    // Ted 237: ~50% goal kind; the other 3 share the rest evenly (~16.7% each).
     // Deterministic — never consume obstacle RNG (kept fence/log spawn = 177).
     if (!targetFlower) return SPECIES[i % SPECIES.length];
-    if (((i * 7 + 3) % 20) < 18) return targetFlower; // ~90% target
+    if (((i * 7 + 3) % 6) < 3) return targetFlower; // ~50% target
     const others = SPECIES.filter((s) => s !== targetFlower);
     return others[((i * 3) + 1) % others.length];
   }
@@ -1425,6 +1481,7 @@ const HGRunner = (() => {
     if (scrapeKneeT > 0) scrapeKneeT = Math.max(0, scrapeKneeT - dt);
     if (ohNoT > 0) ohNoT = Math.max(0, ohNoT - dt);
     if (kneePopT > 0) kneePopT = Math.max(0, kneePopT - dt);
+    if (mamaPopT > 0) mamaPopT = Math.max(0, mamaPopT - dt);
     if (invulnT > 0) invulnT = Math.max(0, invulnT - dt);
     if (pickFlash > 0) pickFlash = Math.max(0, pickFlash - dt);
     if (comboT > 0) {
@@ -1594,6 +1651,8 @@ const HGRunner = (() => {
               });
             } catch (err) {}
           }
+          // Ted 237: at 5, Back to Mama — heal a knee or bonus coins; counter resets
+          if (chicksCarried >= CHICK_CARRY_MAX) deliverChicksToMama();
           return;
         }
         e.taken = 1;
@@ -1666,30 +1725,7 @@ const HGRunner = (() => {
     if (wantFlight) startFlight();
     entities = entities.filter((e) => e.z > -1.2 && !(e.taken || (e.hit && e.z < -0.2)));
 
-    // Mommy Hen reunion — all carried chicks hop home with butterfly burst
-    if (mommyHen && !mommyHen.reunited && chicksCarried > 0
-        && mommyHen.z < 0.58 && mommyHen.z > -0.22) {
-      const n = chicksCarried;
-      chicksCarried = 0;
-      chickFollowers = [];
-      mommyHen.reunited = 1;
-      chicksRescuedRun += n;
-      const hx = mommyHenScreenX();
-      const hy = zToY(Math.max(0.05, mommyHen.z));
-      spawnCeleButterflies(hx || laneX, hy - H * 0.12, 10 + n * 3);
-      burstSparks(hx || laneX, hy - 20, 14, '#FFD76A');
-      if (typeof onPickCb === 'function') {
-        try {
-          onPickCb({
-            type: 'chickHome',
-            chicks: n,
-            rescued: chicksRescuedRun,
-            total: totalPicked,
-            combo: combo
-          });
-        } catch (err) {}
-      }
-    }
+    // Nest scrolls away after a Mama delivery (reward already fired at 5)
     if (mommyHen && mommyHen.reunited && mommyHen.z < -0.4) mommyHen = null;
 
     stockPath();
@@ -2983,16 +3019,16 @@ const HGRunner = (() => {
           }
         }
       } else if (e.kind === 'chick' && !e.taken) {
-        const bob = Math.sin(performance.now() / 160 + e.z * 4) * 5 * sc;
+        const bob = Math.sin(performance.now() / 160 + e.z * 4) * 4 * sc;
         const img = kitImg(Assets, ['sbLostChick']);
-        // Read big for little eyes — larger than a flower, with a warm halo
-        const ch = Math.max(44, 62 * sc * PROP_SCALE * 0.72);
-        // Warm golden halo so a 5yo spots it right away
+        // Ted 237: chick ≤ ~45% of Haven height, with a smaller glow
+        const havenH = H * HAVEN_H_RATIO;
+        const ch = Math.min(havenH * CHICK_H_RATIO, Math.max(28, 48 * sc * PROP_SCALE * 0.55));
         cx.save();
-        cx.globalAlpha = 0.55 + 0.25 * Math.sin(performance.now() / 280 + e.z);
-        cx.fillStyle = 'rgba(255, 215, 80, 0.75)';
+        cx.globalAlpha = 0.38 + 0.18 * Math.sin(performance.now() / 280 + e.z);
+        cx.fillStyle = 'rgba(255, 215, 80, 0.7)';
         cx.beginPath();
-        cx.ellipse(x, y - ch * 0.45 - bob, ch * 0.7, ch * 0.48, 0, 0, 7);
+        cx.ellipse(x, y - ch * 0.45 - bob, ch * 0.48, ch * 0.32, 0, 0, 7);
         cx.fill();
         cx.restore();
         if (!drawSprite(cx, img, x, y - bob, ch)) {
@@ -3143,20 +3179,21 @@ const HGRunner = (() => {
     }
     // No sparkles/flowers over the wing plate while flying (Ted: keep the wing clean).
 
-    // Rescued chicks hop happily right behind Haven
+    // Rescued chicks hop happily right behind Haven (small followers)
     if (chickFollowers.length) {
       const cimg = kitImg(Assets, ['sbLostChick']);
+      const havenH = H * HAVEN_H_RATIO;
       chickFollowers.forEach((f, i) => {
-        const hop = Math.sin(performance.now() / 130 + f.phase + i) * 7;
-        const behind = 26 + i * 20;
+        const hop = Math.sin(performance.now() / 130 + f.phase + i) * 5;
+        const behind = 22 + i * 16;
         const cxChick = gx - behind * 0.15;
         const cyChick = havenFootY() - 6 + hop + i * 2;
-        const ch = 34 - i * 2;
+        const ch = Math.min(havenH * 0.22, Math.max(18, 26 - i * 2));
         cx.save();
-        cx.globalAlpha = 0.35;
-        cx.fillStyle = 'rgba(255, 210, 70, 0.65)';
+        cx.globalAlpha = 0.28;
+        cx.fillStyle = 'rgba(255, 210, 70, 0.55)';
         cx.beginPath();
-        cx.ellipse(cxChick, cyChick - ch * 0.4, ch * 0.42, ch * 0.28, 0, 0, 7);
+        cx.ellipse(cxChick, cyChick - ch * 0.4, ch * 0.34, ch * 0.22, 0, 0, 7);
         cx.fill();
         cx.restore();
         if (!drawSprite(cx, cimg, cxChick, cyChick, ch)) {
@@ -3222,9 +3259,10 @@ const HGRunner = (() => {
       drawCallout(cx);
       if (calloutT <= 0) drawComboHud(cx); // same spot as the callout: one at a time
     }
-    drawKneesHud(cx);
+    const kneeLay = drawKneesHud(cx);
+    drawChickHud(cx, kneeLay);
+    drawMamaPop(cx, kneeLay);
     drawPowerHud(cx);
-    drawChickHud(cx);
     if (goalCelebrateT > 0 && !inLevel) drawGoalCelebrate(cx);
     if (goalCard) drawGoalCard(cx, Assets);
 
@@ -3863,26 +3901,109 @@ const HGRunner = (() => {
     }
   }
 
-  function drawChickHud(cx) {
-    // Ted: no bare "Home 2" debug chip — show a tiny chick icon row instead
-    if (chicksCarried <= 0 && chicksRescuedRun <= 0) return;
-    const y = playTop + 236;
-    const n = chicksCarried > 0 ? chicksCarried : chicksRescuedRun;
-    const rescued = chicksCarried <= 0;
+  /** Tiny heart for a healed knee slot (Ted 237). */
+  function drawHeartIcon(cx, cx0, cy0, size, pop) {
+    const s = size * (pop || 1);
     cx.save();
-    for (let i = 0; i < n; i++) {
-      const x = 16 + i * 22;
-      cx.fillStyle = rescued ? '#ffe08a' : '#fff8e7';
-      cx.strokeStyle = '#2A2218';
-      cx.lineWidth = 1.8;
+    cx.translate(cx0, cy0);
+    cx.fillStyle = '#E23A5A';
+    cx.strokeStyle = '#5a2030';
+    cx.lineWidth = Math.max(1.6, s * 0.06);
+    cx.beginPath();
+    const u = s * 0.42;
+    cx.moveTo(0, u * 0.55);
+    cx.bezierCurveTo(u, -u * 0.15, u * 1.05, -u * 0.85, 0, -u * 0.35);
+    cx.bezierCurveTo(-u * 1.05, -u * 0.85, -u, -u * 0.15, 0, u * 0.55);
+    cx.closePath();
+    cx.fill();
+    cx.stroke();
+    cx.restore();
+  }
+
+  /** Ted 237: chick counter beside the knee row — "3/5" + small chick. */
+  function drawChickHud(cx, kneeLayout) {
+    if (goalCard || ended) return;
+    const n = chicksCarried | 0;
+    const lay = kneeLayout || {};
+    const size = lay.size || Math.max(28, Math.min(KNEE_ICON, Math.floor((W - 40) / 6)));
+    const y = lay.y != null ? lay.y : ((goalHudBottom || (playTop + 54)) + 6 + size / 2);
+    const x0 = (lay.bx != null ? lay.bx + lay.bw + 10 : W * 0.72) + size * 0.15;
+    const chipW = Math.max(58, size * 2.1);
+    const chipH = size + 10;
+    const x = Math.min(W - chipW - 8, x0);
+    const yTop = y - chipH / 2;
+    cx.save();
+    cx.fillStyle = 'rgba(255, 248, 231, 0.94)';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.2;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, yTop, chipW, chipH, 8);
+    else cx.rect(x, yTop, chipW, chipH);
+    cx.fill();
+    cx.stroke();
+    // Small chick pip
+    const img = kitImg(Assets, ['sbLostChick']);
+    const ch = Math.min(size * 0.85, chipH - 8);
+    const cxChick = x + 6 + ch / 2;
+    const cyChick = y + ch * 0.12;
+    if (!drawSprite(cx, img, cxChick, cyChick, ch)) {
+      cx.fillStyle = '#FFD76A';
       cx.beginPath();
-      cx.arc(x, y + 10, 9, 0, 7);
+      cx.ellipse(cxChick, y, ch * 0.28, ch * 0.32, 0, 0, 7);
       cx.fill();
-      cx.stroke();
-      cx.fillStyle = '#1e1814';
-      cx.font = '800 11px Fredoka, system-ui, sans-serif';
-      cx.textAlign = 'center';
-      cx.fillText('🐥', x, y + 14);
+    }
+    cx.fillStyle = '#3a2a18';
+    cx.font = '800 ' + Math.round(size * 0.55) + 'px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    cx.textBaseline = 'middle';
+    cx.fillText(n + '/' + CHICK_CARRY_MAX, x + ch + 12, y + 1);
+    cx.restore();
+  }
+
+  /** Small painted Mama pop under the HUD (~1.5s) — heal heart or bonus coins. */
+  function drawMamaPop(cx, kneeLayout) {
+    if (mamaPopT <= 0 || goalCard || ended) return;
+    const lay = kneeLayout || {};
+    const size = lay.size || 30;
+    const yBase = (lay.by != null ? lay.by + lay.bh : ((goalHudBottom || (playTop + 54)) + size + 14)) + 8;
+    const w = Math.min(W - 28, mamaPopKind === 'coins' ? 168 : 176);
+    const h = 52;
+    const x = (W - w) / 2;
+    const u = Math.min(1, mamaPopT / 1.5);
+    const slide = Math.min(1, (1.5 - mamaPopT) / 0.18, mamaPopT / 0.25);
+    const y = yBase + (1 - slide) * -10;
+    cx.save();
+    cx.globalAlpha = Math.min(1, slide);
+    cx.fillStyle = 'rgba(255, 248, 231, 0.96)';
+    cx.strokeStyle = '#5a4030';
+    cx.lineWidth = 2.4;
+    cx.beginPath();
+    if (cx.roundRect) cx.roundRect(x, y, w, h, 12);
+    else cx.rect(x, y, w, h);
+    cx.fill();
+    cx.stroke();
+    const hen = kitImg(Assets, ['sbMommyHen']);
+    if (hen && hen.width) {
+      const hh = h * 0.78;
+      const hw = hh * (hen.width / hen.height);
+      cx.drawImage(hen, x + 8, y + h - 4 - hh, hw, hh);
+    }
+    cx.fillStyle = '#3a2a18';
+    cx.font = '800 15px Fredoka, system-ui, sans-serif';
+    cx.textAlign = 'left';
+    cx.textBaseline = 'middle';
+    if (mamaPopKind === 'coins') {
+      cx.fillText('Bonus coins!', x + 58, y + h * 0.38);
+      drawCoin(cx, x + 70, y + h * 0.72, 14);
+      cx.fillStyle = '#C47A18';
+      cx.font = '800 16px Fredoka, system-ui, sans-serif';
+      cx.fillText('+' + (mamaPopCoins || 5), x + 92, y + h * 0.72);
+    } else {
+      cx.fillText('Back to Mama!', x + 58, y + h * 0.38);
+      drawHeartIcon(cx, x + 72, y + h * 0.72, 18, 1 + Math.sin(u * Math.PI) * 0.15);
+      cx.fillStyle = '#5a4030';
+      cx.font = '700 12px Fredoka, system-ui, sans-serif';
+      cx.fillText('Knee better!', x + 88, y + h * 0.72);
     }
     cx.restore();
   }
@@ -3967,17 +4088,17 @@ const HGRunner = (() => {
 
   /**
    * Ted: 5 large bandage icons in a clear row directly under the goal bar
-   * (≥28px each, high contrast). Lost knee pops visibly.
+   * (≥28px each, high contrast). Lost knee pops visibly. Healed slots → hearts.
+   * Returns layout so the chick counter can sit beside the row.
    */
   function drawKneesHud(cx) {
-    if (goalCard || ended) return;
-    const size = Math.max(28, Math.min(KNEE_ICON, Math.floor((W - 40) / 6)));
+    if (goalCard || ended) return null;
+    const size = Math.max(28, Math.min(KNEE_ICON, Math.floor((W - 40) / 7)));
     const gap = Math.max(6, Math.round(size * 0.22));
     const rowW = KNEES_MAX * size + (KNEES_MAX - 1) * gap;
-    const x0 = (W - rowW) / 2 + size / 2;
+    const x0 = (W - rowW) / 2 + size / 2 - 18; // leave room for chick chip on the right
     const y = (goalHudBottom || (playTop + 54)) + 6 + size / 2;
     cx.save();
-    // Soft cream pill behind the row so it never blends into pennants/sky
     const padX = 10;
     const padY = 6;
     cx.fillStyle = 'rgba(255, 248, 231, 0.94)';
@@ -4000,7 +4121,6 @@ const HGRunner = (() => {
       if (kneePopT > 0 && i === kneePopSlot) {
         const u = kneePopT / KNEE_POP_SEC;
         pop = 1 + Math.sin(u * Math.PI) * 0.55;
-        // Burst ring
         cx.save();
         cx.globalAlpha = Math.min(1, u * 1.2);
         cx.strokeStyle = '#E23A5A';
@@ -4010,13 +4130,12 @@ const HGRunner = (() => {
         cx.stroke();
         cx.restore();
       }
-      drawBandageIcon(cx, x, y, size, on, pop);
+      if (on && kneeHearts[i]) drawHeartIcon(cx, x, y, size, pop);
+      else drawBandageIcon(cx, x, y, size, on, pop);
     }
-    // Oh no! — always below the world-name chip (never covers Butterfly Meadow · Level)
     if (ohNoT > 0) {
       const u = Math.min(1, ohNoT / Math.max(0.01, OH_NO_SEC));
       const labelBot = worldLabelBottom || (y + size / 2 + 40);
-      // Font ~28–38px + stroke — keep a clear gap under the chip
       const oy = labelBot + 58 + Math.sin(u * Math.PI) * 6;
       cx.globalAlpha = Math.min(1, u * 1.5);
       cx.font = '800 ' + Math.round(28 + (1 - Math.min(1, u)) * 10) + 'px Fredoka, system-ui, sans-serif';
@@ -4029,6 +4148,7 @@ const HGRunner = (() => {
       cx.fillText('Oh no!', W / 2, oy);
     }
     cx.restore();
+    return { size, x0, y, bx, by, bw, bh };
   }
 
   function drawWorldNameHud(cx) {
@@ -5325,10 +5445,8 @@ const HGRunner = (() => {
     return mommyHen;
   }
   function debugForceChickHome() {
-    if (chicksCarried < 1) debugSetCarriedChicks(1);
-    // Nest in reunion window on clean grass (neighbors cleared)
-    debugSpawnMommyHen(1, 0.4);
-    update(1 / 60);
+    debugSetCarriedChicks(CHICK_CARRY_MAX);
+    deliverChicksToMama();
   }
 
   /** Test/shot helper: jetpack flight with wing shield covering body (Ted T). */

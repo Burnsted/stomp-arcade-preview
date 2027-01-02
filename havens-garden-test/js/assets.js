@@ -445,6 +445,9 @@ const AssetPaths = Object.assign({
   seedStepHangSunFresh: 'assets/seed-steps-i/hang-sunflower-fresh.webp',
   seedStepHangSunHalf: 'assets/seed-steps-i/hang-sunflower-half.webp',
   seedStepHangSunDry: 'assets/seed-steps-i/hang-sunflower-dry.webp',
+  seedStepHangBlueFresh: 'assets/seed-steps-i/hang-bluebell-fresh.webp',
+  seedStepHangBlueHalf: 'assets/seed-steps-i/hang-bluebell-half.webp',
+  seedStepHangBlueDry: 'assets/seed-steps-i/hang-bluebell-dry.webp',
 
   // bouquet stages (Franz)
   bouquet0: 'assets/bouquet/bouquet-0.png',
@@ -687,10 +690,15 @@ const SCENE_KEYS = {
     'seedStepHangDaisyFresh', 'seedStepHangDaisyHalf', 'seedStepHangDaisyDry',
     'seedStepHangTulipFresh', 'seedStepHangTulipHalf', 'seedStepHangTulipDry',
     'seedStepHangSunFresh', 'seedStepHangSunHalf', 'seedStepHangSunDry',
+    'seedStepHangBlueFresh', 'seedStepHangBlueHalf', 'seedStepHangBlueDry',
     'plateMeadow', 'havenFront'
   ],
   butterflies: [],
-  howto: ['havenRun', 'havenChase', 'wateringCan', 'kitPotSprout', 'kitPotBloom', 'bouquetFull', 'sbMarketCart', 'butterfly01', 'titleCoralSpider'],
+  howto: [
+    'havenRun', 'flowerDaisy', 'flowerTulip', 'plateGreenhouse', 'homeTileGh',
+    'sbLostChick', 'sbMommyHen',
+    'seedStepPicDry', 'seedStepPicBasket', 'seedStepPicPlant', 'bouquetFull'
+  ],
   // Opening title — small pack (~140KB); bees/flowers reuse CORE keys
   title: [
     'titleHavenStand', 'havenFront', 'titleCoralSpider', 'titleMeadowBg', 'titleHavenHead',
