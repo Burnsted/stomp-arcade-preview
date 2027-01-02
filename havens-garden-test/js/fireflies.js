@@ -39,7 +39,7 @@ const HGFireflies = (() => {
         x.fillStyle = 'rgba(30,42,100,0.6)'; x.fillRect(0, 0, c.width, c.height);
         im.asleep = c;
       };
-      im.src = './assets/storybook/' + file + '.png';
+      im.src = './assets/storybook/' + file + '.webp';
     });
   }
   const tonight = () => (nights < FRIENDS.length ? nights : -1);        // the friend she is waking, or -1 once all are awake

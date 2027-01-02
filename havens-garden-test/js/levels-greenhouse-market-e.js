@@ -491,8 +491,9 @@ const HGLevelsE = (() => {
     const n = card.level, title = lost ? 'Try again!' : 'You did it!';
     const rx = side ? x + w * 0.5 : x + pad, rw = side ? w * 0.5 - pad : w - pad * 2;      // the buttons' side
     const aw = side ? w * 0.5 - pad * 2 : w - pad * 2, ts = side ? 34 : Math.min(42, h * 0.085);
-    text(cx, title, x + pad + aw / 2, y + pad + ts * 0.6, ts, lost ? INK : '#2a6a38', aw);
-    const lowH = bh * 0.78, py = y + pad + ts * 1.25, pb = side ? y + h - pad : y + h - bh - lowH - pad * 3;
+    const roll = side ? 6 : ts * 0.55; // the painted scroll has a wooden roll along its top: the title sits below it
+    text(cx, title, x + pad + aw / 2, y + pad + roll + ts * 0.6, ts, lost ? INK : '#2a6a38', aw);
+    const lowH = bh * 0.78, py = y + pad + roll + ts * 1.25, pb = side ? y + h - pad : y + h - bh - lowH - pad * 3;
     const won = card.awards || [], medals = won.concat(card.medals || []), info = !lost && (card.coins > 0 || medals.length) ? Math.min(won.length ? 150 : 62, (pb - py) * (won.length ? 0.42 : 0.24)) : 0;
     if (lost) (G.lostPic || (() => {}))(cx, x + pad, py, aw, pb - py, host);
     else {

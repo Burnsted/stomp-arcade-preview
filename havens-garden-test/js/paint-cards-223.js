@@ -8,10 +8,13 @@ const HGPaintCards = (() => {
   const INK = '#2a1608';
   const LINE = '#4a2a10';
 
+  let scrollAsked = 0;
   function scrollArt() {
     try {
       const im = window.Assets && Assets.get && Assets.get('fzMarketScrollCard');
-      return (im && im.width) ? im : null;
+      if (im && im.width) return im;
+      if (!scrollAsked && window.Assets && Assets.loadKeys) { scrollAsked = 1; Assets.loadKeys(['fzMarketScrollCard']); } // the painted scroll in every game, not only after the Market
+      return null;
     } catch (e) { return null; }
   }
 
