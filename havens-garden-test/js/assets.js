@@ -4,7 +4,7 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-244-batch-v';
+const ASSET_VER = 'ted-245-dresses';
 /* Ted 242 standing rule — APPROVED IS FROZEN.
    Never prefer a lossy .webp twin for title / Haven / Home tiles / Market art.
    Public v0.1.234-howto bytes stay the runtime source for these paths. */

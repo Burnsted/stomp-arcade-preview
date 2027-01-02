@@ -112,6 +112,7 @@ const HGDrying = (() => {
 
   function start(opts) {
     loadArt();
+    if (window.HGDresses && HGDresses.dressed) SHARED_FILES.forEach((n) => HGDresses.dressed(ART[n])); // her dress is ready before she walks off
     opts = opts || {};
     freezeHang = 0;
     kind = KINDS.indexOf(opts.kind) >= 0 ? opts.kind : 'daisy';
@@ -362,11 +363,12 @@ const HGDrying = (() => {
   function drawHaven(cx, L) {
     if (phase === PHASE.done) return;
     const A = window.Assets;
-    const walk = phase === PHASE.carry
+    let walk = phase === PHASE.carry
       ? (img('haven-basket-walk-' + (1 + (Math.floor(carryT * 6) % 4))) || img('haven-basket-walk-1'))
       : (img('haven-seed-pinch')
         || (A && A.get && (A.get('seedStepSeedPinch') || A.get('havenFront') || A.get('havenWalk01'))));
     if (!walk) return;
+    if (window.HGDresses && HGDresses.dressed) walk = HGDresses.dressed(walk);
     const hh = L.havenH;
     const b = A && A.contentBounds && A.contentBounds(walk);
     const vh = b ? b.vh : (walk.naturalHeight || walk.height);

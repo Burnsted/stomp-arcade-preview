@@ -575,7 +575,7 @@ const HGWorld = (world) => {
         const q = at(hx, 0), h = tall(), up = jump > 0 ? Math.sin((1 - jump / 0.78) * Math.PI) * h * 0.42 : 0, n = jump > 0.06 ? 'run-jump' : 'run-' + (1 + (run | 0) % 6), im = ART[n];
         cx.fillStyle = 'rgba(60,40,16,0.34)'; cx.beginPath(); cx.ellipse(q.x, q.y, h * 0.2 * (1 - up / h * 0.7), h * 0.04, 0, 0, TAU); cx.fill();
         if (!im || !im.naturalWidth) return;
-        const pc = dress && window.HGDress ? HGDress.wear(im, dress) : im, w = h * 256 / 320, y = q.y - h * (n === 'run-jump' ? 0.88 : 1) - up;
+        const pc = (dress && window.HGDresses && HGDresses.picture(dress, 'runner/haven-' + (n === 'run-jump' ? 'jump' : n.replace('-', '-0')) + '.webp')) || (dress && window.HGDress ? HGDress.wear(im, dress) : im), w = h * 256 / 320, y = q.y - h * (n === 'run-jump' ? 0.88 : 1) - up;
         cx.save(); cx.translate(q.x, y + h / 2); cx.rotate(bump > 0 ? Math.sin(bump * 26) * 0.09 : (tx - hx) * 0.16); cx.drawImage(pc, -w / 2, -h / 2, w, h); cx.restore();
         if (dress && window.HGDress) HGDress.sparkle(cx, pc, dress, q.x - w / 2, y, w, h, clock, 1);
       },
@@ -737,12 +737,14 @@ const HGWorld = (world) => {
   }
   const HAVEN = [[0.044, 0.32, 484, -0.05, 0.868], [0.05, 0.655, 380, -0.03, 0.925], [0.03, 0.665, 430, -0.05, 0.925]];
   function drape(cx, sway) { const s = u * (phone ? 0.8 : 1), n = TWO ? 'vines' : 'willow'; pic(cx, n + '-l', 0, 0, s, sway); pic(cx, n + '-r', W, 0, s, -sway); }
+  const shopDress = () => (dress && window.HGDresses ? HGDresses.picture(dress, 'home-stand.webp') : null);
   function shore(cx, small) {
     const h = HAVEN[lay()], s = small && !wide ? 0.72 : 1, tall = h[2] * u * s, dy = Math.abs(Math.sin(haven.hop / 0.6 * Math.PI)) * 20 * u, deck = h[4] * H, foot = deck + 38 * u;
     if (!TWO) pic(cx, 'dock', h[3] * W, deck, u * (wide ? 1 : 0.86));
     const w = tall * 399 / 1077, x = h[0] * W;
     cx.fillStyle = 'rgba(42,24,16,0.42)'; cx.beginPath(); cx.ellipse(x + w / 2, foot - tall * 0.012, w * 0.42, tall * 0.022, 0, 0, TAU); cx.fill();
-    if (dress && window.HGDress && HGDress.draw(cx, dress, x, foot - tall - dy, tall, clock, haven.hop > 0 ? 1 : 0)) { /* she wears it */ }
+    if (dress && window.HGDress && HGDress.LIST[dress] && HGDress.draw(cx, dress, x, foot - tall - dy, tall, clock, haven.hop > 0 ? 1 : 0)) { /* she wears it */ }
+    else if (shopDress()) { const im = shopDress(), b = 1 + Math.sin(clock * 2) * 0.004, iw = tall * im.naturalWidth / im.naturalHeight; cx.drawImage(im, x + (w - iw) / 2, foot - tall * b - dy, iw, tall * b); }
     else if (ok('haven')) { const b = 1 + Math.sin(clock * 2) * 0.004; cx.drawImage(ART.haven, x, foot - tall * b - dy, w, tall * b); }
     const sway = Math.sin(clock * 0.7) * 0.012;
     drape(cx, sway);

@@ -100,7 +100,7 @@ const HGDress = (() => {
   /** Hand it any picture of Haven; it gives back a picture of the same size in the dress, ready for drawImage. */
   function wear(img, id) {
     const w = img && (img.naturalWidth || img.width), h = img && (img.naturalHeight || img.height);
-    if (!w || !LOOK[id]) return img;
+    if (!w || !LOOK[id] || img.dress) return img; // img.dress: this picture already wears it (js/dresses-h.js)
     const kept = WORN.get(img) || {}; if (kept[id]) return kept[id];
     const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     const out = mk(), cx = out.getContext('2d'), cloth = mk(), cc = cloth.getContext('2d');

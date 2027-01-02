@@ -1,0 +1,5016 @@
+{
+  "ok": true,
+  "stamp": "v0.1.245",
+  "checks": [
+    {
+      "name": "stamp-file",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "dresses-h",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "batch-p-dresses",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "batch-w-dresses",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "batch-p-shop",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "manifest-fullscreen",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "old-icon",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "stamp-runtime",
+      "pass": true,
+      "detail": "v0.1.245"
+    },
+    {
+      "name": "no-auto-equip-on-buy",
+      "pass": true,
+      "detail": "{\"before\":\"\",\"after\":\"\",\"r\":{\"ok\":1,\"flash\":\"Yours!\",\"bought\":1},\"owned\":true}"
+    },
+    {
+      "name": "wear-toggle",
+      "pass": true,
+      "detail": "{\"worn1\":\"dressHoneybee\",\"worn2\":\"\",\"on\":{\"ok\":1,\"flash\":\"Wearing!\",\"worn\":1},\"off\":{\"ok\":1,\"flash\":\"Yours!\",\"worn\":1}}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"BUGBOOK\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\",\"note\":\"run played; bugbook chrome tap; ratio+wear prove cycle\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"BUGBOOK\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-port-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "fresh/phone-port-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh/phone-land/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/phone-land-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "fresh/phone-land-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-port-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "fresh/tablet-port-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "fresh/tablet-land-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "fresh/tablet-land-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save244/phone-port/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-port-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "save244/phone-port-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save244/phone-land/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/phone-land-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "save244/phone-land-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save244/tablet-port/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-port-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "save244/tablet-port-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "save244/tablet-land/dressPink-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressPink-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSky\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSky\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressSky-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSky\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressSunny\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressSunny\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressSunny-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressSunny\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressHoneybee\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressHoneybee\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressHoneybee-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressHoneybee\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"leaf\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"leaf\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressLeaf-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"leaf\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressKite\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressKite\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressKite-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressKite\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressOrchid\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressOrchid\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressOrchid-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressOrchid\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"star\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"star\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressStar-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"star\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoth\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoth\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoth-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoth\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressLily\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressLily\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressLily-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressLily\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-wear-set",
+      "pass": true,
+      "detail": "{\"worn\":\"dressMoon\",\"owned\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-art",
+      "pass": true,
+      "detail": "{\"ok\":true,\"missing\":[],\"has\":true}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-run1",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-run1-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-run2",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-run2-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-run3",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-run3-no-hat",
+      "pass": true,
+      "detail": "{\"state\":\"RUNNER\",\"ratio\":0.272,\"worn\":\"dressMoon\",\"hat\":\"\",\"shoes\":\"\"}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-gh1",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-gh2",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land/dressMoon-gh3",
+      "pass": true,
+      "detail": "{\"state\":\"GREENHOUSE\",\"entered\":\"GREENHOUSE\",\"worn\":\"dressMoon\",\"outdoor\":false}"
+    },
+    {
+      "name": "save244/tablet-land-shop-11",
+      "pass": true,
+      "detail": "[\"Haven's Pink\",\"Ladybug\",\"Caterpillar\",\"Honeybee\",\"Butterfly Leaf\",\"Paper Kite\",\"Orchid\",\"Starlight\",\"Moth Wing\",\"Water Lily\",\"Moonlight Party\"]"
+    },
+    {
+      "name": "save244/tablet-land-pink-default",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "offline-manifest-dresses",
+      "pass": true,
+      "detail": "{\"listed\":1448,\"missing\":[]}"
+    },
+    {
+      "name": "4g-no-404",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "zero-404",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "proof-shots",
+      "pass": true,
+      "detail": "ted-245-shop-dress-lineup.png,ted-245-flower-run-honeybee.png,ted-245-greenhouse-moonlight.png"
+    },
+    {
+      "name": "cycles-enough",
+      "pass": true,
+      "detail": "529"
+    }
+  ],
+  "fails404": [],
+  "cycles": 529,
+  "shots": [
+    "ted-245-shop-dress-lineup.png",
+    "ted-245-flower-run-honeybee.png",
+    "ted-245-greenhouse-moonlight.png"
+  ],
+  "autoEquip": {
+    "before": "",
+    "after": "",
+    "r": {
+      "ok": 1,
+      "flash": "Yours!",
+      "bought": 1
+    },
+    "owned": true
+  },
+  "shopLineup": {
+    "state": "SHOP",
+    "count": 11,
+    "labels": [
+      "Haven's Pink",
+      "Ladybug",
+      "Caterpillar",
+      "Honeybee",
+      "Butterfly Leaf",
+      "Paper Kite",
+      "Orchid",
+      "Starlight",
+      "Moth Wing",
+      "Water Lily",
+      "Moonlight Party"
+    ],
+    "ids": [
+      "dressPink",
+      "dressSky",
+      "dressSunny",
+      "dressHoneybee",
+      "dressLeaf",
+      "dressKite",
+      "dressOrchid",
+      "dressStar",
+      "dressMoth",
+      "dressLily",
+      "dressMoon"
+    ],
+    "worn": ""
+  },
+  "offline": {
+    "listed": 1448,
+    "missing": []
+  },
+  "notes": [],
+  "failCount": 0,
+  "unique404": []
+}

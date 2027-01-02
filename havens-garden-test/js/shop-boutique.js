@@ -94,6 +94,15 @@ const HGBoutique = (() => {
     return true;
   }
 
+  /** Whole picture inside the box, in its own shape (never squashed). */
+  function drawFit(cx, name, x, y, w, h) {
+    const im = load(name);
+    if (!im) return false;
+    const k = Math.min(w / im.naturalWidth, h / im.naturalHeight), iw = im.naturalWidth * k, ih = im.naturalHeight * k;
+    cx.drawImage(im, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
+    return true;
+  }
+
   function creamText(str, x, y, opt) {
     const o = Object.assign({
       color: CREAM,
@@ -245,7 +254,7 @@ const HGBoutique = (() => {
       cx.fillStyle = g;
       cx.fillRect(ax - 8, ay - 8, artS + 16, artS + 16);
     }
-    drawImg(cx, it.art, ax, ay, artS, artS);
+    drawFit(cx, it.art, ax, ay, artS, artS);
     cx.restore();
 
     // Name + mark sit tight under the art, inside the shelf cell (never behind Haven)
@@ -256,8 +265,8 @@ const HGBoutique = (() => {
     });
 
     const footY = Math.min(y + cellH - 44, nameY + 6);
-    // Ted 242: hats show clear Wear / Take off — never a silent owned check that implies "on"
-    if ((it.kind === 'hat' || it.kind === 'shoes') && (st.state === 'wearing' || st.state === 'owned')) {
+    // Ted 242/245: hats, shoes, dresses — Wear / Take off only (never silent "on" after buy)
+    if ((it.kind === 'hat' || it.kind === 'shoes' || it.kind === 'dress') && (st.state === 'wearing' || st.state === 'owned')) {
       creamText(st.state === 'wearing' ? 'Take off' : 'Wear', x + cellW / 2, footY + 18, {
         font: '800 ' + Math.round(Math.min(15, Math.max(12, cellW * 0.12))) + 'px Fredoka, system-ui, sans-serif',
         fit: cellW - 8
@@ -346,13 +355,16 @@ const HGBoutique = (() => {
         cx.fill();
       }
       if (st.state === 'locked') cx.globalAlpha = 0.65;
-      drawImg(cx, it.art, dx, dy, dressW, dressH);
+      drawFit(cx, it.art, dx, dy, dressW, dressH);
       cx.restore();
 
       const markY = dy + dressH - 2;
       if (st.state === 'wearing' || st.state === 'owned') {
-        const rs = Math.min(phone ? 28 : 34, dressW * 0.5);
-        drawImg(cx, 'badge-18-check-rosette', cx0 - rs / 2, markY - rs * 0.15, rs, rs, BADGE_ROOT);
+        // Ted 245: clear Wear / Take off on the dress path (pink stays default until Wear)
+        creamText(st.state === 'wearing' ? 'Take off' : (it.free ? 'On' : 'Wear'), cx0, Math.min(y + h - 8, markY + 14), {
+          font: '800 ' + Math.round(phone ? 11 : 13) + 'px Fredoka, system-ui, sans-serif',
+          fit: dressW + 8
+        });
       } else if (st.state === 'soon') {
         const mw = Math.min(dressW + 10, phone ? 56 : 70);
         const mh = mw * 0.7;
