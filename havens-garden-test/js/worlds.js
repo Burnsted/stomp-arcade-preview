@@ -38,7 +38,7 @@ const HGWorld = (world) => {
   const PICS = Object.assign({}, SHARED, TWO ? PICS2 : PICS3);
   const ART = {};
   let asked = 0;
-  const get = (key, src) => { const im = ART[key] = new Image(); im.src = src.replace(/\.png$/, '.webp'); }; // Batch T3: the light copies
+  const get = (key, src) => { const im = ART[key] = new Image(); im.src = src; }; // the approved originals, never a smaller copy (Ted, Jan 1, 9:10 PM)
   function wake() {
     if (asked) return;
     asked = 1;

@@ -497,9 +497,10 @@ const HGCollectionNew = (() => {
       : { contentTop: cy0 + 24, contentBot: cy0 + cardH - 24 };
 
     const titleSize = short ? 22 : (W >= 900 ? 30 : 26);
-    host.drawText('New for your collection!', W / 2, Math.max(scroll.contentTop + titleSize * 0.7, cy0 + (short ? 24 : 34)), {
+    const titleY = Math.max(scroll.contentTop + titleSize * 0.7, cy0 + (short ? 24 : 34));
+    host.drawText('New for your collection!', W / 2, titleY, {
       font: '800 ' + titleSize + 'px Fredoka, system-ui, sans-serif',
-      color: '#5a3820', halo: 0, fit: cardW - 36
+      color: '#5a3820', halo: 0, fit: cardW - 84
     });
 
     const bugs = items.filter((i) => i.kind === 'bug');
@@ -508,8 +509,8 @@ const HGCollectionNew = (() => {
     const primary = prompt.focusKind === 'bug' ? bugs
       : (prompt.focusKind === 'bouquet' ? bouquets : badges);
     const show = (primary.length ? primary : items).slice(0, 3);
-    const iconBox = Math.min(cardW * 0.34, short ? 88 : 120, (scroll.contentBot - scroll.contentTop) * 0.34);
-    const rowY = cy0 + (short ? 58 : 78);
+    const rowY = Math.max(cy0 + (short ? 58 : 78), titleY + titleSize * (short ? 0.7 : 0.95)); // the trophies hang below the heading, never over it
+    const iconBox = Math.min(cardW * (show.length > 2 ? 0.25 : 0.34), short ? 88 : 120, (scroll.contentBot - scroll.contentTop) * (short ? 0.3 : 0.34));
     const gap = 12;
     const rowW = show.length * iconBox + (show.length - 1) * gap;
     let x0 = W / 2 - rowW / 2;

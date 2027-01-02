@@ -54,7 +54,7 @@
   }
   window.HGWear = { hook, bind: (fn) => { extras = fn; }, has: (id) => !!(HAT[id] || SHOES[id]) };
 
-  /* Shop: buy once. Hats NEVER auto-equip (Ted 242) — only Wear / Take off. Shoes may still go on at buy. */
+  /* Shop: buy once. Hats and shoes NEVER auto-equip (Ted 242) — only Wear / Take off. */
   const SLOT = { hat: 'wornHat', shoes: 'wornShoes' }, C = window.HGShopCatalog;
   function migrateHatOff(ex) {
     if (!ex || typeof ex !== 'object') return ex;
@@ -77,17 +77,11 @@
       const it = C.item(id), k = it && SLOT[it.kind];
       if (!k) return buy(ex, id);
       if (!(ex.owned && ex.owned[it.id])) {
-        const r = buy(ex, id);
-        // Shoes: keep prior auto-wear. Hats: stay owned-only until she taps Wear.
-        if (r && r.bought && it.kind === 'shoes') ex[k] = it.id;
-        return r;
+        return buy(ex, id); // hats and shoes stay off until she taps Wear (Ted, Jan 1, 9:10 PM: no auto-equipped items)
       }
       const on = ex[k] !== it.id;
       ex[k] = on ? it.id : '';
-      if (it.kind === 'hat') {
-        return { ok: 1, flash: on ? 'Wear' : 'Take off', worn: 1 };
-      }
-      return { ok: 1, flash: on ? 'Wearing!' : 'Yours!', worn: 1 };
+      return { ok: 1, flash: on ? 'Wear' : 'Take off', worn: 1 };
     };
     C.status = function (ex, it) {
       migrateHatOff(ex);

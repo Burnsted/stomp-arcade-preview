@@ -48,22 +48,28 @@ const HGPaintCards = (() => {
   }
 
   /** Painted parchment scroll (Franz Market asset when ready; procedural rollers otherwise).
-   *  opts.procedural — force procedural rollers.
-   *  Franz is drawn contain-fit (not stretched) so the top roll stays attached. */
+   *  opts.procedural — force procedural rollers. opts.contain — keep the art's own shape inside the box.
+   *  Franz fills the whole card; its curled ends are never stretched. */
   function drawScroll(cx, x, y, w, h, opts) {
     const im = (opts && opts.procedural) ? null : scrollArt();
+    if (im && opts && opts.contain) { // How to Play is laid out for the narrow scroll: leave it as it is
+      const s = Math.min(w / im.width, h / im.height), fw = im.width * s, fh = im.height * s, fx = x + (w - fw) / 2, fy = y + (h - fh) / 2;
+      cx.drawImage(im, fx, fy, fw, fh);
+      drawPetals(cx, fx, fy, fw, fh, performance.now() / 1000);
+      return { roll: fh * 0.1, contentTop: fy + fh * 0.12, contentBot: fy + fh * 0.88, frame: { x: fx, y: fy, w: fw, h: fh } };
+    }
     if (im) {
-      const sc = Math.min(w / im.width, h / im.height);
-      const dw = im.width * sc, dh = im.height * sc;
-      const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
-      cx.drawImage(im, dx, dy, dw, dh);
-      drawPetals(cx, dx, dy, dw, dh, performance.now() / 1000);
-      return {
-        roll: dh * 0.1,
-        contentTop: dy + dh * 0.12,
-        contentBot: dy + dh * 0.88,
-        frame: { x: dx, y: dy, w: dw, h: dh }
-      };
+      // The scroll always fills its card (as in 0.1.234), so words and buttons stay on the paper.
+      // The curled ends keep their shape; only the plain middle of the paper grows.
+      const k = im.width / 680, rollA = 150 * k, leftA = 120 * k, rightA = 140 * k;
+      const rollH = Math.min(h * 0.14, rollA * w / im.width), sc = rollH / rollA;
+      const sx = [0, leftA, im.width - rightA, im.width], sy = [0, rollA, im.height - rollA, im.height];
+      const R = Math.round, dx = [R(x), R(x + leftA * sc), R(x + w - rightA * sc), R(x + w)], dy = [R(y), R(y + rollH), R(y + h - rollH), R(y + h)];
+      for (const j of [1, 0, 2]) for (let i = 0; i < 3; i++) {
+        cx.drawImage(im, sx[i], sy[j], sx[i + 1] - sx[i], sy[j + 1] - sy[j], dx[i], dy[j], dx[i + 1] - dx[i], dy[j + 1] - dy[j]);
+      }
+      drawPetals(cx, x, y, w, h, performance.now() / 1000);
+      return { roll: h * 0.1, contentTop: y + h * 0.12, contentBot: y + h * 0.88, frame: { x, y, w, h } };
     }
     // Procedural scroll: curled rollers + warm parchment (not a cream rectangle)
     // Body tucks under roller midlines (no meadow gap, no square panel above the bar)

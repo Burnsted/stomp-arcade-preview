@@ -5,8 +5,9 @@
   "description": "A garden game made just for Haven, from Ted",
   "start_url": "./index.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "fullscreen",
   "display_override": [
+    "fullscreen",
     "standalone"
   ],
   "orientation": "any",
@@ -14,25 +15,19 @@
   "theme_color": "#FEF9E9",
   "icons": [
     {
-      "src": "assets/batch-t/app-icon-192.png",
+      "src": "assets/icon/app-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/batch-t/app-icon-512.png",
+      "src": "assets/icon/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/batch-t/app-icon-maskable-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "assets/batch-t/app-icon-maskable-512.png",
+      "src": "assets/icon/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

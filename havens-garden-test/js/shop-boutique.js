@@ -31,7 +31,7 @@ const HGBoutique = (() => {
     im = imgs[key] = new Image();
     im.decoding = 'async';
     const base = root || ROOT;
-    const preferPng = false;   // Batch R5: the pots have light .webp twins
+    const preferPng = /haven-kit\//.test(base);
     im.onerror = function () {
       if (im.dataset && im.dataset.fb) return;
       try { im.dataset.fb = '1'; } catch (e) {}
@@ -257,7 +257,7 @@ const HGBoutique = (() => {
 
     const footY = Math.min(y + cellH - 44, nameY + 6);
     // Ted 242: hats show clear Wear / Take off — never a silent owned check that implies "on"
-    if (it.kind === 'hat' && (st.state === 'wearing' || st.state === 'owned')) {
+    if ((it.kind === 'hat' || it.kind === 'shoes') && (st.state === 'wearing' || st.state === 'owned')) {
       creamText(st.state === 'wearing' ? 'Take off' : 'Wear', x + cellW / 2, footY + 18, {
         font: '800 ' + Math.round(Math.min(15, Math.max(12, cellW * 0.12))) + 'px Fredoka, system-ui, sans-serif',
         fit: cellW - 8
