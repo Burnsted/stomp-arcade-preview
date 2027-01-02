@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.243-batchu';
+const VER = 'v0.1.244';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -9440,7 +9440,7 @@ function drawShopScene() {
             : it.id === 'sparkle' ? 'Sparkle basket' : it.label || 'Item');
     const status = owned
       ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear')
-        : (it.kind === 'hat' ? (worn ? 'Take off' : 'Wear') : 'Yours!'))
+        : (it.kind === 'hat' || it.kind === 'shoes' ? (worn ? 'Take off' : 'Wear') : 'Yours!'))
       : (grey ? 'Need ' + it.cost + ' ✿' : (it.cost + ' ✿'));
     drawUiText(short, x + cellW / 2, y + cardH - foot * 0.52, {
       font: '800 ' + Math.round(15 * big) + 'px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 3, fit: cellW - 8
@@ -13454,7 +13454,9 @@ function drawGhRowSigns(outdoorFlag) {
     const bw = Math.max(110 * u, 128 * u);
     const bh = 40 * u;
     const x = a.x - bw / 2;
-    const y = a.y - bh * 0.4;
+    // Upright screens: the wide sign hangs across the box fronts, never over a sprout
+    const low = !outdoorFlag && !(activeGardenSize(0) || {}).signs;
+    const y = a.y + bh * (low ? 0.9 : -0.4);
     if (window.HGPaintCards && HGPaintCards.drawHangSign) {
       const hitR = HGPaintCards.drawHangSign(cx, x, y, bw, bh, label, { arrow: !outdoorFlag || a.action === 'pick' });
       hit.ghRowSigns.push(Object.assign({}, hitR, {
@@ -16688,15 +16690,17 @@ function drawHowTo() {
   } catch (e) {}
   // Intact painted scroll when ready; procedural rollers otherwise (no soft square fill over it)
   const scroll = (window.HGPaintCards && HGPaintCards.drawScroll)
-    ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH)
+    ? HGPaintCards.drawScroll(cx, cardX, cardY, cardW, cardH, { contain: !short }) // a phone held sideways uses the wide scroll, or nothing fits
     : { contentTop: cardY + 28, contentBot: cardY + cardH - 28, roll: 22 };
   // Franz contain-fit frame is narrower than cardW on tablet — all art must use these margins
   const frame = scroll.frame || { x: cardX, y: cardY, w: cardW, h: cardH };
   // Deckled Franz edges need a fat inset (phone ~8%, tablet ≥10% / 40px) so art never kisses the roll
   const inkPad = Math.max(big ? 40 : 22, Math.min(56, frame.w * (big ? 0.11 : 0.08)));
   const inkX = frame.x + inkPad;
-  const inkW = Math.max(120, frame.w - inkPad * 2);
-  const inkCx = inkX + inkW / 2;
+  // A phone held sideways: pictures on the left, words and Next on the right, so both are big enough to see
+  const inkW = short ? frame.w * 0.62 - inkPad : Math.max(120, frame.w - inkPad * 2);
+  const sayW = short ? frame.w * 0.38 - inkPad : inkW;
+  const inkCx = inkX + inkW / 2, sayCx = short ? inkX + inkW + sayW / 2 : inkCx;
   hit.howtoFrame = { x: frame.x, y: frame.y, w: frame.w, h: frame.h, inkX, inkW, inkPad };
   // from Ted: colorful cards with bigger painted pics + arrows; more detail than a point
   const steps = [
@@ -16709,25 +16713,25 @@ function drawHowTo() {
   const bodyPx = big ? 20 : (short ? 13 : 15);
   const titlePx = big ? 34 : (short ? 20 : 26);
   const y0 = scroll.contentTop + (short ? 10 : (big ? 18 : 14));
-  drawUiText(s.t, inkCx, y0, {
-    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: inkW - 16
+  drawUiText(s.t, sayCx, y0, {
+    font: '800 ' + titlePx + 'px Fredoka, system-ui, sans-serif', color: '#5a3820', halo: 0, fit: sayW - 16
   });
   const lineY0 = y0 + (short ? 22 : (big ? 32 : 26));
-  s.d.forEach((line, i) => drawUiText(line, inkCx, lineY0 + i * bodyPx * 1.22, {
-    font: '700 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: inkW - 12
+  s.d.forEach((line, i) => drawUiText(line, sayCx, lineY0 + i * bodyPx * 1.22, {
+    font: '700 ' + bodyPx + 'px Fredoka, system-ui, sans-serif', color: '#5a4030', halo: 0, fit: sayW - 12
   }));
 
-  const btnW = Math.min(inkW - 16, wide ? 240 : 200);
+  const btnW = Math.min(sayW - 16, wide ? 240 : 200);
   const btnH = short ? 48 : 56;
-  const bx = inkCx - btnW / 2;
+  const bx = sayCx - btnW / 2;
   const by = Math.min(scroll.contentBot - btnH - 4, frame.y + frame.h - btnH - (short ? 18 : 26));
-  drawUiText((n + 1) + ' / ' + steps.length, inkCx, by - (short ? 16 : 22), {
+  drawUiText((n + 1) + ' / ' + steps.length, sayCx, by - (short ? 16 : 22), {
     font: '800 16px Fredoka, system-ui, sans-serif', color: '#5a4838', halo: 0
   });
 
   // Picture band inside parchment ink margins — never hangs off the scroll edges
-  const top = lineY0 + bodyPx * 1.22 * s.d.length + (short ? 6 : 10);
-  const low = by - (short ? 20 : 28);
+  const top = short ? scroll.contentTop + (n === 3 ? 18 : 4) : lineY0 + bodyPx * 1.22 * s.d.length + 10;
+  const low = short ? scroll.contentBot - 6 : by - 28;
   const ph = Math.max(72, low - top);
   const pw = Math.min(inkW, ph * (n === 3 ? 1.4 : 1.55));
   const px = inkCx - pw / 2;
@@ -16850,7 +16854,7 @@ function drawHowTo() {
     const capGap = short ? 4 : 8;
     // Leave room above the page count (drawn at by - ~22)
     const pageClear = short ? 28 : 36;
-    const bandBot = Math.min(low, by - pageClear);
+    const bandBot = short ? low : Math.min(low, by - pageClear);
     const bandH = Math.max(64, bandBot - top);
     const sideLen = Math.min(cellW * 0.92, Math.max(48, bandH - labelH - capGap - 8));
     const blockH = sideLen + capGap + labelH;

@@ -1508,7 +1508,7 @@ const HGFreeDraw = (() => {
       if (!hasSpecialCrayons()) tool = 'crayon';
     }
     if (T.low) {
-      const c = 48, x0 = T.x + 8, gap = 3, at = (i) => ({ x: x0 + (i % 4) * (c + gap), y: T.y + 8 + ((i / 4) | 0) * (c + gap), w: c, h: c });
+      const c = 42, x0 = T.x + 8, gap = 3, at = (i) => ({ x: x0 + (i % 4) * (c + gap), y: T.y + 8 + ((i / 4) | 0) * (c + gap), w: c, h: c });
       TOOLS.forEach((id, i) => {
         const b = at(i), on = tool === id;
         drawToolGlow(cx, b.x, b.y, c, c, on);

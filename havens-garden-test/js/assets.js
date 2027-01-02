@@ -4,11 +4,12 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-242-nohat-frozen';
+const ASSET_VER = 'ted-244-batch-v';
 /* Ted 242 standing rule — APPROVED IS FROZEN.
    Never prefer a lossy .webp twin for title / Haven / Home tiles / Market art.
    Public v0.1.234-howto bytes stay the runtime source for these paths. */
-const FROZEN_NO_LIGHT = /^(assets\/(?:batch-g\/banner|title|batch-k\/home|haven-kit\/market|character\/haven-|share\/|market-franz)\/)/i;
+// Every approved scene is frozen (Ted, Jan 1, 9:10 PM): only the coloring pages may load a smaller copy.
+const FROZEN_NO_LIGHT = /^assets\/(?!cbn-)/i;
 /* Batch R5: these pictures have a smaller .webp copy of the same size beside the .png (same art, a quarter of the bytes). */
 const LIGHT = new Set([
   // Home tiles intentionally omitted — frozen approved PNG (Ted 242)

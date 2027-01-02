@@ -16,7 +16,7 @@ const HGDress = (() => {
   };
   const ART = {};
   function wake(id) {
-    const want = { haven: './assets/character/haven-front.webp' };
+    const want = { haven: './assets/character/haven-front.png' };
     if (LIST[id]) want[id] = './assets/dresses/' + id + '.webp';
     if (id === 'lady') want['lady-back'] = './assets/dresses/lady-back.webp';
     if (id === 'cat') want['friend-cat'] = './assets/dresses/friend-cat.webp';
