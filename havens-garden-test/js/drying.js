@@ -1,10 +1,11 @@
 'use strict';
 /**
- * Drying step (Ted 3:57 / Claude I4 / Ted 237 Franz dryrack-v1):
+ * Drying step (Ted 3:57 / Claude I4 / Ted 237 / Ted 243 Franz dryrack-v4):
  * After Flower Run, hang flowers on 4 pins, shake seeds into the white-lined
  * basket, then carry that basket into the Greenhouse.
  * Half-dry = crossfade fresh→dried (no separate half art).
- * Arrows only — never a finger. Franz rack from assets/seed-steps-i/franz/.
+ * Arrows only — never a finger. Franz rack from assets/seed-steps-i/franz/
+ * (v4 cartoony art; same pin layout / paths as v1).
  */
 const HGDrying = (() => {
   const KINDS = ['daisy', 'tulip', 'sunflower', 'bluebell'];
@@ -377,6 +378,11 @@ const HGDrying = (() => {
     if (phase === PHASE.carry) {
       x = -hw + (W + hw * 2) * Math.min(1, carryT / 1.2);
     }
+    else {
+      // Her reaching hand stays on the screen (an upright phone cut it off)
+      const fullW = (walk.naturalWidth || walk.width) * scale;
+      x = Math.max(x, 6 + fullW / 2 - (b && b.x0 != null ? b.x0 : 0) * scale);
+    }
     cx.save();
     cx.globalAlpha = 1;
     cx.fillStyle = 'rgba(198, 162, 108, 0.95)';
@@ -569,7 +575,7 @@ const HGDrying = (() => {
         const dry = flowerHits.find((f) => hung[f.i] && hung[f.i].stage === 'dry' && hung[f.i].seedsLeft > 0);
         if (dry && basketHit) {
           drawArrow(cx, dry.cx, dry.y + dry.h * 0.55, basketHit.x + basketHit.w * 0.5, basketHit.y + 12, '#ee7a1a');
-          if (W > H * 1.05) drawHaven(cx, L); // sideways: redraw her over the arrow
+          drawHaven(cx, L); // Batch U1: she stands in front of the arrow, upright too, so it never crosses her face
         }
       } else if (phase === PHASE.carry) {
         drawHaven(cx, L);

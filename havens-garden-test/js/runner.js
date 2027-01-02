@@ -652,8 +652,10 @@ const HGRunner = (() => {
     goalCardT = 0;
     logsCleared = 0;
     celeButterflies = [];
-    chicksCarried = 0;
+    // Batch U2: the chicks still with her come along into the next run, so 5 always arrives
+    chicksCarried = Math.max(0, Math.min(CHICK_CARRY_MAX - 1, opts.chicks | 0));
     chickFollowers = [];
+    while (chickFollowers.length < chicksCarried) chickFollowers.push({ phase: chickFollowers.length * 1.3 });
     mommyHen = null;
     chicksRescuedRun = 0;
     mamaPopT = 0;
@@ -718,7 +720,12 @@ const HGRunner = (() => {
 
   function tickledNow() { return chase.tickleT > 0 || goalCelebrateT > 0; }
 
-  function callout(text) { calloutText = text; calloutT = 1.5; }
+  function callout(text) {
+    // Ted 242: never stack chase words over Mama pop (or the other way round)
+    if (mamaPopT > 0) return;
+    calloutText = text;
+    calloutT = 1.5;
+  }
 
   /* ---------- The friendly chaser ---------- */
   /** Good running pushes her back. */
@@ -930,6 +937,8 @@ const HGRunner = (() => {
     burstSparks(hx || laneX, hy - 20, 14, '#FFD76A');
     mamaPopT = 1.5;
     ohNoT = 0; // from Ted: Mama pop wins — no Oh no! overlap
+    calloutT = 0; // Ted 242: clear "Eek the Spider!" so it never covers Mama
+    calloutText = '';
     scrapeKneeT = 0;
     stumbleT = 0; // from Ted/Woz 240: no ghosted oops arms during Mama pop
     invulnT = 0; // solid Haven during the pop — no hurt-flash fade
@@ -1183,6 +1192,10 @@ const HGRunner = (() => {
     for (let i = 0; i < n; i++) {
       if (i === 0 && rng() > (floated ? 0.55 : 0.88)) continue;
       pushPickup(pathLane, z + step * (i + 1) / (n + 1), patternStep + i, 0);
+    }
+    // Batch U2: a few more chicks, halfway between two rows and one lane beside the flowers, never at an obstacle
+    if (row !== 'rest' && patternStep > 5 && !isNight() && chicksCarried < CHICK_CARRY_MAX && rng() < 0.3) {
+      entities.push({ kind: 'chick', type: 'lost', lane: pathLane === 1 ? (rng() < 0.5 ? 0 : 2) : 1, z: z + step * 0.5, high: 0, taken: 0 });
     }
   }
 
@@ -3117,10 +3130,7 @@ const HGRunner = (() => {
       }
     }
 
-    // Woz 240: short blink = skip frames (never translucent / never ghosted limbs).
-    // Mama pop and scrape tears keep her fully solid.
-    const blinkHide = mamaPopT <= 0 && invulnT > 0 && scrapeKneeT <= 0 && chase.tickleT <= 0
-      && ((invulnT * 10) | 0) % 2 === 0;
+    // Ted 242: always solid when hurt — no blink-hide / no translucent ghost
     cx.globalAlpha = 1;
     const himg = imgFor(Assets, poseKey);
     const tickled = chase.tickleT > 0;
@@ -3140,38 +3150,36 @@ const HGRunner = (() => {
     const showWings = flightT > 0 && !tickledNow();
     const wingShield = showWings;
     const hxDraw = gx + cryShake;
-    if (!blinkHide) {
-      if (laugh) {
-        drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
-      } else if (wingShield) {
-        if (!drawBoostFlap(cx, hxDraw, gy, drawH, leanTilt, Assets)) {
-          // Fallback: body + older one-piece bake
-          if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
-            cx.fillStyle = 'rgba(45,36,28,0.9)';
-            cx.beginPath();
-            cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
-            cx.fill();
-          }
-          drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
-        }
-      } else if (leanTilt || squashY < 0.997) {
-        cx.save();
-        cx.translate(hxDraw, gy);
-        if (leanTilt) cx.rotate(leanTilt);
-        if (squashY < 0.997) cx.scale(squashX, squashY);
-        if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
+    if (laugh) {
+      drawSprite(cx, laugh, hxDraw, gy, drawH * 1.08);
+    } else if (wingShield) {
+      if (!drawBoostFlap(cx, hxDraw, gy, drawH, leanTilt, Assets)) {
+        // Fallback: body + older one-piece bake
+        if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
           cx.fillStyle = 'rgba(45,36,28,0.9)';
           cx.beginPath();
-          cx.ellipse(0, -drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+          cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
           cx.fill();
         }
-        cx.restore();
-      } else if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+        drawBakedBoost(cx, hxDraw, gy, drawH, leanTilt);
+      }
+    } else if (leanTilt || squashY < 0.997) {
+      cx.save();
+      cx.translate(hxDraw, gy);
+      if (leanTilt) cx.rotate(leanTilt);
+      if (squashY < 0.997) cx.scale(squashX, squashY);
+      if (!drawHavenFrame(cx, himg, 0, 0, drawH)) {
         cx.fillStyle = 'rgba(45,36,28,0.9)';
         cx.beginPath();
-        cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+        cx.ellipse(0, -drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
         cx.fill();
       }
+      cx.restore();
+    } else if (!drawHavenFrame(cx, himg, hxDraw, gy, drawH)) {
+      cx.fillStyle = 'rgba(45,36,28,0.9)';
+      cx.beginPath();
+      cx.ellipse(hxDraw, gy - drawH * 0.82, drawH * 0.16, drawH * 0.14, 0, 0, 7);
+      cx.fill();
     }
     cx.globalAlpha = 1;
 
@@ -3189,16 +3197,19 @@ const HGRunner = (() => {
     }
     // No sparkles/flowers over the wing plate while flying (Ted: keep the wing clean).
 
-    // Rescued chicks hop happily right behind Haven (small followers)
+    // Ted 242: rescued chicks hop beside / behind Haven — never under her feet
     if (chickFollowers.length) {
       const cimg = kitImg(Assets, ['sbLostChick']);
       const havenH = H * HAVEN_H_RATIO;
+      const footY = havenFootY();
       chickFollowers.forEach((f, i) => {
         const hop = Math.sin(performance.now() / 130 + f.phase + i) * 5;
-        const behind = 22 + i * 16;
-        const cxChick = gx - behind * 0.15;
-        const cyChick = havenFootY() - 6 + hop + i * 2;
-        const ch = Math.min(havenH * 0.22, Math.max(18, 26 - i * 2));
+        const side = (i % 2 === 0) ? -1 : 1;
+        const rank = (i / 2) | 0;
+        // Beside her hips, stepped back a little so they trail without covering her shoes
+        const cxChick = hxDraw + side * (havenH * 0.28 + rank * 10) - rank * 4;
+        const cyChick = footY - havenH * 0.18 + hop - rank * 3;
+        const ch = Math.min(havenH * 0.20, Math.max(16, 24 - i * 2));
         cx.save();
         cx.globalAlpha = 0.14;
         cx.fillStyle = 'rgba(255, 210, 70, 0.4)';
@@ -4266,7 +4277,8 @@ const HGRunner = (() => {
   }
 
   function drawCallout(cx) {
-    if (calloutT <= 0 || ended || goalCelebrateT > 0) return;
+    // Ted 242: Mama pop and chase callout never share the screen
+    if (calloutT <= 0 || ended || goalCelebrateT > 0 || mamaPopT > 0) return;
     // Knee hits own their "Oh no!" under the world label — skip duplicate callout
     if (ohNoT > 0) return;   // one message at a time: sideways they landed on top of each other
     const inU = Math.min(1, (1.5 - calloutT) / 0.16);

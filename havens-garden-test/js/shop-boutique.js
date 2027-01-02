@@ -256,7 +256,13 @@ const HGBoutique = (() => {
     });
 
     const footY = Math.min(y + cellH - 44, nameY + 6);
-    if (st.state === 'wearing' || st.state === 'owned') {
+    // Ted 242: hats show clear Wear / Take off — never a silent owned check that implies "on"
+    if (it.kind === 'hat' && (st.state === 'wearing' || st.state === 'owned')) {
+      creamText(st.state === 'wearing' ? 'Take off' : 'Wear', x + cellW / 2, footY + 18, {
+        font: '800 ' + Math.round(Math.min(15, Math.max(12, cellW * 0.12))) + 'px Fredoka, system-ui, sans-serif',
+        fit: cellW - 8
+      });
+    } else if (st.state === 'wearing' || st.state === 'owned') {
       const rs = Math.min(st.state === 'wearing' ? 40 : 34, cellW * 0.34);
       drawImg(cx, 'badge-18-check-rosette', x + (cellW - rs) / 2, footY, rs, rs, BADGE_ROOT);
     } else if (st.state === 'soon') {

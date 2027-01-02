@@ -105,7 +105,7 @@ const HGFreeDraw = (() => {
   let panDrag = null, rainbowT = 0, scribbleT = 0;
   let clearAsk = 0, newAsk = 0, galleryOpen = 0;
   let hits = {};
-  let doneId = null, dirty = 0, draftId = null, loading = null, savedAt = 0;
+  let doneId = null, dirty = 0, cameBack = 0, draftId = null, loading = null, savedAt = 0;
   let grain = null; // cached noise tile for crayon
   let strokeCount = 0; // uncapped draw counter (undo stack caps by pixel budget)
   let didScroll = 0; // has she panned at least once
@@ -548,15 +548,17 @@ const HGFreeDraw = (() => {
     } catch (e) {}
   }
 
-  function loadDrawing(entry) {
+  /** newId: open a copy under a new name, so the finished one in My Art is never written over. */
+  function loadDrawing(entry, newId) {
     if (!entry || !entry.data) return false;
+    cameBack = 0;
     ensurePaper(1);
-    draftId = entry.id;
+    draftId = newId || entry.id;
     paperI = entry.paperI | 0;
     const g = paper.getContext('2d');
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, paper.width, paper.height);
-    const img = new Image(), id = entry.id;
+    const img = new Image(), id = draftId; // the id on the sheet now, or the picture never lands
     loading = id;
     const ready = () => { if (loading === id) loading = null; };
     img.onload = () => {
@@ -616,7 +618,7 @@ const HGFreeDraw = (() => {
     else ex.freeDrawGallery.unshift(packed);
     while (ex.freeDrawGallery.length > MAX_GALLERY) ex.freeDrawGallery.pop();
     // Bug Book art sticker + greenhouse wall is handled by game.js on type:'done'
-    ex.freeDrawDraft = packed; doneId = packed.id;
+    ex.freeDrawDraft = packed; doneId = packed.id; cameBack = 0;
     try {
       if (typeof persist === 'function') persist('free-draw-gallery');
       else if (window.HavensGarden && HavensGarden.persist) HavensGarden.persist('free-draw-gallery');
@@ -645,13 +647,13 @@ const HGFreeDraw = (() => {
     const finished = draft && gal.some((d) => d && d.id === draft.id && d.at === draft.at);
     if (draft && draft.data && !finished && !idTaken) loadDrawing(draft);
     else if (draft && draft.data && !finished && idTaken) {
-      loadDrawing(draft);
-      draftId = 'fd-' + Date.now() + '-' + ((Math.random() * 1e6) | 0);
+      loadDrawing(draft, 'fd-' + Date.now() + '-' + ((Math.random() * 1e6) | 0));
       dirty = 1;
     } else {
       draftId = 'fd-' + Date.now();
       dirty = 0;
     }
+    cameBack = loading ? 1 : 0; // an unfinished page from an earlier visit
     try {
       if (window.Assets && Assets.loadKeys) {
         const pack = stickersNow();
@@ -1874,7 +1876,7 @@ const HGFreeDraw = (() => {
         g.clearRect(0, 0, paper.width, paper.height);
         stickers = [];
         draftId = 'fd-' + Date.now();
-        dirty = 1; strokeCount = 0;
+        dirty = 1; strokeCount = 0; cameBack = 0;
         clearAsk = 0; newAsk = 0;
         persistDraft(1);
         return { type: 'cleared' };
@@ -1933,7 +1935,8 @@ const HGFreeDraw = (() => {
           const list = galleryList();
           if (list[g.i]) {
             const pick = list[g.i];
-            if (strokeCount || stickers.length) saveToGallery(); // keep what she was making
+            // Keep what she was making, also a page that came back from an earlier visit with no new line yet
+            if (!loading && (strokeCount || stickers.length || cameBack)) saveToGallery();
             loadDrawing(pick);
             galleryOpen = 0;
             return { type: 'ui' };

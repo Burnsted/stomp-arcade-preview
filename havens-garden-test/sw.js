@@ -1,5 +1,5 @@
 /* Haven's Garden consolidated — cache bust + skipWaiting/clients.claim */
-const CACHE = 'havens-garden-consolidated-v0.1.241-howto';
+const CACHE = 'havens-garden-consolidated-v0.1.243-batchu';
 /**
  * Ted 205 FAST LOAD:
  * Install precaches only the shell + Home / banner / Flower Run start art.
@@ -157,10 +157,19 @@ self.addEventListener('install', (e) => {
   );
 });
 
+/** The public and test links share one address. Clear only this link's old files, or the other one goes blank with no internet. */
+async function dropMine(k) {
+  const c = await caches.open(k);
+  const mine = (q) => q.url.indexOf(self.registration.scope) === 0;
+  const all = await c.keys();
+  if (all.every(mine)) return caches.delete(k);
+  await Promise.all(all.filter(mine).map((q) => c.delete(q)));
+}
+
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys().then((ks) =>
-      Promise.all(ks.filter((k) => OWN(k) && k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(ks.filter((k) => OWN(k) && k !== CACHE).map(dropMine))
     ).then(() => self.clients.claim())
   );
 });
