@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.241-howto';
+const VER = 'v0.1.242-batchu';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -4187,17 +4187,22 @@ function startRunner(resetBouquet, opts) {
         if (info && info.type === 'bug' && info.bug !== 'butterfly') noteBugFound(info.bug);
         if (info && info.type === 'chick') {
           try { AudioFX.pick(2); } catch (e) {}
+          EX().chicksHeld = (info.chicks | 0) % 5;   // Batch U2: kept in her save, also if the game closes mid-run
+          persist('chicks');
           showToast('Found a lost chick!');
           return;
         }
         if (info && info.type === 'chickHome') {
           const n = Math.max(1, info.chicks | 0);
           ensureWorldProgress();
+          EX().chicksHeld = 0;
           EX().chicksRescued = (EX().chicksRescued | 0) + n;
           EX().achieve.chicks = (EX().achieve.chicks | 0) + n;
           // Ted 237: runner already paid bonus coins via winCoins when knees are full;
           // heal path gets a small thank-you tip instead of double-paying the bonus.
           if (!(info.coins | 0)) addFlowerPoints(Math.max(2, n));
+          // Ted 242: clear chase toast first so Mama words never cover "Eek the Spider!"
+          try { clearToasts(); } catch (e) {}
           showToast(info.heal ? 'Back to Mama — knee better!' : (info.coins ? 'Bonus coins!' : 'Back to Mama!'));
           try {
             const foot = playfieldBot ? playfieldBot() : H * 0.72;
@@ -4224,7 +4229,7 @@ function startRunner(resetBouquet, opts) {
       : (((EX().worlds.wins || {})[worldId]) | 0);
     // Trying again after a catch goes straight back in; a new level shows its goal first
     const card = opts.seed == null && !opts.skipCard ? { prize: nextPrize() } : null;
-    HGRunner.reset(Object.assign({ wins: winsHere, card: card, bugsNeeded: runBugsNeeded }, opts, { worldId: worldId }));
+    HGRunner.reset(Object.assign({ wins: winsHere, card: card, chicks: (SAVE.extras && SAVE.extras.chicksHeld) | 0, bugsNeeded: runBugsNeeded }, opts, { worldId: worldId }));
   }
   nurseryMode = 'look';
   if (SAVE.awaitingReturnGrowth) SAVE.leftForOuting = 1;
@@ -5109,8 +5114,8 @@ function unlockOutdoor() {
 }
 
 const CUT_MAX = 12; // both beds full
-/** Inside a level she may carry more, so her goal is never stopped by full arms. */
-function cutMax() { return window.HGLevelsE && HGLevelsE.playing('greenhouse') ? CUT_MAX * 2 : CUT_MAX; }
+/** Inside a level her arms are never full: at 24 a ripe flower could not be picked and level 3 could not be finished (Batch U1). */
+function cutMax() { return window.HGLevelsE && HGLevelsE.playing('greenhouse') ? Infinity : CUT_MAX; }
 /** Flowers she has picked and not yet put in a bouquet. */
 function cutFlowers() { return EX().cut || (EX().cut = []); }
 
@@ -9434,7 +9439,8 @@ function drawShopScene() {
           : it.id === 'shovel' ? 'Shovel'
             : it.id === 'sparkle' ? 'Sparkle basket' : it.label || 'Item');
     const status = owned
-      ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear') : 'Yours!')
+      ? (it.kind === 'dress' ? (worn ? 'On' : 'Wear')
+        : (it.kind === 'hat' ? (worn ? 'Take off' : 'Wear') : 'Yours!'))
       : (grey ? 'Need ' + it.cost + ' ✿' : (it.cost + ' ✿'));
     drawUiText(short, x + cellW / 2, y + cardH - foot * 0.52, {
       font: '800 ' + Math.round(15 * big) + 'px Fredoka, system-ui, sans-serif', color: '#2A2218', halo: 3, fit: cellW - 8
@@ -9450,7 +9456,8 @@ function drawShopScene() {
   if (!shelfY) try { drawLadybugShopkeeper(W * 0.1, botY - 4, Math.min(56, H * 0.07)); } catch (e) {}
 
   // Ted 197: never float a global "Yours!" — owned cards already say it; header stays Shop
-  if (shopFlash && shopFlash !== 'Yours!' && shopFlash !== 'Wearing!' && !shelfY) {
+  // Ted 242: hat Wear / Take off flashes are also card-local
+  if (shopFlash && shopFlash !== 'Yours!' && shopFlash !== 'Wearing!' && shopFlash !== 'Wear' && shopFlash !== 'Take off' && !shelfY) {
     drawUiText(shopFlash, W / 2, top - 8, {
       font: '800 16px Fredoka, system-ui, sans-serif', color: '#a05010', halo: 4
     });
@@ -12779,7 +12786,7 @@ function drawKindTray(kinds, box, title, cut) {
   trayPage %= pages;
   const show = kinds.slice(trayPage * per, trayPage * per + per);
   const w = (paged ? per : show.length) * cell + 16 + (paged ? arrow : 0), h = 92 * u;
-  const tw = Math.max(w, 190 * u), x = Math.max(6, Math.min(box.center ? (W - tw) / 2 : 12, floatingHomeRect().x - 8 - tw)), y = box.y; // beside the floating Home, never under it
+  const tw = Math.max(w, 190 * u), x = Math.max(6, Math.min(box.center ? (W - tw) / 2 : 12, (floatingHomeRect() || { x: W }).x - 8 - tw)), y = box.y; // beside the floating Home, never under it
   const trayArt = Assets.get && Assets.get('bhGhSeedTray');
   if (trayArt && trayArt.width) {
     // H3 wooden tray under the packets (title still drawn above)
@@ -16831,7 +16838,7 @@ function drawHowTo() {
     put('sbMommyHen', 0.78, 0.55, 0.65, 0.34);
     arrow(px + pw * 0.60, top + ph * 0.55, px + pw * 0.70, top + ph * 0.52);
   } else if (n === 2) {
-    // Woz 241: 3 equal LTR square steps — plant & water → go Outside → cut bouquet
+    // Woz 241/242: 3 equal LTR steps; captions snug under pics; row centered; 3/4 clear
     const keys = ['seedStepPicPlant', 'plateGreenhouse', 'bouquetFull'];
     const labels3 = ['Plant & water', 'Go Outside', 'Cut bouquet'];
     const stepBoxes = [];
@@ -16840,13 +16847,20 @@ function drawHowTo() {
     const usable = Math.max(100, inkW - side * 2 - laneGap * 2);
     const cellW = usable / 3;
     const labelH = short ? 14 : (big ? 22 : 18);
-    const picH = Math.max(48, ph - labelH - (short ? 4 : 8));
-    // Equal squares — cover-fit so each step reads the same size
-    const sideLen = Math.min(cellW * 0.92, picH * 0.90);
+    const capGap = short ? 4 : 8;
+    // Leave room above the page count (drawn at by - ~22)
+    const pageClear = short ? 28 : 36;
+    const bandBot = Math.min(low, by - pageClear);
+    const bandH = Math.max(64, bandBot - top);
+    const sideLen = Math.min(cellW * 0.92, Math.max(48, bandH - labelH - capGap - 8));
+    const blockH = sideLen + capGap + labelH;
+    // Center the picture+caption block on the parchment band (a bit lower than flush-top)
+    const blockTop = top + Math.max(4, (bandH - blockH) * 0.55);
     for (let i = 0; i < 3; i++) {
       const cx0 = inkX + side + i * (cellW + laneGap) + cellW / 2;
       const img = Assets.get(keys[i]) || (i === 1 ? Assets.get('homeTileGh') : null);
       let box = null;
+      let dy = blockTop;
       if (img && img.width) {
         const sc = Math.max(sideLen / img.width, sideLen / img.height); // cover
         const sw = sideLen / sc;
@@ -16854,11 +16868,9 @@ function drawHowTo() {
         const sx = (img.width - sw) / 2;
         const sy = (img.height - sh) / 2;
         let dx = cx0 - sideLen / 2;
-        let dy = top + Math.max(2, (picH - sideLen) / 2);
         if (dx < inkX + 2) dx = inkX + 2;
         if (dx + sideLen > inkX + inkW - 2) dx = inkX + inkW - 2 - sideLen;
         cx.save();
-        // Soft round rect clip so squares feel painted, not harsh
         const rr = Math.min(14, sideLen * 0.12);
         cx.beginPath();
         if (cx.roundRect) cx.roundRect(dx, dy, sideLen, sideLen, rr);
@@ -16868,7 +16880,8 @@ function drawHowTo() {
         cx.restore();
         box = { x: dx, y: dy, w: sideLen, h: sideLen, cellW, sideLen };
       }
-      drawUiText(labels3[i], cx0, top + picH + labelH * 0.55, {
+      // Caption directly under this picture — never floating down by 3/4
+      drawUiText(labels3[i], cx0, dy + sideLen + capGap + labelH * 0.35, {
         font: '800 ' + Math.round(short ? 11 : (big ? 15 : 12)) + 'px Fredoka, system-ui, sans-serif',
         color: '#5a3820', halo: 0, fit: cellW * 0.95
       });
@@ -16877,11 +16890,11 @@ function drawHowTo() {
         const nextCx = inkX + side + (i + 1) * (cellW + laneGap) + cellW / 2;
         const x0 = cx0 + sideLen * 0.52;
         const x1 = nextCx - sideLen * 0.52;
-        const ay = top + picH * 0.48;
+        const ay = dy + sideLen * 0.48;
         if (x1 > x0 + 8) arrow(x0, ay, x1, ay);
       }
     }
-    hit.howtoCard3 = { steps: stepBoxes, inkX, inkW, inkPad, labels: labels3, cellW, sideLen };
+    hit.howtoCard3 = { steps: stepBoxes, inkX, inkW, inkPad, labels: labels3, cellW, sideLen, blockTop };
   } else {
     // Card 4: 2×3 flower-loop painted steps with arrows between cells
     const labels = ['Run', 'Dry', 'Seeds', 'Greenhouse', 'Outside', 'Cut'];
@@ -18916,7 +18929,7 @@ function handleGreenhouseTap(p) {
     return;
   }
   // Flowers in her arms go in the bed, also when she still holds the can (the tap used to be lost)
-  if (nurseryMode === 'water' && gardenCam.outdoor && cutFlowers().length) { nurseryMode = 'look'; wateringHeld = 0; }
+  if (nurseryMode === 'water' && gardenCam.outdoor && (cutFlowers().length || !SAVE.outdoorBeds.some((b) => b && ghPlantThirsty(b)))) { nurseryMode = 'look'; wateringHeld = 0; }
   if (nurseryMode === 'water') {
     waterPtr = { x: p.x, y: p.y };
     const outdoor = gardenCam.outdoor ? 1 : 0;
@@ -18930,7 +18943,15 @@ function handleGreenhouseTap(p) {
     }
     return;
   }
-  if (gardenCam.outdoor) { putInBouquet(bouquetBedAt(p), null); return; }
+  if (gardenCam.outdoor) {
+    const bed = bouquetBedAt(p);
+    // Tapping the flowers of a finished bouquet cuts the whole bed, the same as its sign (the tap used to do nothing)
+    const s0 = bed < 0 ? null : outdoorSpots().find((s) => s.planter === bed);
+    const sign = s0 && (hit.ghRowSigns || []).find((s) => s.outdoor && s.rowId === ghRowId(s0));
+    if (sign) { handleGhRowSignTap({ x: sign.x + sign.w / 2, y: sign.y + sign.h / 2 }); return; }
+    putInBouquet(bed, null);
+    return;
+  }
   if (nurseryMode === 'plant' && nurseryView === 'inside') {
     const outdoor = 0;
     // Prefer empty pot plant; else water / harvest occupied
@@ -20469,6 +20490,7 @@ if (window.HGLevelsE) {
           wins: n - 1, worldId: 'meadow', card: null,
           goal: (tok && tok.n) || 20,
           targetFlower: (tok && tok.key) || 'daisy',
+          chicks: EX().chicksHeld | 0,
           bugsNeeded: runBugsNeeded
         });
       }

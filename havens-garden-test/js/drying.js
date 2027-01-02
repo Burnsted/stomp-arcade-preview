@@ -569,7 +569,7 @@ const HGDrying = (() => {
         const dry = flowerHits.find((f) => hung[f.i] && hung[f.i].stage === 'dry' && hung[f.i].seedsLeft > 0);
         if (dry && basketHit) {
           drawArrow(cx, dry.cx, dry.y + dry.h * 0.55, basketHit.x + basketHit.w * 0.5, basketHit.y + 12, '#ee7a1a');
-          if (W > H * 1.05) drawHaven(cx, L); // sideways: redraw her over the arrow
+          drawHaven(cx, L); // Batch U1: she stands in front of the arrow, upright too, so it never crosses her face
         }
       } else if (phase === PHASE.carry) {
         drawHaven(cx, L);

@@ -4,18 +4,18 @@
 */
 'use strict';
 
-const ASSET_VER = 'ted-219-levels';
+const ASSET_VER = 'ted-242-nohat-frozen';
+/* Ted 242 standing rule — APPROVED IS FROZEN.
+   Never prefer a lossy .webp twin for title / Haven / Home tiles / Market art.
+   Public v0.1.234-howto bytes stay the runtime source for these paths. */
+const FROZEN_NO_LIGHT = /^(assets\/(?:batch-g\/banner|title|batch-k\/home|haven-kit\/market|character\/haven-|share\/|market-franz)\/)/i;
 /* Batch R5: these pictures have a smaller .webp copy of the same size beside the .png (same art, a quarter of the bytes). */
 const LIGHT = new Set([
-  'assets/batch-k/home/tile-badges.png',
-  'assets/batch-k/home/tile-bugbook.png',
-  'assets/batch-k/home/tile-share.png',
-  'assets/batch-k/home/tile-worlds.png',
+  // Home tiles intentionally omitted — frozen approved PNG (Ted 242)
   'assets/batch-k/sound/sound-off.png',
   'assets/batch-k/sound/sound-on.png',
   'assets/bugs/grasshopper.png',
-  'assets/character/haven-head-jet.png',
-  'assets/character/haven-head.png',
+  // Haven head / front: frozen approved PNG (Ted 242) — do not light-swap
   'assets/haven-kit/butterflies/blue/body.png',
   'assets/haven-kit/butterflies/blue/composite.png',
   'assets/haven-kit/butterflies/blue/left_wing.png',
@@ -34,15 +34,6 @@ const LIGHT = new Set([
   'assets/haven-kit/butterflies/yellow/right_wing.png',
   'assets/haven-kit/greenhouse/greenhouse-bg.png',
   'assets/haven-kit/greenhouse/greenhouse-bg@2x.png',
-  'assets/haven-kit/market/awning.png',
-  'assets/haven-kit/market/bouquet-daisy.png',
-  'assets/haven-kit/market/bouquet-purple.png',
-  'assets/haven-kit/market/bouquet-sunflower.png',
-  'assets/haven-kit/market/coin-jar-empty.png',
-  'assets/haven-kit/market/coin-jar.png',
-  'assets/haven-kit/market/market-composite.png',
-  'assets/haven-kit/market/shopkeeper-ladybug.png',
-  'assets/haven-kit/market/stand.png',
   'assets/haven-kit/pots/pot-bloom.png',
   'assets/haven-kit/pots/pot-empty.png',
   'assets/haven-kit/pots/pot-leafy.png',
@@ -75,7 +66,7 @@ const LIGHT = new Set([
   'assets/runner/tex-roadside.png',
   'assets/storybook/lost-chick.png',
   'assets/storybook/mommy-hen-nest.png',
-  'assets/title/haven-head.png',
+  // Title / Market / Haven sprites intentionally omitted — frozen (Ted 242)
   // Batch T3: the rest (scripts/make-light-copies.py)
   'assets/batch-l/buttons/button-share-pressed.png',
   'assets/batch-l/buttons/button-share-pressed@2x.png',
@@ -214,7 +205,6 @@ const LIGHT = new Set([
   'assets/cbn-vec/thumbs/mushroom.png',
   'assets/cbn-vec/thumbs/rainbow-garden.png',
   'assets/cbn-vec/thumbs/watering-can.png',
-  'assets/character/haven-front.png',
   'assets/flowers/flower-bluebell.png',
   'assets/flowers/flower-daisy.png',
   'assets/flowers/flower-pop.png',
@@ -929,7 +919,8 @@ const Assets = {
     return new Promise((resolve) => {
       const tryLoad = (url, fallback, opts) => {
         // Batch R5: prefer the light twin, but keep the .png as a silent fallback (no loop).
-        const allowLight = !(opts && opts.noLight);
+        // Ted 242: never light-swap frozen approved art (title / Haven / Home tiles / Market).
+        const allowLight = !(opts && opts.noLight) && !FROZEN_NO_LIGHT.test(url);
         let lightPng = null;
         if (allowLight && LIGHT.has(url) && /\.png$/i.test(url)) {
           lightPng = url;
