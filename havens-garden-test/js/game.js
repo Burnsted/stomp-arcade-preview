@@ -6,7 +6,7 @@
    bugs+net, bees→hive→jars, color rows, CBN, shop.
    ============================================================ */
 
-const VER = 'v0.1.240-howto';
+const VER = 'v0.1.241-howto';
 /** Ted still: Haven centered near the back doors; aisle signs centered below her. */
 /**
  * haven-plant.png bakes in a kneeling dig + dirt mound + sprout. In the greenhouse
@@ -16695,7 +16695,7 @@ function drawHowTo() {
   const steps = [
     { t: 'Pick flowers!', d: ['Swipe the path. Scoop the goal flowers.', 'Carry them to the Greenhouse.'] },
     { t: 'Chicks & Mama!', d: ['Scoop lost chicks — watch 1/5…5/5.', 'At 5: Back to Mama! A knee heals,', 'or bonus coins if knees are fine.'] },
-    { t: 'Grow & go Outside!', d: ['Plant seeds, water, then Outside →.', 'Outside she cuts and keeps the bouquet.'] },
+    { t: 'Grow & go Outside!', d: ['Plant seeds, water, then go Outside.', 'Outside she cuts and keeps the bouquet.'] },
     { t: 'Flower loop', d: ['Run → Dry → Seeds → Greenhouse → Outside → Cut'] }
   ];
   const n = howtoPage % steps.length, s = steps[n];
@@ -16759,45 +16759,70 @@ function drawHowTo() {
   cx.rect(inkX, top - 2, inkW, Math.max(8, low - top + 4));
   cx.clip();
   if (n === 0) {
-    // Woz 240c: Haven + GH inset inside parchment (phone + tablet) — never flush to deckle
+    // Woz 241: Haven + portrait GH same height, same baseline, arrow between
     const havenImg = (Assets.get('seedStepWalk1') && Assets.get('seedStepWalk1').width)
       ? Assets.get('seedStepWalk1')
       : ((Assets.get('havenRun') && Assets.get('havenRun').width)
         ? Assets.get('havenRun')
         : Assets.get('havenFront'));
+    // Prefer tall plate GH (not landscape homeTile) so it reads as tall as Haven
+    const gh = (Assets.get('plateGreenhouse') && Assets.get('plateGreenhouse').width)
+      ? Assets.get('plateGreenhouse')
+      : (Assets.get('homeTileGh') || Assets.get('seedStepPicPlant'));
     let havenBox = null, ghBox = null;
+    const gap = Math.max(14, Math.min(28, inkW * 0.04));
+    const arrowLane = Math.max(22, Math.min(36, inkW * 0.055));
+    const sidePad = Math.max(4, inkW * 0.012);
+    const avail = Math.max(80, inkW - sidePad * 2 - arrowLane);
+    // Shared target height — fill the picture band; shrink only if the pair is too wide
+    let targetH = ph * (short ? 0.88 : 0.94);
+    let havenW = 0, havenH = 0, ghW = 0, ghH = 0;
     if (havenImg && havenImg.width) {
-      let hh = ph * (big ? 0.82 : 0.88);
-      let hw = hh * (havenImg.width / havenImg.height);
-      if (hw > pw * 0.38) { hh *= (pw * 0.38) / hw; hw = pw * 0.38; }
-      if (hh > ph * 0.88) { hw *= (ph * 0.88) / hh; hh = ph * 0.88; }
-      let hx = inkX + Math.max(6, inkW * 0.02);
-      let hy = top + ph - hh - 4;
-      if (hx + hw > inkX + inkW - 6) hx = inkX + inkW - hw - 6;
-      cx.drawImage(havenImg, hx, hy, hw, hh);
-      havenBox = { x: hx, y: hy, w: hw, h: hh };
+      havenH = targetH;
+      havenW = havenH * (havenImg.width / havenImg.height);
+    }
+    if (gh && gh.width) {
+      ghH = targetH;
+      ghW = ghH * (gh.width / gh.height);
+    }
+    let pair = havenW + ghW;
+    if (pair > avail && pair > 0) {
+      const s = avail / pair;
+      havenW *= s; havenH *= s;
+      ghW *= s; ghH *= s;
+      targetH = Math.max(havenH, ghH);
+    }
+    // Same baseline (bottoms aligned), vertically centered in picture band
+    const baseY = top + (ph + targetH) / 2;
+    let hx = inkX + sidePad;
+    let hy = baseY - havenH;
+    let gx = inkX + inkW - sidePad - ghW;
+    let gy = baseY - ghH;
+    if (havenImg && havenImg.width) {
+      cx.drawImage(havenImg, hx, hy, havenW, havenH);
+      havenBox = { x: hx, y: hy, w: havenW, h: havenH };
       if (havenImg === Assets.get('havenFront')) {
         const bask = Assets.get('seedStepPicBasket') || Assets.get('flowerDaisy');
         if (bask && bask.width) {
-          const bs = hh * 0.28;
-          const bx0 = Math.min(hx + hw * 0.62, inkX + inkW - bs - 8);
-          cx.drawImage(bask, bx0, hy + hh * 0.42, bs * (bask.width / bask.height), bs);
+          const bs = havenH * 0.28;
+          const bx0 = Math.min(hx + havenW * 0.62, inkX + inkW - bs - 8);
+          cx.drawImage(bask, bx0, hy + havenH * 0.42, bs * (bask.width / bask.height), bs);
         }
       }
     }
-    arrow(px + pw * 0.44, top + ph * 0.50, px + pw * 0.54, top + ph * 0.48);
-    const gh = Assets.get('homeTileGh') || Assets.get('plateGreenhouse') || Assets.get('seedStepPicPlant');
     if (gh && gh.width) {
-      let ghW = pw * (big ? 0.32 : 0.34);
-      let ghH = ghW * (gh.height / gh.width);
-      if (ghH > ph * 0.55) { ghW *= (ph * 0.55) / ghH; ghH = ph * 0.55; }
-      let gx = inkX + inkW - ghW - Math.max(8, inkW * 0.02);
-      let gy = top + Math.max(8, (ph - ghH) * 0.32);
-      if (gx < inkX + 6) gx = inkX + 6;
       cx.drawImage(gh, gx, gy, ghW, ghH);
       ghBox = { x: gx, y: gy, w: ghW, h: ghH };
     }
-    hit.howtoCard1 = { haven: havenBox, gh: ghBox, inkX, inkW, inkPad, frame };
+    const ax0 = (havenBox ? havenBox.x + havenBox.w : hx) + Math.max(4, gap * 0.3);
+    const ax1 = (ghBox ? ghBox.x : gx) - Math.max(4, gap * 0.3);
+    const ay = baseY - targetH * 0.45;
+    if (ax1 > ax0 + 10) arrow(ax0, ay, ax1, ay);
+    hit.howtoCard1 = {
+      haven: havenBox, gh: ghBox, inkX, inkW, inkPad, frame,
+      heightRatio: (havenBox && ghBox && havenBox.h > 0) ? (ghBox.h / havenBox.h) : 0,
+      sameBaseline: !!(havenBox && ghBox && Math.abs((havenBox.y + havenBox.h) - (ghBox.y + ghBox.h)) <= 2)
+    };
   } else if (n === 1) {
     // Scoop chicks → Mama; show heal / coins
     put('havenRun', 0.24, 0.55, 0.85, 0.40);
@@ -16806,11 +16831,57 @@ function drawHowTo() {
     put('sbMommyHen', 0.78, 0.55, 0.65, 0.34);
     arrow(px + pw * 0.60, top + ph * 0.55, px + pw * 0.70, top + ph * 0.52);
   } else if (n === 2) {
-    put('seedStepPicPlant', 0.28, 0.52, 0.8, 0.38);
-    put('plateGreenhouse', 0.58, 0.48, 0.62, 0.34);
-    put('bouquetFull', 0.80, 0.72, 0.4, 0.24);
-    arrow(px + pw * 0.42, top + ph * 0.55, px + pw * 0.50, top + ph * 0.52);
-    arrow(px + pw * 0.70, top + ph * 0.58, px + pw * 0.76, top + ph * 0.68);
+    // Woz 241: 3 equal LTR square steps — plant & water → go Outside → cut bouquet
+    const keys = ['seedStepPicPlant', 'plateGreenhouse', 'bouquetFull'];
+    const labels3 = ['Plant & water', 'Go Outside', 'Cut bouquet'];
+    const stepBoxes = [];
+    const laneGap = Math.max(14, Math.min(32, inkW * 0.045));
+    const side = Math.max(4, inkW * 0.012);
+    const usable = Math.max(100, inkW - side * 2 - laneGap * 2);
+    const cellW = usable / 3;
+    const labelH = short ? 14 : (big ? 22 : 18);
+    const picH = Math.max(48, ph - labelH - (short ? 4 : 8));
+    // Equal squares — cover-fit so each step reads the same size
+    const sideLen = Math.min(cellW * 0.92, picH * 0.90);
+    for (let i = 0; i < 3; i++) {
+      const cx0 = inkX + side + i * (cellW + laneGap) + cellW / 2;
+      const img = Assets.get(keys[i]) || (i === 1 ? Assets.get('homeTileGh') : null);
+      let box = null;
+      if (img && img.width) {
+        const sc = Math.max(sideLen / img.width, sideLen / img.height); // cover
+        const sw = sideLen / sc;
+        const sh = sideLen / sc;
+        const sx = (img.width - sw) / 2;
+        const sy = (img.height - sh) / 2;
+        let dx = cx0 - sideLen / 2;
+        let dy = top + Math.max(2, (picH - sideLen) / 2);
+        if (dx < inkX + 2) dx = inkX + 2;
+        if (dx + sideLen > inkX + inkW - 2) dx = inkX + inkW - 2 - sideLen;
+        cx.save();
+        // Soft round rect clip so squares feel painted, not harsh
+        const rr = Math.min(14, sideLen * 0.12);
+        cx.beginPath();
+        if (cx.roundRect) cx.roundRect(dx, dy, sideLen, sideLen, rr);
+        else cx.rect(dx, dy, sideLen, sideLen);
+        cx.clip();
+        cx.drawImage(img, sx, sy, sw, sh, dx, dy, sideLen, sideLen);
+        cx.restore();
+        box = { x: dx, y: dy, w: sideLen, h: sideLen, cellW, sideLen };
+      }
+      drawUiText(labels3[i], cx0, top + picH + labelH * 0.55, {
+        font: '800 ' + Math.round(short ? 11 : (big ? 15 : 12)) + 'px Fredoka, system-ui, sans-serif',
+        color: '#5a3820', halo: 0, fit: cellW * 0.95
+      });
+      stepBoxes.push(box);
+      if (i < 2) {
+        const nextCx = inkX + side + (i + 1) * (cellW + laneGap) + cellW / 2;
+        const x0 = cx0 + sideLen * 0.52;
+        const x1 = nextCx - sideLen * 0.52;
+        const ay = top + picH * 0.48;
+        if (x1 > x0 + 8) arrow(x0, ay, x1, ay);
+      }
+    }
+    hit.howtoCard3 = { steps: stepBoxes, inkX, inkW, inkPad, labels: labels3, cellW, sideLen };
   } else {
     // Card 4: 2×3 flower-loop painted steps with arrows between cells
     const labels = ['Run', 'Dry', 'Seeds', 'Greenhouse', 'Outside', 'Cut'];
